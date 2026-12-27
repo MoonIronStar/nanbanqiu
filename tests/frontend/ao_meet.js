@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球约一起看表单（#1006 §9 #26）：场次页 / 球员圈入口、默认值、内容配置优先、发出去的形状、成功进详情、失败留字。接口一律 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -46,6 +47,9 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const P = { id: 'm1', user_id: 'u2', body: '一起进场', session_key: '2027-01-18:d', replies_open: true, mine: false, meet: { at: '10:45', place: '东门', capacity: 4, members: 1, cancelled: false, closed: false, joined: false, removed: false, people: [{ id: 'u2', is_host: true }] } };
     await p.route('**/api/watch/posts/m1', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ post: P, replies: [], profiles: { u2: { id: 'u2', nickname: 'Mia', avatar_kind: 'letter', avatar_color: 'paper' } } }) }));
     await p.evaluate(() => { location.hash = '#/ao/t/m1' }); await p.settle(600);
+    await p.evaluate(() => { navigator.clipboard.writeText = async s => { window.__copied = s } });
+    await p.click('#aoView [data-ao="minvite"]'); await p.settle(200);
+    T(f + ' 约看详情顶栏「邀朋友」：复制 /a/<码> 链接（E5，分享预览带这个约看自己的标题）', /^https:\/\/nanbanqiu\.app\/a\/m1\?s=copy/.test(await p.evaluate(() => window.__copied)) && /链接已复制/.test(await p.innerText('#toast')), await p.evaluate(() => window.__copied));
     await p.click('#aoView [data-ao="join"]'); await p.settle(400);
     T(f + ' 打招呼弹层：默认第一句，可换快捷语', (await p.inputValue('#aoHello')) === '大家好，第一次现场看');
     T(f + ' 打招呼弹层有安全提示', /不要私下转账买票/.test(await p.innerText('.ao-ps')));
@@ -57,6 +61,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     s = await p.evaluate(() => window.__sent[window.__sent.length - 1]);
     let v = await p.innerText('#aoView');
     T(f + ' 加入带招呼；进搭子组页、写第几位、有空位', s[0] === '/api/watch/posts/m1/join' && s[1].hello === '我会准时到' && /搭子组/.test(v) && /你是第 2 位/.test(v) && /空位/.test(v) && /18 日 10:45/.test(v) && /不要私下转账买票/.test(v), v);
+    T(f + ' 搭子组页还有空位：顶栏有「邀朋友」', await p.isVisible('#aoView [data-ao="minvite"]'));
     await p.click('#aoView [data-ao="ginfo"]'); await p.settle(400);
     T(f + ' 成员看详情：能退出、不能取消', /退出搭子组/.test(await p.innerText('.ao-ps')) && !/取消约看|移出/.test(await p.innerText('.ao-ps')));
     await p.click('[data-aoj="x"]'); await p.settle(500);
@@ -69,6 +74,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.click('[data-aoj="cancel"]'); await p.settle(600);
     s = await p.evaluate(() => window.__sent[window.__sent.length - 1]);
     T(f + ' 发起人取消：先确认再发', s[0] === '/api/watch/posts/m1/cancel' && (await p.evaluate(() => window.__sent.length)) === n + 1 && /这个约看取消了/.test(await p.innerText('#aoView')), s);
+    T(f + ' 约看取消了：不再放「邀朋友」', !(await p.$('#aoView [data-ao="minvite"]')));
     await p.evaluate(() => { const real = aoRead; aoRead = async (path, q) => q && q.mine ? { ok: true, data: { posts: [{ id: 'm1', user_id: 'u2', body: '一起进场', meet: { at: '10:45', place: '东门', joined: true, members: 2, people: [], last: { body: '我在路上', sender: 'u2' } } }], profiles: {} } } : real(path, q); location.hash = '#/ao'; });
     await p.settle(500); await p.evaluate(() => aoMyLoad()); await p.settle(300);
     T(f + ' 首页有「我的搭子组」，带最新一句，排在球员前', /我在路上/.test(await p.innerText('#aoMy')) && await p.evaluate(() => document.getElementById('aoMy').nextElementSibling.id === 'aoPlayers'));
@@ -140,7 +146,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const chip = () => w.evaluate(() => document.getElementById('lateChip')?.textContent || '');
     await w.goto('https://nanbanqiu.app/#/ao'); await w.settle(1200);
     await push(); await w.settle(900);
-    T(f + ' 推送点开：到搭子组页、读到消息', w.url().endsWith('#/ao/t/m1') && /推送里那句/.test(await w.innerText('#aoChat')), w.url());
+    T(f + ' 推送点开：到搭子组页、读到消息', await w.until(async () => w.url().endsWith('#/ao/t/m1') && /推送里那句/.test(await w.innerText('#aoChat'))), w.url());
     await w.click('#aoView [data-ao="ginfo"]'); await w.settle(400); await push(); await w.settle(700);
     T(f + ' 正看着这个组页再点推送：开着的弹层不收', !!(await w.$('.ao-ps')) && !(await chip()));
     await home(); let open; gate = new Promise(res => open = res); const k0 = asked;

@@ -16,9 +16,12 @@
 set -u
 R=$(node "$(dirname "$0")/lib/repo.mjs"); N="${1:?用法：bash tools/pr_merge.sh <PR 号> [--check]}"; CHECK="${2:-}"
 cd "$(dirname "$0")/.."
-CI_IDS=""; bad=0; no() { echo "❌ $*"; bad=1; }; yes() { echo "✅ $*"; }
-P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-"), .title]|join(" ")') || { echo "读不到 PR #$N"; exit 2; }
+. tools/lib/gh_read.sh
+CI_IDS=""; bad=0; no() { gh_stop; echo "❌ $*"; bad=1; }; yes() { gh_stop; echo "✅ $*"; }   # 下结论前先看读接口有没有失败
+P=$(gh api "repos/$R/pulls/$N" --jq '[.state, .base.ref, .head.ref, .head.sha, (.merged|tostring), (.head.repo.full_name // "-"), .title]|join(" ")') || { gh_stop; echo "读不到 PR #$N"; exit 2; }
 read -r STATE BASE HEAD SHA MERGED HREPO TITLE <<<"$P"
+# 12-27（#1912）：调用方（合并机器人）先 --check 再真合并，两次各读一次 PR 头；中间有人推了新提交就停
+[ -z "${NBQ_EXPECT_SHA:-}" ] || [ "$SHA" = "$NBQ_EXPECT_SHA" ] || { echo "❌ PR 头提交变了（要合的是 ${NBQ_EXPECT_SHA:0:7}，现在是 ${SHA:0:7}）：重新核对"; exit 1; }
 # 11-10（#158）：合并后删 head 分支——不留已合并分支。跳过：fork 的分支、main/staging、叠加 PR 的目标（删了会关掉上面的 PR）、合并后又有人推过的
 drop_branch() {
   case "$HEAD" in main|staging) return 0;; esac; [ "$HREPO" = "$R" ] || return 0
@@ -41,7 +44,7 @@ git fetch -q origin main "$HEAD" 2>/dev/null; git fetch -q --unshallow 2>/dev/nu
 git cat-file -e "$SHA^{commit}" 2>/dev/null || git fetch -q origin "$SHA" 2>/dev/null
 # 11-12：闸门只认 main 上的版本。本脚本和它执行的检查在工作区里跑，分支上改过（哪怕没提交）就可能被放宽；
 #   .claude/settings.json 免确认放行本脚本的前提就是这一条（tests/unit/merge_gate_integrity 守着：执行到的脚本都要在名单里）
-GATE="tools/pr_merge.sh tools/lib/repo.mjs tools/lib/release_hold.mjs tools/pr_say.sh tools/merge_drift.sh tools/pr_body_check.mjs tools/decision_card.mjs tools/review_state.mjs tools/review_carry.mjs .github/CODEOWNERS"
+GATE="tools/pr_merge.sh tools/lib/repo.mjs tools/lib/gh_read.sh tools/lib/release_hold.mjs tools/pr_say.sh tools/merge_drift.sh tools/pr_body_check.mjs tools/decision_card.mjs tools/review_state.mjs tools/review_carry.mjs .github/CODEOWNERS .github/CO_OWNERS"
 GD=$(git diff --name-only origin/main -- $GATE 2>&1) && [ -z "$GD" ] || { echo "❌ 合并检查脚本和 origin/main 不一致（${GD:-读不到 origin/main}）：在最新 main 上跑  git checkout --detach origin/main && bash tools/pr_merge.sh $N"; exit 2; }
 # 11-11（#125，所有者定）：main 前进了不一定要重合 main——只多文档、或文件完全不重叠且合并预演干净，就认 PR 上已测结果（tools/merge_drift.sh；库结构 / 闸门 / CI 永远严格）
 RELAXED=0
@@ -55,7 +58,7 @@ TESTS_RE='^(src/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanif
 DOCS_ONLY=0; [ -n "$CHG" ] && ! echo "$CHG" | grep -vE '^marketing/icons/' | grep -qE "$TESTS_RE" && DOCS_ONLY=1
 for W in tests-fast tests; do
   if [ "$DOCS_ONLY" = 1 ]; then yes "${W}：只改文档 / 图片等不触发测试的文件，不需要运行记录"; continue; fi
-  L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
+  L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
   # 11-05：最新提交只改文档时 tests-fast 的 paths 不触发，没有任何运行记录——自动手动触发一次并等它跑完（--check 只提示，不触发）
   # 没有运行记录时 jq 输出的是「null  null」（三个字段都是 null），不是「null」——11-05 因此从没自动触发过
   if [ "$W" = tests-fast ] && case "$L" in null*|"") true;; *) false;; esac; then
@@ -64,7 +67,7 @@ for W in tests-fast tests; do
       echo "ℹ️ tests-fast 没有运行记录（最新提交没碰它的 paths），手动触发 $HEAD 并等待…"
       gh api -X POST "repos/$R/actions/workflows/tests-fast.yml/dispatches" -f ref="$HEAD" >/dev/null 2>&1 || echo "  触发失败"
       for _ in $(seq 1 58); do sleep 10
-        L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=50" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
+        L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\") \(.id)\"" 2>/dev/null)
         case "$L" in "completed "*) break;; esac
       done
     fi
@@ -97,11 +100,12 @@ if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migratio
   DBPCMD="gh workflow run db-parity.yml --repo $R --ref main -f confirm=production${MVS:+ -f ref=$HEAD -f mine=$MVS}"
   if [ "${DS:-}" = changed ]; then no "迁移在正式库执行过以后又改了内容：${DID:-}。记过的版本不会再执行——改回执行时的内容，把新改动放进新的迁移文件"
   elif [ "${DS:-}" = ok ]; then yes "改了数据库：db-parity 在库结构最后一次改动（${DT:-}）之后通过（运行 ${DID:-}）"; else no "改了数据库：需要在库结构最后一次改动（${DT:-?}）之后跑 db-parity 并通过（先在正式库跑迁移）。现在：${DID:-没有}"
-    echo "    ① 正式库迁移（自动执行：先测试库、再正式库，结束自动跑 db-parity；撤不回的先等所有者批准）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
+    echo "    ① 正式库迁移（自动执行：先测试库、再正式库，结束自动跑 db-parity；撤不回的语句执行前自动备份，不用人批）：$MIGCMD"; echo "    ② 迁移已执行过、只补跑核对：$DBPCMD"
   # 12-18（ADR 0012 补充 10）：正式库迁移已授权自动执行——这里不再 @ 所有者；land_pr.sh 在其余检查全绿后自己触发并等结果，只有自动执行失败才 @
     echo "    → 用  bash tools/land_pr.sh $N  收尾：其余检查全绿后会自动跑测试库 → 正式库 → db-parity，不用等所有者"; fi
 else yes "没改数据库结构，不需要 db-parity"; fi
-PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1) && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
+PB=$(node tools/pr_body_check.mjs "$N" --merge 2>&1); PRC=$?; [ "$PRC" != 3 ] || { echo "$PB"; exit 7; }
+[ "$PRC" = 0 ] && yes "PR 描述：入口清单 + 真机两项核对通过" || { no "PR 描述核对没过："; echo "$PB" | sed 's/^/    /'; }
 ME=$(gh api user --jq .login 2>/dev/null || echo "")
 case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
   owner) if [ "$ME" = SMG562 ]; then yes "改了红线文件：所有者本人合并"
@@ -109,11 +113,12 @@ case "$(echo "$CHG" | node tools/decision_card.mjs --level 2>/dev/null)" in
       if BAD=$(echo "$CHG" | node tools/decision_card.mjs --co-ok "$ME"); then yes "改了红线文件：共同所有者 $ME 合并（这些路径的 CODEOWNERS 行都写了他）"
       else no "改了红线文件：${BAD:-读不到 CODEOWNERS} 的 CODEOWNERS 行没写 ${ME}，要所有者（SMG562）合，在 PR 上说明后等点头"; fi
     else no "改了红线文件（CODEOWNERS）：只有所有者（SMG562）或共同所有者（.github/CO_OWNERS）能合，在 PR 上说明后等点头"; fi ;;
-  review) PASS=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|select(.user.type!="Bot")|.body]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null)   # 解析统一在 review_state.mjs（只认留言第一行，#201）
+  review) PASS=$(gh api "repos/$R/issues/$N/comments" --paginate --jq '[.[]|{body, user: {login: .user.login, type: .user.type}, author_association}]' 2>/dev/null | node tools/review_state.mjs pass 2>/dev/null)   # 解析统一在 review_state.mjs（只认留言第一行，#201）
     if printf '%s\n' "$PASS" | grep -qx "${SHA:0:7}"; then yes "独立复核：已有「通过 ${SHA:0:7}」留言"
     elif CW=$(for o in $PASS; do r=$(node tools/review_carry.mjs "$o" "$SHA" origin/main 2>/dev/null) && { echo "沿用 $o 的复核——$r"; break; } || false; done) && [ -n "$CW" ]; then yes "独立复核：$CW"
     else no "需要独立复核：另开一个没看过本次过程的会话只读复核，在 PR 留言「独立复核：通过 ${SHA:0:7}」（写明看了什么、风险、怎么回退）"; fi ;;
-  *) yes "自助合并：无红线、无需复核" ;;
+  self) yes "自助合并：无红线、无需复核" ;;
+  *) no "判不出改动级别（node tools/decision_card.mjs --level 没给出 self / review / owner）：单独跑它看报错" ;;   # #1283：脚本崩了不能当自助合并放行
 esac
 DIRTY=$(git -c core.quotepath=off status --porcelain)   # 11-29：拦下时点名文件——有一次拦完重跑又干净了，事后查不出是什么
 [ -z "$DIRTY" ] && yes "本地工作区干净" || no "本地有没提交的改动：$(printf '%s' "$DIRTY" | head -5 | tr '\n' ' ')"
@@ -126,6 +131,7 @@ else echo "ℹ️ ${HM:-未能核对暂停标记}"
   [ "$CHECK" = "--check" ] || ! printf '%s' "$HM" | grep -q 'NBQ_HOLD_OVERRIDE' || bash tools/pr_say.sh "$N" 暂停放行 "${SHA:0:7}" "$HM" >/dev/null 2>&1 || true; fi
 # 11-19：有运行在等审批 / 排队就顺带列出（只提示不拦；留言 @ 审批人由定时的 queue-watch 工作流发）
 bash tools/ci_wait.sh --stuck --min=5 2>/dev/null | grep -E '^(⏸|⏳)' | head -3 | sed 's/^/ℹ️ /' || true
+gh_stop
 [ $bad = 0 ] || { echo "→ 有没满足的项，没有合并。$([ "$CHECK" = "--check" ] || echo " [nbq:block:pr_merge]")"; exit 1; }   # 只给真合并记账，--check 等 CI 是常态不算
 [ "$CHECK" = "--check" ] && { echo "→ 全部满足（--check 只核对，没有推）。"; exit 0; }
 # 11-05：pre-push 闸门要本地「相关测试全绿」戳；经 PR 合并的提交已在 GitHub 对同一提交号跑过 tests-fast + tests 且 completed success（上面 ③ 已核对，走到这里即满足），

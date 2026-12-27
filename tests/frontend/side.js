@@ -33,6 +33,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('消息页返回 → 回到刚才的页面（球局）', await E(() => UI.tab === 'mine'));
 
   // ---- 场边页 ----
+  await pg.settle(3000); await pg.evaluate(() => { if (!NOTIFS.some(n => !n.read)) for (let i = 0; i < 3; i++) NOTIFS.unshift({ id: ++NID, user_id: ME.id, kind: 'approved', game_id: null, from: null, at: Date.now() - 1000 * (i + 1), read: false }); renderBadge() });   // 消息页的已读回写会重读通知表、把本地塞的 3 条盖掉：读完了再补
   await pg.click('#tabbar [data-tab="side"]');
   await U(() => { const r = document.querySelector('#sbHost')?.shadowRoot; return r && r.querySelectorAll('[data-s="home"] .ln').length > 5 && r.querySelector('[data-hint]')?.textContent });
   const mk = (k, ph) => ({ id: M.U(String(k)), user_id: ids.MIA, city: 'melb', body: '新来的第 ' + k + ' 条', topic_id: null, floor: 0, venue_id: null, photo_count: 0, photos: [], tone: '', replies_open: true, publish_at: new Date().toISOString(), balls: 0, replies: 0, mine: false, my_ball: false });   // 别人的新动态（feed 形状）

@@ -24,7 +24,7 @@ while read -r lref lsha rref rsha; do
     if [ "$lsha" != "$Z" ] && [ -n "$NBQR" ] && git remote get-url origin 2>/dev/null | grep -qiF "$NBQR" && command -v gh >/dev/null 2>&1; then
       lim="$(dirname "$0")/../tests/lib/q.sh"   # 每次 gh 限时 8 秒（macOS 没有 timeout，q.sh 里有兜底）
       hs=$(bash "$lim" --raw --timeout=8 gh api "repos/$NBQR/pulls?state=open&head=${NBQR%%/*}:${rref#refs/heads/}" --jq '.[0]|select(.draft==false)|.head.sha' 2>/dev/null) || hs=""
-      run=0; [ -z "$hs" ] || run=$(bash "$lim" --raw --timeout=8 gh api "repos/$NBQR/actions/runs?head_sha=$hs&per_page=30" --jq '[.workflow_runs[]|select(.name=="tests" and .status!="completed")]|length' 2>/dev/null) || run=0
+      run=0; [ -z "$hs" ] || run=$(bash "$lim" --raw --timeout=8 gh api "repos/$NBQR/actions/runs?head_sha=$hs&per_page=100" --jq '[.workflow_runs[]|select(.name=="tests" and .status!="completed")]|length' 2>/dev/null) || run=0
       case "$run" in ''|0|*[!0-9]*) ;; *)
         if [ -n "$NBQ_REPUSH" ]; then echo "tests 正在跑仍推送，原因：$NBQ_REPUSH"
         else echo "推送被拦下[nbq:block:repush]：这个分支的 PR 已转 Ready，完整 tests 正在跑（约 35 分钟），这次推送会让它从头重算。把这轮要改的攒齐，等它跑完再推（或先 bash tools/pr_state.sh <PR号> draft）；确实要现在推：NBQ_REPUSH=\"原因\" git push …"; exit 1; fi ;;

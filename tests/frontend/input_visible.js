@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 键盘弹出时，每个弹层里的每个输入框都必须「看得见、点得到」（11-05 约 TA 表单连着出了三次这类问题）。
 // 主体是下面 R004 生成用例：按 tests/spec/inputs.json 每条登记的 open 打开，{未滚动, 滚到底, 框贴底} × {560, 699, 844} 下点框、弹键盘，
 //   断言框完整在弹层与可视区内、最上层是它、输入后仍看得见，并核对键盘类别属实；前面几段是球拍弹层、同屏重画保草稿、聊天弹层的专项。
@@ -5,6 +6,9 @@
 const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件按旧弹层的输入框（npName / npLast 草稿）测键盘可见性；新整页见 np_profile_v3
  const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+// #1743：这份太慢（CI 约 12 分钟，拖着整片），run_all 分两份并行跑：NBQ_IV_PART=1/2、2/2。生成用例按序号交替分，专项只在第 1 份跑；不设 = 全跑（手动直接 node 本文件）。
+const PART = (process.env.NBQ_IV_PART || '1/1').match(/^([12])\/([12])$/); if (!PART || +PART[1] > +PART[2]) { console.error('NBQ_IV_PART 要写成 1/2 或 2/2：' + process.env.NBQ_IV_PART); process.exit(2) }
+const PI = +PART[1], PN = +PART[2], mine = list => list.filter((_, i) => i % PN === PI - 1), atLeast = n => Math.ceil(n / PN);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
@@ -15,6 +19,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
   await pg.goto('https://nanbanqiu.test/'); await pg.waitForTimeout(700);
   await pg.evaluate(() => { setWho('jason', true) }); await pg.waitForTimeout(500);
+  if (PI === 1) {   // —— 专项（球拍弹层 / 保草稿 / 聊天弹层）只在第 1 份跑
   // 我的球拍弹层（11-18 真机：点输入框就滚到不知哪里）：弹层和里面各有一层滚动、内容比弹层高，iOS 聚焦时两层一起滚。
   // 键盘弹出（.kb 钉住，免得 0285 视口守卫在模拟里又把它摘掉）后：弹层自己不许有滚动、保存按钮在弹层里面、正在填的输入框不靠 scrollIntoView 就在弹层可见区内。
   for (const [name, js, id] of [['拍子名称', `Object.assign(RK,{i:0,mode:'add',brand:'*',ser:null,q:'',other:'',view:'text',touched:false,keepNick:null,curKey:null});rkRender()`, 'rkName'], ['搜索', `Object.assign(RK,{i:0,mode:'add',brand:null,ser:null,q:'',other:'',view:'brand',touched:false,keepNick:null,curKey:null});rkRender()`, 'rkQ']]) {
@@ -47,6 +52,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const r = await p3.evaluate(() => { const q = e => document.querySelector(e).getBoundingClientRect(), sh = document.querySelector('.sheet'); return { dev: Math.round(q('.device').bottom), inp: Math.round(q('.cx-in').bottom), top: Math.round(q('.cx-in').top), hd: Math.round(q('.cx-hd').top), over: sh.scrollHeight - sh.clientHeight, sc: sh.scrollTop } });
     T(`聊天弹层 + 键盘（可视区 ${h}）：不需要滚动（标题和输入栏同时可见），输入栏在外壳内`, r.over <= 1 && r.sc === 0 && r.inp <= r.dev && r.hd > 0, r); await c3.close();
   }
+  }
   // ---- R004（12-11 复盘 §6 第 1、2 项）：用例从 tests/spec/inputs.json 生成，登记即覆盖（open 是打开脚本；「免：理由」只许 D / E 类，input_audit 核）----
   // {未滚动, 滚到底, 框贴底} × {560, 699, 844}：先滚好，像真人一样点（focus 带 preventScroll，不替 iOS 滚）→ 只缩可视视口，让 0285 自己加 .kb
   // → INV-1：聚焦框完整在弹层与可视区内、两角最上层都是它；再输入两行仍看得见。点之前就不在屏上的组合跳过（真人点不到）；只读框不弹键盘，不算。
@@ -57,7 +63,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       // 同一个框在别的入口也出现（id 是模板，如 ${a}Q = ivQ / ngQ）：登记 opens:[{名, open, sel, pick, picked, picks}]，每个入口各测一遍
       // 点选不从主入口继承（选择器按入口不同，如 data-iv / data-ng）：入口里没写就不测它的点选（台账 R022）
       return [c, ...(Array.isArray(v.opens) ? v.opens : []).map(o => ({ ...c, k: `${k}「${o.名 || '?'}」`, js: o.open, sel: o.sel || c.sel, pick: o.pick, picked: o.picked, picks: o.picks }))] });
-  const CAT_BASELINE = ['szPts', 'data-zci', '${id}'];   // #1320：A 登记不在 .sheet.top 的 8 条改 D，otp / ph 改 A，已删；剩手帐三条保留 B，弹层 / 书写页加 data-kb-scroller 改手帐文件要「已对照」，拆到后续 PR
+  const CAT_BASELINE = [];   // #1320：已清零（手帐三条靠弹层 / 书写页的 data-kb-scroller 归 B）
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
@@ -68,7 +74,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   await p4.goto('https://nanbanqiu.test/'); await p4.waitForTimeout(700);
   const kbd = h => p4.evaluate(h => { window.__kbh = h; visualViewport.dispatchEvent(new Event('resize')) }, h);   // 0 = 键盘收起
   const open = (c, i, from) => p4.evaluate(async ([js, sel, i, from]) => {
-    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } document.querySelector('#aoPage[data-test]')?.remove(); try { if (SZ.open) { SZ.open = false; go('disc') } } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
+    try { document.activeElement.blur() } catch (_) { } try { closeSheet() } catch (_) { } try { NbqFlow.close(true) } catch (_) { } try { szWrClose() } catch (_) { } document.querySelector('#aoPage[data-test]')?.remove(); document.querySelector('#snPage[data-test]')?.remove(); try { if (SZ.open) { SZ.open = false; go('disc') } } catch (_) { } setWho('jason', true); await new Promise(r => setTimeout(r, 150));
     try { await (0, eval)('(async()=>{' + js + '\n})()') } catch (e) { return { err: String(e) } } await new Promise(r => setTimeout(r, 450));
     const L = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && !/^(hidden|checkbox|radio|range|file)$/.test(e.type) && !e.readOnly), el = L[i]; if (!el) return { n: L.length, sheet: (document.querySelector("#sheet") || {}).className, h: ((document.querySelector("#sheet h3,#sheet b") || {}).textContent || "").slice(0, 20), all: document.querySelectorAll(sel).length, kb: document.querySelector(".device").className, hid: !!document.querySelector(sel).closest(".kbhide") };
     let sc = el.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement; sc = sc || document.scrollingElement;
@@ -108,7 +114,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   T(`CAT_BASELINE 只许减：不超过 ${CAT_MAX} 条（新的类别不属实要修登记或实现，不往名单加）`, CAT_BASELINE.length <= CAT_MAX, CAT_BASELINE);
   T(`VIS_BASELINE 只许减：不超过 ${VIS_MAX} 条（新的看不见要修，不往名单加）`, VIS_BASELINE.length <= VIS_MAX, VIS_BASELINE);
   let gen = 0, lastH = 0;
-  for (const c of CASES) {
+  for (const c of mine(CASES)) {
     let n = 1, catOk = null, visBad = 0, tested = 0, openBad = false, close3Bad = 0;
     for (let i = 0; i < n; i++) for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
       await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }   // 换机型：844→560 布局矮了 284，0285 会当成键盘（真机不会这样缩）→ 让它像转屏一样重记基准
@@ -119,7 +125,8 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await kbd(vis); await p4.waitForTimeout(280);
       // E 类（页内输入，app 不接管露出）：键盘弹出后 iOS 自己把页面滚到框露出，这里照做一次；之后测 app 管得着的：没被浮层 / 底栏盖住、焦点没丢、输入两行仍看得见
       if (c.cat === 'E') { await p4.evaluate(sel => { const a = document.activeElement; if (a && a.matches(sel)) a.scrollIntoView({ block: 'nearest' }) }, c.sel); await p4.waitForTimeout(80) }
-      const r = await seen(c.sel, vis); await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
+      let r = await seen(c.sel, vis); for (let w = 0; w < 20 && !r.ok; w++) { await p4.waitForTimeout(100); r = await seen(c.sel, vis) }   // #1676：CI 上 280ms 时 .kb 偶尔还没挂上；最多再等 2s，真看不见照样红
+      await p4.evaluate(() => document.execCommand('insertText', false, '第一行\n第二行')); await p4.waitForTimeout(150); const r2 = await seen(c.sel, vis);
       gen++; tested++; const vok = r.ok && r2.ok; if (!vok) visBad++;
       if (!VIS_BASELINE.includes(c.k)) T(`登记 ${c.k}#${i} ${full}→${vis} 从${from}：键盘弹出后看得见、输入两行后仍看得见`, vok, [r, r2]);
       if (from === '框贴底' && r.ok) {   // R019 ③：接着同一次聚焦，像点键盘上的 ✓：失焦 → 键盘收起
@@ -135,7 +142,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   }
   // #1319 真机二轮（12-12）：添加新球场填完点键盘上的 ✓，框失焦、键盘收起后弹层跳回顶部，看不到刚填的框。Safari 没有 overflow-anchor，关掉 Chromium 自带的补偿，像 iOS 一样
   await p4.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });
-  for (const c of CASES.filter(c => /^\$\{a\}A[NSU]($|「)/.test(c.k))) for (const [full, vis] of [[699, 369], [844, 460]]) {
+  for (const c of (PI === 1 ? CASES : []).filter(c => /^\$\{a\}A[NSU]($|「)/.test(c.k))) for (const [full, vis] of [[699, 369], [844, 460]]) {
     await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
     const o = await open(c, 0, '框贴底'); if (!o.tappable) { T(`#1319 收起键盘：${c.k} ${full} 框贴底点得到`, false, o); continue }
     await kbd(vis); await p4.waitForTimeout(280); await p4.evaluate(() => document.activeElement.blur()); await p4.waitForTimeout(150); await kbd(0); await p4.waitForTimeout(500);
@@ -148,7 +155,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   let gen4 = 0;
   // 一个框有几种点选（选中结果 / 点「添加球场」展开表单）时登记成 picks:[{名, pick, picked}]，逐条测（12-14 #1380 真机：点「添加球场」后表单在下方）
   const PICKS = CASES.flatMap(c => [...(c.pick ? [c] : []), ...(Array.isArray(c.picks) ? c.picks : []).map(p => ({ ...c, k: `${c.k}「${p.名 || '?'}」`, pick: p.pick, picked: p.picked }))]);
-  for (const c of PICKS) { let tested = 0;
+  for (const c of mine(PICKS)) { let tested = 0;
     for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
       await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
       const o = await open(c, 0, from); if (!o.cat) { T(`R019④ 登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」`, false, o); continue } if (!o.tappable) continue;
@@ -163,9 +170,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     }
     T(`R019④ 登记 ${c.k}：至少测到 1 个组合（都点不到 = 这条等于没测）`, tested > 0, c.k);
   }
-  T('R019③ 收起检查数量合理（防止检查失效）', gen3 >= 20, gen3);
-  T('R019④ 点选检查数量合理（防止检查失效：inputs.json 里至少一条带 pick，且测到）', gen4 >= 3, gen4);
-  T('登记生成的可见性检查数量合理（防止检查失效）', gen >= 150, gen);
+  T('R019③ 收起检查数量合理（防止检查失效）', gen3 >= atLeast(20), gen3);
+  T('R019④ 点选检查数量合理（防止检查失效：inputs.json 里至少一条带 pick，且测到）', gen4 >= atLeast(3), gen4);
+  T('登记生成的可见性检查数量合理（防止检查失效）', gen >= atLeast(150), gen);
   await b.close();
+  console.log(`生成用例计数 ${PI}/${PN}：gen=${gen} gen3=${gen3} gen4=${gen4}`);
   console.log(`input_visible: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

@@ -1,0 +1,1 @@
+{"seq":83,"id":"map-stats-migration","title":"正式库执行 20270109_map_stats.sql（后台「地图」统计页的 5 个只读统计函数 map_stat_*；纯新增、可重复运行；合并后 staging-migrate 自动执行，production-migrate 审批后跑 db-parity；没执行前后台地图页读不到数）","blocks":"后台「网球墙 / 公共网球场」统计页","verify":{"kind":"migration","file":"20270109_map_stats.sql"}}

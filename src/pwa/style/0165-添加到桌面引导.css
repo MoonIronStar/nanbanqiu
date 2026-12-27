@@ -1,5 +1,5 @@
 /* ============ 添加到桌面引导 v2（开关 NBQ_A2HS2_ON，脚本在 script/0265）============
-   一屏：图标 + 一句好处 + 演示 + 三个短词（11-27 起，原「为什么」屏删了）→ 去桌面。演示是纯 CSS 循环：9 秒 = 三步各 3 秒，没有定时器；弹层收起（#sheet 去掉 .show，内容还留在屏外）就暂停，页面切到后台浏览器自己也会停；开了「减少动态效果」就不自动播放，停在第一步、点步骤切换。 */
+   一屏：图标 + 一句好处 + 演示 + 三个短词（11-27 起，原「为什么」屏删了）→ 去桌面。演示和步骤条由 .a2d 的 data-step 一处决定（12-22 起，原来是 6 条各走各的 9 秒动画：点了没反应、换步时有空帧）；弹层收起（#sheet 去掉 .show，内容还留在屏外）就暂停，页面切到后台浏览器自己也会停；开了「减少动态效果」就不自动播放，停在第一步、点步骤切换。 */
 .a2v{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:6px}
 .a2v-ic{width:84px;height:84px;background:var(--gs);border-radius:22.37%;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 10px 24px rgba(15,90,63,.28),0 2px 6px rgba(15,90,63,.16)}
 .a2v-t{margin:18px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.024em;font-weight:600;text-wrap:balance}
@@ -23,7 +23,7 @@
 .a2v-card b{display:block;font-size:15.5px}.a2v-card span{font-size:13px;color:var(--mut)}
 
 /* 演示：iPhone Safari 最下面那一排。简化画法，不用真实截图（iOS 版本一变就过时） */
-.a2d{position:relative;width:100%;height:248px;margin-top:14px;border-radius:22px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;text-align:left}
+.a2d{position:relative;width:100%;height:204px;margin-top:14px;border-radius:22px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;text-align:left;cursor:pointer;touch-action:manipulation}
 .a2d-pg{position:absolute;inset:0;padding:20px 18px}
 .a2d-pg i{display:block;height:9px;border-radius:5px;background:var(--line);margin-bottom:11px}
 .a2d-pg i:first-child{width:44%;height:15px;background:var(--gs)}.a2d-pg i:nth-child(3){width:80%}.a2d-pg i:nth-child(4){width:62%}
@@ -36,35 +36,33 @@
 .a2d-url{flex:1;min-width:0;padding:0 14px 0 4px}
 .a2d-url em{flex:1;min-width:0;text-align:center;font-style:normal;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .a2d-mb{position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
-.a2d-mb::after{content:"";position:absolute;inset:-3px;border:2.5px solid var(--g);border-radius:50%;opacity:0;animation:a2ring 9s infinite}
-@keyframes a2ring{0%{transform:scale(.8);opacity:1}12%{transform:scale(1.3);opacity:0}15%,37%{transform:none;opacity:1}41%,100%{transform:none;opacity:0}}   /* 弹一下后圈住「≡」不走：第一步的主角要一直看得见 */
-.a2d-pop,.a2d-shs{position:absolute;left:0;right:0;bottom:62px;width:min(224px,calc(100% - 24px));margin:0 auto;border-radius:18px;padding:5px;opacity:0;transform:translateY(8px) scale(.95);transform-origin:25% bottom}   /* 两步是同一张浮层：同宽、同高、同位置，只换内容；每一步只有一行亮 */
-.a2d-pop{animation:a2pop 9s infinite}.a2d-shs{animation:a2shs 9s infinite}
-@keyframes a2pop{0%{opacity:0;transform:translateY(8px) scale(.95)}4%,42%{opacity:1;transform:none}46%,100%{opacity:0;transform:translateY(8px) scale(.95)}}
+.a2d-mb::after{content:"";position:absolute;inset:-3px;border:2.5px solid var(--g);border-radius:50%;opacity:0}
+.a2d[data-step="0"] .a2d-mb::after{opacity:1;animation:a2ring .6s ease-out}
+@keyframes a2ring{from{transform:scale(1.35);opacity:0}}
+.a2d-pop,.a2d-shs{position:absolute;left:0;right:0;bottom:62px;width:min(224px,calc(100% - 24px));margin:0 auto;border-radius:18px;padding:5px;opacity:0;transform:translateY(6px) scale(.96);transform-origin:25% bottom;transition:opacity .12s,transform .12s}   /* 两步是同一张浮层：同宽、同高、同位置，只换内容；旧的快退、新的稍后进，不叠字也不留空 */
+.a2d[data-step="0"] .a2d-pop,.a2d[data-step="1"] .a2d-shs{opacity:1;transform:none;transition:opacity .22s .07s,transform .3s .07s cubic-bezier(.2,.85,.25,1)}
 .a2d-r{display:flex;justify-content:space-between;align-items:center;height:34px;padding:0 11px;border-radius:11px;font-size:13.5px;color:var(--ink)}
 .a2d-r.f{color:var(--mut)}.a2d-r svg{width:17px;height:17px;color:var(--mut)}
 .a2d-r.hit{background:var(--gs);color:var(--g);font-weight:700;box-shadow:0 0 0 2px var(--g)}.a2d-r.hit svg{color:var(--g)}
-@keyframes a2shs{0%,45%{opacity:0;transform:translateY(8px) scale(.95)}49%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:translateY(8px) scale(.95)}}
-.a2d-bar{animation:a2dim 9s infinite}@keyframes a2dim{0%,45%{opacity:1}49%,94%{opacity:.45}98%,100%{opacity:1}}   /* 第二步底下那排工具栏退后 */
+.a2d-bar{transition:opacity .22s}.a2d[data-step="1"] .a2d-bar{opacity:.45}   /* 第二步底下那排工具栏退后 */
 .a2d-top{display:flex;justify-content:space-between;align-items:center;height:34px;font-size:14px}
 .a2d-top .c{color:var(--mut)}.a2d-top .t{font-weight:700}
 .a2d-top .ad{padding:5px 13px;border-radius:999px;background:var(--gs);color:var(--g);font-weight:700;box-shadow:0 0 0 2px var(--g)}
 .a2d-app{display:flex;gap:12px;align-items:center;margin-top:16px;padding:12px;border-radius:15px;background:var(--bg)}
 .a2d-app img{width:48px;height:48px;border-radius:22.37%}.a2d-app b{display:block;font-size:15px}.a2d-app span{font-size:12.5px;color:var(--mut)}
-/* 步骤条：一条轨道 + 一块跟着演示滑动的白色滑块（原来是左右两个方框）。只做这一件事，不加装饰：主角是上面演示里的「≡」「分享」 */
-.a2v-c{position:relative;list-style:none;margin:12px 0 2px;padding:4px;display:grid;grid-template-columns:repeat(2,1fr);width:100%;border-radius:18px;background:var(--bg);text-align:center}
-.a2v-c::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:14px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.08),inset 0 0 0 1px var(--line);animation:a2th 9s cubic-bezier(.3,.7,.2,1) infinite}
-@keyframes a2th{0%,43%{transform:none}50%,94%{transform:translateX(100%)}100%{transform:none}}
-.a2v-c li{position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;padding:9px 4px;opacity:.5;animation:a2cap 9s infinite}
-.a2v-c li:nth-child(2){animation-name:a2cap2}.a2v-c li:nth-child(2) u{animation-name:a2hl2}   /* 两屏：菜单 0–45%，分享面板 46–100% */
-.a2v-c i{position:relative;flex:none;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--ink2);font-style:normal;font-size:12px;font-weight:700;display:grid;place-items:center}
-.a2v-c u{position:absolute;inset:0;border-radius:50%;background:var(--g);color:#fff;text-decoration:none;display:grid;place-items:center;opacity:0;animation:a2hl 9s infinite}
-.a2v-c b{font-size:13.5px;line-height:1.3;font-weight:600;text-wrap:balance}
-.a2v-c .a2v-26{font-weight:400;opacity:.85}   /* iOS 26 第二步补一句「作为网页 App 打开」保持开着（§13 T2）：比步骤名轻一档 */
-@keyframes a2cap{0%,44%{opacity:1}46%,100%{opacity:.5}}
-@keyframes a2hl{0%,44%{opacity:1}46%,100%{opacity:0}}
-@keyframes a2cap2{0%,44%{opacity:.5}46%,100%{opacity:1}}
-@keyframes a2hl2{0%,44%{opacity:0}46%,100%{opacity:1}}
+/* 步骤条：单行分段开关（12-22：原来两行大卡、滑块自己走、点了没反应）。点哪步立刻到哪步；自动轮播时当前步骤底下一条进度线，走完换步 */
+.a2v-c{position:relative;list-style:none;margin:10px 0 0;padding:3px;display:grid;grid-template-columns:repeat(2,1fr);width:100%;border-radius:25px;background:var(--bg)}
+.a2v-c::before{content:"";position:absolute;left:3px;top:3px;bottom:3px;width:calc(50% - 3px);border-radius:22px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.08),inset 0 0 0 1px var(--line);transition:transform .3s cubic-bezier(.2,.85,.25,1)}
+.a2d[data-step="1"]~.a2v-c::before{transform:translateX(100%)}
+.a2v-c li{position:relative;display:flex;gap:6px;align-items:center;justify-content:center;height:44px;padding:0 4px;color:var(--mut);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color .2s}
+.a2v-c li.cur{color:var(--ink)}.a2v-c li:active b{opacity:.6}
+.a2v-c i{flex:none;width:18px;height:18px;border-radius:50%;background:var(--line);color:var(--ink2);font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center;transition:background-color .2s,color .2s}
+.a2v-c li.cur i{background:var(--g);color:#fff}
+.a2v-c b{font-size:13.5px;line-height:1.3;font-weight:600;white-space:nowrap}
+.a2v-c.auto li.cur::after{content:"";position:absolute;left:22px;right:22px;bottom:5px;height:2px;border-radius:2px;background:var(--g);opacity:.45;transform-origin:left;animation:a2prog 3.6s linear forwards}
+@keyframes a2prog{from{transform:scaleX(0)}}
+.a2v-26{display:block;font-size:12.5px;line-height:18px;color:var(--ink2);opacity:0;transition:opacity .2s}   /* iOS 26 第二步补一句「作为网页 App 打开」保持开着（§13 T2）：放在步骤条下面、位置常留，换步不跳高度 */
+.a2d[data-step="1"]~.a2v-end .a2v-26{opacity:1}
 
 /* 引导 / 询问弹层里的按钮：比全站默认（52px）矮一圈，不抢画面（11-27 真机反馈：按钮太大） */
 #sheet .a2v~.btn{height:46px;border-radius:14px;font-size:15.5px}
@@ -79,17 +77,14 @@
 @keyframes a2bob{0%,100%{transform:translateY(0)}35%{transform:translateY(-8px)}}
 .a2v-dock{position:absolute;left:12px;right:12px;bottom:10px;height:50px;border-radius:20px;background:rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 /* 弹层关了动画要停：.sheet 收起只是平移到屏外，里面的节点还在，无限循环的动画会一直在后台跑（耗电，低电量模式更明显；11-27 实测收起后仍有 14 个动画在跑）。暂停而不是清掉，重开时 openSheet 会整块重画，从头播 */
-#sheet:not(.show) .a2d *,#sheet:not(.show) .a2d *::after,#sheet:not(.show) .a2v-c li,#sheet:not(.show) .a2v-c::before,#sheet:not(.show) .a2v-app em,#sheet:not(.show) .a2v-c u,#sheet:not(.show) .a2v-home .me{animation-play-state:paused}
-.a2v-end{margin:0;height:4px}
+#sheet:not(.show) .a2d *,#sheet:not(.show) .a2d *::after,#sheet:not(.show) .a2v-c li::after,#sheet:not(.show) .a2v-app em,#sheet:not(.show) .a2v-home .me{animation-play-state:paused}
+.a2v-end{margin:0;min-height:6px;padding-top:2px;text-align:center}
 #sheet .a2v-end~.a2v-l{margin-top:10px;height:44px;font-size:14px;color:var(--mut)}#sheet .a2v-end~.a2v-l::after{content:" ›"}   /* 登录前拦截的出口：次要文字链（比步骤卡弱一档），尾巴一个「›」表示会往前走，不是说明文字 */
 .pd-tg.on::before{animation:none;opacity:1}.pd-tg.on i{animation:none;transform:translateX(18px)}
-@media (max-height:760px){.a2d{height:206px}.a2v-app em{top:-5px}.a2v-c{margin-top:8px}.a2v-c li{gap:4px;padding:6px 4px}.a2v-home{height:auto;padding:14px}.a2v-home .a:nth-child(-n+4){display:none}.a2v-dock{display:none}   /* 矮屏（iPhone SE 等）：只留一排图标，南伴球图标完整露出；之前固定高度 150px 把第二排图标切掉半截，还和下面的按钮挤在一起（11-27 真机） */.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
-@media (prefers-reduced-motion:reduce){   /* 不自动播放：点哪一条步骤，演示就停在哪一步，三步都看得到 */
-  .a2d *,.a2d *::after,.a2v-c::before,.a2v-c li,.a2v-c u,.a2v-app em,.a2v-home .me{animation:none!important;transition:none!important}
-  .a2d[data-step="1"]~.a2v-c::before{transform:translateX(100%)}   /* 演示不自动播放时，步骤条就是分段开关：点哪步滑块到哪步，不另放按钮、不加说明文字 */
-  .a2d-pop{opacity:0;transform:none}.a2d[data-step="0"] .a2d-pop{opacity:1}.a2d[data-step="0"] .a2d-mb::after{opacity:1;transform:none}   /* 第一步要圈出「≡」：动画里的光圈被关掉后，静态也得留着，否则只看到弹出的菜单，不知道点哪 */
-  .a2d[data-step="1"] .a2d-shs{opacity:1;transform:none}.a2d[data-step="1"] .a2d-bar{opacity:.45}
-  .a2v-c li{opacity:.5;cursor:pointer}.a2v-c li.cur{opacity:1}.a2v-c li.cur u{opacity:1}}
+@media (max-height:760px){.a2d{height:188px}.a2v-app em{top:-5px}.a2v-c{margin-top:8px}.a2v-home{height:auto;padding:14px}.a2v-home .a:nth-child(-n+4){display:none}.a2v-dock{display:none}   /* 矮屏（iPhone SE 等）：只留一排图标，南伴球图标完整露出；之前固定高度 150px 把第二排图标切掉半截，还和下面的按钮挤在一起（11-27 真机） */.a2v-ic{width:68px;height:68px}.a2v-ic.sm{width:48px;height:48px}.a2v-t{margin-top:12px}.a2v-t.sm{margin-top:8px}}
+@media (max-width:350px){.a2v-c{grid-template-columns:repeat(2,minmax(0,1fr))}.a2v-c b{font-size:12px;white-space:normal;text-wrap:balance}.a2v-c li{gap:4px}}
+@media (prefers-reduced-motion:reduce){   /* 不自动播放：点哪一条步骤，演示就停在哪一步；切换不带过渡 */
+  .a2d *,.a2d *::after,.a2v-c::before,.a2v-c li,.a2v-c li::after,.a2v-c i,.a2v-26,.a2v-app em,.a2v-home .me{animation:none!important;transition:none!important}}
 /* 通知引导：锁屏通知预览（一层暗示还有更多）+ 被关掉后的三步图标 */
 .pn-ban{position:relative;width:100%;margin-top:18px;padding-bottom:12px}
 .pn-ban i{position:absolute;left:16px;right:16px;bottom:0;height:30px;border-radius:0 0 18px 18px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}

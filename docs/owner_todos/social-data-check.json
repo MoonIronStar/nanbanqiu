@@ -1,0 +1,1 @@
+{"id":"social-data-check","title":"按核对清单（main 上的 docs/design/ClubSocial_核对清单.csv）逐场打开原网页核对，再到后台（#1842）点「核对过，上线」；自动访问读不到，没有一场是核实过的。12-27 读到的差异：Monash 社交赛非会员价页面写 $8.50、导入数据写 10，以打开的页面为准（Doncaster、Grace Park 时间一致）","blocks":"正式站打开 NBQ_SOCIAL_ON","who":"owner"}

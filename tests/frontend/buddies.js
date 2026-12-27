@@ -144,7 +144,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
 
     // —— 刷新：服务器慢时先画快照里的球友（不先少一块），读完以服务器为准
     await pg.settle(1200); S.slowMe = 2500; S.buddies.push({ user_id: Y, since: iso(0) });
-    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('刷新后等 ME 恢复超时（R003）：' + e.message) }); await toMe(); await pg.settle(150);
+    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('刷新后等 ME 恢复超时（R003）：' + e.message) }); await toMe(); await pg.waitForTimeout(150);   // 要看「数据还没回来」的画面：不能用 settle（会等在途请求）
     T(tag('刷新：还没读回来时先画快照里的球友（少遇到的 Lou 也不闪出来）'), await sec() === want2, await sec());
     await until(async () => (await sec() || '').includes('Yan'), 40); S.slowMe = 0;
     T(tag('刷新：读回来后换成服务器上的（换设备加的也在）'), /Yan\/扫码/.test(await sec() || ''), await sec());

@@ -32,7 +32,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pr = JSON.parse(gh(`${R}/pulls/${a}`));
   const files = JSON.parse(gh('--paginate', `${R}/pulls/${a}/files`, '--jq', '[.[]|{f:.filename,a:.additions,d:.deletions}]').replace(/\]\s*\[/g, ','));
   const L = levelOf(files.map(x => x.f), CO());
-  const runs = JSON.parse(gh(`${R}/actions/runs?head_sha=${pr.head.sha}&per_page=50`)).workflow_runs;
+  const runs = JSON.parse(gh(`${R}/actions/runs?head_sha=${pr.head.sha}&per_page=100`)).workflow_runs;
   const st = w => { const r = runs.filter(x => x.path === `.github/workflows/${w}.yml`).sort((x, y) => x.created_at < y.created_at ? 1 : -1)[0]; return r ? (r.status === 'completed' ? (r.conclusion === 'success' ? '✅' : '❌') : '⏳') : '—' };
   const add = files.reduce((s, x) => s + x.a, 0), del = files.reduce((s, x) => s + x.d, 0);
   const mig = files.some(x => /^server\/migrations\//.test(x.f));

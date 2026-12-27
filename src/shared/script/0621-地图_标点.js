@@ -24,7 +24,7 @@ function mpAct(k,b){
   if(k==='submit')return mpSubmit();
   if(k==='cancel')return mpSheetClose()}
 // ① 准星：地图正中就是要标的位置
-function mpPickStart(){if(!MP.lf){toast('地图还没加载出来，稍后再试');return}MP.pick={step:'aim'};if(MP.lf&&MP.lf.getZoom()<15)MP.lf.setZoom(16);mpDraw()}
+function mpPickStart(){if(!MP.lf){toast('地图还没加载出来，稍后再试');return}MP.pick={step:'aim'};mpTrack('map_place_start');if(MP.lf&&MP.lf.getZoom()<15)MP.lf.setZoom(16);mpDraw()}
 function mpPickHTML(){const P=MP.pick;
   if(P.step==='near')return `<p class="mp-q">附近已经有人标过，是同一个地方吗？</p>${P.near.map(p=>`<button class="mp-card" data-mp="same" data-no="${p.no}">${mpPh(p)}<span class="mp-cb"><b>${esc(mpTitle(p))}</b><small>${esc(mpKind(p.kind))} · 约 ${Math.round(+p.m||0)} 米</small><span class="mp-cl">是它，去写感受</span></span></button>`).join('')}
     <div class="mp-acts"><button class="mp-btn" data-mp="pickno">取消</button><button class="mp-btn p" data-mp="notsame">不是，继续标</button></div>`;
@@ -86,7 +86,8 @@ async function mpSubmit(){if(MP_W.busy)return;const add=MP_W.mode==='add',t=docu
   if(!mpReal()){mpDemoWrite(add,{kind:MP_W.kind,name,body,attrs:{...MP_W.attrs}});done(true);mpSheetClose();return}
   const path=add?'/api/map/'+MP.layer:'/api/map/place/'+MP_W.no+'/feel',bd=add?{kind:MP_W.kind,name:name||null,lat:MP_W.lat,lng:MP_W.lng,attrs:{...MP_W.attrs},body,photos}:{body,photos};
   const slot='map:'+path,r=await NBQ_NET.post(path,bd,{idem:NBQ_IDEM.key(slot,bd)});NBQ_IDEM.done(slot,r);
-  if(!r||!r.ok)return done(false,apiErrText(r&&r.code)||'没提交上去，再试一次');
+  if(!r||!r.ok){mpTrack(add?'map_place_submit':'map_feel_submit',{ok:false,reason:mpRsn(r)});return done(false,apiErrText(r&&r.code)||'没提交上去，再试一次')}
+  mpTrack(add?'map_place_submit':'map_feel_submit',{ok:true,photo:photos.length>0});
   done(true,add?'提交了，审核通过后大家就能看到':'发布了');mpSheetClose();
   await mpLoad();if(add&&r.data&&r.data.no)mpGo(r.data.no);else if(!add)mpLoadOne(MP_W.no)}
 // 演示模式：只改本机演示数据

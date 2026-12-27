@@ -18,10 +18,10 @@ function apCard(){if(!realCan('report.handle'))return '';if(!AP.list&&!AP.err&&!
   const head=`<div class="ch"><b>爽约申诉</b><small>申诉期间这次爽约不计入等级和赴约率</small><button class="btn sm" data-ap="reload" style="margin-left:auto">刷新</button></div><div class="rowacts" style="margin:6px 0">${tab('pending','待处理'+(AP.view==='pending'&&AP.list?' '+AP.list.length:''))}${tab('done','最近处理')}</div>`;
   if(!AP.list)return `<div class="card">${head}<p class="cap">${AP.err?esc(AP.err)+' <button class="btn sm" data-ap="reload">重试</button>':'读取中…'}</p></div>`;
   const row=(x,i)=>{const b=AP.busy.has(x.share_code+'#'+x.member_no)?' disabled':'';
-    const ev=[x.host_marked?'发起人在出勤里标了「未到」':'',x.reporters.length?`反馈人：${x.reporters.map(r=>esc(r.name)+(r.is_host?'（发起人）':'')).join('、')}`:'',x.other_noshows_90d?`<span style="color:var(--crit)">近 90 天另有 ${x.other_noshows_90d} 次确认爽约</span>`:'近 90 天没有其他爽约'].filter(Boolean).join('<br>');
+    const ev=[x.mutual?'<span style="color:var(--crit)">两人局互标：申诉人也标了对方没来</span>':'',x.host_marked?'发起人在出勤里标了「未到」':'',x.reporters.length?`反馈人：${x.reporters.map(r=>esc(r.name)+(r.is_host?'（发起人）':'')).join('、')}`:'',x.other_noshows_90d?`<span style="color:var(--crit)">近 90 天另有 ${x.other_noshows_90d} 次确认爽约</span>`:'近 90 天没有其他爽约'].filter(Boolean).join('<br>');
     return `<tr><td><button class="lnk" data-rsk="user" data-v="${x.member_no}">#${String(x.member_no).padStart(4,'0')} ${esc(x.nickname)}</button><br><small style="color:var(--mut)">${esc(rpAgo(x.created_at))}申诉</small></td>
     <td>${esc(gpTime(x.starts_at,x.city))}<br><small style="color:var(--mut)">${esc(x.venue||'—')} · ${esc(x.host||'—')} 发起 · <span class="mono">${esc(x.share_code)}</span></small></td>
-    <td>${esc(AP_RS[x.reason]||x.reason)}</td><td><small>${ev}</small></td>
+    <td>${esc(AP_RS[x.reason]||x.reason)}${x.note?`<br><small>${esc(x.note)}</small>`:''}</td><td><small>${ev}</small></td>
     <td>${x.status==='pending'?`<div class="rowacts"><button class="btn sm p" data-ap="up" data-i="${i}"${b}>申诉成立</button><button class="btn sm" data-ap="no" data-i="${i}"${b}>不成立</button></div>`
       :`${x.status==='upheld'?'<span class="pill g">成立</span>':'<span class="pill">不成立</span>'}<br><small style="color:var(--mut)">${esc(x.decided_by_name||'')}${x.admin_note?' · '+esc(x.admin_note):''}</small>`}</td></tr>`};
   return `<div class="card">${head}${AP.err?`<p class="cap" style="color:var(--crit)">${esc(AP.err)}（下面是上次读到的）</p>`:''}

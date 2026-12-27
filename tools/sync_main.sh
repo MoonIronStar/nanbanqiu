@@ -2,6 +2,8 @@
 # 「main 又前进了」的一条命令解法（11-11）：把最新 origin/main 并进当前分支并推上去，冲突时不留半成品。
 #   bash tools/sync_main.sh           合并 → 推分支 → 提示等 CI（bash tools/ci_wait.sh）
 #   bash tools/sync_main.sh --check   只看：main 多了什么、和本分支改的文件重不重叠、会不会冲突（不改任何东西）
+#   bash tools/sync_main.sh --always  一定要合（要 main 的新脚本 / 别人的改动）。不带它时：闸门本来就会放行、或 PR 还是草稿且能干净合并 → 不合
+#     （12-27 基线：7 天已合 PR 共 533 次并 main，约 1/5 本可不并、约 1/5 在草稿期，白换提交号、白跑 CI）
 # 为什么：11-11 数据——近 14 天约 55 次「合并 origin/main，为快进合并做准备」，每次手工 fetch / merge / push / 轮询。
 # 冲突：只有 .gitattributes 里登记的（*.list、tests/run_all.mjs 两边各加一行）和「旧分支带着已不入库的生成文件」自动处理；其余列出文件后 merge --abort，由作者判断。
 set -eu
@@ -29,13 +31,22 @@ both=$(comm -12 <(echo "$theirs") <(echo "$mine") | grep . || true)
 echo "main 比 $B 多 $n 个提交，改了 $(echo "$theirs" | grep -c .) 个文件；其中和本分支同改的：${both:-无}"
 if ! echo "$theirs" | grep -qvE '\.md$'; then echo "ℹ️ main 多出来的只有 *.md（文档）"; fi
 GEN='^(南伴球_(PWA|Web|后台)\.html|server/migrations/_bundle\.sql)$'   # 生成文件（ADR 0011 起不入库）：旧分支带着它们 → modify/delete 冲突，合并时自动跟着 main 删
-if git merge-tree --write-tree HEAD origin/main >/dev/null 2>&1; then echo "✅ 能干净合并"; else
+CLEAN=0
+if git merge-tree --write-tree HEAD origin/main >/dev/null 2>&1; then CLEAN=1; echo "✅ 能干净合并"; else
   CF=$(git -c core.quotepath=off merge-tree --write-tree --name-only HEAD origin/main 2>/dev/null | sed -n '2,/^$/p' | grep -v '^$' || true)
   if [ -n "$CF" ] && ! echo "$CF" | grep -qvE "$GEN"; then echo "✅ 只有生成文件冲突（会自动跟着 main 删除）：$(echo "$CF" | tr '\n' ' ')"; else
   echo "⚠️ 会有冲突："; echo "$CF" | head -10 | sed 's/^/    /'
   [ "${1:-}" = "--check" ] || { echo "没有改动；要手工解决：git merge origin/main"; exit 3; }; fi
 fi
 [ "${1:-}" = "--check" ] && exit 0
+if [ "${1:-}" != "--always" ] && [ "$CLEAN" = 1 ]; then
+  # 放宽判断只信和 main 一致的 merge_drift.sh（分支改过它就照常合，不会比闸门松）
+  if git diff --quiet origin/main HEAD -- tools/merge_drift.sh 2>/dev/null && why=$(bash tools/merge_drift.sh HEAD origin/main 2>/dev/null); then
+    echo "ℹ️ 不用合：${why}（闸门会放行）。确实要 main 的新内容：bash tools/sync_main.sh --always"; exit 0; fi
+  # 草稿不追 main：转 Ready / land_pr 时再合。读不到就照常合
+  if slug=$(node tools/lib/repo.mjs 2>/dev/null) && [ "$(gh api "repos/$slug/pulls?state=open&head=${slug%%/*}:$RB" --jq '.[0].draft' 2>/dev/null)" = true ]; then
+    echo "ℹ️ 不用合：PR 还是草稿且能干净合并（草稿期追 main 只会反复换提交号）。确实要：bash tools/sync_main.sh --always"; exit 0; fi
+fi
 git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin/main || {
   U=$(git -c core.quotepath=off diff --name-only --diff-filter=U)
   # 11-11：生成文件（三个页面 HTML、_bundle.sql）ADR 0011 起不入库，main 已删；旧分支还带着修改 → modify/delete 冲突，答案永远一样：跟着 main 删掉
@@ -47,5 +58,10 @@ git merge -q --no-edit -m "合并 origin/main，为快进合并做准备" origin
   else
     echo "❌ [nbq:block:sync_main] 合并冲突：$(echo "$U" | tr '\n' ' ')"; git merge --abort; echo "已 --abort，分支没变。"; exit 3
   fi; }
+# 12-25（#1695 并 main）：run_all.mjs 是 merge=union，两边各改 import 时 git 报「能干净合并」，却留下 main 已删的导入（warnIfBusy）→ 推上去 CI 才红。推之前先加载一次（--list 只列不跑，约 0.1 秒），加载不了就撤回合并
+if [ -f tests/run_all.mjs ] && git -c core.quotepath=off diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -qE '^tests/(run_all\.mjs|lib/)'; then
+  e=$(node tests/run_all.mjs --list 2>&1 >/dev/null) || { echo "❌ [nbq:block:sync_main] 合并后 tests/run_all.mjs 加载不了（多半是 union 合并留下了过期的 import）："; printf '%s\n' "$e" | grep -m3 -E 'Error|does not provide' | sed 's/^/    /'
+    git reset -q --keep ORIG_HEAD && echo "已撤回合并，分支没变；手工 git merge origin/main 后修好 import 再提交推送。"; exit 3; }
+fi
 node tests/lib/stamp.mjs restamp-merge 2>/dev/null || true   # 12-18（#1572 D）：文件不重叠、预演干净 → 沿用本机测试戳
 git push -q origin "HEAD:refs/heads/$RB" && echo "→ 已合并并推送 ${RB}。下一步：bash tools/ci_wait.sh"

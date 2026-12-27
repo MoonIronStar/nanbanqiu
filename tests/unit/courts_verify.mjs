@@ -1,5 +1,5 @@
 // 免费公共网球场 · 自动核验（tools/lib/courts_verify.mjs + 生成器门槛 server/seed/courts/seed.mjs gate）：分区结论、都市区、点在面内、准确率、门槛。不联网。
-import { zoneVerdict, isMetro, inGeo, zoneOfFeatures, score, GATE, councilMatch, pageText, judgedNeed } from '../../tools/lib/courts_verify.mjs';
+import { zoneVerdict, isMetro, inGeo, zoneOfFeatures, score, GATE, councilMatch, pageText, judgedNeed, crossCheck } from '../../tools/lib/courts_verify.mjs';
 import { gate } from '../../server/seed/courts/seed.mjs'; import fs from 'fs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
 const V = (code, scheme, want, why) => { const r = zoneVerdict(code, scheme); T(`${code || '（空）'} @ ${scheme} → ${want}${why ? ' / ' + why : ''}`, r[0] === want && (!why || r[1] === why), r) };
@@ -56,13 +56,45 @@ T('区政府写明片数时带上（OSM 把别的场也算进去时）', cmOne([
 T('页面文字：去标签、脚本、转义，转小写', pageText('<p>H.V. Jones&nbsp;Reserve &amp; <b>FREE</b></p><script>x="carlson"</script>') === ' h.v. jones reserve & free ');
 { const S = JSON.parse(fs.readFileSync(new URL('../../server/seed/courts/council_sources.json', import.meta.url), 'utf8')).sources;
   T('官方名单：网址都是维州区政府域名（*.vic.gov.au，https）', S.every(s => /^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(s.url)), S.map(s => s.url));
-  T('官方名单：每页有免费原话（小写、含 free），每处有名字、关键词（小写）、预约方式', S.every(s => isMetro(s.council) && /\bfree\b/.test(s.quote) && s.quote === s.quote.toLowerCase() && s.courts.every(c => c.name && c.match.length && c.match.every(w => w === w.toLowerCase()) && ['walkin', 'book'].includes(c.book)))) }
+  T('官方名单：每页有免费原话（小写、含 free；B 档含 public），每处有名字、关键词（小写）、预约方式', S.every(s => isMetro(s.council) && (s.tier === 'B' ? /\bpublic\b/ : /\bfree\b/).test(s.quote) && s.quote === s.quote.toLowerCase() && s.courts.every(c => c.name && c.match.length && c.match.every(w => w === w.toLowerCase()) && ['walkin', 'book'].includes(c.book))), S.filter(s => !isMetro(s.council)).map(s => s.council))
+  T('官方名单：人工证据都写了核对日期和说明（不抓页面，超过 180 天要复核）', S.filter(s => s.verify === 'manual').every(s => /^\d{4}-\d{2}-\d{2}$/.test(s.checked) && s.note))
+  T('官方名单：同一处区政府名字不会在两个来源里重复（重复会互相判成对上两处）', (() => { const k = S.flatMap(s => s.courts.map(c => s.council + '|' + c.name)); return k.length === new Set(k).size })()) }
 T('核对门槛：导入 12 处时核对 12 处就够、40 处时要 30 处', judgedNeed(12) === 12 && judgedNeed(40) === 30);
 const mk = (n, bad) => { const items = [], t = []; for (let i = 0; i < n; i++) { const p = { lat: -37.8 - i * 0.01, lng: 145, tier: 'A' }; items.push(p); t.push({ ...p, ok: i >= bad }) } return [{ items }, { items: t }] };
 const thr = (f) => { try { f(); return null } catch (e) { return e.message } };
 T('生成器门槛：没有答案集 → 不出迁移', /没有答案集/.test(thr(() => gate({ items: [] }, null))));
 T('生成器门槛：导入 40 处、核对过不到 30 处 → 不出迁移', /准确率没过门槛/.test(thr(() => { const [c, t] = mk(40, 0); t.items = t.items.slice(0, 29); return gate(c, t) })));
 T('生成器门槛：一处都没对上 → 不出迁移', /没有要导入的点/.test(thr(() => gate({ items: [] }, { items: [] }))));
+// 二期（方案_二期.md §3–§4）：人工证据、Vicmap 后备、和俱乐部共用的场号、片数对上才认
+{ const W = { zone: 'PPRZ', scheme: 'WYNDHAM' }, cm2 = (list, ct, o = {}, extra = {}) => councilMatch(list, [{ council: 'WYNDHAM', url: 'u2', quote: 'free courts', ...extra, courts: [ct] }], { u2: o.page === undefined ? 'alcock road reserve: 2 free courts' : o.page }, () => W, o)[0];
+  const AL = { name: 'Alcock Road Reserve', match: ['alcock'], book: 'book' }, M = { verify: 'manual', checked: '2026-12-23', quote: 'public (free) courts' };
+  T('人工证据：不抓页面也认（页面打不开）', cm2([site('w1', 'Alcock Park')], AL, { page: null, today: '2027-01-10' }, M).status === 'match');
+  T('人工证据超过 180 天没复核 → 不导入', cm2([site('w1', 'Alcock Park')], AL, { page: null, today: '2027-07-01' }, M).status === 'manual_stale' && cm2([site('w1', 'Alcock Park')], AL, { page: null }, M).status === 'manual_stale');
+  T('人工证据没写 checked → 不导入', cm2([site('w1', 'Alcock Park')], AL, { page: null, today: '2027-01-10' }, { verify: 'manual', quote: 'x' }).status === 'manual_stale');
+  T('和俱乐部共用、没写场号：俱乐部那处排除', cm2([site('w1', 'Alcock Road Reserve', ['in_club'])], AL).status === 'osm_excluded');
+  const fc = cm2([site('w1', 'Alcock Road Reserve', ['in_club', 'venue_80m'])], { ...AL, free_courts: '5、6', courts: 2 });
+  T('区政府写明哪几号场免费：俱乐部 / 已收录球场放行、带上场号和片数', fc.status === 'match' && fc.free_courts === '5、6' && fc.courts === 2, fc);
+  T('写了场号也不放行私人 / 收费 / 学校', ['access_private', 'fee_yes', 'in_school'].every(w => cm2([site('w1', 'Alcock Road Reserve', [w])], { ...AL, free_courts: '5、6' }).status === 'osm_excluded'));
+  const six = { ...site('w1', 'Alcock Road Reserve Tennis Courts'), attrs: { courts: 6 } }, two = { ...site('w2', 'Alcock Road Reserve Tennis Courts'), attrs: { courts: 2 } };
+  T('exact：俱乐部 6 片旁边的公共 2 片——只认片数对上的那处', cm2([six, two], { ...AL, courts: 2, exact: true }).ref === 'w2');
+  T('exact：片数都对不上 → 不猜', cm2([six], { ...AL, courts: 2, exact: true }).status === 'count_mismatch');
+  T('不写 exact：两处照旧算对上不止一处', cm2([six, two], AL).status === 'ambiguous');
+  const vm = cm2([], AL, { alt: [{ ...site('vicmap:foi/9', null, ['vicmap'], 'ALCOCK ROAD RESERVE') }] });
+  T('OSM 里没有 → 用 Vicmap 网球场面按公园名找，标明来源', vm.status === 'match' && vm.ref === 'vicmap:foi/9' && vm.from === 'vicmap', vm);
+  T('OSM 里有就不看 Vicmap', cm2([site('w1', 'Alcock')], AL, { alt: [site('vicmap:foi/9', null, ['vicmap'], 'ALCOCK ROAD RESERVE')] }).ref === 'w1');
+  T('Vicmap 里名字带俱乐部的不认', cm2([], AL, { alt: [site('vicmap:foi/9', 'ALCOCK TENNIS CLUB', ['name_club'])] }).status === 'osm_excluded') }
+// B 档（所有者 12-23「导入，费用留空」）与交叉验证
+{ const B = [{ council: 'MELTON', url: 'u3', tier: 'B', quote: 'public tennis courts', courts: [{ name: 'Banchory Green', match: ['banchory'], book: 'walkin' }] }], MZ2 = () => ({ zone: 'PPRZ', scheme: 'MELTON' });
+  const b = councilMatch([site('w1', 'Banchory Green Tennis Court')], B, { u3: 'public tennis courts: banchory green' }, MZ2)[0];
+  T('B 档：区政府写「public」也认，标 B', b.status === 'match' && b.tier === 'B', b);
+  T('B 档：原话里没 public → 不认', councilMatch([site('w1', 'Banchory')], [{ ...B[0], quote: 'tennis courts' }], { u3: 'tennis courts: banchory' }, MZ2)[0].status === 'page_no_free');
+  T('A 档：原话只有 public 没有 free → 不认（没写 tier 就按 A）', councilMatch([site('w1', 'Banchory')], [{ ...B[0], tier: undefined }], { u3: 'public tennis courts: banchory' }, MZ2)[0].status === 'page_no_free');
+  const P = { ref: 'osm:way/1', lat: -37.8, lng: 145 }, V = { ref: 'vicmap:foi/1', lat: -37.8003, lng: 145.0002 }, far = { ref: 'vicmap:foi/2', lat: -37.81, lng: 145 }, park = { zone: 'PPRZ', scheme: 'KNOX' };
+  T('交叉验证：OSM + Vicmap 80 米内 + 公园分区 → 高', crossCheck(P, [P], [V], park).level === 'high');
+  T('交叉验证：只有 OSM（Vicmap 远）→ 中', crossCheck(P, [P], [far], park).level === 'mid' && !crossCheck(P, [P], [far], park).vicmap);
+  T('交叉验证：两个位置来源但分区待人工 → 中', crossCheck(P, [P], [V], { zone: 'GRZ1', scheme: 'KNOX' }).level === 'mid');
+  T('交叉验证：分区是学校 → 冲突', crossCheck(P, [P], [V], { zone: 'PUZ2', scheme: 'KNOX' }).level === 'conflict');
+  T('交叉验证：Vicmap 来的点，80 米内有 OSM 球场也算一个来源', crossCheck(V, [P], [V], park).osm === true && crossCheck(V, [], [V], park).level === 'mid') }
 T('生成器门槛：导入 12 处全核对、全对 → 放行', thr(() => gate(...mk(12, 0))) === null);
 T('生成器门槛：40 个错 3 个（92.5%）→ 不出迁移', /准确率没过门槛/.test(thr(() => gate(...mk(40, 3)))));
 T('生成器门槛：40 个错 2 个（95%）→ 放行', thr(() => gate(...mk(40, 2))) === null);

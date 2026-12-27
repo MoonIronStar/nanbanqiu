@@ -4695,5 +4695,100 @@
   "concept": "一张轻折的墨尔本纸地图摊在绿色球场上；「公共网球场」做成一片俯视球场牌，和地图上的小球场同一造型",
   "use": "公共球场地图第一期上线（小红书竖图；高清见 hires/286-court-map_2160x2880.webp）",
   "size": "3:4"
+ },
+ {
+  "id": 287,
+  "slug": "peace-night",
+  "title": "愿你平安（夜色）",
+  "lines": [
+   "愿你平安。",
+   "这一年，辛苦了。"
+  ],
+  "style": [
+   "圣诞",
+   "花环",
+   "光",
+   "暖心"
+  ],
+  "tone": "深色",
+  "demo": false,
+  "concept": "常绿叶、尤加利、澳洲圣诞花和网球编成的朴素花环（夜色版）；讲平安和辛苦了，不用宗教与商业节日符号",
+  "use": "圣诞节朋友圈 / 小红书祝福图"
+ },
+ {
+  "id": 288,
+  "slug": "peace-ivory",
+  "title": "愿你平安（象牙白）",
+  "lines": [
+   "愿你平安。",
+   "这一年，辛苦了。"
+  ],
+  "style": [
+   "圣诞",
+   "花环",
+   "光",
+   "暖心"
+  ],
+  "tone": "浅色",
+  "demo": false,
+  "concept": "常绿叶、尤加利、澳洲圣诞花和网球编成的朴素花环（象牙白版）；讲平安和辛苦了，不用宗教与商业节日符号",
+  "use": "圣诞节朋友圈 / 小红书祝福图"
+ },
+ {
+  "id": 289,
+  "slug": "club-social-tonight",
+  "title": "今晚哪家俱乐部有 Social",
+  "lines": [
+   "今晚，哪家俱乐部",
+   "有 Social"
+  ],
+  "style": [
+   "Club Social",
+   "手机实屏",
+   "象牙白"
+  ],
+  "tone": "浅色",
+  "demo": true,
+  "concept": "发现页的 Club Social 列表实屏：几点、哪家、多远、多少钱",
+  "use": "Club Social 正式站开启后发（小红书竖图）",
+  "size": "3:4"
+ },
+ {
+  "id": 290,
+  "slug": "club-social-walk-in",
+  "title": "非会员能不能去",
+  "lines": [
+   "非会员能不能去，",
+   "点开就写着"
+  ],
+  "style": [
+   "Club Social",
+   "手机实屏",
+   "象牙白"
+  ],
+  "tone": "浅色",
+  "demo": true,
+  "concept": "详情页实屏：能去，不用报名",
+  "use": "Club Social 正式站开启后发（小红书竖图）",
+  "size": "3:4"
+ },
+ {
+  "id": 291,
+  "slug": "club-social-booking",
+  "title": "要订位的先知道",
+  "lines": [
+   "要先订位的，",
+   "出门前就知道"
+  ],
+  "style": [
+   "Club Social",
+   "手机实屏",
+   "象牙白"
+  ],
+  "tone": "浅色",
+  "demo": true,
+  "concept": "详情页实屏：能去，要先订位",
+  "use": "Club Social 正式站开启后发（小红书竖图）",
+  "size": "3:4"
  }
 ]

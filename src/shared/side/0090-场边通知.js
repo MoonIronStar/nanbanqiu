@@ -40,6 +40,8 @@ function sbNtf(o){if(!ME||!o||!o.post||(SBV&&SBV.api.real()))return;const uid=ME
 {const _s=nrStale;nrStale=function(n){if(!n||!SB_NK.includes(n.kind))return _s.apply(this,arguments);return n.read?'已经看过':sbGone(n)}}
 // 点开（横幅、列表、系统推送同一个入口）
 {const _o=nrOpen;nrOpen=function(n){if(!n||!SB_NK.includes(n.kind))return _o.apply(this,arguments);n.read=true;nrBadge();
+  // 看球帖（scene=ao27）的回复 / 网球：回看球页的帖子详情，不进场边（ADR 0035；看球页关着才按场边开）
+  if(n.sc==='ao27'&&typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON){if(NR_PLAT==='mobile'){closeSheet();if(UI.detail)closeDetail()}location.hash='#/ao/t/'+n.sb_post_id;aoSync();return}
   sbBoot();const real=SBV.api.real();
   if(real&&n.sb_gone&&!sbPostSeen(n)){toast('这条已经不在了');return}   // 发布不在了：本机缓存里还有也不打开
   // 只删了回复、发布还在 → 打开发布并提示，不去找那条回复（12-13）
