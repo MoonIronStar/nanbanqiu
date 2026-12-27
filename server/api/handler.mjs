@@ -882,6 +882,12 @@ async function switchesOf(d, fresh) {
   return SW.v;
 }
 // 维护页开着时放行：读开关本身、版本、页面报错上报（前台要靠它们知道在维护、排查要靠它们）
+// 上线监控：没预料到的 503 记进 client_errors（后台「系统状态 · 页面报错」、超阈值发邮件）。只记路由和错误码；记不进去不影响回应，最多等 1 秒
+async function logApiFail(deps, name, e) {
+  let t; try {
+    await Promise.race([deps.db.asService(q => q('select client_error_log($1,$2,$3,$4,$5)', ['web', '', `接口失败 ${name} ${(e && (e.code || e.name)) || ''}`.slice(0, 200), 'server', 0])), new Promise(r => { t = setTimeout(r, 1000) })]);
+  } catch (_) { } finally { clearTimeout(t) }
+}
 const MAINT_OK = new Set(['GET /api/manifest', 'GET /api/switches', 'GET /api/version', 'POST /api/client-errors']);
 
 export async function handleApi(request, deps) {
@@ -893,5 +899,5 @@ export async function handleApi(request, deps) {
   if (!h) return pathExists(path) ? send(405, { error: 'method_not_allowed' }) : send(404, { error: 'not_found' });
   if (!MAINT_OK.has(key) && (await switchesOf(deps)).maintenance) return send(503, { error: 'maintenance' }, { 'Retry-After': '300', 'Cache-Control': 'no-store' });
   try { return await h(request, deps, params) }
-  catch (e) { const r = dbError(e); if (r) return r; console.error('api_error', name, e && (e.code || e.name)); return send(503, { error: 'db_unavailable' }) }   // 细节不外露（数据库地址、报错原文）；排查看日志
+  catch (e) { const r = dbError(e); if (r) return r; console.error('api_error', name, e && (e.code || e.name)); await logApiFail(deps, name, e); return send(503, { error: 'db_unavailable' }) }   // 细节不外露（数据库地址、报错原文）；排查看日志
 }
