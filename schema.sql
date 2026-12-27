@@ -16245,6 +16245,14 @@ grant execute on function social_register_sources(uuid) to nbq_service;
 grant execute on function admin_social_channels() to nbq_admin, nbq_viewer;
 
 -- 补登记现有球场
-select social_register_sources(v.id) from venues v where exists (select 1 from venue_sessions s where s.venue_id = v.id and s.status <> 'ended');
+-- 这里不调上面的函数、直接写成只新增的语句：执行前备份检查看得懂 = 没有要改写的数据（调本批新建的函数会被当成可能改数据 → 整库备份）
+insert into venue_sources(venue_id, url, kind)
+select v.id, u.url, case when u.url ~* '^https?://([^/?#]*\.)?facebook\.com' then 'facebook'
+                         when u.url ~* '^https?://([^/?#]*\.)?instagram\.com' then 'instagram'
+                         when u.url ~* '^https?://([^/?#]*\.)?clubspark\.' then 'clubspark' else 'club_site' end
+  from venues v cross join lateral (values (v.website_url), (v.social_url)) u(url)
+ where u.url is not null and char_length(u.url) <= 500 and social_url_official(u.url)
+   and exists (select 1 from venue_sessions s where s.venue_id = v.id and s.status <> 'ended')
+on conflict (venue_id, url) where url is not null do nothing;
 
 insert into schema_migrations(version) values ('20270193_venue_social_channels') on conflict do nothing;
