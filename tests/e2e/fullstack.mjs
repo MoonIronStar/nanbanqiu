@@ -63,7 +63,7 @@ try {
     sessions: [{ title: 'E2E Social', kind: 'social', access: 'drop_in', visitors: 'yes', fee_visitor: 10, source_url: 'https://e2e.example.org/social', times: [{ repeat: 'weekly', dow: [3], start: '19:00', end: '21:00' }] }] })]);
   const SN = +(await admin.query(`select no from venue_sessions where title = 'E2E Social'`)).rows[0].no;
   const adminLogin = async () => { aClock += 30e3; const lg = await aCall('POST', '/admin/api/login', { email: 'ops@e2e.test', password: APW, code: AU.totp(ASEC, aClock) }); return 'nbq_admin=' + ((lg.ck || '').match(/nbq_admin=([^;]+)/) || [])[1] };
-  const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, verified_at = null where no = $1`, [SN]);
+  const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, fee_note = null, verified_at = null where no = $1`, [SN]);
     const r = await aCall('POST', '/admin/api/social/verify', { no: SN, status: 'active' }, await adminLogin()); T('后台把活动上线', r.s === 200, r.j) };
   const ctx0 = { H, P, V, V2, G, GF, SN, adminHandleReport, adminLogin, aCall };
   // ---- 一起看澳网（C1，#216）：一份已发布的看球内容（场次在 2099 年 = 永远没过去）；约看由第三个人 Quinn 走真实接口发起（每个页面文件重发一次）----
@@ -195,6 +195,9 @@ try {
     { name: '球场活动：后台改过再通过后费用更新', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
         const r = await x.aCall('POST', '/admin/api/social/review', { id, action: 'apply', changes: { fee_visitor: 12 }, verified: true }, await x.adminLogin()); T('后台改后通过', r.s === 200, r.j) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && +r.data.session?.fee_visitor === 12) }, x.SN) },
+    { name: '球场活动：后台直接改费用说明', act: async (pg, x) => { const rev = (await admin.query(`select rev from venue_sessions where no = $1`, [x.SN])).rows[0].rev;
+        const r = await x.aCall('POST', '/admin/api/social/session', { no: x.SN, rev, changes: { fee_note: 'e2e 含球和灯' } }, await x.adminLogin()); T('后台直接改场次成功', r.s === 200, r.j) },
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && r.data.session?.fee_note === 'e2e 含球和灯') }, x.SN) },
     // 金标准最后一步（ClubSocial_数据与运营方案 §9d）：去后一问两位球友都说「没开」→ 每日检查自动暂停 → 列表不再出（迁移 20270185，开关默认不生效，这里打开）
     //   一条经页面真实的 track → /api/events 写进 events（带登录身份），另一位直接写库
     { name: '球场活动：两位球友都说没开后自动暂停', act: async (pg, x) => {
