@@ -2,10 +2,10 @@
 // 由 tools/role_guard.mjs 按钩子事件分发（Stop 已接线；PreToolUse 已接线：Bash / Read / 订阅与唤醒类工具）。
 // 安全阀：任何出错 / 读不到 → 放行；每种提醒每个会话只出一次（标记文件），绝不卡死会话。
 import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { analyze, summary, ASK } from './token_report.mjs';
-import { REPO } from './repo.mjs'; import { checkBody } from '../pr_body_check.mjs';
+import { REPO } from './repo.mjs'; import { createDecision, key } from './trigger_policy.mjs'; import { createHash } from 'node:crypto'; import { checkBody } from '../pr_body_check.mjs';
 export const PRE_SNIPPET = '"PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\\"", "timeout": 10 }] }]';
 const NOSUB = () => process.env.NBQ_NOSUB_K !== undefined ? +process.env.NBQ_NOSUB_K : 60, BIGREAD = () => (+process.env.NBQ_BIGREAD_KB || 20) * 1024, BIGIMG = () => (+process.env.NBQ_BIGIMG_KB || 250) * 1024;   // NBQ_NOSUB_K=0 关掉「大会话拒绝订阅/唤醒」
-const WAKE = /subscribe_pr_activity|send_later|ScheduleWakeup|CronCreate/;   // 不含 create_trigger：定时任务每次新开会话，不重读本会话历史（#346 协作者先发现，我这边曾误拦）
+const WAKE = /subscribe_pr_activity|send_later|ScheduleWakeup|CronCreate/, TRIG = /create_trigger$/;   // create_trigger 单独判：只有每次开新会话的才不重读历史（#346），默认是绑本会话
 const GDIR = () => process.env.NBQ_GUARD_DIR || os.tmpdir();
 export function ctxNowOf(file) {   // 只读记录尾部 512KB，取最后一次模型调用的上下文大小（token）；出错 → 0（放行）
   try { const st = fs.statSync(file), n = Math.min(st.size, 512 << 10), fd = fs.openSync(file, 'r'); try { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n);
@@ -97,7 +97,7 @@ export function bigReadBlock(tool, inp, size) {
 }
 const once = (input, kind) => {   // 已提示过 → true；否则记下并返回 false（标记文件，出错当没提示过）
   const sid = String(input.session_id || path.basename(input.transcript_path || 'x')).replace(/[^\w-]/g, '').slice(0, 64) || 'x', m = path.join(GDIR(), `nbq-guard-${sid}-${kind}`);
-  if (fs.existsSync(m)) return true; try { fs.writeFileSync(m, '1') } catch { } return false;
+  if (fs.existsSync(m)) return true; try { fs.writeFileSync(m, '1') } catch { return true } return false;   // 标记写不下去 → 当提示过（否则每次都拦，卡死）
 };
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
@@ -109,12 +109,23 @@ export function preDecision(input) {
     return deny('ghdirect', g.r + '（只拦这一次：确实要原始数据，再跑一次即放行；NBQ_GHDIRECT=0 可关）');
   }
   if (tool === 'Read') { let size = 0; try { size = fs.statSync(inp.file_path).size } catch { } const r = bigReadBlock(tool, inp, size); return r ? deny('bigread', r) : null }
+  if (TRIG.test(String(tool))) return triggerDecision(input);
   if (WAKE.test(String(tool))) {   // 只拦第一次（协作者 #346 的设计：用户明确要就再调一次放行，不会死锁）；命中数进台账，由周体检判这样够不够
     const r = wakeBlock(tool, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (!r) return null;
     if (once(input, 'wake')) return null;
     return deny('wake', r + '（只拦这一次：用户明确要订阅 / 唤醒，再调一次即放行）');
   }
   return null;
+}
+
+// ①g 建定时任务（12-28）：判据在 trigger_policy.mjs；同一个任务只拦一次。出错放行，但让人看见。NBQ_TRIG=0 关
+function triggerDecision(input) {
+  if (process.env.NBQ_TRIG === '0') return null;
+  try {
+    const d = createDecision(input.tool_input, input.transcript_path ? ctxNowOf(input.transcript_path) : 0, NOSUB() * 1000); if (!d) return null;
+    if (once(input, 'trig-' + createHash('sha1').update(key(input.tool_input)).digest('hex').slice(0, 12))) return null;
+    return d.deny ? deny('wake', d.deny + '（这个任务只拦这一次：确有需要，原样再调一次即放行；NBQ_TRIG=0 可关）') : hint('trig', d.hint);
+  } catch (e) { return { systemMessage: `[nbq:trig] 定时任务护栏出错已放行：${e?.message || e}` } }
 }
 
 // ② 对话记录里同一文件被 Edit / Write 的次数（≥ min 的）
