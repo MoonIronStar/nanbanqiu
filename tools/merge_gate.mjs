@@ -8,6 +8,9 @@
 import { execFileSync, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { REPO } from './lib/repo.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), R = REPO;
+// 「没有任何文件命中 tests 的 paths」（和 gate.sh 的 TESTS_RE 等价）；ci-ok（tools/lib/ci_ok.mjs）共用
+const TESTS_RE = /^(src\/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests\/.*|\.github\/(workflows|actions)\/.*|\.githooks\/.*|\.gitattributes|vendor\/.*)$/;
+export const isDocsOnly = files => files.length > 0 && !files.filter(x => !x.startsWith('marketing/icons/')).some(x => TESTS_RE.test(x));
 const ok = (id, msg) => ({ id, ok: true, msg }), no = (id, msg) => ({ id, ok: false, msg });
 
 // facts: { state, base, sha, ff:'ff'|'relaxed'|'no', ffWhy, docsOnly, ci:{'tests-fast','tests'}: 'success'|<其它描述>|null,
@@ -33,9 +36,23 @@ export function evaluate(f) {
   return { items: r, pass: r.every(x => x.ok) };
 }
 
+// CI 版 nbq-gate（ADR 0038 阶段 1）：判「这个头提交现在够不够格合」。不看快进 / 测试记录（ci-ok 和队列管）/ 本地工作区。
+// 红线：没有「本地登录账号」可看——作者或对当前头提交点过 Approve 的人里要有所有者，或 CODEOWNERS 行写了他的共同所有者。
+// f 另需：draft, title, author, approvers:[登录名], coOk:登录名→bool, hold:string|null（暂停原因）, mainDeployRed:bool
+export function evaluateCi(f) {
+  const who = f.level === 'owner' ? [f.author, ...(f.approvers || [])].find(u => u === 'SMG562' || ((f.coOwners || []).includes(u) && f.coOk?.(u))) : null;
+  const r = evaluate({ ...f, ff: 'ff', docsOnly: true, clean: true, otherFail: '', me: who || f.author, coPathOk: !!who }).items
+    .filter(x => ['open', 'db', 'body', 'level'].includes(x.id))
+    .map(x => x.id === 'level' && f.level === 'owner' ? (who ? ok('level', `改了红线文件：作者或批准人里有 ${who}`) : no('level', '改了红线文件：要所有者 / 对应共同所有者是作者，或对当前提交点 Approve')) : x);
+  r.push(f.draft ? no('draft', '草稿') : ok('draft', '非草稿'));
+  r.push(f.hold ? no('hold', f.hold) : ok('hold', '发布没有暂停'));
+  r.push(f.mainDeployRed && !String(f.title).includes('fix(部署)') ? no('deploy', '停线：main 最新提交的部署是红的') : ok('deploy', 'main 部署没有红'));
+  return { items: r, pass: r.every(x => x.ok) };
+}
+
 const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 });
 const sh = (cmd, a, input) => spawnSync(cmd, a, { cwd: ROOT, encoding: 'utf8', input, maxBuffer: 1 << 26 });
-export function gather(N) {
+export function gather(N, { ci: inCi = false } = {}) {
   const pr = JSON.parse(gh(`repos/${R}/pulls/${N}`)), sha = pr.head.sha;
   // 与 pr_merge.sh 同样的取法：补全历史（浅克隆里 merge-base 会失败）、按提交号补取（fork / 分支已删也能取）；分支名带 refs/heads/ 前缀，防 `-` 开头被当成选项
   sh('git', ['fetch', '-q', 'origin', 'main', `refs/heads/${pr.head.ref}`]); sh('git', ['fetch', '-q', '--unshallow']);
@@ -47,8 +64,7 @@ export function gather(N) {
   const base = git('merge-base', 'origin/main', sha).stdout.trim() || 'origin/main';
   const files = git('diff', '--name-only', base, sha).stdout.split('\n').filter(Boolean);
   // 11-26：不只 *.md——没有任何文件命中 tests 的 paths（文档 + 图片等）也不需要运行记录；正则与 gate.sh 的 TESTS_RE 等价
-  const TESTS_RE = /^(src\/.*|.*\.(html|js|mjs|cjs|sql|py|json|jsonc|sh)|manifest\.webmanifest|tests\/.*|\.github\/(workflows|actions)\/.*|\.githooks\/.*|\.gitattributes|vendor\/.*)$/;
-  const docsOnly = files.length > 0 && !files.filter(x => !x.startsWith('marketing/icons/')).some(x => TESTS_RE.test(x));
+  const docsOnly = isDocsOnly(files);
   const runs = JSON.parse(gh(`repos/${R}/actions/runs?head_sha=${sha}&per_page=100`)).workflow_runs;
   const ci = {};
   for (const w of ['tests-fast', 'tests']) {
@@ -75,7 +91,20 @@ export function gather(N) {
     reviewPass = sh('node', ['tools/review_state.mjs', 'pass'], bodies).stdout.split('\n').filter(Boolean);
     for (const o of reviewPass) { const c = sh('node', ['tools/review_carry.mjs', o, sha, 'origin/main']); if (c.status === 0) { carryWhy = c.stdout.trim(); break } }
   }
-  return { state: pr.state, base: pr.base.ref, sha, ff, ffWhy, docsOnly, ci, otherFail: otherFailNames, dbChanged, dbParity, bodyOk: pb.status === 0, bodyWhy: (pb.stdout + pb.stderr).trim().split('\n')[0], level, me, coOwners: co, coPathOk, reviewPass, carryWhy, clean: git('status', '--porcelain').stdout.trim() === '' };
+  const extra = {};
+  if (inCi) {
+    const seen = {};   // 每人最新一条表态（纯评论不算表态）
+    for (const x of JSON.parse(gh(`repos/${R}/pulls/${N}/reviews?per_page=100`))) if (x.state !== 'COMMENTED') seen[x.user.login] = x;
+    const hm = sh('node', ['tools/lib/release_hold.mjs', '--gate']);
+    const mainSha = git('rev-parse', 'origin/main').stdout.trim();
+    const cf = JSON.parse(gh(`repos/${R}/commits/${mainSha}/check-runs?check_name=Cloudflare%20Pages&per_page=20`)).check_runs
+      .filter(c => c.app?.slug === 'cloudflare-workers-and-pages').sort((a, b) => a.started_at < b.started_at ? 1 : -1)[0];
+    Object.assign(extra, { draft: pr.draft, title: pr.title, author: pr.user.login, hold: hm.status === 3 ? hm.stdout.trim() : null,
+      approvers: Object.values(seen).filter(x => x.state === 'APPROVED' && x.commit_id === sha).map(x => x.user.login),
+      coOk: u => sh('node', ['tools/decision_card.mjs', '--co-ok', u], files.join('\n')).status === 0,
+      mainDeployRed: ['failure', 'timed_out', 'cancelled'].includes(cf?.conclusion) });
+  }
+  return { ...extra, state: pr.state, base: pr.base.ref, sha, ff, ffWhy, docsOnly, ci, otherFail: otherFailNames, dbChanged, dbParity, bodyOk: pb.status === 0, bodyWhy: (pb.stdout + pb.stderr).trim().split('\n').find(l => !l.startsWith('ℹ️')) || '', level, me, coOwners: co, coPathOk, reviewPass, carryWhy, clean: git('status', '--porcelain').stdout.trim() === '' };
 }
 
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
