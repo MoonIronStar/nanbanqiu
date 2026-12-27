@@ -23,6 +23,8 @@ const H = 3600e3;
   const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null, items = ITEMS } = {}) => {
     const ctx = await b.newContext(web ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     if (flag !== null) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_social', v), flag);
+    await ctx.addInitScript(() => localStorage.setItem('nbq_ff_avail', '0'));   // 本文件测社交局；假登录没有会话，「留个时间」的读取会回 401（它自己的测试另有）
+
     if (loc) await ctx.addInitScript(l => localStorage.setItem('nbq_loc', JSON.stringify({ city: 'melbourne', ...l, t: Date.now(), acc: 30 })), loc);
     const [h, m] = at.split(':').map(Number), off = (h * 60 + m - (15 * 60 + 10)) * 6e4;
     await ctx.addInitScript(o => { const D = Date, n = D.now.bind(D); class FD extends D { constructor(...a) { a.length ? super(...a) : super(n() + o) } static now() { return n() + o } } window.Date = FD }, off);
