@@ -1,5 +1,7 @@
 // #52：接口返回字段的登记表。两处共用：tests/pg/xss_fields.mjs 拿真接口的返回和它两边对齐；tests/frontend/xss.js 按它投毒。
 //   接口新增字段时二选一：用户 / 运营能写的文字 → text（'接口字段': '前台里的字段名'，前台字段会自动进投毒清单）；编号、时间、数字、开关、固定取值 → safe。
+//   这套对照抓不到两种（#1977 复核），登记时自己核对：① 前台字段名填错、但指到另一个已有的名字（两边只对键和字段名，不分对象）；
+//   ② 新增文字字段在造数据里是空值又记成 safe → 加文字列时在 tests/pg/xss_fields.mjs 造数据处塞 XM。
 const OBJECTS = {
   top: { safe: 'registered user venues games anon game participants profiles invites player profile notifications blocks buddies incoming outgoing prefs feels impressions noshows appeals badges rackets reports threads messages' },
   user: { text: { nickname: 'name', last_initial: 'last', wechat_id: 'wechat' }, safe: 'id member_no utr utr_estimated avatar_kind avatar_animal avatar_color card_theme created_at seal_roll invite_from mail_set mail_prefs gender pact_accepted_at installed a2hs club_ids' },
