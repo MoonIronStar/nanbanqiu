@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 // PR 描述核对：入口清单必填、真机两项合并时必须已勾
-import fs from 'fs'; import { checkBody, addedLines, fsScenarios, assertDelta, assertNote } from '../../tools/pr_body_check.mjs';
+import fs from 'fs'; import { checkBody, addedLines, fsScenarios, assertDelta, assertNote, mergeFlags } from '../../tools/pr_body_check.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const TBL = '## 入口清单\n| 入口 | 写服务器 | 读回 | 测试 |\n|---|---|---|---|\n| 球员卡点印象 | 是 PUT recap | /api/me/after | real_after |\n';
 const BIG = '- [x] 较大风险　- [ ] 小修小补\n', R1 = '- [ ] 真机：刷新后还在\n', R2 = '- [ ] 真机：换设备 / 换浏览器登录同一账号还在\n';
@@ -115,6 +116,14 @@ T('普通前台改动（不碰输入 / 弹层）→ 不要求', !noDev(TBL + RIS
 T('模板占位「1. （…）」没填 → 不算', noDev(TBL + RISK + '## 真机清单\n- [ ] 1. （预览站点哪几下、期望看到什么）\n', KB));
 T('inputs.json 改了也算', noDev(TBL + RISK, ['tests/spec/inputs.json']));
 T('只改文档 → 不要求', !noDev('x', ['docs/a.md', '.claude/skills/x/SKILL.md']));
+// 12-26（#1912 第 1 项）：开关默认关 → 合并不等真机；开关不是默认关 / 没点名 → 照旧
+T('开关表：主文件 + .d 小文件一起读；两处不一致按开着', JSON.stringify(mergeFlags([{ flags: { NBQ_A_ON: false } }, { flags: { NBQ_B_ON: false } }, { flags: { NBQ_A_ON: true } }, {}])) === '{"NBQ_A_ON":true,"NBQ_B_ON":false}');
+const LATER = '真机清单：免（开关默认关，开正式开关前看）NBQ_X_ON\n', OFF = { flags: { NBQ_X_ON: false } };
+const lb = (body, o = OFF) => checkBody(body, KB, { ...D15, merge: true, ...o });
+T('开关默认关：没勾的真机项、缺「真机怎么测」都不拦合并', !lb(TBL + RISK + DEV + LATER).some(x => /真机/.test(x)), lb(TBL + RISK + DEV + LATER));
+T('点名的开关是开的 / 读不到开关表 → 拦', [{ flags: { NBQ_X_ON: true } }, {}].every(o => lb(TBL + RISK + DEV + LATER, o).some(x => /开关默认关/.test(x)) && lb(TBL + RISK + DEV + LATER, o).some(x => /没勾/.test(x))));
+T('正文里引用这句话 / 模板原文不算豁免', !lb(TBL + RISK + DEV_OK + '写法：「' + LATER.trim() + '」\n').some(x => /开关默认关/.test(x)) && noDev(TBL + RISK + readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8').split('## 合并前')[0].split('- [ ] 1. （')[1], KB));
+T('同一行没点名开关 → 拦（别处提到不算）', lb(TBL + RISK + '真机清单：免（开关默认关，开正式开关前看）\nNBQ_X_ON\n').some(x => /开关默认关/.test(x)));
 // 12-21（R029）：真机清单点名的 ?xxx= 开关，tests/ 里必须有同名用例
 import { needsPersist } from '../../tools/pr_body_check.mjs';
 import { deviceFlags } from '../../tools/pr_body_check.mjs';
@@ -163,5 +172,13 @@ T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测
   T('名字只是以 T / ok 结尾的调用不算', assertDelta([f('tests/unit/g.mjs', '+  sendT(1); a.look(2); pg.ok(3);')]).net === 0);
   T('python 测试的 assert 语句也数', assertDelta([f('tests/pg/h.py', '-    assert x == 1')]).net === -1);
   T('没改测试 → 不出话', assertNote(assertDelta([f('src/a.js', '-T(1)')])) === '');
+}
+{ // #510 第 4 项：改库结构要写「旧前端兼容」
+  const at = { created: '2026-12-26T01:00:00Z' }, hit = (b, f, o = at) => checkBody(b, f, o).some(x => /旧前端兼容/.test(x));
+  for (const f of ['schema.sql', 'server/migrations/20270901_x.sql']) T('改了 ' + f + ' 没写 → 不过', hit(SM, [f]));
+  T('写了说明 → 过', !hit(SM + '旧前端兼容：只加带默认值的列，老页面不读不写\n', ['schema.sql']));
+  T('模板占位原样留着 → 不过', hit(SM + '旧前端兼容：（改了库结构 / 迁移才填，否则删掉这行）\n', ['schema.sql']));
+  T('空着 → 不过', hit(SM + '旧前端兼容：\n真机怎么测：无\n', ['schema.sql']));
+  T('没改库 / 在途 PR → 不要求', !hit(SM, SRC) && !hit(SM, ['schema.sql'], { created: '2026-12-25T23:00:00Z' }));
 }
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

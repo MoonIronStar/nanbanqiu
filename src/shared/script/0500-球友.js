@@ -97,7 +97,7 @@ async function bdLandGo(){const L=BD_LAND;if(!L||L.uid)return;
   const r=await NBQ_NET.get('/api/players/no/'+L.no);if(BD_LAND!==L||!ME)return;
   if(!r.ok||!r.data||!r.data.player){BD_LAND=null;toast(r.code==='not_found'||r.ok?'没找到这位球友，可能已注销':apiErrText(r.code));return}
   const u=nbqFromUser(r.data.player);L.uid=u.id;L.card=r.data.player;if(!USERS[u.id])USERS[u.id]=u;
-  if(lateBusy(L.w))lateChip(`${u.name.split(' ')[0]} 的球员卡在这儿`,()=>bdSee(L));else bdSee(L)}
+  if(lateBusy(L.w))lateChip(`${u.name.split(' ')[0]} 的球员卡`,()=>bdSee(L));else bdSee(L)}
 function bdSee(L){if(!ME||BD_LAND!==L||!U(L.uid))return;if(L.uid!==ME.id)track('buddy_scan_view',{target_uid:L.uid,logged_in:true,source:L.src});AN.cardVia='link';openCard(L.uid)}
 // 登录完接着取卡：是用户自己要看的，以登录完那一刻停的地方为准重新算
 function bdLogin(L){track('buddy_scan_view',{target_uid:null,logged_in:false,source:L.src});AN.trig='scan';
