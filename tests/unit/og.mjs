@@ -1,6 +1,6 @@
 // 分享链接卡片（server/og）：文案规则、head 改写（转义、补标签）、通用兜底、整页处理（用仓库里的手机端 / 网页端页面当资源）
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { dayText, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND, WALLS, fromApiWall, COURTS, fromApiCourt } from '../../server/og/card.mjs';
+import { dayText, ogTitle, ogDesc, rewriteHead, cardFor, fromApiGame, BRAND, WALLS, fromApiWall, COURTS, fromApiCourt, AO, aoKeyOf, aoCodeOf, fromApiAoSession, fromApiAoMeet } from '../../server/og/card.mjs';
 import { sharePage } from '../../server/og/page.mjs';
 import { FILES } from '../../tools/site.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -64,4 +64,23 @@ T('链接卡片图（og:image）在站点发布清单里（11-16：新图没登�
   T('/c/编号：名字 · 区 · 墨尔本公共网球场，描述带速览和感受数', c.title === 'Edinburgh Gardens 球场 · Fitzroy North · 墨尔本公共网球场' && c.desc.startsWith('免费 · 不用约 · 有灯 · 2 片｜2 位球友'), c);
   T('/c/编号：乱填的值不进卡片、待审核不给卡片、整张地图用通用卡片', cardFor('c', '3', { courts: [fromApiCourt({ ...C, feels: 0, attrs: { fee: '<b>', courts: '99' } })] }, 'https://x', '/c/3').desc.startsWith('公共球场｜')
     && fromApiCourt({ ...C, status: 'pending' }) === null && cardFor('courts', '', {}, 'https://x', '/melbourne/courts').title === COURTS.title) }
+// 一起看澳网（E5，/a/码）：场次 20270120n、约看 = 帖子编号去掉横线；只写绝对日期；帖子正文不进卡片；找不到 / 出错用一起看澳网通用卡片
+{ const N = new Date('2026-12-27T10:00:00+11:00'), U = '0b6f1c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b';
+  T('码 ↔ 键：场次和约看都能来回换，乱码不认', aoCodeOf('2027-01-20:n') === '20270120n' && JSON.stringify(aoKeyOf('20270120n')) === JSON.stringify({ t: 's', k: '2027-01-20:n' })
+    && JSON.stringify(aoKeyOf(aoCodeOf(U))) === JSON.stringify({ t: 't', k: U }) && [null, '', '2027012n', '20270120x', 'ZZ', aoCodeOf(U).toUpperCase()].every(x => aoKeyOf(x) === null));
+  const DOC = { sessions: [{ key: '2027-01-20:n' }, { key: '2027-01-21:d' }], matches: [{ session: '2027-01-20:n', status: 'set' }, { session: '2027-01-20:n', status: 'moved' }, { session: '2027-01-20:n', status: 'over' }, { session: '2027-01-21:d', status: 'set' }] };
+  let c = cardFor('a', '20270120n', { ao: [fromApiAoSession(DOC, '2027-01-20:n')] }, 'https://x', '/a/20270120n', N);
+  T('/a/场次：跨年带年份、周几、夜场；描述写已公布几场（不算已结束的）', c.title === '2027年1月20日 周三 夜场 · 一起看澳网' && c.desc.startsWith('已公布 2 场比赛 · 看赛程') && c.url === 'https://x/a/20270120n', c);
+  T('/a/场次：没公布比赛只写看赛程；配置里没有的场次 → null', cardFor('a', '20270121d', { ao: [{ key: '2027-01-21:d', matches: 0 }] }, 'https://x', '/a/20270121d', new Date('2027-01-02T10:00:00+11:00')).title === '1月21日 周四 日场 · 一起看澳网'
+    && cardFor('a', '20270121d', { ao: [{ key: '2027-01-21:d', matches: 0 }] }, 'https://x', '/a/20270121d', N).desc.startsWith('看赛程') && fromApiAoSession(DOC, '2027-01-22:n') === null && fromApiAoSession(null, '2027-01-20:n') === null);
+  const R = { post: { id: U, session_key: '2027-01-20:n', body: '私人帖子正文', meet: { at: '18:30', place: '东门', capacity: 4, members: 2, closed: false, cancelled: false } } };
+  c = cardFor('a', aoCodeOf(U), { ao: [fromApiAoMeet(R)] }, 'https://x', '/a/' + aoCodeOf(U), N);
+  T('/a/约看：场次 · 还差几人；描述是碰头时间地点和几人一组；不带帖子正文', c.title === '约一起看 · 2027年1月20日 周三 夜场 · 还差 2 人' && c.desc === '18:30 在东门碰头 · 4 人一组｜点开加入搭子组' && !(c.title + c.desc).includes('私人帖子正文'), c);
+  const st = m => cardFor('a', aoCodeOf(U), { ao: [fromApiAoMeet({ post: { ...R.post, meet: { ...R.post.meet, ...m } } })] }, 'https://x', '/', N).title;
+  T('/a/约看：人齐了 / 已结束 / 已取消（取消优先）/ 不限人数不写人数', st({ members: 4 }).endsWith(' · 人齐了') && st({ closed: true }).endsWith(' · 已结束') && st({ closed: true, cancelled: true }).endsWith(' · 已取消') && st({ capacity: null }).endsWith('夜场'));
+  T('/a/约看：不是约看帖 / 没场次 → null', fromApiAoMeet({ post: { ...R.post, meet: undefined } }) === null && fromApiAoMeet({ post: { ...R.post, session_key: null } }) === null && fromApiAoMeet(null) === null);
+  let w = await sharePage('a', '20270120n', req('/a/20270120n', MOB), env, D, async () => fromApiAoSession(DOC, '2027-01-20:n')), wt = await w.text();
+  T('/a/码 整页：应用壳 + 这一场自己的卡片、不缓存、不进搜索', w.status === 200 && /一起看澳网/.test(wt) && /已公布 2 场比赛/.test(wt) && /document\.write/.test(wt) && /no-store/.test(w.headers.get('cache-control')) && w.headers.get('x-robots-tag') === 'noindex, nofollow');
+  w = await sharePage('a', 'nope', req('/a/nope', MOB), env, D, async () => { throw new Error('超时') }); wt = await w.text();
+  T('/a/码 整页：接口出错 / 乱码 → 一起看澳网通用卡片，不报错', w.status === 200 && wt.includes(AO.title) && wt.includes(AO.desc)) }
 console.log(`og: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

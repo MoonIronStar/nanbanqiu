@@ -18,8 +18,9 @@ try {
       if (adm) await cl.query(`select set_config('nbq.admin', $1, true)`, [adm]);
       const r = await cl.query(sql, params); await cl.query('commit'); return { ok: true, rows: r.rows, r: r.rows[0] && Object.values(r.rows[0])[0] } }
     catch (e) { await cl.query('rollback').catch(() => { }); return { ok: false, err: e.message, detail: e.detail } } finally { cl.release() } };
+  let seq = 0;   // 手机号按顺序发：随机 4 位会撞唯一索引（CI 偶发红）
   const mkUser = async (n, old = true) => (await one(`insert into users(nickname, phone_e164, utr, gender, created_at) values ($1, $2, 5, 'm', now() - $3::interval) returning id`,
-    [n, '+6140000' + String(Math.random()).slice(2, 6), old ? '3 days' : '1 hour'])).id;
+    [n, '+6140000' + String(++seq).padStart(4, '0'), old ? '3 days' : '1 hour'])).id;
   const A = await mkUser('A'), B = await mkUser('B'), N = await mkUser('N', false);
   const a = as('nbq_user', A), b = as('nbq_user', B), n = as('nbq_user', N), anon = as('nbq_user', null);
   await pool.query(`insert into suburbs(name, postcode, centroid) values ('Albert Park','3206','SRID=4326;POINT(144.955 -37.845)'), ('Richmond','3121','SRID=4326;POINT(145.0 -37.82)')`);
