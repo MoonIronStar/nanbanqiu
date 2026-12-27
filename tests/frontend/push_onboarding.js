@@ -34,9 +34,9 @@ const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co';
         PUSH.enabled = true; o.on = pushState(); o.onHtml = pushNudgeHTML('game'); PUSH.enabled = false;
         setWho(null, true); o.anon = pushNudgeHTML('game'); return o });
       T('状态：浏览器标签 = need_install，微信 = wechat', r.safari === 'need_install' && r.wechat === 'wechat', r);
-      T('状态：主屏幕 App 未授权 = ask，卡片按钮是「开启提醒」、带 data-pf 来源', r.ask === 'ask' && /开启提醒/.test(r.askHtml) && /data-a="enablePush"/.test(r.askHtml) && /data-pf="game"/.test(r.askHtml), r);
+      T('状态：主屏幕 App 未授权 = ask，卡片按钮是「开启通知」、带 data-pf 来源', r.ask === 'ask' && /开启通知/.test(r.askHtml) && /data-a="enablePush"/.test(r.askHtml) && /data-pf="game"/.test(r.askHtml), r);
       T('邀约文案与球局文案不同', /对方回复，不错过/.test(r.invHtml) && /有人申请/.test(r.askHtml), r);
-      T('状态 denied：卡片按钮是「怎么开」', r.denied === 'denied' && /data-a="pushDenied"/.test(r.deniedHtml), r);
+      T('状态 denied：卡片按钮是「开启通知」、点了去设置指引', r.denied === 'denied' && /开启通知/.test(r.deniedHtml) && /data-a="pushDenied"/.test(r.deniedHtml), r);
       T('被拒绝后点开启：不再请求权限，弹出设置指引（3 步 + 我已打开）', r.req === 0 && /通知现在是关闭的/.test(r.sheet) && r.steps === 3 && r.recheck, r);
       T('已开启或未登录：不出引导卡', r.on === 'on' && r.onHtml === '' && r.anon === '', r);
       // 发邀约成功页 / 分享球局页带引导卡
