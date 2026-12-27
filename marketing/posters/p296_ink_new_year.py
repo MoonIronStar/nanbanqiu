@@ -265,8 +265,8 @@ def tower(p, x, w, top, base, col, a, roof=0, win=True):
     cov = (v * np.clip((1 - depth) * 2.6, 0, 1))[..., None]
     p.img[k] = p.img[k] * (1 - cov) + paint_ * cov
     # 侧锋提一笔轮廓，顶上点苔般的窗
-    lines(p, [([(x + 1, top + R[0][1]), (x + 1.5, top + (base - top) * .62)], 2.6, .4)], INK, a * .8, dry=.55)
-    lines(p, [([(u, v_) for u, v_ in pts[:len(R)]], 2, 1.4)], INK, a * .7, dry=.3)
+    lines(p, [([(x + 1, top + R[0][1]), (x + 1.5, top + (base - top) * .5)], 1.8, .3)], INK, a * .45, dry=.6)
+    lines(p, [([(u, v_) for u, v_ in pts[:len(R)]], 1.4, 1)], INK, a * .45, dry=.4)
     if win:
         def dots(d, S_):
             for cx in np.arange(x + 7, x + w - 5, 8.5):
@@ -282,6 +282,48 @@ def spire(p, x, base, h, a):
     lines(p, [(bez((x - h * .14, base), (x - h * .03, base - h * .3), (x - h * .008, base - h * .55), (x, base - h), 40), 6, .8),
               (bez((x + h * .14, base), (x + h * .03, base - h * .3), (x + h * .008, base - h * .55), (x, base - h), 40), 6, .8),
               ([(x - h * .066, base - h * .2), (x + h * .066, base - h * .2)], 2.2, 2.2), ([(x - h * .03, base - h * .4), (x + h * .03, base - h * .4)], 1.8, 1.8)], INK, a)
+
+
+def hills(p, peaks, col, a, foot, seed, moss=0):
+    """一脉山：脊上墨浓、向下化进云里；不透明，挡住身后的东西，不叠影。peaks=(x, y, 半宽)。"""
+    r = np.random.default_rng(seed)
+    xs = np.arange(CW) / S
+    y = np.full(CW, 1600.0)
+    for px, py, hw in peaks:
+        t = np.abs(xs - px) / hw
+        y = np.minimum(y, foot - (foot - py) * np.exp(-t ** 1.7 * 1.6))
+    y[y > foot - 4] = 1600
+    for cell, amp in ((80, 10), (26, 5), (8, 2.2)):
+        k = r.random(int(W / cell) + 3) * 2 - 1
+        y = y + np.interp(xs, np.arange(len(k)) * cell, k) * amp
+    d = (p.yy - (y * S)[None, :] - p.fy * 4 * S) / S
+    cov = np.clip(d / 2.5, 0, 1) * np.clip((foot - p.yy / S) / 70, 0, 1)
+    ink = a * (.42 + .58 * np.exp(-np.clip(d, 0, None) / 46)) * (1 + .5 * p.cloud + .2 * p.grain)
+    ink = np.clip(ink, 0, 1)[..., None]
+    cov = cov[..., None]
+    p.img = p.img * (1 - cov) + (np.array(PAPER, np.float32) * (1 - ink) + np.array(col, np.float32) * ink) * cov
+    if moss:
+        random.seed(seed)
+
+        def dots(dr, S_):
+            for _ in range(moss):
+                x = random.uniform(2, W - 3)
+                y0 = y[int(x * S)]
+                if y0 > foot - 30:
+                    continue
+                for _ in range(random.randint(3, 9)):
+                    cx, cy, rx = x + random.gauss(0, 8), y0 + random.gauss(4, 4), random.uniform(1.3, 3.4)
+                    dr.ellipse([(cx - rx) * S_, (cy - rx * .65) * S_, (cx + rx) * S_, (cy + rx * .65) * S_], fill=random.randint(90, 230))
+        p.strokes(dots, (38, 58, 56), min(.8, a * 1.1), blur=.6)
+
+
+def grove(p, x0, x1, y, r, a):
+    """山脚的树：浓淡晕点，连起山、城、路。"""
+    x = x0
+    while x < x1:
+        rr = r * random.uniform(.6, 1.35)
+        p.wash(blob(x, y + random.uniform(-6, 7), rr, rr * .78), random.choice((MOSS, (52, 80, 74), (104, 138, 78))), a * random.uniform(.6, 1.15), rough=7, fine=5, blur=1.6, edge=1.0, mott=.8)
+        x += rr * random.uniform(.8, 1.5)
 
 
 def veil(p, cx, cy, rx, ry, a=.9, blur=20):
@@ -352,14 +394,30 @@ def paint():
     p.wash(blob(VX, 610, 520, 330, 36, .1), (250, 186, 92), .36, rough=60, blur=70, edge=0, mott=.3)
     p.wash(blob(VX, VY - 6, 190, 56, 30, .1), (248, 170, 80), .28, rough=16, blur=26, edge=0, mott=.2)
     p.wash(blob(VX, 512, 76, 76, 80, 0), (212, 64, 34), .94, rough=.5, fine=1.6, blur=1.0, edge=.3, mott=.2)
-    # 左：几座楼如峰
-    for x, w, top, roof, col, a in ((282, 34, 668, 0, (96, 122, 142), .42), (226, 40, 626, 3, (96, 122, 142), .5),
-                                    (-12, 62, 590, 1, (44, 70, 80), .82), (132, 66, 562, 4, (50, 76, 90), .76), (56, 68, 432, 3, (32, 50, 64), .92)):
+    # 远山一脉，中间让出山口；左高右缓
+    hills(p, ((60, 560, 150), (300, 640, 110), (800, 622, 120), (1040, 556, 150)), (104, 128, 144), .5, 812, 3)
+    # 楼从山后长起：高低如峰，颜色随山
+    random.seed(61)
+    for x, w, top, roof, col, a in ((250, 30, 610, 0, (80, 108, 128), .5), (292, 26, 664, 0, (80, 108, 128), .42), (188, 40, 556, 3, (68, 96, 114), .62),
+                                    (12, 48, 590, 1, (56, 82, 96), .7), (126, 50, 548, 4, (54, 80, 96), .72), (64, 58, 450, 3, (40, 62, 76), .86),
+                                    (738, 26, 660, 0, (80, 108, 128), .4)):
         tower(p, x, w, top, 850, col, a, roof)
-    veil(p, 150, 836, 290, 30, .97, 20)
-    # 右：一座球场
-    arena(p, 890, 758, 152)
-    veil(p, 892, 826, 240, 16, .8, 12)
+    veil(p, 170, 800, 260, 26, .8, 18)
+    hills(p, ((-10, 690, 120), (150, 742, 110), (320, 770, 80)), (62, 100, 92), .6, 880, 7, moss=26)
+    # 右：山坳里的球场
+    arena(p, 896, 796, 132)
+    hills(p, ((1090, 724, 80), (990, 826, 80), (906, 818, 130), (830, 828, 70), (756, 790, 66)), (62, 100, 92), .62, 920, 11, moss=22)
+    random.seed(71)
+    for x0, x1, y, r, a in ((-10, 90, 856, 25, .62), (130, 210, 838, 16, .46), (262, 330, 852, 13, .42),
+                            (752, 800, 846, 13, .42), (800, 990, 846, 15, .56), (990, 1100, 852, 26, .62)):
+        grove(p, x0, x1, y, r, a)
+    veil(p, 180, 898, 300, 30, .9, 18)
+    veil(p, 900, 904, 290, 30, .9, 18)
+    veil(p, 330, 806, 110, 14, .6, 10)
+    # 近处缓坡：极淡两抹，把山势一直带到脚下
+    hills(p, ((-30, 952, 170), (190, 1014, 90)), (110, 138, 112), .26, 1120, 19)
+    hills(p, ((1110, 946, 170), (900, 1020, 90)), (110, 138, 112), .26, 1120, 29)
+    veil(p, 748, 806, 100, 14, .6, 10)
     road(p)
     # 路旁新树，左右各三棵
     random.seed(41)

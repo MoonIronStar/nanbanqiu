@@ -98,12 +98,25 @@
    "f": "v8-1.webp",
    "title": "NY-v8-1 · 一条直路向前（简化版）",
    "lines": "新年新气象 · 二〇二七 · 球场见",
-   "status": "主推",
+   "status": "上一版",
    "concept": "（状态：主推）直路通红日、左楼峰右球场、两人向前；待所有者定稿",
    "use": "小红书推广稿；查编号 python3 marketing/promo.py NY-v8-1",
    "demo": true,
    "size": "1080:1350",
-   "note": "直路通红日、左楼峰右球场、两人向前；待所有者定稿",
+   "note": "所有者：城市和山水融合要更自然，不要突兀叠加，过渡自然、逻辑融洽、让人舒服",
+   "source": "marketing/posters/p296_ink_new_year.py"
+  },
+  {
+   "code": "NY-v9-1",
+   "f": "v9-1.webp",
+   "title": "NY-v9-1 · 山城一体（直路向前）",
+   "lines": "新年新气象 · 二〇二七 · 球场见",
+   "status": "主推",
+   "concept": "（状态：主推）楼从山里长出、球场坐在山坳；待所有者定稿",
+   "use": "小红书推广稿；查编号 python3 marketing/promo.py NY-v9-1",
+   "demo": true,
+   "size": "1080:1350",
+   "note": "楼从山里长出、球场坐在山坳；待所有者定稿",
    "source": "marketing/posters/p296_ink_new_year.py"
   }
  ]
