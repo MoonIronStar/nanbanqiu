@@ -6,7 +6,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-trig-')); process.env.NBQ
 const big = path.join(tmp, 'big.jsonl'), small = path.join(tmp, 'small.jsonl');
 const usage = n => JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: n }, content: [] } });
 fs.writeFileSync(big, usage(60000)); fs.writeFileSync(small, usage(59999));
-const CT = 'mcp__claude-code-remote__create_trigger', ADD = '先 add_repo 并 clone 仓库。只读。';
+const CT = 'mcp__claude-code-remote__create_trigger';
 let n = 0; const pre = (tool_input, o = {}) => G.preDecision({ tool_name: CT, tool_input, session_id: o.sid || 's' + n++, transcript_path: o.tp || small });
 const out = d => d?.hookSpecificOutput || {}, denied = d => out(d).permissionDecision === 'deny';
 
@@ -20,7 +20,8 @@ T('拒绝理由带台账标签、给替代参数、说明再调一次放行', /^
 // 该放
 T('一次性绑本会话、上下文差 1 token 不到阈值：放', pre({ name: 'a', run_once_at: '2027-01-01T00:00:00Z' }) === null);
 T('读不到对话记录：一次性绑本会话放行', pre({ name: 'a', run_once_at: '2027-01-01T00:00:00Z' }, { tp: path.join(tmp, 'none') }) === null);
-T('每次开新会话且提示词自带接仓库、只读：放行无提示', pre({ name: 'a', cron_expression: '0 9 * * 1', create_new_session_on_fire: true, prompt: 'nanbanqiu：' + ADD + '不合并、不推分支。' }, { tp: big }) === null);
+T('每次开新会话、不碰仓库、只读：放行无提示', pre({ name: 'a', cron_expression: '0 9 * * 1', create_new_session_on_fire: true, prompt: '核对天气。只读。不合并、不推分支。' }, { tp: big }) === null);
+T('提示词里写了 add_repo 也要提醒（实跑：新会话没有这个工具）', /设置页挂上仓库/.test(out(pre({ name: 'ar', create_new_session_on_fire: true, prompt: '先 add_repo 并 clone nanbanqiu。只读。' })).additionalContext || ''));
 // 二次放行，按任务区分
 const a = { name: 'weekly', cron_expression: '0 9 * * 1' };
 T('同一个任务再调一次放行', denied(pre(a, { sid: 'r' })) && pre(a, { sid: 'r' }) === null);
@@ -28,7 +29,7 @@ T('同一会话里另一个任务仍要提醒一次', denied(pre({ ...a, name: '
 T('create_new_session_on_fire 传字符串 "false"：按绑会话处理', denied(pre({ name: "str", cron_expression: "0 9 * * 1", create_new_session_on_fire: "false" })));
 // 开新会话的提示
 const h = out(pre({ name: 'a', cron_expression: '0 9 * * 1', create_new_session_on_fire: true, prompt: '在 nanbanqiu 仓库核对用量，然后合并 PR。token=ghp_abcdefghijklmnopqrstuvwxyz012345' }));
-T('新会话：没写接仓库 / 会写 / 带密钥 → 只提示不拦', !h.permissionDecision && /\[nbq:trig\]/.test(h.additionalContext) && /add_repo/.test(h.additionalContext) && /只读/.test(h.additionalContext) && /密钥/.test(h.additionalContext), h);
+T('新会话：没写接仓库 / 会写 / 带密钥 → 只提示不拦', !h.permissionDecision && /\[nbq:trig\]/.test(h.additionalContext) && /仓库/.test(h.additionalContext) && /只读/.test(h.additionalContext) && /密钥/.test(h.additionalContext), h);
 // 开关与坏输入
 process.env.NBQ_TRIG = '0'; T('NBQ_TRIG=0 关闭', pre(a) === null); delete process.env.NBQ_TRIG;
 process.env.NBQ_NOSUB_K = '0'; T('NBQ_NOSUB_K=0：按上下文的规则关掉，周期任务仍提醒', pre({ name: 'a', run_once_at: 'x' }, { tp: big }) === null && denied(pre(a))); delete process.env.NBQ_NOSUB_K;
