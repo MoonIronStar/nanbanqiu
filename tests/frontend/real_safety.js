@@ -16,7 +16,7 @@ const ME = U('a'), HOST = U('b'), OLD = U('d');
     // 只写本测试关心的接口（屏蔽 / 举报 / 名片）；登录、球场、通知等通用接口由 net_mock 给
     await net.install(pg, { DIR, html: f, state: S, handlers: [c => {
       const { m, p, J } = c;
-      if (m !== 'GET' && p !== '/api/events') { const k = m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [HOST]: 'HOST', [OLD]: 'OLD' })[x] || x); S.log.push(k); S.bodies[m + ' ' + p] = c.body }   // 埋点由定时器批量发，不是写操作，不进日志（unit/reqlog_events_guard 守着）
+      if (m !== 'GET' && p !== '/api/events' && p !== '/api/avail/peers' /* 读「有人也想打」（POST 只为带坐标），不是写操作 */) { const k = m + ' ' + p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, x => ({ [HOST]: 'HOST', [OLD]: 'OLD' })[x] || x); S.log.push(k); S.bodies[m + ' ' + p] = c.body }   // 埋点由定时器批量发，不是写操作，不进日志（unit/reqlog_events_guard 守着）
       if (m === 'GET') {
         if (p === '/api/games/mine') return J(200, { games: [], participants: [], profiles: { [HOST]: card(HOST, 'Host', 1200) } });
         if (p === '/api/threads') return J(200, { threads: [] });
