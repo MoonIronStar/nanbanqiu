@@ -39,6 +39,9 @@ async function scrBulk(){const xs=(SCR.items||[]).filter(x=>x.origin==='import'&
   if(!confirm(`把这一页导入的 ${xs.length} 条修改全部通过？${nv?`其中 ${nv} 条球场档案会写进球场的官网、平台、social 结论和核对日`:''}${nv&&ns?'；':''}${ns?`${ns} 条活动修改会改活动的时间、费用等信息`:''}。`))return;
   SCR.bulk=true;render();let ok=0;for(const x of xs)if(await scrReview(x,'apply',null,true))ok++;SCR.bulk=false;
   admToast(`导入的 ${xs.length} 条通过了 ${ok} 条`+(ok<xs.length?'，没通过的还在列表里':''));await scrLoad()}
+async function scrRejectRun(run){if(!confirm(`驳回抓取批次 ${run} 的全部待审提醒（不只这一页）？只在这一批明显抓错时用。`))return;
+  const r=await admApi('POST','/social/reject-run',{run});if(r.status===401)return toLogin('登录已过期，请重新登录');
+  admToast(r.ok?`这一批驳回了 ${+r.body.rejected} 条`:realErr(r));await scrLoad()}
 // ---- 改一改再通过：当前值预填上建议值；只交和当前不一样的字段 ----
 const SCR_EDIT=['fee_member','fee_visitor','access','visitors','fee_note','trial_note','how_to_join','join_url'];
 const scrSimple=t=>Array.isArray(t)&&t.length===1&&t[0].repeat==='weekly'&&(t[0].dow||[]).length===1?t[0]:null;
@@ -74,14 +77,14 @@ const scrOrder=xs=>{const key=x=>x.session?'s'+x.session.no:'v'+(x.venue&&x.venu
 function scrRow(x,i,can){const b=SCR.busy.has(x.id)||SCR.bulk?' disabled':'',a=`data-i="${i}"${b}${can?'':' disabled title="需要'+esc(admNeed('venue.review'))+'"'}`;
   const ch=Object.entries(x.changes||{}).map(([k,v])=>`<tr><td><small>${esc(SCR_FIELD[k]||k)}</small></td><td>${scrVal(k,v&&v.old)}</td><td>→ ${scrVal(k,v&&v.new)}</td></tr>`).join('');
   const ev=x.evidence||{},cur=x.session&&x.session.current,src=cur&&cur.source&&cur.source.url,old7=Date.now()-Date.parse(x.created_at)>7*864e5;
-  const evs=[ev.url?scrVal('url',ev.url):'',src&&src!==ev.url?'原网页 '+scrVal('url',src):'',ev.note?`<b style="color:var(--ink)">${esc(ev.note)}</b>`:'',ev.address?esc(ev.address):'',ev.batch?'批次 '+esc(ev.batch):''].filter(Boolean).join(' · ');
+  const evs=[ev.url?scrVal('url',ev.url):'',src&&src!==ev.url?'原网页 '+scrVal('url',src):'',ev.note?`<b style="color:var(--ink)">${esc(ev.note)}</b>`:'',ev.address?esc(ev.address):'',ev.batch?'批次 '+esc(ev.batch):'',ev.run?'抓取批次 '+esc(ev.run):''].filter(Boolean).join(' · ');
   const who=x.user?`${esc(x.user.nickname||'已注销')} · 提过 ${+x.user.suggested} 条，通过 ${+x.user.applied} 条`:esc(SCR_ORIGIN[x.origin]||x.origin);
   const what=x.session?`活动 #${+x.session.no}「${esc(x.session.title)}」`:'球场档案';
   return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · ${what} · ${esc(x.origin==='machine'&&x.op==='flag'?(ev.kind==='feedback'?'球友说没开，已自动暂停':'页面有变化 / 打不开'):SCR_OP[x.op]||x.op)}</small>
       ${x.stale?'<br><small style="color:var(--warn)">提交以后活动又被改过</small>':''}${ev.kind==='club_confirmed'?'<br><small style="color:var(--g)">称已向俱乐部确认</small>':''}${old7?'<br><small style="color:var(--crit)">超过 7 天没处理</small>':''}<br><small style="color:var(--mut)">${who}</small></td>
     <td>${ch?`<table style="font-size:12px;margin:0 0 4px">${ch}</table>`:'<small style="color:var(--mut)">没有字段改动</small>'}${evs?`<small style="color:var(--mut)">依据：${evs}</small>`:''}</td>
     <td><div class="rowacts"><button class="btn sm p" data-scr="apply" ${a}>通过</button>${cur?`${x.op==='close'?'':`<button class="btn sm" data-scr="edit" ${a}>改一改再通过</button>`}<button class="btn sm" data-scr="stop" ${a}>停这一次</button>`:''}<button class="btn sm" data-scr="duplicate" ${a}>重复</button>
-      <select data-scr-reason="${i}"${b}>${SCR_REASON.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn sm" data-scr="reject" ${a}>驳回</button></div></td></tr>`+(SCR.edit===x.id&&cur?scrForm(x):'')}
+      <select data-scr-reason="${i}"${b}>${SCR_REASON.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn sm" data-scr="reject" ${a}>驳回</button>${ev.run?`<button class="btn sm" data-scr="rejectrun" ${a}>整批驳回</button>`:''}</div></td></tr>`+(SCR.edit===x.id&&cur?scrForm(x):'')}
 function scrCard(){if(SCR.items===null&&!SCR.err&&!SCR.loading)scrLoad();else if(!SCR.loading&&!SCR.bulk&&!SCR.edit&&Date.now()-SCR.loadedAt>30000)scrLoad();
   const imp=(SCR.items||[]).filter(x=>x.origin==='import').length,can=realCan('venue.review');
   const head=`<div class="ch"><b>俱乐部活动信息待审核</b><small>${SCR.items?`这一页 ${SCR.items.length} 条${imp?`，导入的 ${imp} 条`:''}`:''}</small>
@@ -100,6 +103,7 @@ if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>_rv()+sc
     const i=+b.dataset.i,x=SCR.items&&SCR.items[i];if(!x)return;
     if(k==='edit'){SCR.edit=x.id;SCR.draft=scrDraft(x);return render()}
     if(k==='stop')return scrStop(x);
+    if(k==='rejectrun')return scrRejectRun(x.evidence.run);
     if(k==='apply'){if(x.op==='close'&&!confirm('这会结束这场活动（以后都不办）。确认？'))return;return scrReview(x,'apply')}
     if(k==='duplicate'){if(confirm('标成重复？这条不会生效。'))scrReview(x,'duplicate');return}
     if(k==='reject'){const s=document.querySelector(`[data-scr-reason="${i}"]`);if(s&&confirm('驳回这条修改？'))scrReview(x,'reject',{reason:s.value})}})}
