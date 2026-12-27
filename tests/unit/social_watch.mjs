@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const mod = f => import(pathToFileURL(path.join(DIR, 'server/social', f)).href);
-const { facts, factsHash, landline, textLines } = await mod('extract.mjs'), { privateIp, safeUrl, allowed, createFetcher } = await mod('fetch.mjs'), { run, summary, broken } = await mod('watch.mjs');
+const { facts, factsHash, landline, textLines, contacts } = await mod('extract.mjs'), { privateIp, safeUrl, allowed, createFetcher } = await mod('fetch.mjs'), { run, summary, broken } = await mod('watch.mjs');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const HTML = fs.readFileSync(path.join(DIR, 'tests/fixtures/social/club.html'), 'utf8');
 
@@ -18,6 +18,10 @@ T('条数和长度有上限', facts('<p>social</p>' + Array.from({ length: 80 },
 T('座机：唯一的一个才认，传真不算', landline(HTML) === '(03) 9555 1234', landline(HTML));
 T('座机：两个不同号说不清 → 不认；手机号从不认', landline('<p>03 9111 1111</p><p>03 9222 2222</p>') === null && landline('<p>Call 0412 345 678</p>') === null);
 T('座机：同一个号两种写法算一个；1300 认', landline('<p>(03) 9111 1111</p><p>+61 3 9111 1111</p>') !== null && landline('<p>1300 123 456</p>') === '1300 123 456');
+
+const cc = contacts('<a href="mailto:Secretary@club.org.au">mail</a> coach john.smith@gmail.com <a href="https://www.facebook.com/sharer/sharer.php?u=x">s</a> <a href="https://facebook.com/ourclub/">fb</a> <a href="https://instagram.com/ourclub">ig</a><script>info@tracker.io</script>');
+T('俱乐部邮箱和社交链接：个人邮箱、分享链接、脚本里的不认', cc.email === 'secretary@club.org.au' && cc.social === 'https://www.facebook.com/ourclub', cc);
+T('两个不同的职务邮箱说不清 → 不认', contacts('info@a.org secretary@a.org').email === null && contacts('<p>x</p>').social === null);
 
 T('内网地址认得出', ['127.0.0.1', '10.1.2.3', '192.168.0.1', '169.254.169.254', '172.16.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1'].every(privateIp) && !privateIp('8.8.8.8') && !privateIp('2606:4700::1111'));
 const pub = async () => [{ address: '93.184.216.34' }], priv = async () => [{ address: '10.0.0.1' }];
@@ -123,5 +127,15 @@ T('上线后探测：库里该有、接口读不到才报（20270186）', judge(
   && !judge({ ...ok0, probe: { want: 2, status: 200, got: 1 } }).bad.length && !judge({ ...ok0, probe: { want: 0, status: 200, got: 0 } }).bad.length
   && !judge({ ...ok0, probe: { want: 0, status: 500 } }).bad.length && !judge({ ...ok0, probe: { want: 3, status: 403, code: 'social_off' } }).bad.length
   && judge({ ...ok0, probe: { want: 2, status: 200, got: 2 } }).text.includes('公开接口今天 2 场') && probe(null) === null && !judge(ok0).text.includes('公开接口'));
+
+// 市政 / 政府网页不是俱乐部官网：座机（两条通道）、邮箱、社交链接都不交
+const GOVPAGE = '<p>Social tennis Monday 7pm</p><p>Call (03) 9518 3555</p><a href="mailto:info@monash.vic.gov.au">mail</a> <a href="https://facebook.com/citycouncil">fb</a>';
+const govRun = async (url, kind) => { const sent = []; await run({ query: async (sql, p) => { if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'g', url, kind, venue: 'G', hash: null }] }] }; sent.push({ sql, ...JSON.parse(p[0]) }); return { rows: [{ r: { changed: false, proposed: 0 } }] } } }, { page: async () => ({ status: 'ok', html: GOVPAGE }), wait: async () => {}, club: true }); return sent };
+for (const [url, kind] of [['https://www.stonnington.vic.gov.au/x', 'council'], ['https://monash.vic.gov.au/x', 'club_site'], ['https://WWW.Ryde.NSW.gov.au./x', 'other'], ['https://council.example.org/x', 'council']]) {
+  const g = await govRun(url, kind);
+  T(`市政页不提俱乐部联系方式：${kind} ${url}`, g.length === 1 && g[0].facts.length > 0 && !('phone' in g[0]) && !g.some(x => x.sql.includes('club_report')), g);
+}
+const own = await govRun('https://notgov.au.example.org/x', 'club_site');
+T('俱乐部自己的页面照常提', own.length === 2 && own[0].phone === '(03) 9518 3555' && own[1].sql.includes('club_report'), own);
 
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

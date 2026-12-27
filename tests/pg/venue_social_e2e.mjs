@@ -23,7 +23,7 @@ try {
 
   // 抓取作业用正式库那个最小权限角色
   const cl = await K.su.connect(); await cl.query('set role nbq_collector'); col = cl;
-  const watch = async () => { await q(`update venue_sources set next_fetch_at = null`); return run(cl, { page: get, wait: async () => {} }) };
+  const watch = async () => { await q(`update venue_sources set next_fetch_at = null`); return run(cl, { page: get, wait: async () => {}, runId: 'e2e-run' }) };
   const queue = async () => (await call('GET', '/admin/api/social/queue', { cookie: as.operator })).j.items;
   await q(`create role nbq_api login in role nbq_user, nbq_service`).catch(() => {});
   const cfg = K.su.options, connect = async () => { const c = new pg.Client({ host: cfg.host, port: cfg.port, user: 'nbq_api', database: 'nbq' }); await c.connect(); return c };
