@@ -54,6 +54,7 @@ on:
       - '.gitattributes'        # 合并规则（生成文件 / 拼接清单；tests/unit/merge_rules 测它）
       - 'vendor/**'             # 11-11：第三方库本站托管（leaflet / qrcodejs / html2canvas），页面直接加载
       - '!marketing/icons/**'   # 11-04：同 tests-fast.yml；海报（marketing/posters 等）仍会触发，因为 tests/frontend/site.js 检查它们
+  merge_group:              # ADR 0038 阶段 2 预备：main 开队列前这个事件不会发生
   schedule:
     - cron: '0 16 * * 0,3'      # 11-22（#538）：每晚 → 每周两次（周日、周三 UTC 16:00 = 墨尔本周一、周四 03:00，正好在周一上线和周四冻结之前）；main 自上次全量通过后没有新提交就跳过（gate 任务）。上线前仍可手动跑 full
     - cron: '0 16 * * 1,2,4,5,6'  # 12-05（#522）：其余五天跑快速档（和 PR 同一套），接替「main 每个压缩合并提交重跑一轮」
@@ -200,7 +201,7 @@ jobs:
     env:
       NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
       TZ: Australia/Melbourne
-      NBQ_LITE: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event.schedule == '0 16 * * 1,2,4,5,6' }}   # 快速档：下面「跑测试」--skip=static,unit,schema,pg，用不到 pglast / 大磁盘（PostgreSQL 仍要：e2e_fullstack、e2e_admin_login）
+      NBQ_LITE: ${{ github.event_name == 'push' || github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.event.schedule == '0 16 * * 1,2,4,5,6' }}   # 快速档：下面「跑测试」--skip=static,unit,schema,pg，用不到 pglast / 大磁盘（PostgreSQL 仍要：e2e_fullstack、e2e_admin_login）
     # 并发数保持每台 2 项（11-11 试过 4：2 次运行各偶发 1 项失败——visual/shots、frontend/buddies，重跑才过；并行已由分片提供）
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -265,7 +266,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}   # 经环境变量传进脚本，不直接展开（zizmor template-injection）
         run: |
           run_tests() {
-            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ] || [ "$SCHEDULE" = "0 16 * * 1,2,4,5,6" ]; then   # PR 和推 main 跑同一套，复用才成立
+            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event_name }}" = "merge_group" ] || [ "$SCHEDULE" = "0 16 * * 1,2,4,5,6" ]; then   # PR 和推 main 跑同一套，复用才成立
               node tests/run_all.mjs --quick --fast --skip=static,unit,schema,pg --shard=${{ matrix.shard }} --jobs=2   # 静态 / 单元 / 数据库由 tests-fast.yml 跑（不被取消）
             elif [ "${{ inputs.mode }}" = "quick" ]; then
               node tests/run_all.mjs --quick --fast --shard=${{ matrix.shard }} --jobs=2
