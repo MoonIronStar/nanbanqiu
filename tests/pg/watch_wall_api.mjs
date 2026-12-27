@@ -26,6 +26,17 @@ try {
   await admin.query(`update sb_photos set review='blurred' where post_id=$1`, [p2]);
   T('打码后从别人的墙上撤下', (await list(B)).posts.map(x => x.id).join() === p1);
   T('head 缓存头', (await call('GET', '/api/watch/wall/head', null)).h.get('Cache-Control') === 'public, max-age=10');
+  // 全链路（方案 §7）：B 举报 → 墙上立刻没了（打码）→ 后台放行 → 回来
+  { const p3 = (await post(A, 3)).id;
+    await admin.query(`update sb_photos set review='ok' where post_id=$1`, [p3]);   // 老号先发后审：ok 但还没人审过（reviewed_at 空），举报才会自动打码
+    const before = (await list(null)).posts.some(x => x.id === p3);
+    const rp = await call('POST', '/api/reports', B.tok, { target_type: 'sb_post', target_id: p3, reason: 'photo', via: 'sideline' });
+    const gone = !(await list(null)).posts.some(x => x.id === p3) && !(await list(B)).posts.some(x => x.id === p3);
+    await ok(p3);
+    const back = (await list(null)).posts.some(x => x.id === p3);
+    const D = await token('d'); await call('POST', '/api/reports', D.tok, { target_type: 'sb_post', target_id: p3, reason: 'photo', via: 'sideline' });
+    T('全链路：别人看到 → 举报后立刻从墙上撤下 → 后台放行后回来', before && rp.s < 300 && gone && back, [before, rp.s, gone, back]);
+    T('全链路：后台放行过的照片，再有人举报不再自动打码（第二个人举报转为整条隐藏，后台可恢复）', !(await list(null)).posts.some(x => x.id === p3) && (await admin.query(`select status from sb_posts where id=$1`, [p3])).rows[0].status === 'hidden' && (await admin.query(`select review from sb_photos where post_id=$1`, [p3])).rows[0].review === 'ok'); }
   await sw('off_ao_wall', true);
   T('开关开：列表与 head 403', (await call('GET', '/api/watch/wall', null)).s === 403 && (await call('GET', '/api/watch/wall/head', null)).s === 403);
   T('开关开：两个详情接口也读不到墙帖', (await call('GET', '/api/watch/posts/' + p1, null)).s === 403 && (await call('GET', '/api/sideline/posts/' + p1, null)).s === 403);
