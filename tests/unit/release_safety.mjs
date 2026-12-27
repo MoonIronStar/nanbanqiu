@@ -5,13 +5,13 @@
 // 登记表 tests/spec/release_contract.json 是棘轮：新增开关 / 存储键要先登记（逼人写明默认值与兼容性）；删接口、改默认值会红。
 //   重新生成建议值：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs
 // 查不到：新功能对不对、真机（iOS 安装 / 微信 / 键盘）、旧前端 + 新库实测（docs/演练记录.md 标未测）。
-import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { loadReleaseContract } from '../lib/release_contract.mjs';
 const DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const walk = d => fs.readdirSync(path.join(DIR, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(js|html)$/.test(e.name) ? [path.join(d, e.name)] : []);
 const SRC = walk('src').map(f => [f, rd(f)]), ALL = SRC.map(x => x[1]).join('\n'), SW = rd('sw.js'), HANDLER = rd('server/api/handler.mjs'), MANUAL = rd('出事处理手册.md');
-const C = JSON.parse(rd('tests/spec/release_contract.json'));
+const C = loadReleaseContract(DIR);   // 12-25（T4）：主文件 + release_contract.d/*.json 合并后的整张表
 const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
 // ① 功能开关：登记的「正式站默认值」必须等于代码实际求值（NBQ_ENV=prod、本机没有任何覆盖）
