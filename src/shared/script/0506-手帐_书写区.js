@@ -20,7 +20,7 @@ function szNbDraw(box){const n=szNbOf(box.dataset.nb);box.querySelector('.sz-nls
 function szNbAll(box){if(!box)return[];const n=szNbOf(box.dataset.nb),t=box.querySelector('.sz-ci').value.trim();
   return[...n.L.map(x=>({...x})),...(t?[{kind:n.k,skill:n.s||null,body:t.replace(/\s*\n\s*/g,' ')}]:[])]}
 function szNbEnter(box){const n=szNbOf(box.dataset.nb),ta=box.querySelector('.sz-ci'),L=ta.value.split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return;
-  L.forEach((t,i)=>n.L.push({kind:n.k,skill:(i?grAutoSkill(t):n.s)||null,body:t.slice(0,300)}));n.s='';n.man=0;n.e=-1;n.t='';ta.value='';ta.style.height='';szNbDraw(box);ta.focus({preventScroll:true})}
+  L.forEach((t,i)=>n.L.push({kind:n.k,skill:(i?grAutoSkill(t):n.s)||null,body:t.slice(0,300)}));n.s='';n.man=0;n.e=-1;n.t='';ta.value='';ta.style.height='';szNbDraw(box);if(box.closest('.sz-wp'))szWrFollow(box,true);ta.focus({preventScroll:true})}
 function szNbInput(ta){const box=ta.closest('.sz-nb'),n=szNbOf(box.dataset.nb);n.e=-1;n.t=ta.value;if(!n.man)n.s=grAutoSkill(ta.value);szNbDraw(box);ta.style.height='auto';ta.style.height=Math.min(220,ta.scrollHeight)+'px'}
 function szNbTap(box,d){const n=szNbOf(box.dataset.nb);
   if(d.zn!=null)n.e=n.e===+d.zn?-1:+d.zn;
