@@ -6,6 +6,7 @@
 //   重新生成建议值：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs
 // 查不到：新功能对不对、真机（iOS 安装 / 微信 / 键盘）、旧前端 + 新库实测（docs/演练记录.md 标未测）。
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { loadReleaseContract } from '../lib/release_contract.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
@@ -139,7 +140,7 @@ T('④ 全站不出现 localStorage / sessionStorage .clear() / deleteDatabase',
 
 // ⑤ 可观察
 const alertKeys = [...new Set([...(MANUAL.split('## 3.')[0].matchAll(/^###\s+2\.\d+.*$/gm))].flatMap(m => [...m[0].matchAll(/（([a-z_]+)）/g)].map(x => x[1])))];
-const SERVER = ['server', 'notify-worker', 'worker'].filter(d => fs.existsSync(path.join(DIR, d))).flatMap(d => { const w = x => fs.readdirSync(path.join(DIR, x), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : w(path.join(x, e.name))) : [path.join(x, e.name)]); return w(d) }).filter(f => /\.(mjs|js|sql)$/.test(f)).map(f => rd(f)).join('\n') + rd('schema.sql');
+const SERVER = ['server', 'notify-worker', 'worker'].filter(d => fs.existsSync(path.join(DIR, d))).flatMap(d => { const w = x => fs.readdirSync(path.join(DIR, x), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : w(path.join(x, e.name))) : [path.join(x, e.name)]); return w(d) }).filter(f => /\.(mjs|js|sql)$/.test(f)).map(f => rd(f)).join('\n') + readSchema(DIR);
 T('⑤ 手册 §2 的报警键能读出来（防正则失效）', alertKeys.length >= 10, alertKeys);
 for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库里真实存在（防手册与代码漂移）`, SERVER.includes(k));
 { const body = (fs.readFileSync(path.join(DIR, 'tools/site.mjs'), 'utf8').match(/version\.json'\), JSON\.stringify\(\{([^}]*)\}/) || [, ''])[1];
