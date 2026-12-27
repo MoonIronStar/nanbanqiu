@@ -221,6 +221,7 @@ shared/script/0618-看球_埋点.js
 shared/script/0618-看球_墙规则.js
 shared/script/0618-看球_墙.js
 shared/script/0618-看球_墙大图.js
+shared/script/0618-看球_墙发布.js
 shared/script/0619-看球_票根.js
 pwa/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
@@ -248,6 +249,7 @@ pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
 pwa/script/0286-键盘时间线.js
 pwa/script/0633-看澳网收行.js
+pwa/script/0634-看球_入口缩略图.js
 pwa/script/0290-启动.js
 pwa/page/0030-结尾.html
 shared/side/0010-开头.js
