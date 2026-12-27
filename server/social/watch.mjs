@@ -14,7 +14,7 @@ const fresh = out => { const r = out.retry || { n: 0, ok: 0, bad: 0, blocked: 0 
 export const beat = out => { const f = fresh(out); return broken(out) || (f.n > 0 && f.ok === 0) ? 'failed' : 'ok' };
 // 熔断：比得出变化的来源里超过两成「变了」（至少 10 个）= 多半是改版或解析坏了，这一批的变化整批不入队
 export const TRIP_MIN = 10, TRIP_RATE = 0.2;
-export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep } = {}) {
+export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep, runId = '' } = {}) {
   const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
   const due = await call('select svc_social_watch_due($1) as r', [limit]);
   const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, changed: [], failed: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 } }, hit = new Map();
@@ -40,7 +40,8 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
   if (out.tripped) for (const x of differs) { delete x.rep.hash; delete x.rep.facts; delete x.rep.phone }   // 旧指纹留着，下次照样能认出来
   else if (dry) out.changed.push(...differs.map(x => x.s.venue));
   for (const { s, rep } of dry ? [] : reps) {
-    try { if ((await call('select svc_social_watch_report($1::jsonb) as r', [JSON.stringify(rep)])).changed) out.changed.push(s.venue) }
+    // runId = 这次运行的号（库里有 20270192 才传）：写进待审提醒，后台能按号整批驳回
+    try { if ((await call(`select svc_social_watch_report${runId ? '_run' : ''}($1::jsonb) as r`, [JSON.stringify(runId ? { ...rep, run: runId } : rep)])).changed) out.changed.push(s.venue) }
     catch (e) { out[rep.status]--; out.error++; out.failed.push(`${s.venue}（上报失败：${String(e.message).slice(0, 60)}）`) }   // 一家出错不拖垮整轮
   }
   return out;
@@ -74,7 +75,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await db.connect();
     try {
       if ((await db.query("select to_regprocedure('svc_social_watch_due(integer)') is null as x")).rows[0].x) out(0, '这个库还没执行迁移 20270151，跳过');
-      const dry = !!process.env.NBQ_SOCIAL_DRY, r = await run(db, { dry, accept: !!process.env.NBQ_SOCIAL_ACCEPT });
+      const has = async f => !(await db.query('select to_regprocedure($1) is null as x', [f])).rows[0].x;
+      if (await has('svc_social_watch_off()') && (await db.query('select svc_social_watch_off() as r')).rows[0].r) out(0, '## Club Social 来源检查\n- ⏸ 开关 off_social_watch 开着，这次没抓');
+      const dry = !!process.env.NBQ_SOCIAL_DRY, runId = await has('svc_social_watch_report_run(jsonb)') ? new Date().toISOString().slice(0, 19) + 'Z' : '';
+      const r = await run(db, { dry, runId, accept: !!process.env.NBQ_SOCIAL_ACCEPT });
       const h = (await db.query('select svc_social_health() as r')).rows[0].r, s = summary(r, h, dry);
       if (!dry && !(await db.query("select to_regprocedure('svc_collector_run(jsonb)') is null as x")).rows[0].x)   // 记账 = 心跳；迁移 20270172 没跑的库跳过
         await db.query('select svc_collector_run($1::jsonb)', [JSON.stringify({ collector: 'social_watch', status: beat(r), counts: { due: r.due, ok: r.ok, gone: r.gone, blocked: r.blocked, error: r.error, excluded: r.excluded, changed: r.changed.length, tripped: r.tripped } })]);

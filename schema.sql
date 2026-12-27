@@ -14927,6 +14927,38 @@ create or replace function social_health_data() returns jsonb language sql stabl
 
 insert into schema_migrations(version) values ('20270181_venue_social_metrics') on conflict do nothing;
 
+-- ============ 俱乐部活动核对版本保护（迁移 20270182_social_verify_rev，内容与迁移文件一致） ============
+-- 俱乐部活动核对加版本号保护（#1621 第 2 条，迁移 20270182_social_verify_rev）：admin_social_verify 加 p_rev / p_force，照 admin_social_review 的做法。
+--   原编号 20270124 排在 20270171_venue_social_gate 之前、补跑会把发布闸门盖掉，所以改到新编号，五参版本带上 20270171 的发布闸门和到期日错开。
+--   新的五参版本都不带默认值，和旧三参不会撞（不歧义）；旧三参先留着给没更新的部署，下一版再删。纯新增，可重复运行。
+--   回退：前端退回上一版仍调三参；五参留着无害。
+create or replace function admin_social_verify(p_no bigint, p_status text, p_next date, p_rev int, p_force boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s venue_sessions; adm uuid; today date := mel_today(); nrev int;
+begin
+  if p_status not in ('draft', 'active', 'paused', 'seasonal_off', 'ended') then perform nbq_err('invalid', 'status'); end if;
+  if p_next is not null and (p_next <= today or p_next > today + 366) then perform nbq_err('invalid', 'next'); end if;
+  select * into s from venue_sessions where no = p_no for update;
+  if not found then perform nbq_err('not_found'); end if;
+  -- 页面看到的版本和库里不一样 = 别人刚改过（#1621）。版本号传 null = 不查
+  if p_rev is not null and s.rev <> p_rev and not coalesce(p_force, false) then perform nbq_err('venue_stale', s.rev::text); end if;
+  adm := nbq_admin_act('venue.review', s.venue_id::text, null, jsonb_build_object('action', 'social_verify', 'session', p_no, 'status', p_status));
+  if p_status = 'active' and (s.access = 'unknown' or not exists (select 1 from venue_session_times t where t.session_id = s.id)) then perform nbq_err('invalid', 'access'); end if;
+  -- 发布闸门（20270171）：要有能回头查的来源（俱乐部 / 市政自己的网页，或电话 / 邮件 / 实地），时间规则里要写几点开始
+  if p_status = 'active' and not social_source_ok(s.source_id) then perform nbq_err('invalid', 'source'); end if;
+  if p_status = 'active' and not exists (select 1 from venue_session_times t where t.session_id = s.id and t.start_time is not null) then perform nbq_err('invalid', 'start'); end if;
+  update venue_sessions set status = p_status, verified_at = case when p_status = 'ended' then verified_at else today end,
+      next_check_at = case when p_status = 'ended' then null else coalesce(p_next, today + 75 + (s.no % 31)::int) end, rev = rev + 1, updated_at = now()
+   where id = s.id returning rev into nrev;
+  perform venue_social_sync(s.venue_id);
+  return jsonb_build_object('no', p_no, 'status', p_status, 'rev', nrev);
+end $$;
+
+revoke execute on function admin_social_verify(bigint, text, date, int, boolean) from public, anon, authenticated, nbq_user, nbq_service, nbq_viewer;
+grant execute on function admin_social_verify(bigint, text, date, int, boolean) to nbq_admin;
+
+insert into schema_migrations(version) values ('20270182_social_verify_rev') on conflict do nothing;
+
 -- ================= 俱乐部活动：今天该列几场（迁移 20270186_venue_social_today）=================
 -- 20270186 俱乐部活动：库里算「今天该列几场」，给每日检查对照公开接口（ClubSocial_数据与运营方案 §9d「上线后探测」）
 -- 口径和 api_social_list 的默认一样：上线、球场在用、120 天内核对过、外人能去（yes / trial）、今天有场次。
@@ -16121,6 +16153,50 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270191_venue_social_gaps') on conflict do nothing;
+
+-- ============ 抓取开关与按运行整批驳回（迁移 20270192_venue_social_stop，内容与迁移文件一致） ============
+-- 20270192 俱乐部活动抓取开关 + 按运行整批驳回（方案 §12.5 第 4 项）。可重复运行；不改表。
+--   开关 off_social_watch 打开 = 排期返回空，这个库停抓（后台开关页拨；默认没有这一行 = 照常抓）。
+--   上报走 svc_social_watch_report_run：这一次写进队列的待审提醒在 evidence.run 记下运行号，后台可按号整批驳回。
+--     只撤待审的提醒；来源指纹和提早的复核日不回退（已通过的座机用单条「撤回」）。
+--   回退：关掉开关；脚本找不到新函数会自动走旧的。要撤函数时单独执行 20270191 里的 svc_social_watch_due。
+create or replace function svc_social_watch_off() returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from app_switches where key = 'off_social_watch' and is_on) $$;
+
+create or replace function svc_social_watch_due(p_limit int default 200) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'url', z.url, 'kind', z.kind, 'venue', z.name, 'hash', z.content_hash, 'had', z.facts <> '[]'::jsonb, 'retry', z.fail_count > 0) order by z.next_fetch_at nulls first, z.id), '[]'::jsonb)
+    from (select x.id, x.url, x.kind, x.content_hash, x.facts, x.fail_count, x.next_fetch_at, v.name from venue_sources x join venues v on v.id = x.venue_id
+           where not svc_social_watch_off() and social_watchable(x) and (x.next_fetch_at is null or x.next_fetch_at <= now())
+           order by x.next_fetch_at nulls first, x.id limit least(greatest(coalesce(p_limit, 200), 1), 500)) z $$;
+
+create or replace function svc_social_watch_report_run(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if coalesce(p->>'run', '') !~ '^[0-9A-Za-z:._-]{1,40}$' then perform nbq_err('invalid', 'run'); end if;
+  r := svc_social_watch_report(p);
+  -- xmin = 本事务新插或改过的行：只给这次上报碰到的提醒记号，旧的待审不动
+  update venue_suggestions set evidence = evidence || jsonb_build_object('run', p->>'run')
+   where origin = 'machine' and status = 'pending' and xmin = pg_current_xact_id()::xid
+     and venue_id = (select venue_id from venue_sources where id = (p->>'id')::uuid);
+  return r;
+end $$;
+
+create or replace function admin_social_reject_run(p_run text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare adm uuid; n int;
+begin
+  if coalesce(p_run, '') !~ '^[0-9A-Za-z:._-]{1,40}$' then perform nbq_err('invalid', 'run'); end if;
+  adm := nbq_admin_act('venue.review', p_run, null, jsonb_build_object('action', 'social_reject_run'));
+  update venue_suggestions set status = 'rejected', reject_reason = 'other', reviewed_by = adm, reviewed_at = now()
+   where origin = 'machine' and status = 'pending' and evidence->>'run' = p_run;
+  get diagnostics n = row_count;
+  return jsonb_build_object('rejected', n);
+end $$;
+
+revoke execute on function svc_social_watch_off(), svc_social_watch_report_run(jsonb), admin_social_reject_run(text) from public, anon, authenticated, nbq_viewer, nbq_user, nbq_admin;
+grant execute on function svc_social_watch_off(), svc_social_watch_report_run(jsonb) to nbq_service, nbq_collector;
+grant execute on function admin_social_reject_run(text) to nbq_admin;
+
+insert into schema_migrations(version) values ('20270192_venue_social_stop') on conflict do nothing;
 
 -- ================= 一起看澳网：关注球员上场前一晚推送（迁移 20270181_watch_player_kind、20270182_watch_player_notify，澳网梳理 E4）=================
 -- 一起看澳网（澳网梳理 E4）：关注的球员有官方比赛 → 前一晚推一次。可重复运行。
