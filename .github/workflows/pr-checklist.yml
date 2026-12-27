@@ -2,13 +2,11 @@
 #   合并时的真机两项由 tools/pr_merge.sh 核对（--merge）。
 # 12-27（ADR 0038 阶段 1）：加 required 作业，给 PR 头提交写两个提交状态 ci-ok、nbq-gate（tools/lib/ci_ok.mjs）。
 #   只记录、不是必过检查（main 规则集没设；设之前要和 pr_merge.sh 对照 ≥ 1 周且 ≥ 30 个 PR）。
-#   用 pull_request_target / issue_comment / workflow_run：工作流和脚本都取自 main，只读 PR 的元数据和 git 对象，不执行 PR 里的任何代码。
+#   判定脚本一律取自 main，只读 PR 的元数据和 git 对象，不执行 PR 里的任何代码。
+#   不用 pull_request_target：公开仓库默认拦（一律 startup_failure，#1957 合后实测 3/3）。PR 事件走 pull_request，工作流 YAML 取自 PR（ADR 0038 §5 残余风险）；fork PR 的令牌只读，跳过。
 name: pr-checklist
 on:
-  pull_request:
-    types: [ready_for_review]   # 11-28：只在转 Ready 时跑一次（11 月 opened / edited 共 389 次，每次空开机器按 1 分钟计）；草稿阶段描述没写完本来就不该拦；转 Ready（pr_state.sh）和合并（pr_merge.sh --merge）时脚本仍各核对一次同一份 tools/pr_body_check.mjs
-  pull_request_target:
-    branches: [main]
+  pull_request:   # check 作业仍只在转 Ready 时跑（11-28：opened / edited 一个月 389 次空开机器）；其余类型给 required 写状态
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   pull_request_review:
     types: [submitted, dismissed]
@@ -23,7 +21,7 @@ permissions:
 jobs:
   required:
     if: >-
-      github.event_name == 'pull_request_target'
+      (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
       || github.event_name == 'pull_request_review'
       || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type != 'Bot')
       || (github.event_name == 'workflow_run' && github.event.workflow_run.event != 'schedule' && github.event.workflow_run.event != 'push')
@@ -61,7 +59,7 @@ jobs:
           else list=$(open_prs ".[]|select(.head.sha==\"$RUN_SHA\")|.number"); fi
           rc=0; for n in $list; do node tools/lib/ci_ok.mjs "$n" --gate --post || rc=1; done; exit $rc
   check:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.action == 'ready_for_review'
     concurrency:
       group: pr-checklist-${{ github.event.pull_request.number }}
       cancel-in-progress: true
