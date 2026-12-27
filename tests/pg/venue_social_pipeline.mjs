@@ -128,6 +128,11 @@ try {
   r = await vw(`select admin_social_channels()`);
   T('上线场次按通道计数，没通道 = 0', r.ok && r.r.auto + r.r.club + r.r.manual === +(await one(`select count(*)::int n from venue_sessions where status='active'`)).n && r.r.none === 0, r);
   T('前台角色看不了', !(await anon(`select admin_social_channels()`)).ok);
+  // 迁移里的补登记（触发器没经过的存量球场）
+  await q(`delete from venue_sources where venue_id = $1 and url like 'https://alpha-club%'`, [V1]);
+  const em = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270193_venue_social_channels.sql'));
+  T('迁移补登记现有球场的官网', !em.length && (await srcs(V1)).some(x => x.url === 'https://alpha-club.example.org' && x.kind === 'club_site'), em.slice(0, 3));
+  loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql'));   // 重跑旧迁移会把新版函数盖回去，装回来
   // ---- 俱乐部资料检查 ----
   await q(`delete from venue_suggestions where origin='machine'`);
   const CS = (await one(`select id from venue_sources where venue_id=$1 and url='https://alpha-club.example.org'`, [V1])).id;
@@ -253,7 +258,7 @@ try {
   T('即使记成 club_site，市政页也不提联系方式', r.ok && r.r.proposed === 0, r);
   for (const k2 of [1, 2]) { const e = loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270194_venue_social_club.sql')); T(`有数据时资料迁移第 ${k2} 次跑无错误`, !e.length, e.slice(0, 3)) }
   k = await kinds();
-  T('迁移把记错的市政来源改回 council', k.length === 2 && k.every(x => x.kind === 'council'), k);
+  T('迁移不改已有行，记错的标签下联系方式照样不提', k.some(x => x.kind === 'club_site') && (await clubRep()).r.proposed === 0, k);
   T('俱乐部自己的来源不受影响', (await one(`select kind from venue_sources where url = $1`, [URL1])).kind === 'club_site');
 
   // ---- 权限 ----
