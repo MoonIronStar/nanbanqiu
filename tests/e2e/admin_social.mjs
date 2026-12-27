@@ -145,6 +145,21 @@ try {
   T('对「说不办了」点停这一次：只记单场，活动不结束、提交还在队列', await until(async () => +(await one(`select count(*)::int n from venue_session_dates where change='cancel'`)).n === 1)
     && (await p.waitForTimeout(600), (await one(`select status from venue_sessions where id=$1`, [sid])).status !== 'ended') && (await one(`select status from venue_suggestions where id=$1`, [g3.id])).status === 'pending');
   T('补来源按网址认种类', await p.evaluate(() => ['https://www.facebook.com/x', 'https://instagram.com/x', 'https://play.tennis.com.au/x', 'https://a.org/t.pdf', 'https://www.monash.vic.gov.au/x', 'https://notfacebook.com/', 'https://club.org.au/'].map(svrKind).join()) === 'facebook,instagram,clubspark,pdf,council,club_site,club_site');
+  // #1988 §12.5 第 1 项：没有待审提醒的场次也能直接改
+  const ed = `[data-svr="content"][data-no="${S.no}"]`, f = k => `[data-sve="${k}"]`;
+  const cur = () => one(`select s.fee_visitor::float fee, s.fee_note, s.audience, s.title, s.rev, to_char(t.start_time, 'HH24:MI') start, to_char(t.end_time, 'HH24:MI') as "end" from venue_sessions s join venue_session_times t on t.session_id = s.id where s.id = $1`, [sid]);
+  await q(`update venue_sessions set status = 'draft' where id = $1`, [sid]);
+  await reload(p); await goPage(p, 'review'); await until(() => has(ed));
+  await p.click(ed);
+  T('点「改内容」展开表单，预填现在的值', await until(() => has(f('fee_visitor'))) && await p.inputValue(f('fee_visitor')) === '15' && await p.inputValue(f('t0.start')) === '19:30');
+  await p.fill(f('fee_visitor'), '18'); await p.fill(f('fee_note'), '含球和灯'); await p.fill(f('t0.end'), '21:30'); await p.fill(f('audience'), 'women, seniors'); await p.fill(f('title'), 'Friday Social Night');
+  await p.click('[data-svr="save"]');
+  T('保存后库里是新值', await until(async () => { const x = await cur(); return x.fee === 18 && x.fee_note === '含球和灯' && x.end === '21:30' && x.start === '19:30' && String(x.audience) === 'women,seniors' && x.title === 'Friday Social Night' }), await cur());
+  T('表单收起、列表里是新值', await until(async () => !(await has(f('fee_visitor'))) && /非会员 \$18/.test(await txt(p, '#page'))));
+  await p.click(ed); await until(() => has(f('fee_visitor')));
+  await q(`update venue_sessions set rev = rev + 1 where id = $1`, [sid]);
+  await p.fill(f('fee_visitor'), '20'); await p.click('[data-svr="save"]');
+  T('别人刚改过：不覆盖，提示并收起重读', await until(async () => !(await has(f('fee_visitor'))) && /刚被别人改过/.test(await txt(p, 'body'))) && (await cur()).fee === 18, await cur());
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }
