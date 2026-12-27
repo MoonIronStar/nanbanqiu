@@ -1,5 +1,5 @@
 // nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
-// 通知权限多路核对（11-30 真机：设置里「允许通知」是开的，页面却弹「通知被关掉了」、点「我已打开」提示「还没检测到」）
+// 通知权限多路核对（11-30 真机：设置里「允许通知」是开的，页面却弹通知被关的指引、点「我已打开」提示「还没检测到」）
 //   页面里 Notification.permission 读到 denied，但 permissions.query / pushManager.permissionState 说 granted：
 //   以「任一路说 granted」为准，不再弹被拒指引；真的都不是 granted 才弹，且指引里要提示「完全关闭再重新打开」。
 //   查不到：iPhone 真机上三路读数到底会不会不一致（真机清单里登记）。
@@ -30,13 +30,13 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   // ① 页面读 denied、权限查询说 granted：点「开启通知」不弹被拒指引，接着往下开
   await setup('granted'); await pg.evaluate(() => enablePush()); await tick();
   const a = await sheet();
-  T('页面读 denied、权限查询说 granted：不弹「通知被关掉了」', !a.denied && !/通知被关掉了/.test(a.t), a);
+  T('页面读 denied、权限查询说 granted：不弹「通知已关闭」', !a.denied && !/通知已关闭/.test(a.t), a);
   T('页面读 denied、权限查询说 granted：接着开启（演示模式下 PUSH.enabled）', a.on, a);
 
   // ② 三路都不是 granted：照旧弹被拒指引，且提示「完全关闭再重新打开」
   await setup('denied'); await pg.evaluate(() => enablePush()); await tick();
   const c = await sheet();
-  T('三路都不是 granted：弹被拒指引', c.denied && /通知被关掉了/.test(c.t), c);
+  T('三路都不是 granted：弹被拒指引', c.denied && /通知已关闭/.test(c.t), c);
   T('被拒指引提示「完全关闭南伴球再重新打开」', /完全关闭/.test(c.t) && /重新打开/.test(c.t), c.t);
 
   // 诊断：被拒时的埋点带三路原始读数，之后能直接看到真机到底是哪一路不一致

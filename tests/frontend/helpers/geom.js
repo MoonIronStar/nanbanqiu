@@ -12,4 +12,13 @@ function reach({ scroll, bar, targets }) {
   });
   return { n: items.length, barTop: Math.round(barTop), barH: Math.round(barH), items, ok: items.length > 0 && items.every(i => i.hit && i.bottom <= barTop) };
 }
-module.exports = { reach };
+// latestShown：连记 / 聊天这类「自己滚的列表」，量最新一条是否整条在列表可视区内（12-27 手帐连记逃逸后抽出）。
+// 用法：const r = await page.evaluate(latestShown, '.sz-wp .sz-nls');  → { ok, text, rows（整条可见的条数） }
+// 每条提交路径（回车、按钮）和键盘开 / 合后各量一次；只查「输入框看得见」或内存条数查不出这类问题。
+function latestShown(list) {
+  const l = document.querySelector(list), a = l.getBoundingClientRect();
+  const inside = x => { const r = x.getBoundingClientRect(); return r.top >= a.top - 1 && r.bottom <= a.bottom + 1 };
+  const e = l.lastElementChild;
+  return { ok: !!e && inside(e), text: e ? e.innerText : '', rows: [...l.children].filter(inside).length, cls: e ? e.className : '' };
+}
+module.exports = { reach, latestShown };

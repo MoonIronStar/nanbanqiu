@@ -16,7 +16,7 @@ function aoPostPage(){const p=AOV.post;
   const u=aoUserOf(AOF.profiles,p.user_id),pl=p.player_key&&aoPlayer(AO.doc,p.player_key),ses=p.session_key&&aoSesShort(p.session_key);
   const re=AOV.posts;
   if(p.meet&&typeof aoBuddyPage==='function'&&aoInGroup(p))return aoBuddyPage(p);
-  return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'','<button class="ao-back ao-more-b" data-ao="pmenu" aria-label="更多">⋯</button>')
+  return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'',(p.meet&&typeof aoMeetInvBtn==='function'?aoMeetInvBtn(p):'')+'<button class="ao-back ao-more-b" data-ao="pmenu" aria-label="更多">⋯</button>')
     +`<article class="ao-art"><div class="ao-by">${av(u)}<div><b>${esc(u.name)}${p.meet?' 发起':''}</b><span>${aoInfo(u)}</span></div></div>
   <h2 class="ao-title">${esc(p.body)}</h2><div class="ao-tags">${pl?`<button class="ao-pt who" style="--tone:${nbqColor(pl.color)}" data-ao="tagc" data-k="${esc(pl.key)}">${esc(pl.name)}</button>`:''}${ses?`<button class="ao-pt" data-ao="sess" data-s="${esc(p.session_key)}">${ses}</button>`:''}</div>${aoPostFacts(p)}
   <h5 class="ao-vh2">${p.meet?'留言':re.length?re.length+' 条回复':'还没有回复'}</h5><ul class="ao-res">${re.map(aoReplyRow).join('')}</ul>${p.meet?`<div class="ao-say ao-inline">${aoSayHTML(p,'问一句，或打个招呼')}</div>`:''}</article>

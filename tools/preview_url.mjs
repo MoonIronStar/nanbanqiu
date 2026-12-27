@@ -4,6 +4,7 @@
 //   小写；字母数字以外的字符换成 -；截到 28 个字符；去掉首尾的 -。
 //   最终以 PR 上「Cloudflare Pages」检查里的 Branch Preview URL 为准（部署失败时这个地址打不开）。
 // 用法：node tools/preview_url.mjs [分支名] [--contents]　（不写就用当前分支；--contents 另列「预览不含」哪些未合并的重叠分支，#454）
+//   node tools/preview_url.mjs --check <地址…>　给所有者发地址前先核对（12-26，逃逸「地址没核对」第 3 次）：分支预览 = 哪个分支 @ 哪个提交、部署成没成；主干 = 演示站；其他地址真打开看状态码。退出码 1 = 有对不上的
 import { execFileSync, spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
 export const HOST = 'nanbanqiu-preview.pages.dev';
 export function aliasOf(branch) {
@@ -31,6 +32,13 @@ export function unmergedOverlaps({ cwd = '.', base = 'origin/main', head = 'HEAD
   return out;
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const ci = process.argv.indexOf('--check');
+  if (ci > 0) {   // 和 pr_say 发出前用的是同一个核对（tools/lib/say_evidence.mjs urlCheck）
+    const list = process.argv.slice(ci + 1).filter(a => !a.startsWith('--')); if (!list.length) { console.error('用法：--check <地址…>'); process.exit(2); }
+    const r = (await (await import('./lib/say_evidence.mjs')).realChecks({ HOST, aliasOf, DEMO_HOST_NOTE })).urls(list.join('\n'));
+    console.log([r.text, ...r.notes].join('\n')); if (r.block.length) { console.log('⛔ 对不上：\n  ' + r.block.join('\n  ')); process.exit(1); }
+    process.exit(0);
+  }
   const pos = process.argv.slice(2).filter(a => !a.startsWith('--')); const b = pos[0] || execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
   console.log(previewURL(b) || `（分支名「${b}」算不出预览别名，以 PR 上「Cloudflare Pages」检查为准）`);
   if (isDemoURL(previewURL(b))) console.log(DEMO_HOST_NOTE);
