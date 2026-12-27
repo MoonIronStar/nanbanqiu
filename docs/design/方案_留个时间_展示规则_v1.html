@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>留个时间 · 展示规则与工程方案</title>
+<style>body{font:15px/1.7 -apple-system,"PingFang SC",sans-serif;color:#1B2620;background:#F2F4F2;margin:0}main{max-width:720px;margin:0 auto;padding:20px 16px 60px}h1{font-size:21px;margin:8px 0}h2{font-size:16px;margin:28px 0 8px;color:#176B4D}table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px}td,th{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid #E5E8E5}th{color:#5F6D66;font-weight:600}td:first-child{font-weight:600;white-space:nowrap}ul,ol{padding-left:20px;margin:6px 0}code{font-size:12px;background:#E6F2EB;border-radius:5px;padding:1px 5px}a{color:#176B4D}</style></head><body><main>
+<a href="index.html">‹ 回原型</a>
+<h1>展示规则与工程方案</h1>
+<p>提案。App 代码、库都没动。表和接口沿用 Issue #1676 的“开发拆批方案”，这里补展示系统。</p>
+
+<h2>1　什么时机出现</h2>
+<p>一个原则：<b>帮得上才开口</b>。有合适的现成局先给局；有合适的人就说有人；都没有才请用户留时间；读不到数据就安静。同一时刻首页只放一张卡。</p>
+<table><tr><th>时机</th><th>说什么</th><th>限制</th></tr>
+<tr><td>自己点到没局的日子</td><td>留个时间（有人想打就直说）</td><td>页面自带，不限</td></tr>
+<tr><td>点开满员局</td><td>这个时间帮我找（一下记好）</td><td>页面自带，不限</td></tr>
+<tr><td>当天只剩满员，且有人想打</td><td>周六上午，有人也想打</td><td>提示条限制；不用等翻 3 天</td></tr>
+<tr><td>翻了 3 天或看完列表</td><td>没找到合适的局？留个时间，帮你找</td><td>提示条限制</td></tr>
+<tr><td>申请没排上 / 局取消</td><td>同一时间帮我找</td><td>只问一次；开打前</td></tr>
+<tr><td>打完第二天</td><td>下周同一时间还打吗</td><td>到场的人；下周没局</td></tr>
+<tr><td>这周没配上</td><td>下周照旧 / 自己开一局</td><td>只给标过时间的人</td></tr></table>
+<p>不出现：刚打开、从链接进来（提示条）、正在申请 / 发局 / 聊天、本次已弹过别的提示、用户关过还在静默期。</p>
+
+<h2>2　判断顺序：第一个不满足就停</h2>
+<table><tr><th>提示条</th><th>不出现的情况</th></tr>
+<tr><td>off / deep</td><td>开关关或熄灭 / 从分享、推送、球局链接进来</td></tr><tr><td>unknown / no_storage</td><td>“我标过没有”读不回 / 本机存不了记录</td></tr><tr><td>marked / has_game</td><td>已标时间 / 未来 7 天已有球局</td></tr><tr><td>opened / other_prompt</td><td>本次点开过球局 / 出过别的提示</td></tr><tr><td>quiet / today</td><td>静默期内 / 今天出过</td></tr><tr><td>empty_day / not_enough</td><td>当天没局（页面自带）/ 还没看够且没有现成的理由</td></tr></table>
+<table style="margin-top:10px"><tr><th>事后卡片</th><th>不出现的情况</th></tr>
+<tr><td>too_late</td><td>时段已过或读不出</td></tr><tr><td>not_attended</td><td>打完卡：本人没到场</td></tr><tr><td>marked / has_game</td><td>那个时段已在找 / 已有局</td></tr><tr><td>other_prompt / quiet</td><td>本次出过别的提示 / 这类卡被关过（30 天）</td></tr></table>
+<p><b>退让</b>：提示条关 1 次静默 7 天，2 次 30 天，3 次不再出；连续 3 次不理静默 30 天。事后卡片按类型各自静默。“我的 → 有空时间”一直在。</p>
+
+<h2>3　接进现有提示系统，不另起一套</h2>
+<ul><li>线上已有提示协调器（<code>0495-提示协调器.js</code>）：同一时刻只放一个、权限询问每次打开最多 1 个。提示条登记为 <code>avail_nudge</code>（3 级，最低），进 <code>tests/spec/prompts.json</code> 和埋点名单。</li>
+<li>协调器现在记不住“本次出过引导条没有”（关掉就让出名额），需加一个只增的 <code>shown</code> 标记。</li>
+<li>保存后要通知权限：用现成的情境卡和通知状态表。浏览器标签显示“放到桌面”，微信里显示“换浏览器”，已拒绝显示“怎么开”。不自己弹系统授权。</li>
+<li>结构同引导条：<b>规则纯函数</b>（输入全部现状，输出原因码）＋接线层（唯一调用处、出现即记账）。不加定时器。原型里就是这样写的。</li></ul>
+
+<h2>4　一条推荐的状态</h2>
+<p>两人同时收到、各自回答 → 都想打才建球局<br>任一步可到：有人选不了 / 撤回 / 开打前 2 小时过期 / 时段被别的局占用。结束时双方看到的都是“这次没约上”。</p>
+<p><b>配对条件</b>：时间重合 ≥1 小时、UTR 差优先 1.0 内（最多 1.5）、距离可接受、玩法合得来、无屏蔽。排序：打过想再打 &gt; 水平近 &gt; 顺路 &gt; 赴约稳 &gt; 等得久。</p>
+<ul><li>服务端为准，客户端只显示；回应接口幂等，重复点不会建两局。</li><li>两人同时同意、同一人被两边同时配：按时段加锁。</li><li>拒绝对任何人不可见；对方看到的和过期一样：“这次没约上”。</li><li>每人同时最多 1 条待回应；同一对 7 天最多 1 次，拒绝后 30 天不再配；拉黑、不再碰面、“少遇到”都排除。</li></ul>
+
+<h2>5　推送限额</h2>
+<p>推荐类每人每天最多 1 条，22:00–08:00 顺延到 8 点（顺延后已过期就不发）。对方同意属于约定结果，立即发。通知设置里可单独关。点开落到对应推荐；已失效就显示失效页，不白屏。</p>
+
+<h2>6　容易出隐患的地方</h2>
+<table><tr><th>情况</th><th>处理</th></tr>
+<tr><td>时区、夏令时</td><td>日期和时段一律按球局城市算，不用手机时区；过期由服务端判</td></tr><tr><td>没登录</td><td>先让选时间，保存时登录，选的不丢</td></tr><tr><td>保存失败、断网</td><td>保留所选，原地重试</td></tr><tr><td>换手机、桌面图标</td><td>“标过没有”看服务端；静默记录第一版只在本机，可能多出一次提示</td></tr><tr><td>熄灭开关</td><td><code>off_avail</code> 前台藏入口，服务端也停撮合、停发通知</td></tr><tr><td>注销、隐私</td><td>时间、推荐记录随账号清除和导出；接口不返回别人的时间表和经纬度</td></tr><tr><td>同类入口打架</td><td>同一 Issue 的草稿 #1709（首页“想打”时间格）和本功能重复，两者只能上一个；#1710 依赖它的表</td></tr></table>
+
+<h2>7　测试</h2>
+<ul><li><b>规则单测</b>：39 条已通过（<code>原型_留个时间_规则测试.mjs</code>），接 App 时原样搬进 <code>tests/unit/</code>。</li><li><b>库测试</b>：重复迁移、越权读被拒、过期与非法时段被拒、并发只建一局、注销无残留、熄灭后写入被拒。</li><li><b>场景测试</b>：首次打开（有引导条）、从推送进来、标过、有球局、读失败、浏览器标签 / 桌面图标 / 微信。</li><li><b>开关对照</b>：关闭时页面与现在一致。</li><li><b>真机</b>：划选不带动页面、iPhone 桌面图标收推送。</li></ul>
+
+<h2>8　上线顺序与停手线</h2>
+<ol><li>决定记录、隐私文字</li><li>迁移（先正式库，再前台）与接口</li><li>时间格和进度行（只有“我的”入口）</li><li>页面自带入口</li><li>提示条与事后卡片</li><li>推荐与推送</li></ol>
+<p>每个 PR 手写不超过 200 行，开关预览站开、正式站关。先做到“能标、能看到现成的局”，有足够人标时间再开推荐。</p>
+<p>看四个数：提示条点击率、点开后保存率、推荐到两人同意率、通知关闭率。停手线（先定的，可调）：提示条关闭率超过 40%，或上线后通知关闭明显上升，先熄灭提示条或推送。</p>
+
+<h2>9　待拍板</h2>
+<ul><li>用本功能替换 #1709 时间格？建议：是。</li><li>未来 7 天已有球局的人要不要出提示条？先定不出（保守）；原型演示的用户按“没有球局”算。</li><li>澳网期间提示条是否像引导条一样暂停？建议：不停，它只在没找到球局时出现。</li><li>已定（12-23，MDD1102）：保留“有人也想打”。只在过了水平和距离条件后显示，不给人数和是谁。</li></ul>
+</main></body></html>
