@@ -14,7 +14,7 @@ await p.click('[data-rq="more"]');await p.waitForTimeout(300);console.log('rows'
 await p.click('[data-rq="sort"][data-v="lvl"]');await p.waitForTimeout(200);
 // 婉拒
 await p.click('#dBody [data-sx="softNo"]');await p.waitForTimeout(500);await p.screenshot({path:'t1_no.png'});
-await p.fill('#snNote','下周三晚上还有一局');await p.click('[data-sx="softNoGo"][data-v="level"]');await p.waitForTimeout(400);
+await p.click('[data-sx="softNoPick"][data-v="level"]');await p.fill('#snNote','下周三晚上还有一局');await p.click('[data-sx="softNoGo"]');await p.waitForTimeout(400);
 // 接受直到满
 for(let k=0;k<6;k++){const a=await p.$('#dBody [data-a="approve"]');if(!a)break;await a.click();await p.waitForTimeout(400);const s=await p.$('text=确认接受');if(s)await s.click().catch(()=>{});}
 const r=await p.evaluate(g=>({spots:V(GAMES.find(x=>x.id===g)).spots,st:PARTS.filter(p=>p.game_id===g).map(p=>p.status+':'+(p.reason||'')),rej:NOTIFS.filter(n=>n.game_id===g&&['rejected','full'].includes(n.kind)).map(n=>n.kind+' '+ntfText(n).join(' / ')).slice(0,4)}),info.g);console.log(JSON.stringify(r,null,1));

@@ -73,7 +73,7 @@ T('规则和基础项里的每个名字都至少匹配一个真实测试', !stal
   T('--smoke 不削弱更具体的规则：改 0420 仍选 real_safety、改 side/ 仍选 side', pick(['src/shared/script/0420-x.js'], true).r.tokens.includes('frontend/real_safety') && pick(['src/shared/side/0099-x.js'], true).r.tokens.includes('side'));
   T('--smoke 不影响 static / unit 基础项', ['static/', 'unit/'].every(t => sm.r.tokens.includes(t)));
   T('改了测试入口 / 公共库（HARNESS）→ 照旧整个快速档，冒烟不缩小', selectByChanged(['tests/lib/select.mjs'], { smoke: true }).all === true);
-  T('run_all 接上冒烟：--smoke 传给选测、只盖 nbq_smoke_ok', /selectByChanged\(files, \{ smoke: !!args\.smoke \}\)/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8')) && /smokeStampable\(args\)\) writeStamp\(DIR, 'nbq_smoke_ok'\)/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8')));
+  T('run_all 接上冒烟：--smoke 传给选测、只盖 nbq_smoke_ok', /selectByChanged\(files, \{ smoke: !!args\.smoke \}\)/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8')) && /smokeStampable\(args\)\) writeStamp\(DIR, 'nbq_smoke_ok', START_TREE\)/.test(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run_all.mjs'), 'utf8')));
   const full0 = { changed: 'origin/main' };
   T('冒烟戳：只有 --smoke 的跑法能盖，且不冒充全量戳', smokeStampable({ ...full0, smoke: true }) && !stampable({ ...full0, smoke: true }) && !smokeStampable(full0) && !smokeStampable({ ...full0, smoke: true, grep: 'x' }) && !smokeStampable({ ...full0, smoke: true, shard: '1/4' }));
 }

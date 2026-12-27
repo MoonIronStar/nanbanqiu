@@ -8,7 +8,14 @@
 .sz-wh b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;font-size:13px;font-weight:400;color:var(--mut)}
 .sz-wb{flex:1;min-height:0;overflow-y:auto;padding:4px 20px 8px}
 .sz-wp .sz-nb{display:flex;flex-direction:column;max-height:100%}
-.sz-wp .sz-nls{flex:0 1 auto;min-height:0;overflow-y:auto}
+.sz-wp .sz-nls{flex:0 1 auto;min-height:0;overflow-y:auto;margin:2px -8px 0;padding:0 8px}   /* 左右让出行底色的 -8px，不横向撑出 */
+.sz-wp .sz-nls.more{-webkit-mask-image:linear-gradient(transparent,#000 22px);mask-image:linear-gradient(transparent,#000 22px)}
+.sz-wp .sz-nl{transition:background .6s}
+.sz-wp .sz-nl.new{background:color-mix(in srgb,var(--good) 14%,transparent);transition:none}
+.sz-wp .sz-nli{padding:5px 8px}
+.sz-wp .sz-nli span{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px}   /* 一条一行：类别在行尾，长句换行 */
+.sz-wp .sz-nli small{margin:0 0 0 auto;flex:none}
+@media (prefers-reduced-motion:reduce){.sz-wp .sz-nl{transition:none}}
 .sz-wp .sz-nb textarea.sz-ci{flex:none;min-height:64px!important;max-height:96px;border-bottom:1px solid var(--line)}
 .sz-wx{display:flex;flex:none;justify-content:space-between;align-items:center;gap:8px;min-height:40px}
 .sz-wc{font-size:12.5px;color:var(--acc)}

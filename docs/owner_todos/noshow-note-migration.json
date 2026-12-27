@@ -1,0 +1,1 @@
+{"seq":85,"id":"noshow-note-migration","title":"合并 #1766（爽约申诉补充说明入库，迁移 20270137_noshow_note.sql，只加一列、换一个函数）：自动模式拦下了会话里的合并和正式库迁移；本人在终端跑 bash tools/land_pr.sh 1766，或对会话明确说同意后由 AI 跑","blocks":"#1766、#1772","verify":{"kind":"migration","file":"20270137_noshow_note.sql"}}

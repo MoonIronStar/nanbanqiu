@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // L5（11-11）：第三方库本站托管后，带着真实的安全响应头打开手机端 / 网页端，三个库（地图、二维码、截图）真的加载成功，
 //   没有被内容安全策略拦下的东西，也没有页面报错。（/vendor/ 文件由测试从仓库里原样提供，等同站点部署后的样子）
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
