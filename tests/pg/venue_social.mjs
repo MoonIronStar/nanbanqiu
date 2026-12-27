@@ -174,7 +174,7 @@ try {
   r = await anon(`select api_venue_social($1) as r`, [V1]);
   T('球场页：档案 + 对外的活动（不含草稿）', r.ok && r.r.social_state === 'has_open' && r.r.sessions.length === 1 && r.r.sessions[0].no === SOC.no, r.r);
   r = await vw(`select admin_social_venue($1) as r`, [V1]);
-  T('后台看球场：含草稿、来源、内部字段', r.ok && r.r.sessions.length === 2 && r.r.sources.length === 2 && 'note' in r.r.sessions[0], r.r);
+  T('后台看球场：含草稿、来源（官网自动登记）、内部字段', r.ok && r.r.sessions.length === 2 && r.r.sources.length === 3 && 'note' in r.r.sessions[0], r.r);
 
   // ---- 补充 / 纠错 ----
   const sug = (f, x) => f(`select api_venue_suggest($1::jsonb) as r`, [JSON.stringify(x)]);

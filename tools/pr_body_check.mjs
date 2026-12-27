@@ -29,6 +29,8 @@ export const autoNames = b => ((/^[ \t>*-]*持久化自动覆盖\s*[:：][ \t]*(
 // 12-26（#1912 第 1 项，所有者同意）：开关默认关的改动合并不等真机，开正式开关前集中看一次。
 //   写法「真机清单：免（开关默认关，开正式开关前看）NBQ_XXX_ON」：同一行点名的开关在 PR 头的 release_contract.json 里得是 false，否则照旧要真机
 const FLAG_DEFER = /^[ \t>*-]*真机清单\s*[:：]\s*免[（(]开关默认关[^）)\n]*[）)][^\n]*/m;   // 只认行首，正文里引用这句话不算
+// 12-27：新开关登记在 release_contract.d/ 小文件里，只读主文件会当成「没登记」；同一开关两处不一致按开着算
+export const mergeFlags = tables => tables.reduce((m, t) => { for (const [k, v] of Object.entries(t?.flags || {})) m[k] = k in m ? m[k] || v : v; return m }, {});
 export const flagDeferred = (b, flags) => ((FLAG_DEFER.exec(b || '') || [''])[0].match(/NBQ_[A-Z0-9_]+_ON/g) || []).some(f => flags?.[f] === false);
 export const UI_PATH = /^(src\/.*(视口|键盘|输入|弹层|Sheet|overlays|NbqFlow|表单|搜索|书写)|tests\/spec\/(inputs|kb_modes)\.json$)/;
 export const UI_ADD = /<(input|textarea|select)\b|contenteditable|NbqKb|NbqFlow|visualViewport|kbhide|\.sheet\b/;
@@ -140,7 +142,12 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const addedTests = fl.filter(f => /^tests\//.test(f.filename) && f.patch).flatMap(f => addedLines(f.patch)).join('\n');
   const flagTest = f => addedTests.includes(f) || spawnSync('git', ['grep', '-q', '-F', f, 'origin/main', '--', 'tests'], { stdio: 'ignore' }).status === 0;
   const scenarios = autoNames(pr.body).length ? fsScenarios(Buffer.from(gh([`repos/${R}/contents/tests/e2e/fullstack.mjs?ref=${pr.head.sha}`]).content, 'base64').toString('utf8')) : null;   // 读 PR 头上的版本（工作流只稀疏检出 tools/）
-  const flags = FLAG_DEFER.test(pr.body || '') ? JSON.parse(Buffer.from(gh([`repos/${R}/contents/tests/spec/release_contract.json?ref=${pr.head.sha}`]).content, 'base64').toString('utf8')).flags : null;
+  const readJson = f => JSON.parse(Buffer.from(gh([`repos/${R}/contents/${f}?ref=${pr.head.sha}`]).content, 'base64').toString('utf8'));
+  let flags = null;
+  if (FLAG_DEFER.test(pr.body || '')) {
+    let small = []; try { small = gh([`repos/${R}/contents/tests/spec/release_contract.d?ref=${pr.head.sha}`]).filter(f => f.name.endsWith('.json')) } catch { /* 404 = 没有这个目录 */ }
+    flags = mergeFlags([readJson('tests/spec/release_contract.json'), ...small.map(f => readJson(f.path))]);
+  }
   const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios, flags });
   const note = assertNote(assertDelta(fl)); if (note) console.log(note);
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));

@@ -32,7 +32,14 @@ async function svrLoad(){if(SVR.loading)return;SVR.loading=true;const st=SVR.st,
   const h=await admApi('GET','/social/health');if(h.ok&&h.body&&h.body.sessions){SVR.health=h.body;if(RL.me&&S.page==='review')render()}}
 function svrHealth(){const h=SVR.health;if(!h)return '';const p=h.problems||{},bad=(p.active_without_times||0)+(p.active_on_closed_venue||0);
   const f=h.fixes,pct=(a,b)=>b?Math.round(a*100/b)+'%':'—';
-  return `<p class="cap">上线 ${+h.sessions.active} 场（${h.verified_45d==null?'':`45 天内核对过 ${pct(+h.verified_45d,+h.sessions.active)}；`}新鲜 ${+h.fresh.fresh}、偏旧 ${+h.fresh.aging}、过期不列 ${+h.fresh.stale}） · 14 天内要复核 ${+h.due} · 过期超两周 ${+h.overdue} · 待审 ${+h.pending} 条（最久 ${+h.pending_oldest_days} 天） · 抓取来源 ${+h.sources.watched} 个、连续打不开 ${+h.sources.failing} · 缺电话 ${+h.venues_without_phone} 家${f?` · 近 90 天球友更正 ${+f.total} 条（通过 ${+f.applied}、驳回 ${+f.rejected}，通过率 ${pct(+f.applied,+f.applied+ +f.rejected)}${f.median_hours==null?'':`，处理中位 ${+f.median_hours} 小时`}）`:''}${bad?` · <b style="color:var(--warn)">数据问题 ${bad}</b>`:''}</p>`}
+  return `<p class="cap">上线 ${+h.sessions.active} 场（${h.verified_45d==null?'':`45 天内核对过 ${pct(+h.verified_45d,+h.sessions.active)}；`}新鲜 ${+h.fresh.fresh}、偏旧 ${+h.fresh.aging}、过期不列 ${+h.fresh.stale}） · 14 天内要复核 ${+h.due} · 过期超两周 ${+h.overdue} · 待审 ${+h.pending} 条（最久 ${+h.pending_oldest_days} 天） · 抓取来源 ${+h.sources.watched} 个、连续打不开 ${+h.sources.failing} · 缺电话 ${+h.venues_without_phone} 家${h.channels?` · 保鲜通道：自动盯 ${+h.channels.auto}、俱乐部确认 ${+h.channels.club}、定期人工 ${+h.channels.manual}${+h.channels.none?`、<b style="color:var(--warn)">没通道 ${+h.channels.none}（#${h.channels.none_nos.map(Number).join(' #')}）</b>`:''}`:''}${f?` · 近 90 天球友更正 ${+f.total} 条（通过 ${+f.applied}、驳回 ${+f.rejected}，通过率 ${pct(+f.applied,+f.applied+ +f.rejected)}${f.median_hours==null?'':`，处理中位 ${+f.median_hours} 小时`}）`:''}${bad?` · <b style="color:var(--warn)">数据问题 ${bad}</b>`:''}</p>`}
+// 俱乐部资料该复核的（没核对过或超过 180 天）：点开核对，一样就按「核对过」；不一样走球场档案改
+const SVR_GRP={website:'官网',phone:'电话',email:'邮箱',social:'社交'};
+function svrInfo(can){const d=SVR.health&&SVR.health.info_due;if(!d||!+d.total)return '';
+  const val=f=>/^https?:\/\//.test(f.value)?`<a href="${esc(f.value)}" target="_blank" rel="noopener noreferrer">${esc(f.value.replace(/^https?:\/\/(www\.)?/,'').slice(0,40))}</a>`:esc(f.value);
+  return `<details><summary class="cap">俱乐部资料该复核 ${+d.total} 家（这里列 ${d.items.length} 家）</summary><table>${d.items.map(v=>`<tr><td><b>${esc(v.name)}</b></td><td>${v.fields.map(f=>`<small>${SVR_GRP[f.grp]}：${val(f)}${f.checked_at?`（上次 ${esc(f.checked_at)}）`:''}</small> <button class="btn sm" data-svr="info" data-venue="${esc(v.venue_id)}" data-grp="${esc(f.grp)}"${can?'':' disabled'}>核对过</button>`).join('<br>')}</td></tr>`).join('')}</table></details>`}
+async function svrInfoCheck(venue_id,grp){const r=await admApi('POST','/social/info_check',{venue_id,grp});if(r.status===401)return toLogin('登录已过期，请重新登录');
+  admToast(r.ok?'记下了，180 天后再提醒':realErr(r));await svrLoad()}
 // 停一次 / 改时间：先问日期，再问几点（留空 = 停这一次；写「撤」= 撤掉这天的例外）
 async function svrDate(x){const d=prompt('哪一天？（如 2027-01-13）');if(!d)return;const t=prompt('这天改成几点开始？（如 18:00）\n留空 = 这天停办；填「撤」= 撤掉这天的改动');if(t===null)return;
   const v=t.trim(),r=await admApi('POST','/social/date',Object.assign({no:+x.no,date:d.trim(),change:v==='撤'?'remove':v?'moved':'cancel'},v&&v!=='撤'?{start:v}:{}));
@@ -45,7 +52,7 @@ function svrDates(x){return(x.dates||[]).map(k=>`<br><small style="color:var(--w
 // 按网址认种类：社交账号和 TA 平台页不能记成官网（官网会进每周抓取）
 function svrKind(u){let h='';try{h=new URL(u).hostname.toLowerCase().replace(/\.$/,'')}catch(_){return 'club_site'}
   const at=d=>h===d||h.endsWith('.'+d);
-  return at('facebook.com')?'facebook':at('instagram.com')?'instagram':at('clubspark.net')||at('tennis.com.au')?'clubspark':/\.pdf($|[?#])/i.test(u)?'pdf':at('vic.gov.au')?'council':'club_site'}
+  return at('facebook.com')?'facebook':at('instagram.com')?'instagram':at('clubspark.net')||at('tennis.com.au')?'clubspark':/\.pdf($|[?#])/i.test(u)?'pdf':at('gov.au')?'council':'club_site'}
 async function svrSource(x){const v=prompt('来源网址（俱乐部或市政自己的页面）；电话 / 邮件 / 实地问到的就填「电话」「邮件」「实地」',x.source&&x.source.url||'');if(v===null)return;
   const t=v.trim(),k={'电话':'phone','邮件':'email','实地':'visit'}[t];
   const r=await admApi('POST','/social/source',k?{no:+x.no,kind:k}:{no:+x.no,kind:svrKind(t),url:t});
@@ -104,7 +111,7 @@ function svrCard(){if(SVR.items===null&&!SVR.err&&!SVR.loading)svrLoad();else if
   const head=`<div class="ch"><b>俱乐部活动待核对</b><small>${SVR.items?`${SVR_ST[SVR.st]} ${SVR.total} 场${SVR.total>SVR.items.length?`，这里先列 ${SVR.items.length} 场`:''}`:''}</small><button class="btn sm" data-svr="reload" style="margin-left:auto">刷新</button></div>
     <div class="rowacts">${Object.entries(SVR_ST).map(([k,v])=>`<button class="btn sm${k===SVR.st?' p':''}" data-svr="tab" data-st="${k}" aria-pressed="${k===SVR.st}">${v}</button>`).join('')}</div>`;
   if(SVR.items===null)return `<div class="card">${head}<p class="cap">${SVR.err?esc(SVR.err)+' <button class="btn sm" data-svr="reload">重试</button>':'读取中…'}</p></div>`;
-  return `<div class="card">${head}${svrHealth()}${SVR.err?`<p class="cap" style="color:var(--crit)">${esc(SVR.err)}（下面是上次读到的）</p>`:''}
+  return `<div class="card">${head}${svrHealth()}${svrInfo(can)}${SVR.err?`<p class="cap" style="color:var(--crit)">${esc(SVR.err)}（下面是上次读到的）</p>`:''}
   ${SVR.items.length?`<table><thead><tr><th>球场</th><th>活动</th><th></th></tr></thead><tbody>${SVR.items.map(x=>svrRow(x,can)).join('')}</tbody></table>`:`<div class="empty">${SVR.st==='draft'?'没有待核对的俱乐部活动 ✓':`没有${SVR_ST[SVR.st]}的活动`}</div>`}
   <p class="cap">打开来源确认时间、费用、外人能不能去都对，再点「核对过，上线」；上线后球友在「今晚去哪打」能看到。把握高的排在前面。</p></div>`}
 if(NBQ_MODE==='real'){const put=e=>{const t=e.target.closest&&e.target.closest('[data-sve]');if(t&&SVR.draft)SVR.draft[t.dataset.sve]=t.type==='checkbox'?t.checked:t.value};
@@ -115,6 +122,7 @@ if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>_rv()+sv
     if(k==='reload'){SVR.items=null;SVR.err=null;render();return svrLoad()}
     if(k==='save')return sveSave();if(k==='cancel'){SVR.edit=null;SVR.draft=null;return render()}
     if(k==='tab'){if(b.dataset.st!==SVR.st){SVR.edit=null;SVR.draft=null;SVR.st=b.dataset.st;SVR.items=null;SVR.err=null;render();svrLoad()}return}
+    if(k==='info')return svrInfoCheck(b.dataset.venue,b.dataset.grp);
     const x=SVR.items&&SVR.items.find(y=>+y.no===+b.dataset.no);if(x&&k==='content'){SVR.edit=x.no;SVR.draft=sveDraft(x);SVR.orig=Object.assign({},SVR.draft);return render()}if(x&&k==='date')return svrDate(x);if(x&&k==='phone')return svrPhone(x);if(x&&k==='source')return svrSource(x);
     const act=x&&SVR_ACT[SVR.st].find(z=>z[0]===k);
     if(act&&(!act[2]||confirm(act[2])))return svrVerify(x,k)})}
