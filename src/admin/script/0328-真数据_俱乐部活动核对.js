@@ -45,7 +45,7 @@ function svrDates(x){return(x.dates||[]).map(k=>`<br><small style="color:var(--w
 // 按网址认种类：社交账号和 TA 平台页不能记成官网（官网会进每周抓取）
 function svrKind(u){let h='';try{h=new URL(u).hostname.toLowerCase().replace(/\.$/,'')}catch(_){return 'club_site'}
   const at=d=>h===d||h.endsWith('.'+d);
-  return at('facebook.com')?'facebook':at('instagram.com')?'instagram':at('clubspark.net')||at('tennis.com.au')?'clubspark':/\.pdf($|[?#])/i.test(u)?'pdf':at('vic.gov.au')?'council':'club_site'}
+  return at('facebook.com')?'facebook':at('instagram.com')?'instagram':at('clubspark.net')||at('tennis.com.au')?'clubspark':/\.pdf($|[?#])/i.test(u)?'pdf':at('gov.au')?'council':'club_site'}
 async function svrSource(x){const v=prompt('来源网址（俱乐部或市政自己的页面）；电话 / 邮件 / 实地问到的就填「电话」「邮件」「实地」',x.source&&x.source.url||'');if(v===null)return;
   const t=v.trim(),k={'电话':'phone','邮件':'email','实地':'visit'}[t];
   const r=await admApi('POST','/social/source',k?{no:+x.no,kind:k}:{no:+x.no,kind:svrKind(t),url:t});

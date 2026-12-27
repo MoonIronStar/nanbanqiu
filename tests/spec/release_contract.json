@@ -86,6 +86,7 @@
   "off_ao_meet",
   "off_social_write",
   "off_social_watch",
+  "off_social_club",
   "off_social_autopause"
  ],
  "process_switches": [
