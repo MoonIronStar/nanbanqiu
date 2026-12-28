@@ -32,56 +32,74 @@ def wrap(body, bg=IVORY):
             f'<rect width="{W2}" height="{H2}" fill="{bg}"/>{body}</svg>')
 
 
-# ---------- 292 · 四个位置 ----------
+# ---------- 公共：一张画面里要很多颗球时，图只嵌一次 ----------
+import base64, math, random
+from assets.newball import ASSET, SPAN
+
+
+def ball_def():
+    d = base64.b64encode(open(ASSET, 'rb').read()).decode()
+    return f'<defs><image id="B" x="{-50 * SPAN}" y="{-50 * SPAN}" width="{100 * SPAN}" height="{100 * SPAN}" href="data:image/webp;base64,{d}"/></defs>'
+
+
+def B(x, y, r, rot=0, extra=''):
+    return f'<use href="#B" transform="translate({x:.1f} {y:.1f}) rotate({rot:.0f}) scale({r / 50:.3f})" {extra}/>'
+
+
+def shade(x, y, rx, ry, a=.2):
+    """软投影：径向渐变，小椭圆也不会出硬边。"""
+    k = f'g{int(x)}{int(y)}'
+    return (f'<radialGradient id="{k}"><stop offset="0" stop-color="#0C1608" stop-opacity="{a * 1.5:.2f}"/><stop offset="1" stop-color="#0C1608" stop-opacity="0"/></radialGradient>'
+            f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{rx * 1.3:.1f}" ry="{ry * 1.5:.1f}" fill="url(#{k})"/>')
+
+
+# ---------- 292 · 球三个一筒 ----------
 def four():
-    x, y, w, h = 190, 488, 700, 704
-    cx, ny = 540, y + h / 2
-    o = head(['不用先', '凑齐四个人'], '到俱乐部的 Social 去，和当晚来的人打')
-    o += f'<rect x="{x}" y="{y + 16}" width="{w}" height="{h}" rx="28" fill="{INK}" opacity=".18" filter="url(#sh)"/>'
-    o += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="28" fill="{GREEN}"/>'
-    # 双打场：外框、单打线、发球线、中线、球网
-    l, r, t, b = x + 92, x + w - 92, y + 46, y + h - 46
-    sl, sr, st, sb = l + 64, r - 64, ny - 165, ny + 165
-    o += (f'<rect x="{l}" y="{t}" width="{r - l}" height="{b - t}" fill="#2F8A6E"/>'
-          f'<g stroke="#FFFFFF" stroke-width="5" fill="none"><rect x="{l}" y="{t}" width="{r - l}" height="{b - t}"/>'
-          f'<path d="M{sl} {t}V{b}M{sr} {t}V{b}M{sl} {st}H{sr}M{sl} {sb}H{sr}M{cx} {st}V{sb}"/></g>'
-          f'<path d="M{l - 34} {ny}H{r + 34}" stroke="{INK}" stroke-width="12"/><path d="M{l - 34} {ny - 6}H{r + 34}" stroke="#FFFFFF" stroke-width="3"/>')
-    for px, py in [(cx - 118, ny - 214), (cx + 118, ny - 92), (cx - 118, ny + 92)]:
-        o += (f'<circle cx="{px}" cy="{py + 6}" r="56" fill="{INK}" opacity=".22"/><circle cx="{px}" cy="{py}" r="56" fill="{CREAM}"/>'
-              + T(px, py + 11, '球友', 30, INK, 600, ls=2))
-    px, py = cx + 112, ny + 222
-    o += (f'<circle cx="{px}" cy="{py}" r="62" fill="none" stroke="{LIME}" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="round"/>'
-          + new_ball(px, py, 40) + T(px - 104, py + 13, '你', 38, '#FFFFFF', 700))
+    o = ball_def() + head(['球，三个一筒', '人，到了再凑'], '一个人出门也行：俱乐部 Social 里，有人一起打')
+    cx, top, r = 540, 530, 96
+    w, h = 2 * r + 24, 6 * r + 40
+    x = cx - w / 2
+    o += shade(cx + 26, top + h + 4, w * .72, 30, .28)
+    o += f'<rect x="{x}" y="{top}" width="{w}" height="{h}" rx="30" fill="#DCE9E2" opacity=".7"/>'
+    for i, rot in enumerate((-28, 34, -8)):
+        o += B(cx, top + 24 + r + i * 2 * r, r, rot)
+    o += (f'<rect x="{x}" y="{top}" width="{w}" height="{h}" rx="30" fill="none" stroke="#7E9B8C" stroke-width="3"/>'
+          f'<rect x="{x + 22}" y="{top + 20}" width="20" height="{h - 40}" rx="10" fill="#fff" opacity=".55"/>'
+          f'<rect x="{x + w - 30}" y="{top + 20}" width="7" height="{h - 40}" rx="3" fill="#fff" opacity=".4"/>'
+          f'<rect x="{x - 6}" y="{top - 20}" width="{w + 12}" height="34" rx="12" fill="#B7C3BC"/><rect x="{x - 6}" y="{top - 20}" width="{w + 12}" height="10" rx="5" fill="#E6ECE8"/>'
+          f'<rect x="{x - 4}" y="{top + h - 16}" width="{w + 8}" height="24" rx="10" fill="{INK}"/>')
+    # 掀开的盖子，靠在筒边
+    o += shade(cx + 282, top + h + 6, 100, 16, .25)
+    o += (f'<g transform="translate({cx + 270} {top + h - 30}) rotate(-14)"><ellipse rx="112" ry="36" fill="{GREEN}"/>'
+          f'<ellipse cy="-9" rx="112" ry="34" fill="#2F8A6E"/><ellipse cy="-9" rx="82" ry="23" fill="none" stroke="#fff" stroke-width="3" opacity=".5"/></g>')
     return wrap(o + foot('非会员能否参加、要不要订位，以各俱乐部说明为准'))
 
 
-# ---------- 293 · 一周日程 ----------
-WEEK = [('周一', '19:00', '湖畔网球俱乐部', '4.2 公里'), ('周二', '18:30', '河畔网球俱乐部', '3.5 公里'),
-        ('周三', '19:30', '北园网球俱乐部', '1.4 公里'), ('周四', '10:00', '公园网球俱乐部', '2.9 公里'),
-        ('周五', '19:00', '松林网球俱乐部', '6.0 公里'), ('周六', '14:00', '海湾网球俱乐部', '8.1 公里'),
-        ('周日', '09:30', '花园网球俱乐部', '5.3 公里')]
-
-
+# ---------- 293 · 跟着球过一周 ----------
 def week():
-    o = head(['周几想打球', '就翻到那一天'], '俱乐部的 Social，和球友局排在同一张日程上')
-    x, y, w, rh = 120, 488, 840, 96
-    o += f'<rect x="{x}" y="{y + 16}" width="{w}" height="{rh * 7 + 24}" rx="34" fill="{INK}" opacity=".13" filter="url(#sh)"/>'
-    o += f'<rect x="{x}" y="{y}" width="{w}" height="{rh * 7 + 24}" rx="34" fill="#FFFFFF"/>'
-    for i, (d, t, n, km) in enumerate(WEEK):
-        ry = y + 12 + i * rh
+    o = ball_def() + head(['这一周', '球落在哪一天'], '周几、几点有俱乐部 Social，翻日程就看到')
+    days = '一二三四五六日'
+    times = ['19:00', '18:30', '19:30', '10:00', '19:00', '14:00', '09:30']
+    band = {'晚上': 600, '下午': 780, '上午': 940}
+    for k, y in band.items():
+        o += f'<path d="M64 {y}H1016" stroke="#C9D3CB" stroke-width="2" stroke-dasharray="2 12" stroke-linecap="round"/>' + T(1016, y - 14, k, 22, '#8A998F', a='end', ls=2)
+    ys = [600, 612, 588, 940, 600, 780, 946]
+    pts = [(150 + i * 130, ys[i]) for i in range(7)]
+    d = f'M22 790Q60 {ys[0] - 190} {pts[0][0]} {pts[0][1]}'
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        d += f'Q{(x1 + x2) / 2} {min(y1, y2) - 175} {x2} {y2}'
+    o += f'<path d="{d}" fill="none" stroke="{GREEN}" stroke-width="7" stroke-dasharray="1 19" stroke-linecap="round"/>'
+    o += f'<rect x="36" y="1070" width="1008" height="128" rx="30" fill="{GREEN}"/><path d="M76 1098H1004" stroke="#fff" stroke-width="3" opacity=".7"/>'
+    for i, (x, y) in enumerate(pts):
         hot = i == 2
+        r = 52 if hot else 36
+        o += f'<path d="M{x} {y + r + 8}V1070" stroke="{GREEN}" stroke-width="1.5" opacity=".3"/>'
+        o += shade(x + 8, y + r + 4, r * .9, 12, .2) + B(x, y, r, -30 + i * 23)
+        o += T(x, y + r + 44, times[i], 30 if hot else 26, INK, 700)
         if hot:
-            o += f'<rect x="{x + 12}" y="{ry + 4}" width="{w - 24}" height="{rh - 8}" rx="22" fill="{INK}"/>'
-        elif i and i != 3:
-            o += f'<path d="M{x + 44} {ry}H{x + w - 44}" stroke="#E3E8E4" stroke-width="2"/>'
-        a, m = (CREAM, '#B9CFC3') if hot else (INK, GREY)
-        o += (T(x + 82, ry + 59, d, 30, LIME if hot else GREEN, 700)
-              + T(x + 196, ry + 61, t, 38, a, 700, ls=1)
-              + T(x + 320, ry + 59, n, 30, a, 500, a='start')
-              + T(x + w - (112 if hot else 46), ry + 58, km, 24, m, a='end'))
-        if hot:
-            o += new_ball(x + w - 62, ry + rh / 2, 24, shadow=False)
-    return wrap(o + foot('示例日程：俱乐部、时间、距离均为虚构，实际以页面为准'))
+            o += f'<circle cx="{x}" cy="1148" r="38" fill="{CREAM}"/>'
+        o += T(x, 1161, days[i], 36, INK if hot else CREAM, 700, f=SERIF)
+    return wrap(o + foot('示例日程：时间为虚构，实际以页面为准'))
 
 
 # ---------- 294 · 一张球票 ----------
@@ -144,5 +162,5 @@ def dusk():
     o += ''.join(f'<path d="M{nl + i:.0f} {top:.0f}v62" stroke="#FFF9E8" stroke-width="1" opacity=".35"/>' for i in range(14, int(nr - nl), 14))
     o += f'<path d="M{nl:.0f} {top:.0f}H{nr:.0f}" stroke="#FFF9E8" stroke-width="8"/><path d="M{nl:.0f} {top - 6:.0f}V{ny + 6:.0f}M{nr:.0f} {top - 6:.0f}V{ny + 6:.0f}" stroke="{INK}" stroke-width="10"/>'
     o += new_ball(668, 1086, 46)
-    o += head(['下班以后', '哪里还有球打'], '附近俱乐部的 Social：几点开始、离你多远', '#FFF9E8', '#F3ECFF', '#FFF9E8')
+    o += head(['你下班了', '球场刚上班'], '附近俱乐部的 Social：几点开始、离你多远', '#FFF9E8', '#F3ECFF', '#FFF9E8')
     return wrap(o + foot('能否参加、费用和场次，以各俱乐部公布为准', '#FFF9E8'))
