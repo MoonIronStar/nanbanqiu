@@ -2,6 +2,7 @@
 //   ① 编号最大的迁移和 schema.sql 里的定义，必须包含任何一版里出现过的字段名（含嵌套）；② 在库里实调一次，返回里要有这些顶层段。
 import fs from 'fs'; import path from 'path';
 import { adminKit } from './admin_kit.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const K = await adminKit('export_fields'), { T, one, q, user, dir } = K;
 const REMOVED = new Set([]);   // 确实要拿掉的字段写在这里，附原因
 const defs = sql => [...sql.matchAll(/create or replace function api_export_me\s*\([\s\S]*?\bend\s*\$\$\s*;/gi)].map(m => m[0].replace(/--[^\n]*/g, ''));
@@ -13,7 +14,7 @@ try {
   const missing = k => [...all].filter(x => !k.has(x)), last = vers[vers.length - 1];
   T('找得到各版导出函数', vers.length > 5 && all.has('profile'), vers.length);
   T(`编号最大的一版（${last.f}）包含历史全部字段`, missing(last.k).length === 0, missing(last.k));
-  const sch = defs(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8')), cur = keys(sch[sch.length - 1] || '');
+  const sch = defs(readSchema(dir)), cur = keys(sch[sch.length - 1] || '');
   T('schema.sql 生效的一版包含历史全部字段', missing(cur).length === 0, missing(cur));
 
   const me = (await user('本人')).id;

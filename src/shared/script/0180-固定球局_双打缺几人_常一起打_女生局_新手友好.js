@@ -212,10 +212,11 @@ const vpFmt=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
 //   超时（3）自动用更长的时限重试一次；回调只处理第一个结果；浏览器一直不回调（如 Firefox 关掉授权框）60 秒后报 unavailable，之后真来了结果仍照常交给 ok。
 //   ok 多给第 4 个参数 accuracy（米，可能是 undefined）：IP / Wi‑Fi 粗定位常差几公里，调用方据此提示可手选区。
 const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
-function nbqGeoFix(ok,fail){if(!navigator.geolocation)return fail('nogeo');
+let GEO_EPOCH=0;   // 退出 / 注销时 +1（0498 nbqLocClear）：之前发出的定位回来也不再落地
+function nbqGeoFix(ok,fail){const ep=GEO_EPOCH,o0=ok,f1=fail;ok=(...a)=>{if(ep===GEO_EPOCH)o0(...a)};fail=r=>{if(ep===GEO_EPOCH){GEO_LAST=r;f1(r)}};if(!navigator.geolocation)return fail('nogeo');
   let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
   const good=p=>{if(done)return;stop();GEO_RUN_OK=true;const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
-    const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
+    if(ep===GEO_EPOCH)GEO_LAST='';const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
   const go=(o,retry)=>navigator.geolocation.getCurrentPosition(good,e=>{if(done)return;const c=e&&e.code;
     if(c===3&&retry)return go({timeout:GEO_T2,maximumAge:6e5},false);stop();const r=c===1?'denied':'unavailable';if(r==='denied'||!told)fail(r)},o);
   dog=setTimeout(()=>{if(!done){told=true;fail('unavailable')}},GEO_DOG);go({timeout:GEO_T1,maximumAge:6e5},true)}
@@ -226,15 +227,15 @@ const geoCoarse=a=>a>GEO_COARSE?'（定位较粗略，约 '+Math.round(a/1000)+'
 function locNoFix(msg){toast(msg+(vpHere()?'，仍按「'+LOC.label+'」附近排':''))}
 // 选球场里的「使用当前位置」：和 requestLocation 同一套语义（setLoc 落地 + 重绘、成功提示、粗定位提示）；失败不改 LOC，文案走 locNoFix（只有已有真实位置才写「仍按…」）。方案 11-30 P2
 function vpLocate(done){
-  nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps',acc);toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
+  nbqGeoFix((lat,lng,b,acc)=>{if(setLoc(lat,lng,b.name,'gps',acc)!==false)toast('已定位到 '+b.name+geoCoarse(acc));done(true)},
     r=>{locNoFix(geoWhy(r));done(false)})}
 // 两端共用（原 PWA / Web 各一份逐字相同，P6 纯搬迁）：setLoc / fallbackLoc / nbqLocQuiet / clubRows；requestLocation 两端只差关层函数，仍各留一份
-function setLoc(lat,lng,label,source,acc){LOC={...LOC,lat,lng,label,source,asked:true,t:Date.now(),acc:acc!=null&&isFinite(acc)?Math.round(acc):null};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
+function setLoc(lat,lng,label,source,acc,quiet){if(source==='gps'&&nbqLocWorse(acc)){if(!quiet)toast('这次定位较粗略，仍按「'+LOC.label+'」附近排');return false}LOC={...LOC,lat,lng,label,source,asked:true,t:Date.now(),acc:acc!=null&&isFinite(acc)?Math.round(acc):null};nbqLocSave();if(MAP.lf)MAP.lf.setView([lat,lng],12);render()}
 // 取位置失败的回退：已有真实位置（定位 / 手选 / 主 Club）就保留，只提示；还没有才回到「我的 Club 或城市中心」（11-26：以前一律覆盖，手选的位置也被盖成 CBD）
 function fallbackLoc(msg){if(vpHere()){LOC={...LOC,asked:true};nbqLocSave();toast(msg+'，仍按「'+LOC.label+'」附近排');render();return}
   const v=ME&&myClubIds().length?VEN[myClubIds()[0]]:null;if(v){setLoc(v.lat,v.lng,v.short,'club');toast(msg+'，以 '+v.short+' 为中心')}else{setLoc(CITY.lat,CITY.lng,CITY.center,'default');toast(msg+'，以 '+CITY.center+' 为中心')}}
 /* 已授权过位置才在后台悄悄更新；没授权不弹任何提示（iPhone 桌面 App 每次启动都弹的根源） */
-function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b,acc)=>setLoc(lat,lng,b.name,'gps',acc),()=>{})}).catch(()=>{})}catch(e){}}   // 只管启动这一次；过期后切回前台再取见 0498（NBQ_LOCFRESH_ON）
+function nbqLocQuiet(){try{if(LOC.source!=='gps'||!navigator.permissions||!navigator.geolocation)return;navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state!=='granted')return;nbqGeoFix((lat,lng,b,acc)=>setLoc(lat,lng,b.name,'gps',acc,true),()=>{})}).catch(()=>{})}catch(e){}}   // 只管启动这一次；过期后切回前台再取见 0498（NBQ_LOCFRESH_ON）
 setTimeout(nbqLocQuiet,1500);
 function clubRows(){const q=CLQ.trim(),vs=q?venQuery(Object.values(VEN).filter(v=>!(NBQ_NET&&v.custom)),q,{limit:60}).map(h=>h.v):Object.values(VEN).filter(v=>!(NBQ_NET&&v.custom)).sort((a,b)=>CLUB_COLL.compare(a.name,b.name));if(q&&!vs.length)return '<div class="vp-none">未搜到球场，换一个试试</div>';return vs.map(v=>{const i=CL.indexOf(v.id);return `<button class="cp${i>=0?' on':''}" data-cl="${v.id}"><span class="v"><b>${esc(v.name)}</b><small>${esc(v.suburb)} · ${surfTxt(v)}</small></span>${i===0?'<span class="cpm on" title="主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="currentColor"/></svg>主 Club</span>':i>0?`<span class="cpm" data-clmain="${v.id}" title="设为主 Club"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6-4.2-3.9 5.7-.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`:''}<span class="ck"><svg><use href="#i-check"/></svg></span></button>`}).join('')}
 function vpList(a,f,theirs=[]){const noAdd=NBQ_NET&&a==='ng',q=(f.q||'').trim().toLowerCase(),pool=Object.values(VEN).filter(v=>!v.custom||(v.owner===ME.id&&!noAdd));   // 真实模式的发球局：自己添加的球场只在本机、发不了球局（服务器没有提交球场的接口），所以不放进列表、也不给添加入口（12-01 真机）
@@ -308,7 +309,7 @@ function vpAct1(f,act,el){const v=el.dataset.v;
       if(name.length<3){toast('填一下球场全称');return false}if(!d.place&&!SUBURBS.some(x=>x.name===(d.suburb||'').trim())){toast('请选择所在区域');return false}if(!d.surf.length){toast('选一种场地类型');return false}
       const sb=d.place?placeSub(d.place):SUBURBS.find(x=>x.name===d.suburb.trim()),hit=venFind(Object.values(VEN),{name,short,suburb:sb?sb.name:''});
       if(hit){f.venue_id=hit.id;f.adding=null;f.search=false;f.q='';toast(`已有「${hit.short}」，直接选用了`);return true}
-      const base=VEN[(ME.home_club_ids||[])[0]]||{lat:LOC.lat,lng:LOC.lng},id='c'+(++NID);
+      const base=VEN[(ME.home_club_ids||[])[0]]||CITY,id='c'+(++NID);
       const pl=d.place;VEN[id]={id,name,short,suburb:sb?sb.name:'—',pc:sb?sb.pc:null,lat:pl?pl.lat:sb?sb.lat:base.lat,lng:pl?pl.lng:sb?sb.lng:base.lng,place_id:pl?pl.pid:null,surface:d.surf[0],surfaces:[...d.surf],custom:true,pending:true,owner:ME.id};
       f.venue_id=id;f.adding=null;f.search=false;f.q='';toast(NBQ_NET?'已添加，可以用来约 TA':'已添加，核实后会加入公共球场列表');return true}
   }return false}

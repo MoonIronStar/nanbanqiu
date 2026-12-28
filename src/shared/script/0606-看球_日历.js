@@ -56,8 +56,8 @@ function aoPick(d,key,scroll=true){const doc=AO.doc;if(!doc)return;const days=ao
 AO_TO.day=v=>aoPick(v);
 AO_TO.session=v=>aoPick(aoSessionParts(v).day,v);
 aoClicks.day=b=>aoPick(b.dataset.d,null,false);
-/* E1 加到日历（开关 NBQ_AO_CAL_ON，正式站默认关）：同球局 .ics 写法；墨尔本时间换 UTC，没时间写全天，UID 固定 */
-const NBQ_AO_CAL_ON=nbqFF('NBQ_AO_CAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_cal');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+/* E1 加到日历（开关 NBQ_AO_CAL_ON，12-28 起正式站默认开）：同球局 .ics 写法；墨尔本时间换 UTC，没时间写全天，UID 固定 */
+const NBQ_AO_CAL_ON=nbqFF('NBQ_AO_CAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_cal');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 function aoUtc(day,hm){const[y,mo,d]=day.split('-').map(Number),[h,mi]=hm.split(':').map(Number),want=Date.UTC(y,mo-1,d,h,mi);let t=want;
   for(let i=0;i<3;i++)t+=want-Date.parse(aoClock(t).at+':00Z');return t}
 const aoIcsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');

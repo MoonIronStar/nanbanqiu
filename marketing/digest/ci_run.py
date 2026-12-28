@@ -36,9 +36,9 @@ class Store:
 
 # ---------- 小红书文案（陈述句、句号收尾、无感叹号；标题 ≤ 20 字、正文 3–5 行、5 个话题；按日期挑，避免天天一样） ----------
 TITLES = ['明天，墨尔本有{n}个空位。', '明天{n}个空位，等你来。', '明天想打球的，来这里。', '明天的球局，{n}个空位。']
-BODIES = [['明天（{wd}）有 {g} 局在找人，一共 {n} 个空位。', '最早 {t} 开打，在 {v}。', '图里有球局码，浏览器打开 nanbanqiu.app/g/球局码 就能申请。'],
-          ['{wd}的球场不会空着。{g} 局，{n} 个空位。', '最早 {t}，{v}。', '看中哪一局，输入图上的球局码，申请加入。', '水平写在图上，找和你差不多的。'],
-          ['明天 {g} 局，还缺 {n} 个人。', '{t} 起，{v} 最早。', '不用约朋友，来了就有球搭子。', '图上的球局码，浏览器打开 nanbanqiu.app/g/球局码。']]
+BODIES = [['明天（{wd}）有 {g} 局在找人，一共 {n} 个空位。', '最早 {t} 开打，在 {v}。', '水平写在图上，找和你差不多的。'],
+          ['{wd}的球场不会空着。{g} 局，{n} 个空位。', '最早 {t}，{v}。', '新手、老手都有球可打。', '想来的，评论区说说你的水平。'],
+          ['明天 {g} 局，还缺 {n} 个人。', '{t} 起，{v} 最早。', '不用约朋友，来了就有球搭子。']]
 TAGS = [['#墨尔本网球', '#墨尔本生活', '#网球搭子', '#约球', '#南伴球'], ['#墨尔本网球', '#墨尔本留学生', '#网球', '#找球搭子', '#南伴球'], ['#墨尔本运动', '#墨尔本网球', '#网球约局', '#周末去哪儿', '#南伴球']]
 WD = '一二三四五六日'
 def xhs_copy(snap, ordinal):
@@ -46,8 +46,8 @@ def xhs_copy(snap, ordinal):
     k = dict(n=n, g=len(g), wd='周' + WD[d.weekday()], t=f.get('time', ''), v=f.get('venue', ''))
     return {'title': TITLES[ordinal % len(TITLES)].format(**k), 'body': [l.format(**k) for l in BODIES[ordinal % len(BODIES)]], 'tags': TAGS[ordinal % len(TAGS)]}
 WEEK_TITLES = ['本周，墨尔本有{g}场球局。', '本周{g}场球局，等你来。', '本周的球局，{n}个空位。']
-WEEK_BODIES = [['本周（{d0}–{d1}）有 {g} 场球局在找人，一共 {n} 个空位。', '最早 {wd}{t} 开打，在 {v}。', '图里有球局码，浏览器打开 nanbanqiu.app/g/球局码 就能申请。'],
-               ['这周还有 {g} 场球局，{n} 个空位。', '最早 {wd}{t}，{v}。', '看中哪一场，输入图上的球局码，申请加入。']]
+WEEK_BODIES = [['本周（{d0}–{d1}）有 {g} 场球局在找人，一共 {n} 个空位。', '最早 {wd}{t} 开打，在 {v}。', '挑一个顺路的时间，出来打球。'],
+               ['这周还有 {g} 场球局，{n} 个空位。', '最早 {wd}{t}，{v}。', '想来的，评论区说说你的水平。']]
 def xhs_week(snap, ordinal):
     g = snap['games']; n = snap.get('spots_total', 0); d = datetime.strptime(snap['for_date'], '%Y-%m-%d'); e = d + timedelta(days=6); f = g[0] if g else {}
     fd = datetime.fromisoformat(f['starts_at'].replace('Z', '+00:00')).astimezone(ZoneInfo(TZ.get(snap.get('city'), TZ['melb']))) if f.get('starts_at') else d

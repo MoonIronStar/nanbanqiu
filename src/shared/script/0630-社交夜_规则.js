@@ -19,13 +19,14 @@ const snSort=(a,b)=>snNum(snMin(a.start),9999)-snNum(snMin(b.start),9999)||snNum
 const snWalkIn=x=>snGroup(x)==='go'&&snMin(x.start)!=null;
 // 进发现页和地图的：能去的（直接去 / 报名后能去）、写了开始时间、核对不太旧；今天的还没结束。只给会员的和能不能去没写的不列
 const snListed=(x,today,now)=>!!x&&snGroup(x)!=='no'&&snMin(x.start)!=null&&x.fresh!=='stale'&&(x.date>today||snShow(x,today,now));
-const SN_PEEK=2;   // Club Social 默认露出几场；总数只多 1 场时全露（不出现「另外 1 家」）
-// 当天的 Club Social 组（list = [{x, c, dist}]）：rows 按时间排；peek = 默认露出的（没开始的优先，仍按时间排）；
+const SN_PEEK=2,SN_NEAR=6;   // 附近场次多时分三步露：默认 2 场 → 最近 6 场 → 全部；只多 1 场时直接露完（不出现「另外 1 场」）
+// 当天的 Club Social 组（list = [{x, c, dist}]）：rows 按时间排；peek / near = 没开始的优先、再挑最近的几场，画出来仍按时间排；
 // 页面上的数一律是场次（所有者 12-27：按场数理解，不数俱乐部）
 function snPickRows(list){const rows=(list||[]).slice().sort((a,b)=>snSort(a.x,b.x));
   const on=o=>!!o.c&&o.x.date===o.c.today&&snPhase(o.x,o.c.now)==='live';
-  const first=rows.filter(o=>!on(o)).concat(rows.filter(on)).slice(0,SN_PEEK),peek=rows.length>SN_PEEK+1?rows.filter(o=>first.includes(o)):rows;
-  return{rows,peek}}
+  const rank=rows.slice().sort((a,b)=>on(a)-on(b)||snNum(a.dist,9999)-snNum(b.dist,9999));
+  const top=k=>{const s=new Set(rank.slice(0,k));return rows.length>k+1?rows.filter(o=>s.has(o)):rows};
+  return{rows,peek:top(SN_PEEK),near:top(SN_NEAR)}}
 // 今天还是今晚：能直接去的里面有下午 5 点前开始的就说「今天」，都在晚上就说「今晚」
 // 有下午 5 点前开始的、或这几场都没写开始时间 → 「今天」（不知道几点就不说晚上）
 const snWord=go=>{const xs=go||[],ss=xs.map(x=>snMin(x.start)).filter(s=>s!=null);return ss.some(s=>s<17*60)||(xs.length&&!ss.length)?'今天':'今晚'};
