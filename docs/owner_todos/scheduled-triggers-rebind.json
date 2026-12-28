@@ -1,7 +1,7 @@
 {
  "id": "scheduled-triggers-rebind",
- "title": "决定：绑固定会话的周期定时任务要不要改成每次开新会话（清单和改前步骤见 docs/历史/复盘/定时任务_方案.md §5）。默认建议：先改每周 Actions 用量核对和预览巡检两个（提示词补接仓库步骤，手动跑通后停旧的，不删）",
- "blocks": "每次触发整段重读长会话历史，费 token",
+ "title": "停用两个旧的定时任务（停用不删）：claude.ai/code/routines/trig_016HcwJdUetZ6tZkxNNSy8Ex（每周 Actions 分钟用量核对）和 trig_013HfLz2jZ1NoMgZqriBBpDm（每周上线前预览巡检）。新版本 12-28 已手动跑通并启用；旧的属于项目聊天，会话里改不了",
+ "blocks": "新旧两套各跑一遍，旧的每次整段重读长会话",
  "who": "owner",
  "due": "2027-01-11"
 }

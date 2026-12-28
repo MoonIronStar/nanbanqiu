@@ -4,7 +4,8 @@
  *     cls  = 给内容包一层这个 class；tall / top = 手机端高弹层 / 贴顶短弹层；size = 网页端 sm / md；pad:false = 网页端不包 m-b 外框
  *     back = 用户关闭（遮罩、Esc、下拉、×）时代替默认关闭调用的函数（写进 UI.sheetBack / UI.modalBack，函数自己负责关）
  *   nbqLayer.close()：和点遮罩一样（有 back 先走 back）；dismiss()：清掉 back 再关（收尾用）；shell() / root() / isOpen()
- *   nbqConfirm({title,body,ok,cancel,danger,cls}) → Promise<boolean>：只结算一次。操作按钮 = true；取消、遮罩、Esc、下拉、被别的弹层顶掉 = false。
+ *   nbqConfirm({title,body,ok,cancel,danger,cls,prev}) → Promise<boolean>：只结算一次。操作按钮 = true；取消、遮罩、Esc、下拉、被别的弹层顶掉 = false。
+ *     prev = 点「取消」按钮时回到上一屏的函数（同步重开上一屏，不闪）；遮罩 / Esc / 下拉照旧直接关掉，被顶掉什么都不做。
  *     版式按端：手机端竖排「操作在上、取消在下」，网页端横排「取消在左、操作在右」（沿用两端多数写法）。ok 写动词，不写「确定 / 确认 / 是」。
  *     结算后调用方同步打开了别的弹层 → 不关（不闪一下）；没打开 → 下一个时刻自动关掉。焦点默认在取消。title / body 是纯文字，这里转义。
  *   nbqActions({title,items:[{id,label,danger}],cancel}) → Promise<id|null>：一列操作 + 取消，结算规则同上。 */
@@ -38,7 +39,7 @@ const nbqAsk=(()=>{let seq=0;
       return `<div class="nbq-cf${web?' nbq-cf-row':''}" id="${id}" role="alertdialog" aria-modal="true" aria-labelledby="${id}t"${o.body?` aria-describedby="${id}p"`:''}>`
         +`<b class="nbq-cf-t" id="${id}t">${esc(o.title)}</b>${o.body?`<p class="nbq-cf-p" id="${id}p">${esc(o.body)}</p>`:''}`
         +`<div class="nbq-cf-bt">${web?noB+okB:okB+noB}</div></div>`},
-      b=>b.dataset.nbqcf==null?undefined:b.dataset.nbqcf==='1',o,false)}
+      b=>{if(b.dataset.nbqcf==null)return undefined;const v=b.dataset.nbqcf==='1';if(!v&&typeof o.prev==='function')o.prev();return v},o,false)}
   function actions(o){o=o||{};const items=(o.items||[]).filter(x=>x&&x.id!=null);
     return ask(id=>`<div class="nbq-ac" id="${id}" role="menu"${o.title?` aria-labelledby="${id}t"`:' aria-label="操作"'}>${o.title?`<p class="nbq-ac-t" id="${id}t">${esc(o.title)}</p>`:''}`
         +items.map(x=>`<button class="nbq-ac-i${x.danger?' d':''}" role="menuitem" data-nbqac="${esc(x.id)}">${esc(x.label)}</button>`).join('')

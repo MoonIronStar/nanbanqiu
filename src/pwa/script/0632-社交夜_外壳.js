@@ -5,10 +5,10 @@
 function snRow(o){const t=snText(o),x=o.x;
   return `<button class="gr row-csn" data-csn-open="${+x.no}"><div class="gr-t"><b class="num">${esc(x.start)}</b></div>
     <div class="gr-m"><b>${esc(t.name)}</b><span>${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</span></div><div class="gr-r"><span class="csn-fee">${esc(t.fee)}</span></div></button>`}
-// 第 off 天：俱乐部单独一个框，不和球友局放一起
-function snBands(off){const list=snOn(off);if(!list.length)return null;
-  const ask=off===0?snAskDue(snClock().today):null;
-  const out={box:()=>(ask?snAskHTML(ask):'')+`<div class="glist csn-box">${snGroupHTML(off,list,snRow)}</div>`};
+// 第 off 天：俱乐部单独一段，不和球友局放一起；标题和假期提示在框外。学校假期只在今天和假期头一天提，不每天重复
+function snBands(off){const list=snOn(off),tier=snAskTier(off);if(!list.length)return tier?{foot:'',box:()=>tier}:null;
+  const c=snClock(),h=snHoliday(snDateAt(c,off))||{},first=off===0||!(snHoliday(snDateAt(c,off-1))||{}).school,ask=off===0?snAskDue(c.today):null;
+  const out={box:()=>(ask?snAskHTML(ask):'')+snSecHTML(list.length+' 场'+(snFiltered()?' · 不受筛选影响':''),!!h.pub,first?h.school:'')+`<div class="glist csn-box">${snGroupHTML(off,list,snRow)}</div>`+tier};
   const game=api.list().some(c=>dOff(c.start)===off&&!c.past);
   out.foot=(game?'':`<div class="csn-nogame"><span>${snFiltered()?'当前条件下，这天没有球友局':'这天还没有球友局'}</span><button class="csn-link" data-a="create" data-ngday="${off}">发起一局</button></div>`)+snDemoNote();
   return out}
@@ -21,7 +21,7 @@ function snMapMix(games){const list=snOn(UI.day).filter(o=>!o.x.venue||o.x.venue
   const min=c=>cwOf(c.start).getHours()*60+cwOf(c.start).getMinutes(),cards=Array.from(car.children);
   pins.slice().sort((a,b)=>snMin(a.start)-snMin(b.start)).forEach(p=>{const o=list.find(o=>o.x===p.xs[0]),t=snText(o),el=document.createElement('div');
     el.className='mcard csn-mcard';el.dataset.sel='sn:'+p.key;el.dataset.csnOpen=o.x.no;el.dataset.t=snMin(p.start);
-    el.innerHTML=`<div class="mc-top"><span class="eyebrow">Club Social · ${esc(snDay(o.x.date,o.c,o.x))} ${esc(p.start)}</span><span class="csn-fee">${esc(t.fee)}</span></div><b class="mc-t">${esc(t.name)}</b><div class="mc-s">${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</div>${p.xs.length>1?`<div class="mc-s">这天还有 ${p.xs.length-1} 场</div>`:''}`;
+    el.innerHTML=`<div class="mc-top"><span class="eyebrow">Club Social · ${esc(snDay(o.x.date,o.c,o.x))} ${esc(p.start)}${!o.x.change&&snPublicHoliday(o.x.date)?' · 公共假期':''}</span><span class="csn-fee">${esc(t.fee)}</span></div><b class="mc-t">${esc(t.name)}</b><div class="mc-s">${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</div>${p.xs.length>1?`<div class="mc-s">这天还有 ${p.xs.length-1} 场</div>`:''}`;
     const next=cards.find(c=>{const g=c.dataset.sel&&!c.dataset.t&&api.get(c.dataset.sel);return g?min(g)>+el.dataset.t:+c.dataset.t>+el.dataset.t});car.insertBefore(el,next||null)});
   if(!snSelKey()||!pins.some(p=>p.key===snSelKey())){if(games.length){if(snSelKey())UI.sel=games[0].id;return}UI.sel='sn:'+pins[0].key}
   snSelect(UI.sel,false);const el=Array.from(car.children).find(c=>c.dataset.sel===UI.sel);if(el)car.scrollLeft+=el.getBoundingClientRect().left-car.getBoundingClientRect().left-16}

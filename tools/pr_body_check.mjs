@@ -3,7 +3,7 @@
 // 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge, created, md, src})
 import { execFileSync, spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
 import { REPO } from './lib/repo.mjs';
-const CODE = /^(src\/|server\/|schema\.sql|sw\.js|worker\/)/;
+const CODE = /^(src\/|server\/|schema\.sql|schema\.d\/|sw\.js|worker\/)/;
 const POSTER_MD = /^\.claude\/skills\/nanbanqiu-(map-)?poster\/.*\.md$/;
 const ticked = (b, re) => new RegExp(`- \\[[xX]\\][^\\n]*${re}`).test(b);
 const has = (b, re) => new RegExp(`- \\[[ xX]\\][^\\n]*${re}`).test(b);
@@ -50,7 +50,7 @@ export const LOGIN_PATH = /^(sw\.js$|docs\/应急\/sw|functions\/|worker\/|serve
 export const LOGIN_ADD = /refresh_?token|access_?token|serviceWorker|nbq\w*(session|token|auth)|nbq_sb|\bsba[A-Z]\w*\(|localStorage\.clear|whoIs|makeSession|makeVerifier/i;
 export const needsPersist = (b, files = [], src = {}, srcDel = {}) => !/入口清单\s*[:：]\s*无[（(][^）)]{4,}[）)]/.test(b) || files.some(f => LOGIN_PATH.test(f) || (/^src\//.test(f) && [...(src?.[f] || []), ...(srcDel?.[f] || [])].some(l => LOGIN_ADD.test(l))));
 // 12-25（#510 第 4 项）：改了库结构的 PR 要写一行「旧前端兼容：…」——迁移先跑、前端后发，中间老页面还在用新库。模板占位不算。
-export const DB_PATH = /^(schema\.sql$|server\/migrations\/)/;
+export const DB_PATH = /^(schema\.sql$|schema\.d\/|server\/migrations\/)/;
 export const oldFrontOk = b => { const v = (/^[ \t>*-]*旧前端兼容\s*[:：][ \t]*(.*)$/m.exec(b || '') || [])[1]?.trim() || ''; return v.length >= 6 && !/^[（(]改了库/.test(v); };
 // 测试类改动的断言数（#1334）：只提示、不拦。按 diff 的增删行数断言调用（T( / ok( / check( / expect( / assert），换写法而数量不减的不点名。
 export const ASSERT_RE = /(?<![\w.])(?:T|ok|check|expect|assert(?:\.\w+)?)\(|^\s*assert\s/g;

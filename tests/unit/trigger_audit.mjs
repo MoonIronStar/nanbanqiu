@@ -7,7 +7,7 @@ const bound = { persist_session: true, persistent_session_id: 'session_1' }, now
 const data = [
   t('绑定周期', bound, '在本对话继续，按上次结论核对。'),
   t('起新会话但只是记了来源会话', { persist_session: false, persistent_session_id: 'session_2' }),
-  t('会写', {}, '核对后直接合并到 main。add_repo nanbanqiu'),
+  t('会写', {}, '核对后直接合并到 main。'),
   t('没带仓库', {}, '在 nanbanqiu 仓库核对用量，只读。'),
   t('没连接器', { mcp_connections: [] }, '读 Gmail 里的账单，只读。'),
   t('上次失败', { last_run: { status: 'ROUTINE_RUN_STATUS_FAILED' } }),
@@ -27,7 +27,7 @@ T('重复（去掉括号后同名）', of('dup').length === 1 && /所有者侧.*
 T('密钥', of('secret').join() === '密钥', of('secret'));
 T('缺字段的条目不抛错，计入总数', R.total === 13 && R.enabled === 11, R);
 T('has_more=true 要说没看全', /没看全/.test(A.render(A.audit({ data: [], has_more: true }, { now }))));
-T('报告不含会话编号与提示词原文', !/session_|add_repo nanbanqiu/.test(A.render(R)), A.render(R));
+T('报告不含会话编号与提示词原文', !/session_|直接合并到 main/.test(A.render(R)), A.render(R));
 T('坏输入抛错，不假装干净', [null, {}, { data: 'x' }].every(x => { try { A.audit(x); return false } catch { return true } }));
 // 从对话记录取结果
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-aud-')), J = JSON.stringify;

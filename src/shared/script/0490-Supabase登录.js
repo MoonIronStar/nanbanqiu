@@ -103,7 +103,7 @@ function nbqLossCheck(){if(!nbqLossOn())return;try{
   if(localStorage.getItem(NBQ_HAD)!=='1')return;
   if(raw!=null)nbqLossTrack('parse');
   else if(Object.keys(localStorage).some(k=>/^nbq_/.test(k)&&k!==NBQ_HAD&&!/^nbq_ff_/.test(k)))nbqLossTrack('partial_clear')}catch(_){}}
-const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},onLost:r=>{nbqLossTrack(r);sbaLost()},
+const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},onLost:r=>{nbqLossTrack(r);if(!ME&&typeof nbqLocClear==='function')nbqLocClear();sbaLost()},
   store:{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v),del:k=>localStorage.removeItem(k)}});
 let SBA_BUSY=false;
 const sbaMsg=c=>SB_TXT[c]||apiErrText(c);
@@ -131,7 +131,7 @@ function sbaOtpDone(code){
     const nx=AUTH.next;AUTH.next=null;typeof closeSheet==='function'?closeSheet():closeModal();render();if(nx)setTimeout(nx,380)})}
 // 资料填完后记下，下次直接进（接真后端后这份资料由数据库给）
 function sbaSaveProf(){const s=SBA.on()&&SBA.session();if(s&&ME)SBA.setProf(s.uid,ME)}
-function sbaLogout(){try{localStorage.removeItem(NBQ_HAD)}catch(_){}if(typeof hoClear==='function')hoClear();if(typeof nbqSnapClear==='function')nbqSnapClear();NBQ_STALE=false;if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqPushOff();if(SBA.on())SBA.logout();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}   // 真实模式：清掉我的数据，重新读公开球局
+function sbaLogout(){try{localStorage.removeItem(NBQ_HAD)}catch(_){}if(typeof hoClear==='function')hoClear();if(typeof nbqSnapClear==='function')nbqSnapClear();NBQ_STALE=false;if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqPushOff();if(SBA.on())SBA.logout();if(typeof nbqLocClear==='function')nbqLocClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}   // 真实模式：清掉我的数据，重新读公开球局
 // 登录在使用途中失效（续期被服务端撤销、接口回 401、别的标签清掉了登录）：和主动退出走同一条路回到未登录，开着的详情 / 弹层一起收起。
 //   断网 / 429 / 5xx 时 nbq_sb 还在，不走这里。提示晚一拍弹：同时失败的请求各自会弹错误提示，这一句要留在最后
 function sbaDropLayers(){UI.sheetBack=UI.modalBack=null;UI.detail=UI.sel=null;UI.landing=false;

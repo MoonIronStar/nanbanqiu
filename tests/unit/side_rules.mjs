@@ -3,6 +3,7 @@
 //   放进空沙盒跑：页面里的东西（CFG、NOTIFS、ME、document……）一个都不给，用到了就会报错 → 证明是纯函数。
 //   对照：频率 = schema.sql 的 rate_rules；链接 = schema.sql api_sb_post 的正则；合并 = sb_notify_ball / sb_notify_reply 的写法；文字 = server/notify/rules.mjs pushText。
 import fs from 'fs'; import vm from 'vm'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))) };
 const J = JSON.stringify, rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
@@ -16,7 +17,7 @@ T('两个规则文件在空沙盒里能载入（不依赖页面）', !!P.sbTopic
 T('两端都拼进了这两个文件', ['pwa', 'web'].every(e => { const l = rd(`src/${e}.list`); return l.includes('shared/side/0065-发布规则.js') && l.includes('shared/side/0085-场边通知规则.js') && l.indexOf('0085-场边通知规则') < l.indexOf('0090-场边通知') }));
 
 // ---- 频率 = 数据库 rate_rules ----
-const schema = rd('schema.sql');
+const schema = readSchema(DIR);
 const MS = { '1 minute': 6e4, '60 seconds': 6e4, '1 hour': 36e5, '24 hours': 864e5 };
 const dbRules = [...schema.matchAll(/^\s*\('(\w+)',\s*'(\w+)',\s*'([^']+)',\s*(\d+),\s*(true|false),\s*'(\w+)'/gm)].map(m => ({ rule: m[1], grp: m[2], win: MS[m[3]], max: +m[4], perKey: m[5] === 'true', code: m[6] }));
 const GRP = { sb_post: 'sb_post', sb_topic: 'sb_topic', sb_reply: 'sb_reply', sb_ball: 'sb_ball', sb_report: 'report' };

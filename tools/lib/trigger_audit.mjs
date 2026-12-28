@@ -2,7 +2,7 @@
 // 本脚本直接从对话记录里取原始结果（不让模型转抄）：node tools/lib/trigger_audit.mjs [--transcript <记录.jsonl> | <结果.json>]
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { writeVerbs, needsRepo, hasSecret } from './trigger_policy.mjs';
-const KINDS = { bound: '绑固定会话（每次触发重读历史；建议改为每次开新会话）', memory: '提示词像是依赖会话记忆（改绑前要改成自己能查到）', write: '提示词可能写 / 合并 / 删除 / 发布（确认是否该只读）', secret: '提示词像含密钥或个人信息（仓库与日志公开，尽快删）', norepo: '提到仓库但没写怎么接上（可能静默失败）', noconn: '要用连接器但没带', failed: '上次失败 / 过期没跑 / 被系统停用', dup: '疑似重复' };
+const KINDS = { bound: '绑固定会话（每次触发重读历史；建议改为每次开新会话）', memory: '提示词像是依赖会话记忆（改绑前要改成自己能查到）', write: '提示词可能写 / 合并 / 删除 / 发布（确认是否该只读）', secret: '提示词像含密钥或个人信息（仓库与日志公开，尽快删）', norepo: '提到仓库（确认任务设置里挂了仓库、手动跑成过；盘点看不到挂没挂）', noconn: '要用连接器但没带', failed: '上次失败 / 过期没跑 / 被系统停用', dup: '疑似重复' };
 export function audit(input, { now = Date.now() } = {}) {
   const list = Array.isArray(input) ? input : input?.data; if (!Array.isArray(list)) throw new Error('输入不是 list_triggers 的结果（缺 data 数组）');
   const findings = [], add = (kind, name, note = '') => findings.push({ kind, name, note }), names = new Map();
