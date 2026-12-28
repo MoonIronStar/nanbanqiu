@@ -326,6 +326,9 @@ async function run(web) {
     t('电脑端 Club Social 开着：这几天没有球友局同样浮上来', /还有一种遇见方式/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
     await pg.evaluate(() => avClose()); await pg.settle(300);
   }
+  await fresh(); await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'mpPage'; d.className = 't-cover'; document.body.appendChild(d) }); await empty(); await pg.evaluate(() => { clearTimeout(AV.timer); AV.spot = ''; avMeetWatch() }); await pg.settle(1000);
+  t('地图页开着：浮层不盖上去', !(await shown()), await txt('.av-sheet'));
+  await pg.evaluate(() => { document.querySelectorAll('.t-cover').forEach(x => x.remove()); clearTimeout(AV.timer) });
   await fresh(); await pg.evaluate(() => { api.list = L }); await load(); await pg.settle(900);
   t('不出：这天有球局', !(await shown()) && await pg.evaluate(() => avDayGames(0).length === 0 || !document.querySelector('.none')));
 

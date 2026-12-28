@@ -23,7 +23,7 @@ const POST = (id, body) => ({ id, user_id: M.ids.MIA, body, photo_count: 0, phot
   const open = async ({ web = false, flag = '1', signIn = false, url = 'https://nanbanqiu.app/' } = {}) => {
     const ctx = await b.newContext(web ? { viewport: { width: 1360, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     if (flag) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_map', v), flag);
-    await ctx.addInitScript(() => { window.AN_LOG = [] });   // 埋点事件旁路（0210 anPush）：断言地图事件
+    await ctx.addInitScript(() => { window.AN_LOG = []; localStorage.setItem('nbq_ff_avail', '0') });   // 空日偶遇浮层（#1676）另有 avail.js 测，这里关掉免得盖住地图   // 埋点事件旁路（0210 anPush）：断言地图事件
     const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push((web ? 'Web ' : 'PWA ') + e.message));
     await M.install(pg, { DIR, html: web ? '南伴球_Web.html' : '南伴球_PWA.html' });
     const S = { log: [], near: [], made: null };

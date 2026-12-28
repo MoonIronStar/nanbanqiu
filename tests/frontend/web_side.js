@@ -11,7 +11,7 @@ const FAKE = M.NOW;   // 和假接口里的帖子同一个「现在」（24 小�
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.addInitScript(ts => { const off = ts - Date.now(), D = Date; class FD extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off) } static now() { return D.now() + off } } window.Date = FD; window.AN_LOG = [] }, FAKE);
+  await ctx.addInitScript(ts => { const off = ts - Date.now(), D = Date; class FD extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off) } static now() { return D.now() + off } } window.Date = FD; window.AN_LOG = []; localStorage.setItem('nbq_ff_avail', '0') }, FAKE);   // nbq_ff_avail=0：空日偶遇浮层（#1676）另有 avail.js 测
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   const { S: MS } = await M.install(pg, { DIR, html: '南伴球_Web.html', data: M.fixtureToApi(SB_FIXTURE_JS) });
   await pg.goto('https://nanbanqiu.app/'); await pg.settle(800);
