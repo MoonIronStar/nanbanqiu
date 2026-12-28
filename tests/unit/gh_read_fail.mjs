@@ -30,7 +30,7 @@ out('');
 try {
   fs.mkdirSync(w); fs.mkdirSync(bin); git('init', '-q', '-b', 'main');
   for (const f of ['lib/behind_main.mjs', 'land_pr.sh', 'pr_merge.sh', 'pr_state.sh', 'pr_say.sh', 'merge_drift.sh', 'lib/repo.mjs', 'lib/gh_read.sh', 'lib/say_evidence.mjs'])
-    if (fs.existsSync(path.join(ROOT, 'tools', f))) put('tools/' + f, fs.readFileSync(path.join(ROOT, 'tools', f), 'utf8'));
+    if (fs.existsSync(path.join(ROOT, 'tools', f))) put('tools/' + f, fs.readFileSync(path.join(ROOT, 'tools', f), 'utf8').replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0'));
   put('tools/pr_body_check.mjs', ''); put('tools/ci_wait.sh', 'exit 0\n'); put('tools/decision_card.mjs', "console.log('self')\n"); put('tools/lib/release_hold.mjs', ''); put('tools/review_state.mjs', ''); put('.github/CODEOWNERS', '');
   git('add', '-A'); git('commit', '-qm', 'base'); spawnSync('git', ['init', '-q', '--bare', bare], { env }); git('remote', 'add', 'origin', bare); git('push', '-q', 'origin', 'main');
   git('checkout', '-qb', 'feat'); put('a.js', '1\n'); git('add', '-A'); git('commit', '-qm', 'x'); git('push', '-q', 'origin', 'feat'); const SHA = git('rev-parse', 'HEAD'); git('checkout', '-q', 'main');
