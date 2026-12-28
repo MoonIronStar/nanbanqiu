@@ -37,6 +37,7 @@ for (const e of ENVS) {
     e.ios26 ? cells.nrmob.a === 'a2hsBm' && cells.applied.a === 'a2hsBm' && !/从桌面图标打开才收得到/.test(cells.set.t) : ENTRIES.every(k => !cells[k] || cells[k].a !== 'a2hsBm'), cells);
   if (st === 'unsupported') T(`${e.id}：桌面 App 里系统太旧 → 不说「浏览器」（用户不在浏览器里）`, !/浏览器/.test(words), words);
 }
+{const bs=ENVS.flatMap(e=>ENTRIES.map(k=>(C(S(e.snap),k,{oldIos:!!e.oldIos,ios26:!!e.ios26})||{}).b)).filter(Boolean);T('按钮直接说动作，不写「怎么开 / 怎么换 / 怎么打开」这类问句（12-28）',bs.length>0&&!bs.some(b=>/怎么/.test(b)),bs)}
 T('环境矩阵里有 iOS 26 书签图标和 iOS 26 以前在 Safari 标签里的已放桌面两行', ENVS.some(e => e.id === 'ios_bookmark' && e.ios26 && e.st === 'installed') && ENVS.some(e => e.st === 'installed' && !e.ios26));
 
 // ③ 表完整、不认识的值关闭失败

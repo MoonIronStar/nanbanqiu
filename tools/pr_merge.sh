@@ -91,7 +91,7 @@ MAIN_SHA=$(git rev-parse origin/main 2>/dev/null); MCF=$([ -n "$MAIN_SHA" ] && c
 case "$MCF" in "completed failure"*|"completed timed_out"*|"completed cancelled"*)
   case "$TITLE" in *"fix(部署)"*) yes "main 部署是红的（${MAIN_SHA:0:7}），本 PR 标了 fix(部署)：作为修复放行";;
     *) no "停线：main 最新提交 ${MAIN_SHA:0:7} 的 Cloudflare 部署是红的（线上没跟上 main）。先合修复 PR（标题带 fix(部署)），main 部署绿了再合本 PR";; esac;; esac
-if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql')" ]; then   # 11-11：_bundle.sql 是生成文件（ADR 0011），不算库结构改动
+if [ -n "$(git diff --name-only origin/main "$SHA" -- schema.sql schema.d server/migrations ':!server/migrations/_bundle.sql')" ]; then   # 11-11：_bundle.sql 是生成文件（ADR 0011），不算库结构改动
   # db-parity 算不算数只有一份实现（11-13，#241）：以库结构最后一次改动为准，只多合并 main 不作废；tools/merge_gate.mjs 也调它
   read -r DS DID DT <<<"$(bash tools/merge_drift.sh --db-parity "$SHA")"
   # 11-19（#410 试点 ④）：提示给完整可复制命令（含确认词），不让人去翻文档找参数；staging-migrate 的 production 路径会在结束时自动触发 db-parity
