@@ -215,6 +215,20 @@ try {
   r = await get('_t_report', op); T('改了 admin_perms 立刻生效（接口层直接读表，没有缓存）', r.s === 403, r);
   await q(`update admin_perms set roles='{owner,operator}' where action='report.handle'`);
 
+  // ---------- 越权请求进审计（#45）----------
+  const denied = async () => (await q(`select admin_id, detail from admin_audit_log where action = 'denied' order by id`)).rows;
+  await q(`delete from admin_login_attempts`);
+  let dn = await denied();
+  T('前面的 403 已各留一行：带权限名和路由名', dn.some(x => x.detail.perm === 'report.handle' && x.detail.route === 't_report') && dn.some(x => x.detail.perm === 'rules.edit' && x.detail.route === 't_owner'), dn);
+  const n0 = dn.length; await get('_t_report', vw);
+  T('同一人同一路由 1 分钟内不重复记', (await denied()).length === n0);
+  await get('_t_owner', vw); dn = await denied();
+  T('换一个路由另记一行', dn.length === n0 + 1, dn);
+  API.ROUTES['GET /admin/api/_t_city'] = { name: 't_city', perm: 'page.view', run: (req, d, b, route) => API.authed(req, d, route, async () => { throw Object.assign(new Error('admin_forbidden'), { code: 'admin_forbidden', detail: 'city' }) }) };
+  await get('_t_city', op); dn = await denied();
+  T('业务里抛出的越权（城市范围）也记，权限名用抛出时给的说明', dn.some(x => x.detail.route === 't_city' && x.detail.perm === 'city'), dn);
+  r = await get('audit?action=denied', o); T('操作日志「越权」筛选能筛出这些记录', r.s === 200 && r.j.rows.length === dn.length && r.j.rows.every(x => x.action === 'denied'), r);
+
   // ---------- 数据库最小权限：nbq_admin_api 自己什么都碰不到 ----------
   const raw = await connect(); const tryq = async sql => { try { await raw.query('begin'); await raw.query(sql); await raw.query('rollback'); return 'ok' } catch (e) { await raw.query('rollback').catch(() => { }); return e.code || e.message } };
   for (const [what, sql] of [['读 users', 'select count(*) from users'], ['读 admin_users', 'select * from admin_users'], ['读 admin_sessions', 'select * from admin_sessions'], ['读 reports', 'select * from reports'], ['读 admin_login_attempts', 'select * from admin_login_attempts'],
@@ -223,7 +237,8 @@ try {
   }
   for (const role of ['nbq_service', 'nbq_user']) T('不能切成 ' + role + '（前台接口那一套权限）', await tryq(`set local role ${role}`) === '42501', await tryq(`set local role ${role}`));
   T('可以切成 nbq_admin 和 nbq_viewer（这是设计）', await tryq('set local role nbq_admin') === 'ok' && await tryq('set local role nbq_viewer') === 'ok');
-  T('6 个门禁函数能直接调（这是它唯一该有的直接权限）', await tryq(`select admin_attempt_check('203.0.113.9')`) === 'ok' && await tryq(`select admin_attempt_note('203.0.113.9')`) === 'ok' && await tryq(`select admin_session_check('${'0'.repeat(64)}')`) === 'P0001' && await tryq(`select admin_session_revoke('${'0'.repeat(64)}')`) === 'ok' && await tryq(`select admin_login_begin('nobody@x.com')`) === 'P0001');
+  T('越权留痕函数只给后台登录角色', (await one(`select has_function_privilege('nbq_admin_api','admin_denied_note(uuid,text,text,inet)','execute') a, has_function_privilege('nbq_admin','admin_denied_note(uuid,text,text,inet)','execute') b, has_function_privilege('nbq_viewer','admin_denied_note(uuid,text,text,inet)','execute') c`).then(x => x.a && !x.b && !x.c)));
+  T('6 个门禁函数能直接调（另有 1 个越权留痕函数）', await tryq(`select admin_attempt_check('203.0.113.9')`) === 'ok' && await tryq(`select admin_attempt_note('203.0.113.9')`) === 'ok' && await tryq(`select admin_session_check('${'0'.repeat(64)}')`) === 'P0001' && await tryq(`select admin_session_revoke('${'0'.repeat(64)}')`) === 'ok' && await tryq(`select admin_login_begin('nobody@x.com')`) === 'P0001');
   await raw.end();
   const memb = (await q(`select r.rolname from pg_auth_members m join pg_roles r on r.oid=m.roleid join pg_roles u on u.oid=m.member where u.rolname='nbq_admin_api' order by 1`)).rows.map(x => x.rolname).join();
   T('nbq_admin_api 只属于 nbq_admin 和 nbq_viewer，且 NOINHERIT', memb === 'nbq_admin,nbq_viewer' && (await one(`select rolinherit i, rolsuper s, rolcreaterole cr, rolcreatedb cd from pg_roles where rolname='nbq_admin_api'`)).i === false);

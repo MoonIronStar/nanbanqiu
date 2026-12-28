@@ -25,6 +25,7 @@
  * 报告：tests/reports/<时间>/summary.md、results.json、logs/<测试>.log
  * ===================================================================== */
 import { spawn, execSync, execFileSync } from 'child_process';
+import { readSchema, schemaParts } from './lib/schema.mjs';
 import { cleanGitEnv } from './lib/git_env.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -372,7 +373,8 @@ function run(t) {
       const sd = path.join(CACHE, 'schema');
       for (const f of ['run.mjs', 'preamble.sql']) fs.copyFileSync(path.join(HERE, 'schema', f), path.join(sd, f));
       const stm = path.join(wd, 'stmts.json');
-      try { execSync(`python3 "${path.join(HERE, 'schema', 'split.py')}" "${path.join(DIR, 'schema.sql')}" "${stm}"`, { stdio: 'pipe' }) }
+      const full = path.join(wd, 'schema_full.sql'); fs.writeFileSync(full, readSchema(DIR));   // schema.sql + schema.d/（tests/lib/schema.mjs）
+      try { execSync(`python3 "${path.join(HERE, 'schema', 'split.py')}" "${full}" "${stm}"`, { stdio: 'pipe' }) }
       catch (e) { return res({ code: 1, out: 'pglast 解析 schema.sql 失败：\n' + (e.stderr || e.stdout || e), ms: 0 }) }
       cmd = ['node', path.join(sd, 'run.mjs'), stm, path.join(HERE, 'schema', 'tests.sql'), SPEC];
     }
@@ -434,7 +436,7 @@ if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirn
 
 // ---------- 报告 ----------
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f))).digest('hex').slice(0, 16);
-const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f)));
+const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f))).concat(schemaParts(DIR).map(f => path.relative(DIR, f)));
 const nFail = results.filter(r => !r.ok).length;
 const md = [`# 南伴球测试报告 · ${STAMP}`, '', `模式：${QUICK ? '快速' : '完整'}${NODB.skipped.length ? `　跳过（本机无数据库，CI 跑）：${NODB.skipped.join('、')}` : ''}　结果：**${nFail ? nFail + ' 项失败' : '全部通过'}**（${results.length} 项）`, '',
   '## 被测文件', '', '| 文件 | sha256（前 16 位） |', '|---|---|', ...files.map(f => `| ${f} | \`${sha(f)}\` |`), '',

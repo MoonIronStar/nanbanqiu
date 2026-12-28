@@ -46,6 +46,9 @@
 .csn-hol svg{flex:none;margin-top:1px}.csn-hol p{margin:0}.csn-hol b{display:block;font-size:15px}
 .csn-hol.pub{border:2px solid var(--amber);background:var(--amberbg);color:var(--amber)}.csn-hol.off{border:2px solid var(--red);background:var(--redbg);color:var(--red)}
 .csn-holline{display:flex;gap:6px;align-items:center;margin:0 0 8px;padding:0 4px;font-size:13px;line-height:1.5;color:var(--mut)}.csn-holline svg{flex:none;width:14px;height:14px;color:var(--amber)}
+.csn-sec{margin:20px 0 8px}.csn-sec .csn-hd{min-height:24px;align-items:baseline}.csn-sec .csn-holline{margin:2px 0 0;padding:0 4px;font-size:12.5px;line-height:18px}
+.csn-sec .csn-holline svg{color:var(--mut)}
+.csn-tier>.csn-more{border:0;background:none;color:var(--mut);font-size:13px;font-weight:500}
 .csn-hol a{color:inherit;font-weight:700;text-decoration:underline}
 .csn-link{padding:8px 4px;color:var(--g);font-weight:600;font-size:13px}.csn-link:focus-visible{outline:2px solid var(--g)}
 .csn-stale{margin:8px 4px;text-align:center;font-size:12px;color:var(--mut)}
@@ -70,3 +73,7 @@
 .csn-ask{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .csn-ask p{margin:0 0 8px;font-size:14px;color:var(--ink)}
 .csn-ask>div{display:flex;flex-wrap:wrap;gap:8px}.csn-ask .csn-btn{padding:0 12px;font-size:14px}
+/* 问清再去：名字一列、两个按钮；窄屏按钮换到下一行 */
+.csn-tier>p{margin:8px 0;font-size:13px;color:var(--mut)}.csn-tier ul{margin:0;padding:0;list-style:none}
+.csn-tier li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.csn-tier li>span{flex:1 1 100%;min-width:0}.csn-tier li b{display:block;font-size:15px}.csn-tier li small{color:var(--mut);font-size:13px}.csn-tier .csn-btn{padding:0 12px;font-size:14px}

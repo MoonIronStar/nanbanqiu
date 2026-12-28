@@ -54,4 +54,15 @@ for (const t of Object.keys(TARGETS)) {
 }
 const stale = Object.keys(BASELINE).filter(c => !all.has(c));
 T('BASELINE 里没有已经补了样式 / 删掉的名字', stale.length === 0, { 请从名单删除: stale });
+
+// —— 右上角铃铛红点只有一份位置（12-28：场边手抄了一组早被盖掉的数值，切页时红点跳 1px）——
+//   .tbell .badge（发现 / 球局 / 我的）和 .bell b（场边 Shadow DOM）的位置、行高只能引用 --bdg-*，变量只在 :root 定一次。
+export const bellHard = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]*\.t?bell\s*>?\s*(?:\.(?:badge|nb-m)|b|\[data-bn\])(?![\w-])[^{}]*)\{([^}]*)\}/g)].flatMap(m => m[2].split(';').map(d => d.trim())
+  .filter(d => /^(top|right|bottom|left|inset|margin[\w-]*|transform|translate|line-height)\s*:/.test(d) ? !/:\s*(auto|var\(--bdg-\w+\))\s*(!important)?$/.test(d) : /^font\s*:.*\/\s*(?!\s|var\(--bdg-)/.test(d))
+  .map(d => m[1].trim().slice(-40) + '{' + d + '}'));
+T('反例：红点另写位置 / 行高 → 报出', bellHard('.tbell .badge{top:3px;right:1px}.hd .bell b{font:700 10px/13px a}').length === 3);
+T('正例：引用变量、其他属性不报', bellHard('.tbell .badge{top:var(--bdg-t);left:auto;line-height:var(--bdg-lh)!important;height:16px}.hd .bell b{font:700 10px/var(--bdg-lh) a}.tbell{margin-right:-8px}').length === 0);
+{ const { text } = assemble('pwa', DIR), hard = bellHard(text);
+  T('手机端：铃铛红点的位置和行高都引用 --bdg-*（要改就改 pwa/style/0010 里那一处）', hard.length === 0, hard);
+  T('--bdg-t / --bdg-r / --bdg-lh 各只定义一次，场边和其他页都在用', ['t', 'r', 'lh'].every(k => text.split(`--bdg-${k}:`).length === 2 && text.split(`var(--bdg-${k})`).length === 3)); }
 console.log(`class_css: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

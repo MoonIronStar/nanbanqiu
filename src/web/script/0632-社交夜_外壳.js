@@ -3,8 +3,11 @@
 function snCard(o){const t=snText(o),x=o.x;
   return `<button class="gc row-csn" data-csn-open="${+x.no}"><div class="gc-r1"><b class="num">${esc(x.start)}</b><span class="gc-d csn-fee">${esc(t.fee)}</span></div>
     <div class="gc-v">${esc(t.name)}</div><div class="gc-m">${t.now?`<em>${esc(t.now)}</em> `:''}${esc(t.sub)}</div></button>`}
-// 第 off 天：俱乐部单独一个框（日程卡下面，按天对齐），不和球友局放一起。返回这一天那一列内容的生成函数
-function snBands(off){const list=snOn(off),ask=off===0&&list.length?snAskDue(snClock().today):null;return list.length?()=>(ask?snAskHTML(ask):'')+snGroupHTML(off,list,snCard):null}
+// 日程卡下面单独一块：标题和假期提示在卡外，卡里按天对齐、每列自带日期头。返回整段 HTML（没东西 = ''）
+function snBands(days){const c=snClock(),cols=days.map(o=>({o,date:snDateAt(c,o),list:snOn(o)})),on=cols.filter(d=>d.list.length),tier=snAskTier(0);
+  const ask=cols.some(d=>d.o===0&&d.list.length)?snAskDue(c.today):null,hs=on.map(d=>snHoliday(d.date)).filter(Boolean),school=(hs.find(h=>h.school)||{}).school;
+  const col=d=>{const pub=d.list.length?snPublicHoliday(d.date):'';return `<div class="ag-cell${d.o===0?' today':''}"><div class="csn-col"><b>${dayName(d.o)} · ${cwOf(dayAt(d.o)).getDate()}</b>${pub?`<i class="csn-pub" title="${esc(pub)}">公共假期</i>`:''}</div>${d.list.length?snGroupHTML(d.o,d.list,snCard,true):'<div class="ag-empty">·</div>'}</div>`};
+  return(ask?snAskHTML(ask):'')+(on.length?snSecHTML(snFiltered()?'不受筛选影响':'',hs.some(h=>h.pub),school)+`<div class="card ag csn-box"><div class="ag-grid"><div class="ag-band"></div>${cols.map(col).join('')}</div></div>`+snDemoNote():'')+tier}
 function snMapMix(){const off=UI.page+UI.mapDay,list=snOn(off),box=$('#mapEl')&&$('#mapEl').parentNode;if(!box)return;
   const pins=snPinsDraw(window.L?MAP.lf:null,window.L&&MAP.lf?MAP.layer:null,list,null,p=>snOpen(p.xs[0].no));
   if(!pins.length||!SN.pinMap)return;   // 没有 Leaflet 的示意图不画俱乐部，也就不加图例

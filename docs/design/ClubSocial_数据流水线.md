@@ -42,10 +42,12 @@
 |---|---|
 | 手动跑一次抓取 | Actions → metrics → Run workflow → watch 选 `social-dry`（只看不写）或 `social-write`。只能从 main 跑 |
 | 正式库开启抓取 | 仓库变量 `NBQ_SOCIAL_WATCH_PROD=1`（另需已有的 `NBQ_SOCIAL_DB_URL_PROD`）。没设 = 只跑测试库 |
+| 独立来源比对（不改数据） | Actions → metrics → `watch: social-verify`；每月 1 号自动跑；报告贴到 #1988。来源清单 `server/social/independent.json`（`ClubSocial_收尾方案.md` §3） |
 | 整个停抓 / 恢复 | 后台开关页「Club Social 停抓取」（`off_social_watch`，按库分开拨；迁移 20270192）。打开期间作业照跑、只报「没抓」 |
 | 某一次抓取结果明显是错的 | 待审核页任一条该批提醒点「整批驳回」：撤掉这次运行的全部待审提醒。来源指纹和提早的复核日不回退；已通过的座机单条「撤回」 |
 | 某来源不想再抓 | `update venue_sources set next_fetch_at='9999-01-01' where id=…` |
 | 一批通过错了 | 待审核页「已通过」里撤回；活动上线错了用「改回草稿」 |
+| 只停「问清再去」清单 | 后台开关 `off_social_ask`；某家俱乐部要求撤下：删 `src/shared/script/0636-社交夜_问清再去.js` 里那一行走 PR |
 | 整个功能出事 | 后台开关 `off_social`（读写都停） |
 | 去后一问自动暂停 | 后台开关 `off_social_autopause` 默认开着（= 不自动暂停）；关掉后，每日检查顺带把「两位登录满 24 小时的球友 21 天内最近两条回答都是没开」的上线场次改成暂停、核对日提到今天、审核队列留一条「球友说没开」。核对后在活动状态里改回上线，旧回答就不再算（迁移 20270185） |
 | 每日检查报「公开接口读不到」 | 库里今天有该列的场次，`/api/social` 却是空的或报错：先看 Pages 最近一次部署和接口日志；后台熄灭着（`off_social`）时只记一行、不报（迁移 20270186） |
