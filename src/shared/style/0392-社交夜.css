@@ -70,3 +70,7 @@
 .csn-ask{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .csn-ask p{margin:0 0 8px;font-size:14px;color:var(--ink)}
 .csn-ask>div{display:flex;flex-wrap:wrap;gap:8px}.csn-ask .csn-btn{padding:0 12px;font-size:14px}
+/* 问清再去：名字一列、两个按钮；窄屏按钮换到下一行 */
+.csn-tier>p{margin:8px 0;font-size:13px;color:var(--mut)}.csn-tier ul{margin:0;padding:0;list-style:none}
+.csn-tier li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.csn-tier li>span{flex:1 1 100%;min-width:0}.csn-tier li b{display:block;font-size:15px}.csn-tier li small{color:var(--mut);font-size:13px}.csn-tier .csn-btn{padding:0 12px;font-size:14px}
