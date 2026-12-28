@@ -40,7 +40,7 @@ if(v==='tram'){ // 有朋自远方来：墨尔本老电车亮着窗进站
  for(const k of[180,290,790,900]){g.fillStyle=ink;g.beginPath();g.arc(x+k,y+h+26,36,0,7);g.fill()}
  rr(x+170,y-70,w-340,34,[14,14,0,0],'#0E2E28');
  
- line([[x+30,y+262],[x+w-30,y+262]],'#D9B25F',4);T('983',x+w/2,y+305,44,'#D9B25F',6);
+ line([[x+30,y+262],[x+w-30,y+262]],'#D9B25F',4);T('40 · 40',x+w/2,y+305,44,'#D9B25F',6);
  for(const x0 of[x-6,x+w-74])for(let k=0;k<=80;k+=16)line([[x0+k,y+h+16],[x0+k-5,y+h+50]],ink,4);
  lampGlow(x+w+4,y+250,130);for(const yy of[y+h+64,y+h+92])line([[0,yy],[W,yy]],cream(.3),4);
  g.save();g.filter='blur(16px)';for(let i=0;i<9;i++)fill([[x+52+i*111,1630],[x+130+i*111,1630],[x+150+i*111,1800],[x+32+i*111,1800]],'rgba(255,206,140,.09)');g.restore();
@@ -75,8 +75,8 @@ if(v==='tram'){ // 有朋自远方来：墨尔本老电车亮着窗进站
 rad(810,H*.55,1700,[[0,'rgba(0,0,0,0)'],[.62,'rgba(0,0,0,0)'],[1,'rgba(2,5,16,.6)']]);
 g.save();g.translate(810,H-200);g.scale(1.5,1.5);g.fillStyle='#C6EA3D';g.beginPath();g.arc(-14,-4,11,0,7);g.fill();g.beginPath();g.arc(6,8,7,0,7);g.fill();g.strokeStyle='#0B3B2A';g.lineWidth=2.5;g.stroke();g.restore();
 g.font='700 58px "PingFang SC"';g.letterSpacing='20px';g.fillStyle=cream(.96);g.textAlign='left';g.fillText('南伴球',810-(g.measureText('南伴球').width-20)/2,H-128);
-g.font='300 21px "PingFang SC"';g.letterSpacing='9px';const t='CLUB SOCIAL NIGHTS · MELBOURNE',w2=g.measureText(t).width-9;g.fillStyle=cream(.5);g.fillText(t,810-w2/2,H-72);
-g.font='300 19px "PingFang SC"';g.letterSpacing='3px';{const t2='W  W  W  .  NANBANQIU  .  A  P  P',w3=g.measureText(t2).width-3;g.fillStyle=cream(.32);g.fillText(t2,810-w3/2,H-32);}
+g.font='300 21px "PingFang SC"';g.letterSpacing='9px';const t='CLUB SOCIAL NIGHTS · MELBOURNE',w2=g.measureText(t).width-9;g.fillStyle=cream(.5);
+g.font='300 19px "PingFang SC"';g.letterSpacing='3px';{const t2='W  W  W  .  NANBANQIU  .  A  P  P',w3=g.measureText(t2).width-3;g.fillStyle=cream(.32);g.fillText(t2,810-w3/2,H-66);}
 const n=g.getImageData(0,0,W,H),d=n.data;for(let i=0;i<d.length;i+=4){const e=(r()-.5)*9;d[i]+=e;d[i+1]+=e;d[i+2]+=e}g.putImageData(n,0,0);
 return c.toDataURL('image/jpeg',.94)},[A,v]);fs.writeFileSync(`${O}/verse-${v}.jpg`,Buffer.from(url.split(',')[1],'base64'))}
 await p.setViewportSize({width:1600,height:530});await p.setContent('<body style="margin:0;display:flex;background:#888;gap:4px">'+vs.map(v=>`<img style="width:397px;height:529px" src="${u(O+'/verse-'+v+'.jpg','image/jpeg')}">`).join(''));await p.screenshot({path:S+'/q-看.jpg',type:'jpeg',quality:70});await b.close()})();
