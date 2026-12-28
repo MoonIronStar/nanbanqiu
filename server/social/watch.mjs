@@ -1,6 +1,7 @@
 // Club Social 来源定期检查（ADR 0036，metrics.yml social-watch）：问库里哪些网址到期 → 抓 → 抽事实 → 上报。
 // 只上报：有变化进后台审核队列、把复核日提前；任何对外的值都不在这里改。
 //   环境变量：NBQ_DB_URL（必填）· NBQ_SOCIAL_DRY（只抓只看、不写库）· NBQ_SOCIAL_REPORT（摘要写到这个文件）· GITHUB_OUTPUT（写 alert=1）
+//   NBQ_SOCIAL_DRILL=1（告警演练）：抓 4 个不存在的 .invalid 网址，不连库不写库，按失败退出，让工作流真的开一次 Issue
 //   退出码：0 跑完 · 1 出错，或抓了 4 个以上、过半没读到（error / gone / blocked），或全部被拒
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -75,8 +76,16 @@ export function summary(out, h, dry) {
 // 读到率骤降（4 个以上、过半没读到，被拒也算）或试过的全被拒 = 这次运行失败
 export const broken = out => { if (out.tripped) return true; const f = fresh(out); return (f.n >= 4 && f.bad * 2 > f.n) || (f.n > 0 && f.blocked === f.n) };
 
+// 告警演练（ClubSocial_数据与运营方案 §12.3）：抓取走真代码，到期清单是假的（.invalid 保证打不开），dry = 什么都不上报
+export const DRILL = [1, 2, 3, 4].map(n => ({ id: `drill-${n}`, url: `https://drill-${n}.invalid/`, kind: 'club_site', venue: `演练来源 ${n}`, hash: null }));
+export const drillRun = (opt = {}) => run({ query: async () => ({ rows: [{ r: DRILL }] }) }, { gap: 0, ...opt, dry: true, club: false });
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = (code, text) => { console.log(text); if (process.env.NBQ_SOCIAL_REPORT) fs.writeFileSync(process.env.NBQ_SOCIAL_REPORT, text + '\n'); process.exit(code) };
+  if (process.env.NBQ_SOCIAL_DRILL) {
+    const r = await drillRun();
+    out(broken(r) ? 1 : 0, `## Club Social 抓取失败告警演练（不是真故障，没连库）\n- 假来源 ${r.due} 个，读到 ${r.ok}、没读到：${r.failed.join('、')}`);
+  }
   try {
     const { default: pg } = await import('pg'), db = new pg.Client({ connectionString: process.env.NBQ_DB_URL });
     await db.connect();

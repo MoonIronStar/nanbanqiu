@@ -14,10 +14,14 @@ for a in "$@"; do case "$a" in --dry|--check) DRY=1;; --stack) STACK=1;; -*) ech
 [ -n "$N" ] || { echo "用法：bash tools/land_pr.sh <PR 号> [--dry] [--stack]"; exit 2; }
 R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
 . tools/lib/gh_read.sh
+# 12-27：会话不自己合并，交给 collab-board.yml 的 automerge 机器人。机器人真合要 owner_todo automerge-token；没配时它只回帖演练，
+#   这时交出去 = 没人合，所以过渡期留 0（照旧由本脚本合）。看到机器人真合过一次，再单开一行改 1。
+BOT_LIVE=0
 # 12-25（复盘 12-24 §11 T6，R043）：合并列车 --stack <底层 PR>：从底层起顺着「基 = 下层分支」往上找成一条链，一个一个落地；
 #   每合一层，上一层的基若没被 GitHub 自动改成 main 就改（PATCH base=main），再对它跑一次普通 land_pr（它会并 main、等 CI、过闸门再合）。
 #   任一层没过就停，上面的不动。链里有 PR 改了库结构 / 迁移 → 整条不开（迁移的 PR 单独落地，正式库迁移一次只走一个）。--dry 只列链、只检查底层。
 if [ "$STACK" = 1 ]; then
+  [ "$BOT_LIVE$DRY" != 10 ] || { echo "❌ 合并机器人不按叠层顺序合：只对最底层跑 land_pr.sh ${N}，它进 main 后再跑上一层"; exit 2; }
   pp=$(for pg in 1 2 3 4 5; do gh api "repos/$R/pulls?state=open&per_page=100&page=$pg" 2>/dev/null || printf '[]'; echo; done)
   chain=$(printf '%s' "$pp" | node tools/lib/wip_stale.mjs --chain "$N" 2>/dev/null); [ -n "$chain" ] || chain="$N"
   gh_stop
@@ -137,6 +141,29 @@ todo_hint() {
   local h; h=$(node tools/lib/owner_todo.mjs --brief --grep '审批|环境|密钥|Secret|迁移|migrat|权限|真机' 2>/dev/null | grep '⏳' | head -5 | cut -c1-200)
   [ -z "$h" ] || printf 'ℹ️ 相关的未完成待办（先看是不是卡在这里；全文 owner_todo.mjs --grep）：\n%s\n' "$h"
 }
+# 交给人 / 机器人之前都不碰合并。协作者的 PR、别的会话的分支：不贴标签（贴了 = 让机器人替会话合掉，绕过拦截）
+mine_or_stop() {
+  local me who; me=$(gh api user --jq .login) && who=$(gh api "repos/$R/pulls/$N" --jq .user.login) || { gh_stop; echo "❌ 读不到账号 / PR 作者，没动"; exit 1; }
+  [ "$who" = "$me" ] || { echo "⛔ #$N 是 $who 开的，会话不替别人贴「自动合并」、不合：由本人处理"; exit 2; }
+  [ "$(git symbolic-ref -q --short HEAD)" = "$REF" ] || { echo "⛔ #$N 属于分支 ${REF}，当前不在上面：由那个会话处理"; exit 2; }
+}
+handoff_bot() {
+  local has last
+  has=$(gh api "repos/$R/issues/$N" --jq '.labels[].name') || { gh_stop; echo "❌ 读不到标签，没交出去"; exit 1; }
+  if ! printf '%s\n' "$has" | grep -qx 自动合并; then
+    last=$(gh api "repos/$R/issues/$N/events?per_page=100" --paginate --jq '.[]|select(.label.name=="自动合并")|.event') || { gh_stop; echo "❌ 读不到标签记录，没交出去"; exit 1; }
+    [ "$(printf '%s\n' "$last" | tail -1)" != unlabeled ] || { echo "⏸ 「自动合并」标签被摘过 = 暂缓：不贴回。要合就到 PR 网页手动贴"; exit 2; }
+    gh api -X POST "repos/$R/issues/$N/labels" -f "labels[]=自动合并" >/dev/null || { echo "❌ 标签没贴上，机器人看不到这个 PR"; exit 1; }
+  fi
+  # 已经绿着的 PR 没有新事件，不叫就要等下次 main 前进或 6 小时定时
+  gh api -X POST "repos/$R/actions/workflows/collab-board.yml/dispatches" -f ref=main >/dev/null 2>&1 || echo "ℹ️ 没叫醒机器人：等下次 main 前进或定时"
+  bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "已转 Ready、贴「自动合并」，交给合并机器人：闸门全过就合。CI 红或描述没过它不回帖，看看板或 land_pr.sh ${N} --dry。" | tail -1
+  echo "✅ 已交给合并机器人，本会话到此结束（没有合并）"
+}
+handoff_person() {
+  bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "@SMG562 红线 PR，检查已绿，合并机器人合不了（也不由会话合）：请你在本机最新 main 上跑 bash tools/pr_merge.sh ${N}。" | tail -1
+  echo "→ 红线：已 @ 所有者请人合，本会话到此结束（没有合并）"
+}
 MAX_WAITS=20   # 每次 120 秒；连同首次 420 秒共约 47 分钟，tests.yml 一轮 23–25 分钟（12-17：原 8 次约 23 分钟，CI 没跑完就退出）
 main() {
 P=$(gh api "repos/$R/pulls/$N" --jq '[.state,(.merged|tostring),(.draft|tostring),.head.ref,.head.sha]|join(" ")') || { gh_stop; echo "❌ 读不到 PR #$N"; exit 1; }
@@ -174,7 +201,12 @@ if [ "$DRY" = 1 ]; then   # 只检查：全程只读（fetch + 在最新 main �
   if printf '%s\n' "$OUT" | grep -q '^❌'; then echo "→ 现在不会合并（见上面的 ❌）"; todo_hint; exit 1; fi
   echo "→ 检查全绿：去掉 --dry 再跑就会真合并"; exit 0
 fi
-echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"
+LV=""
+if [ "$BOT_LIVE" = 1 ]; then
+  mine_or_stop
+  files=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename') && LV=$(printf '%s\n' "$files" | node tools/decision_card.mjs --level) || { gh_stop; echo "❌ 判不出改动级别，没动"; exit 1; }
+  echo "▶ 落地 #$N ：会话不合并，检查过了交出去（只想看检查用 --dry）"
+else echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"; fi
 review_early   # 12-25：要独立复核就开头说、留一句，复核和测试同时跑
 if [ "$DR" = true ]; then
   bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7
@@ -182,6 +214,7 @@ if [ "$DR" = true ]; then
   if [ "$rc" = 5 ]; then presync; supplement; bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7; fi
   [ "$rc" = 0 ] || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }
 fi
+[ "$BOT_LIVE" != 1 ] || [ "$LV" = owner ] || { handoff_bot; exit 0; }
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 gh_stop
 git fetch -q origin main "$SHA"
@@ -209,6 +242,7 @@ while :; do
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1
 done
 if [ -z "$BAD" ]; then
+  [ "$BOT_LIVE" != 1 ] || { back; handoff_person; exit 0; }
   bash tools/pr_merge.sh "$N"; rc=$?; back
   [ $rc -eq 0 ] && bash tools/pr_say.sh "$N" 已合并 "${SHA:0:7}" "按 ADR 0012 自助合并（非红线、检查全绿），无需所有者审批。" | tail -1
   exit $rc
