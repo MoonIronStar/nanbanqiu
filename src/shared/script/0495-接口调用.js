@@ -285,9 +285,9 @@ let NBQ_LIST='ok';
 const nbqListDown=()=>GAMES.length||NBQ_LIST==='ok'?'':NBQ_LIST;
 async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;if(!GAMES.length)NBQ_LIST='wait';
   const [v,pub]=await Promise.all([NBQ_NET.get('/api/venues',null,{anon:true}),nbqLoadPublic(NBQ_NET)]);
+  if(ep===NBQ_EPOCH){NBQ_LIST=pub.ok?'ok':'fail';if(ME&&!GAMES.length)render()}
   if(ME||ep!==NBQ_EPOCH)return;   // 读的时候已经登录进来了，以登录后读入的为准；又清空重读过的以后一次为准（否则公开球局读进两份）
   if(v.ok){Object.keys(VEN).forEach(k=>delete VEN[k]);(v.data.venues||[]).forEach(x=>{VEN[x.id]=nbqFromVenue(x)})}
-  NBQ_LIST=pub.ok?'ok':'fail';
   if(pub.ok){Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p))}
   render();nbqLinkOpen()}
 // 分享链接 /g/码（真实模式，11-13）：球局是异步读进来的，启动时按码找不到，所以读完（未登录读公开球局、或登录后读入）再打开这一局。

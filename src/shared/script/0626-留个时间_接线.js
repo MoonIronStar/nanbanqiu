@@ -3,7 +3,7 @@
 const avWebShell=()=>!!document.getElementById('colC');
 const avHomeHost=()=>{if(UI.tab!=='disc')return null;if(avWebShell())return UI.mode==='agenda'?$('#colC'):null;return UI.mode==='cal'?$('#calView'):null};
 const avHomeDay=()=>avWebShell()?UI.page:UI.day;
-const avFiltered=()=>!!(F.levels.size||F.types.size||(F.tags&&F.tags.size));
+const avFiltered=()=>!!(F.levels.size||F.types.size||(F.tags&&F.tags.size)||F.utr||F.radius<RADIUS_DEFAULT);   // UTR 和缩小距离同样会把局筛掉
 const avDayGames=o=>api.list().filter(c=>dOff(c.start)===o&&!c.past);
 const avHasGame=()=>!!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&(c.isHost||c.mine==='approved'||c.mine==='pending')&&dOff(c.start)<7);
 const avBusyAt=k=>{const s=nbqAvailUnkey(k);return !!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&(c.isHost||c.mine==='approved')&&avIso(c.start)===s.day&&nbqAvailPartOf(avHour(c.start))===s.part)};
@@ -17,7 +17,7 @@ const avMissed=c=>!c.isHost&&(stateOf(c)==='full'||stateOf(c)==='rejected'||stat
 function avMeetSpot(){
   const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&id===AV.picked&&GAMES.find(x=>x.id===id);
   // 手机端：人还在看这场局时不打断，记下来，返回首页列表后再弹。手机空日不弹浮层，改用空日卡（avPaintEmpty）
-  if(!web){if(UI.detail){AV.missed=g&&avMissed(V(g))?id:null;return''}return AV.missed&&avHomeHost()?'full:'+AV.missed:''}
+  if(!web){if(UI.detail){AV.missed=g&&avMissed(V(g))?id:null;return''}if(!avHomeHost())AV.missed=null;return AV.missed?'full:'+AV.missed:''}
   if(g&&UI.tab==='disc'&&avMissed(V(g)))return'full:'+id;
   // 开着 Club Social 时空日不是 .none：电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
   const box=avHomeHost();if(!box||avFiltered()||(typeof nbqListDown==='function'&&nbqListDown()))return'';
@@ -56,7 +56,7 @@ function avPaintEmpty(){
   AV_LIT.timer=setTimeout(()=>avLight(day),AV_LIT.days.size>1?AV_WAIT.again:AV_WAIT.empty)}
 function avLight(day){
   if(!avHomeHost()||avDay(UI.day)!==day||!avInviteOk()){AV_LIT.day='';return}
-  if(document.visibilityState==='hidden'||document.querySelector('#sheet.show')){AV_LIT.timer=setTimeout(()=>avLight(day),1000);return}
+  if(document.visibilityState==='hidden'||UI.detail||document.querySelector('#sheet.show')){AV_LIT.timer=setTimeout(()=>avLight(day),1000);return}
   AV_LIT.on=true;avEv('avail_nudge',{act:'shown'});avPaint()}
 function avPaintTop(){
   if(avWebShell())return;const box=avHomeHost(),i=box&&avIntro();if(!i||!i.game_id)return;
