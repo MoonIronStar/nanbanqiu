@@ -103,4 +103,12 @@ T('生成器门槛：导入 12 处全核对、全对 → 放行', thr(() => gate
 T('生成器门槛：40 个错 3 个（92.5%）→ 不出迁移', /准确率没过门槛/.test(thr(() => gate(...mk(40, 3)))));
 T('生成器门槛：40 个错 2 个（95%）→ 放行', thr(() => gate(...mk(40, 2))) === null);
 T('生成器门槛：OSM 线索（L）不算进导入名单', (() => { const [c, t] = mk(40, 0); c.items.push({ lat: -36, lng: 145, tier: 'L' }); t.items.push({ lat: -36, lng: 145, ok: false }); return thr(() => gate(c, t)) === null })());
+// ⑥ 查全：答案集里核对过是免费公共场的点，不能悄悄漏掉（12-29 漏收 5 处：查全率写在报告里但没人处理）。
+//    要么在收集器导入名单（A / B），要么在某个导入迁移里，要么在答案集条目上写 skip 原因。20270107 那批 12-22 已整批撤回，不算。
+{ const read = f => JSON.parse(fs.readFileSync(new URL('../../server/seed/courts/' + f, import.meta.url), 'utf8')).items;
+  const dir = new URL('../../server/migrations/', import.meta.url), listed = read('candidates.json').filter(x => x.tier === 'A' || x.tier === 'B');
+  for (const f of fs.readdirSync(dir)) if (/_courts_/.test(f) && !f.startsWith('20270107_'))
+    for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/"lat":(-?[\d.]+),"lng":(-?[\d.]+)/g)) listed.push({ lat: +m[1], lng: +m[2] });
+  const lost = read('truth.json').filter(t => t.ok && !t.skip && !score(listed, [t]).found).map(t => t.name);
+  T('查全：答案集里的免费公共场都已导入或写了 skip 原因', lost.length === 0, lost) }
 console.log(`\ncourts_verify: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
