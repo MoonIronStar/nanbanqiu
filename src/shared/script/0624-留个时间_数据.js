@@ -63,11 +63,11 @@ async function avPutAfterLogin(set,from){const r=await AV.net.get('/api/avail',{
   return avPut(new Set([...avKeys(r.data.slots),...set]),from)}
 // 存完给什么：现成局优先 → 当场配上了直接给引荐 → 其余不弹层，轻提示一句，状态落在首页卡
 function avSaved(set,matched,before,from){
-  if(!set.size){avClose();toast('已停止匹配');avPaint();return}
+  if(!set.size){avClose();toast('已停止匹配',{ok:true,sub:'随时可在「我的」里打开'});avPaint();return}
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
   const i=matched&&avIntro();
   if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avOpenIntro()}
-  else{avClose();toast('已记下，有消息通知你');if(String(from).startsWith('meet'))avFly();if(typeof pnBar==='function')pnBar('avail')}
+  else{avClose();toast('时间记下了',{ok:true,sub:'有合适的球友就告诉你',act:{label:'修改',run:()=>avPick('toast')}});if(String(from).startsWith('meet'))avFly();if(typeof pnBar==='function')pnBar('avail')}
   avPaint()}
 // 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
 async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)return;const on=!AV.st.notify;AV.noting=true;AV.st.notify=on;avRedraw();
@@ -82,6 +82,6 @@ async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
     avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);
       const j=avIntro();j&&j.game_id===r.data.game_id?avOpenSheet('done'):avOpenChat(r.data.game_id);return}
     await avLoad(true);
-    if(a!=='yes'){toast(a==='no'?'已略过':'已撤回');return}
+    if(a!=='yes'){a==='no'?toast('这次先跳过',{ok:true,sub:'对方不会知道'}):toast('已撤回',{ok:true});return}
     avOpenSheet('wait');if(typeof pnBar==='function')pnBar('avail')};
   a==='yes'?pactGate(send):send()}

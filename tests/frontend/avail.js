@@ -91,8 +91,10 @@ async function run(web) {
   await pg.evaluate(() => { FAKE.fail = true }); await click('[data-av="save"]');
   t('没保存上：选的还在、按钮变重试', /重试/.test(await txt('[data-av="save"]') || '') && await pg.evaluate(() => AV.draft.size) === 3);
   await pg.evaluate(() => { FAKE.fail = false }); await click('[data-av="save"]');
-  t('保存后不弹浮层，轻提示', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /已记下，有消息通知你/.test(await txt('#toast') || ''), await txt('#toast'));
+  t('保存后不弹浮层，轻提示', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /时间记下了有合适的球友就告诉你/.test(await txt('#toast') || ''), await txt('#toast'));
   t('请求里是 3 个时段', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 3);
+  t('轻提示：对勾、第二行、「修改」', await pg.evaluate(() => !!document.querySelector('#toast.show .tst-ic') && document.querySelector('#toast .tst-act').textContent === '修改'));
+  await click('#toast .tst-act'); t('点「修改」打开时间格', !!(await pg.$('.av-sheet .av-grid'))); await pg.evaluate(() => avClose()); await pg.settle(300);
   await openPick();
   t('点开能改：主按钮「保存修改」，次按钮「停止匹配」', /保存修改/.test(await txt('[data-av="save"]')) && /停止匹配/.test(await txt('.av-sheet [data-av="clear"]') || ''), await txt('.av-sheet'));
   await click('.av-sheet [data-av="clear"]');
@@ -318,7 +320,7 @@ async function run(web) {
       await click(`.av-sheet [data-p="${preset}"]`);
       const slots = await pg.evaluate(() => (FAKE.log.filter(x => x[0] === 'put').pop()?.[2].slots || []).map(s => ({ part: s.part, dow: new Date(s.day + 'T00:00:00Z').getUTCDay() })));
       t(`${label}：一点就存上，时段都对`, slots.length > 0 && slots.every(ok), slots);
-      t(`${label}：浮层收起，轻提示`, !(await shown()) && /已记下，有消息通知你/.test(await txt('#toast') || ''), await txt('#toast'));
+      t(`${label}：浮层收起，轻提示`, !(await shown()) && /时间记下了有合适的球友就告诉你/.test(await txt('#toast') || ''), await txt('#toast'));
       t(`${label}：存完卡片回到第一步，不报进度`, /暂无球局/.test(await cardAt() || '') && !/留下时间|匹配/.test(await cardAt()), await cardAt());
       const ev = await EV(); t(`${label}：记下点开和保存`, ev.includes('avail_nudge:tap') && ev.includes('avail_save:meet_' + preset), ev);
       await pg.settle(1200); t(`${label}：飞向「我的」的小图标自己消失`, !(await pg.$('.av-fly')));
@@ -361,7 +363,7 @@ async function run(web) {
     await click(`.av-sheet [data-p="${preset}"]`);
     const slots = await pg.evaluate(() => (FAKE.log.filter(x => x[0] === 'put').pop()?.[2].slots || []).map(s => ({ part: s.part, dow: new Date(s.day + 'T00:00:00Z').getUTCDay() })));
     t(`${label}：一点就存上，时段都对`, slots.length > 0 && slots.every(ok), slots);
-    t(`${label}：浮层收起，轻提示`, !(await shown()) && /已记下，有消息通知你/.test(await txt('#toast') || ''), [await txt('#toast'), await txt('#sheet.show,#mbg.show'), await pg.evaluate(() => [AV.sheet, AV.saving])]);
+    t(`${label}：浮层收起，轻提示`, !(await shown()) && /时间记下了有合适的球友就告诉你/.test(await txt('#toast') || ''), [await txt('#toast'), await txt('#sheet.show,#mbg.show'), await pg.evaluate(() => [AV.sheet, AV.saving])]);
     const ev = await EV(); t(`${label}：记下点开和保存`, ev.includes('avail_nudge:tap') && ev.includes('avail_save:meet_' + preset), ev);
     await pg.settle(1200); t(`${label}：飞向「我的」的小图标自己消失`, !(await pg.$('.av-fly')));
   }
