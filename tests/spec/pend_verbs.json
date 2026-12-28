@@ -18,7 +18,7 @@
   "optimistic"
  ],
  "max": {
-  "writes": 31,
+  "writes": 32,
   "direct": 33,
   "texts": 10
  },
@@ -80,7 +80,18 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "qSay('leave')); const nbqCancel=id=>nbqWrite(",
+   "ctx": "leave')); const nbqRemove=(id,uid)=>nbqWrite(",
+   "name": "nbqRemove",
+   "key": "'rm'+id+uid",
+   "verb": "发送中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "房主移出球友（确认后要等服务器）",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "qSay('apply')); const nbqCancel=id=>nbqWrite(",
    "name": "nbqCancel",
    "key": "'cancel'+id",
    "verb": "取消中…",

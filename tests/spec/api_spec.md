@@ -172,6 +172,7 @@
 | time_out_of_range | 422 | 只能约接下来 7 天、6:00–21:30 | 数据库 |
 | recap_closed | 409 | 这局已经过了可以填写的时间 | 数据库 |
 | noshow_window_closed | 409 | 结束 48 小时后不能再反馈 | 数据库 |
+| removed_from_game | 409 | 发起人已把你移出这一场，不能再加入 | 数据库 gp_guard |
 | not_in_game | 403 | 已不在这局 | 数据库 |
 | report_duplicate | 409 | 你已经举报过，我们正在处理 | 数据库 reports_one_open |
 | idempotency_key_reused | 409 | 这次操作已经提交过了，刷新看看 | 数据库 idem_begin（同一个 Idempotency-Key 用在了别的接口上；#276） |
@@ -423,6 +424,13 @@
 - 写入：status = rejected、decline_reason、decline_note
 - 通知：申请人 rejected（文案写明时间和球场，不说理由以外的话）
 - 事件：host_decide {decision: decline, reason}（前端）
+
+### POST /api/games/:id/players/:uid/remove · `api_game_remove(game_id, user_id)`
+- 谁：发起人，否则 403 `not_host`
+- 检查：只能移出已加入的球友（否则 409 `state_changed`）；已取消 → 409 `game_closed`；开打满 30 分钟 → 409 `game_started`
+- 写入：status = left、left_at、removed_at、change_ack = out（不算临时退出）
+- 通知：对方 removed；开打前 1 小时以上、非私人局 → reopen（同退出）
+- 之后对这一场的加入 / 申请 → 409 `removed_from_game`（数据库 gp_guard）
 
 ### DELETE /api/games/:id/requests/me · `api_leave(game_id)`
 - 撤回申请（pending → withdrawn）或退出（approved → left），都写 left_at；发起人 → 409 `host_cannot_leave`
