@@ -5,6 +5,7 @@
 .csn-skel{display:flex;flex-direction:column;gap:10px}.csn-skel i{display:block;height:92px;border-radius:16px;background:var(--line2)}.csn-skel.big i:first-child{height:120px}
 .csn-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);text-align:center;font-size:15px;color:var(--mut)}
 .csn-empty b{color:var(--ink);font-size:17px}
+.csn-dt+.csn-empty{margin:4px 16px 0}   /* 详情页的「不在了 / 关了 / 没加载出来」卡片和正文一样留边，不贴屏幕 */
 .csn-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--g);font-size:15px;font-weight:600;text-decoration:none}
 .csn-btn.p{background:var(--g);border-color:var(--g);color:#fff}
 /* 详情 */
