@@ -10,9 +10,9 @@ import { blank } from '../lib/src_scan.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 
-export const KIT = ['src/shared/script/0158-弹层与确认.js'];
+export const KIT = ['src/shared/script/0158-弹层与确认.js', 'src/shared/script/0159-发送输入条.js'];
 const BASELINE_G1 = { '0507-手帐.js': 2 };   // 12-27 P3 迁完 0230 0260 0498 0499 0500；手帐等 #1896 落地再迁
-const BASELINE_G3 = { '0612-看球_帖子详情.js': 1, '0617-看球_组聊天.js': 1 };
+const BASELINE_G3 = {};   // 12-27 看球回复 0612、组聊天 0617 迁到 nbqComposer 后清零
 
 export const g1 = t => (blank(t).match(/typeof\s+openSheet\s*===?\s*['"]function['"]/g) || []).length;
 export const g2 = t => [...blank(t).matchAll(/nbqConfirm\s*\(\s*\{[^}]*?\bok\s*:\s*(['"`])(确定|确认|是|好)\1/g)].map(m => m[2]);
