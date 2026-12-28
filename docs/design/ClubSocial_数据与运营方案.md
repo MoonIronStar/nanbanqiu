@@ -304,6 +304,10 @@
 
 遗留：正式库 320 MB，整库备份要 196 MB，超过 450 MB 安全线，会改写已有行的迁移目前执行不了（`20270193`、`20270194` 因此改成只新增）；补登记时记成 `club_site` 的市政网页标签还没改（联系方式仍按网址拦住）。`NBQ_SOCIAL_ON` 未打开。
 
+**12-28 补记**：
+- 每周定时抓取首次跑到（运行 52201671445，两库成功，当时没有到期来源）；测试库「连续 2 次定时成功」还差一次。
+- TA 平台场次的处理和独立来源比对结果见 `ClubSocial_收尾方案.md`。上线仍差：上面「未做」的三项演练、第二次定时运行、首批场次在后台核对上线（门槛是每场有保鲜通道；`NBQ_SOCIAL_ON` 删除条件另写了至少 30 场，现有独立来源证据只够 3 场）。
+
 ## 参考
 - [TA 平台俱乐部页条款示例](https://play.tennis.com.au/hawkertennisclub/TermsAndConditions)（搜索结果摘要，未直接打开）
 - [ClubSpark 英国版条款示例](https://clubspark.lta.org.uk/allcourttennis/TermsAndConditions)
