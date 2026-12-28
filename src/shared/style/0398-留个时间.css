@@ -1,24 +1,17 @@
 /* 「留个时间」（Issue #1676，原型 v12）。只用现有的颜色变量；开关关着时页面上没有这些类 */
-.av-hidden{display:none!important}
 .av-host{display:block}
 .av-ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .av-card{display:block;width:100%;margin:12px 0 0;border:1px solid var(--line);border-radius:18px;background:var(--card,#fff);text-align:left;font:inherit;color:inherit}
 .av-row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:62px;cursor:pointer}
-.av-row>div,.av-moment>div,.av-hit>span:last-child{flex:1;min-width:0}
+.av-row>div{flex:1;min-width:0}
 .av-card b{display:block;font-size:14px}
 .av-card small{display:block;font-size:12px;color:var(--mut,#667085)}
 .av-go{border:0;background:none;font:600 13px/1.4 inherit;color:var(--g);white-space:nowrap;cursor:pointer;padding:6px 0;min-height:44px}
 .av-row .av-go{min-height:0}
-.av-moment{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 16px}
 .av-pill{position:relative;min-height:36px;border:0;border-radius:18px;background:var(--g);color:#fff;font:600 13px/1.4 inherit;padding:8px 14px;white-space:nowrap;cursor:pointer}
 .av-pill:after{content:"";position:absolute;inset:-4px}
 .av-pill.soft{background:var(--gs,#e6f2eb);color:var(--g)}
 .av-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
-.av-status{display:flex;align-items:center;gap:8px;margin-top:10px;padding:0 4px}
-.av-status .av-hit{min-height:44px;padding:0;gap:10px;font-size:13px;color:var(--mut,#667085)}
-.av-status .av-hit b{color:var(--ink,#1b2620);font-weight:600}.av-status .av-hit i{margin-left:auto;font-style:normal;font-size:18px}
-.av-status .av-go{min-height:44px}
-.av-status .av-glyph{width:36px;height:36px;border-radius:11px}.av-status .av-glyph .av-ic{width:25px;height:25px}
 /* 时间格灯：一口气 6 秒，缓缓亮起→停→更慢地暗下→静；灯体先亮，灯芯、光晕依次漫开 */
 .av-defs{position:absolute;overflow:hidden}
 .av-s-core{stop-color:#7FD3A8}.av-s-halo{stop-color:#2BA878}.av-s-edge{stop-color:color-mix(in srgb,#2BA878 60%,var(--g))}.av-s-white{stop-color:#fff}
@@ -33,27 +26,8 @@
 @keyframes av-near{0%,90%,100%{opacity:0;transform:scale(.62)}36.7%,46.7%{opacity:.75;transform:scale(1)}}
 @keyframes av-amb{0%,90%,100%{opacity:0;transform:scale(.66)}36.7%,46.7%{opacity:.5;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.av-ic :is(.av-lamp,.av-heart,.av-near,.av-amb){animation:none}.av-ic .av-near{opacity:.5}.av-ic .av-amb{opacity:.3}}
-.av-lapse{padding:14px 16px 4px}
-.av-lapse>div{display:flex;gap:18px;margin-top:2px}
-.av-lapse>div button{border:0;background:none;font:600 13px/1.4 inherit;padding:6px 0;min-height:44px;cursor:pointer}
-.av-lapse>div [data-av="notNext"]{font-weight:400;color:var(--mut,#667085)}
-.av-nudge{display:flex;align-items:center;gap:4px;padding:0 4px 0 16px}
-/* 提示条浮在首页底部：放在列表末尾、吸底，滚到哪都看得见；切走这一页自然跟着消失 */
-.av-float{position:sticky;bottom:calc(66px + var(--hb,0px));z-index:3;padding:0 2px}
-.av-float .av-card{box-shadow:0 8px 24px rgba(0,0,0,.12)}
-#colC .av-float{bottom:12px}
-.av-hit{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .av-glyph{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:color-mix(in srgb,var(--gs,#E6F2EB) 72%,#fff);overflow:hidden;color:var(--g)}
 .av-glyph .av-ic{width:30px;height:30px;overflow:visible}
-.av-empty{text-align:center;padding:30px 20px 12px}
-.av-empty .av-glyph{margin:0 auto 14px}
-.av-empty b{font-size:17px}
-.av-empty p{font-size:13px;line-height:1.6;color:var(--mut,#667085);margin:8px 0 20px}
-/* 空日的主按钮跟站里别处空状态（.none-go）一个样子：随字宽的圆角药丸，不撑满整卡 */
-.av-empty .btn{display:flex;justify-content:center;width:fit-content;min-width:200px;height:46px;margin:0 auto;padding:0 28px;border-radius:999px;font-size:15px;font-weight:700}
-.av-empty .btn-s{background:var(--gs,#e6f2eb);color:var(--g);box-shadow:none}
-.av-empty .av-alt{min-width:0;height:44px;margin-top:6px;background:none;color:var(--mut,#667085);font-size:14px;font-weight:500}
-.av-empty .none-alt{min-height:44px;margin:0 auto}
 .av-full{padding:14px 16px 8px}
 .av-full>div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-bottom:4px}
 .av-megroup{margin-bottom:12px}
@@ -100,13 +74,6 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 /* 弹层里的补充说明 */
 .av-facts small{display:block;font-size:12px;color:var(--mut,#667085);margin-top:2px}
 .av-who small.av-why{color:var(--g);font-weight:600}
-.av-parts{display:flex;gap:6px;margin:14px 0 4px}
-.av-part{flex:1;min-width:0;min-height:58px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 2px;font:600 14px/1.3 inherit;color:inherit;cursor:pointer}
-.av-part small{display:block;font-size:11px;font-weight:400;color:var(--mut,#667085)}
-.av-part.on{background:var(--g);border-color:var(--g);color:#fff}
-.av-part.on small{color:#fff;opacity:.85}
-.av-part:disabled{opacity:.4;cursor:default}
-.av-more{display:block;margin:0 auto}
 .av-again{display:block;margin:12px 0 0;min-height:36px;border:1px solid var(--line);border-radius:18px;padding:6px 14px;background:#fff;color:var(--g);font:600 13px/1.4 inherit;cursor:pointer;text-align:left}
 .av-who{display:flex;gap:12px;align-items:center;margin-top:16px;text-align:left}
 .av-who>div{flex:1;min-width:0}

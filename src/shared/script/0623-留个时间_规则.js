@@ -17,28 +17,6 @@ function nbqAvailSummary(keys,name,sep=''){
   const s=sets[0],part=new Set(sets).size>1?'多个时段':s==='34'?'傍晚后':s==='01234'?'全天':[...s].map(i=>NBQ_AVAIL_PARTS[i][0]).join('、');
   return when+sep+part;
 }
-/* 提示条出不出现。返回原因码，只有 'show' / 'show_peer' 才出现。天数 = 球局所在城市的自然日序号 */
-function nbqAvailNudge(c){
-  if(!c.on)return 'off';if(c.deep)return 'deep';if(!c.ready)return 'unknown';if(!c.storage)return 'no_storage';
-  if(c.marked)return 'marked';if(c.hasGame)return 'has_game';if(c.opened)return 'opened';if(c.otherPrompt)return 'other_prompt';
-  if(c.today<c.mem.quietUntil)return 'quiet';if(c.mem.shownDay!==null&&c.mem.shownDay>=c.today)return 'today';
-  if(!c.dayHasGames)return 'empty_day';if(c.peer&&!c.joinable)return 'show_peer';return c.seenDays>=3||c.listDone?'show':'not_enough';
-}
-/* 事情发生后要不要问：ev = declined（申请没排上）| cancelled（局取消）| played（打完） */
-function nbqAvailAfter(c){
-  if(!c.on)return 'off';if(!c.ready)return 'unknown';if(c.slotPassed!==false)return 'too_late';
-  if(c.ev==='played'&&!c.attended)return 'not_attended';if(c.marked)return 'marked';if(c.hasGame)return 'has_game';
-  if(c.otherPrompt)return 'other_prompt';return c.today<c.quietUntil?'quiet':'show';
-}
-const NBQ_AVAIL_MEM={shownDay:null,quietUntil:0,ignored:0,dismissed:0};
-/* 记忆怎么变：ev = shown | tap | dismiss */
-function nbqAvailNudgeNext(m,ev,today){
-  const n={...m};
-  if(ev==='shown'){n.shownDay=today;n.ignored++;if(n.ignored>=3){n.quietUntil=today+30;n.ignored=0}}
-  if(ev==='tap')n.ignored=0;
-  if(ev==='dismiss'){n.dismissed++;n.ignored=0;n.quietUntil=today+([7,30][n.dismissed-1]||36500)}
-  return n;
-}
 /* 现成局优先：公开、有空位、水平合适、不是我的、开打时间落在我刚选的时段里。games = V() 过的球局；day(date) 给出当地日期串，hour(date) 给出当地钟点 */
 function nbqAvailFit(games,keys,me,now,day,hour){
   if(!me)return null;

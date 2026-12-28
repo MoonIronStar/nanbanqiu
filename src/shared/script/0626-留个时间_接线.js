@@ -2,48 +2,15 @@
  * 两端结构不同只在这里分：手机端首页 #calView / 详情 #dBody；网页端首页 #colC（日程）/ 详情 #colR。开关关着时一个包装都不装。 */
 const avWebShell=()=>!!document.getElementById('colC');
 const avHomeHost=()=>{if(UI.tab!=='disc')return null;if(avWebShell())return UI.mode==='agenda'?$('#colC'):null;return UI.mode==='cal'?$('#calView'):null};
-const avHomeDay=()=>avWebShell()?UI.page:UI.day;
-const avFiltered=()=>!!(F.levels.size||F.types.size||(F.tags&&F.tags.size));
-const avDayGames=o=>api.list().filter(c=>dOff(c.start)===o&&!c.past);
-const avHasGame=()=>!!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&(c.isHost||c.mine==='approved'||c.mine==='pending')&&dOff(c.start)<7);
 const avBusyAt=k=>{const s=nbqAvailUnkey(k);return !!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&(c.isHost||c.mine==='approved')&&avIso(c.start)===s.day&&nbqAvailPartOf(avHour(c.start))===s.part)};
 const avReady=()=>!!(AV.st&&!AV.st.off&&AV.key===avUserKey());
-// 本次打开出过别的提示 / 引导条正开着：留个时间的卡片和提示条都让路
-const avOtherPrompt=()=>!!((typeof nbqIntroShowing==='function'&&nbqIntroShowing())||(typeof NBQ_PROMPT!=='undefined'&&(NBQ_PROMPT.held||NBQ_PROMPT.any)));
-/* 事后问一次：申请没排上 / 局取消 / 打完两天内。同一件事只问一次（记在本机） */
-function avMoment(){
-  if(AV.moment||!ME||!avReady())return;const mem=avMem();
-  for(const c of GAMES.map(V)){let ev=null,at=c.start;
-    if(c.mine==='rejected'&&c.status!=='cancelled')ev='declined';
-    else if(c.status==='cancelled'&&!c.isHost&&(c.mine==='approved'||c.mine==='pending'))ev='cancelled';
-    else if(c.status!=='cancelled'&&(c.isHost||c.mine==='approved')&&c.end<NOW&&(dOff(c.start)===-1||dOff(c.start)===-2)&&c.appr.length>1){ev='played';at=new Date(+c.start+7*864e5)}
-    if(!ev||mem.done.includes(ev+':'+c.id))continue;
-    const day=avIso(at),part=nbqAvailPartOf(avHour(at)),o=avOff(day);if(part===null)continue;const key=nbqAvailKey(day,part);
-    if(nbqAvailAfter({on:true,ready:true,ev,attended:true,slotPassed:o<0||!avSlotOpen(o,part),marked:AV.sel.has(key),hasGame:avBusyAt(key),otherPrompt:avOtherPrompt(),today:avToday(),quietUntil:mem.quiet[ev]||0})!=='show')continue;
-    mem.done.push(ev+':'+c.id);if(!avMemSave(mem))return;AV.moment={ev,key};return}
-}
-function avNudgeCheck(){
-  const o=avHomeDay(),d=avDay(o);AV.seen.add(o);if(AV.nudgeDay!==null||!avReady())return;
-  const mem=avMem(),list=avDayGames(o),p=avPeerOf(d);
-  const why=nbqAvailNudge({on:true,deep:!!(UI.landing||(typeof NBQ_INTRO!=='undefined'&&NBQ_INTRO.deep)),ready:true,storage:avStorage(),marked:!!(AV.sel.size||avIntro()),hasGame:avHasGame(),opened:AV.opened,
-    otherPrompt:!!(AV.moment||avOtherPrompt()),
-    today:avToday(),mem:mem.nudge,dayHasGames:!!list.length,peer:!!p,joinable:list.some(c=>stateOf(c)==='open'),seenDays:AV.seen.size,listDone:!!(UI.exp&&UI.exp.size)});
-  if(why!=='show'&&why!=='show_peer')return;
-  if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;
-  mem.nudge=nbqAvailNudgeNext(mem.nudge,'shown',avToday());if(avMemSave(mem)){AV.nudgeDay=o;avEv('avail_nudge',{act:'shown'})}
-  if(typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge')}
 function avPaint(){
   if(!avOn())return;
   document.querySelectorAll('.av-host').forEach(e=>e.remove());
   avPaintMe();
   const box=avHomeHost();if(!box||!avReady())return;
-  avMoment();avNudgeCheck();
-  const wrap=h=>`<div class="av-host">${h}</div>`,o=avHomeDay(),none=box.querySelector('.none');
-  if(none&&!avFiltered()&&Array.from({length:NBQ_AVAIL_PARTS.length},(_,p)=>p).some(p=>avSlotOpen(o,p))){
-    const alt=none.querySelector('.none-alt');none.classList.add('av-hidden');none.insertAdjacentHTML('afterend',wrap(avEmptyHTML(o,alt?alt.outerHTML:'')))}
   const st=avStatusHTML();
-  if(st){const before=avWebShell()?box.querySelector('.ctool'):null;before?before.insertAdjacentHTML('afterend',wrap(st)):box.insertAdjacentHTML('afterbegin',wrap(st))}
-  if(!none&&!st&&!document.getElementById('pnbar')&&AV.nudgeDay===o&&!AV.sel.size&&!avIntro())box.insertAdjacentHTML('beforeend',`<div class="av-host av-float">${avNudgeHTML()}</div>`);
+  if(st){const before=avWebShell()?box.querySelector('.ctool'):null,wrap=`<div class="av-host">${st}</div>`;before?before.insertAdjacentHTML('afterend',wrap):box.insertAdjacentHTML('afterbegin',wrap)}
 }
 // 「我的」里的入口：不是主功能，新版列表（.me2）里排在最后一组（设置）前面；旧版列表沿用 .group
 function avPaintMe(){
@@ -82,20 +49,13 @@ async function avFromNotif(n){
   if(n.kind==='avail_game'){avOpenChat(n.game_id);return}
   const i=avIntro();if(i&&!i.game_id){avEv('avail_intro',{});avOpenSheet(i.mine?'wait':'intro')}else if(i)avOpenChat(i.game_id)}
 const AV_ACT={
-  pick:b=>{if(b.dataset.from==='nudge'){const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'tap',avToday());avMemSave(m);avEv('avail_nudge',{act:'tap'})}avPick(b.dataset.from||'status',[],b.dataset.pre)},
-  pickDay:b=>{const o=+b.dataset.day,d=avDay(o);avPick('empty',NBQ_AVAIL_PARTS.map((_,p)=>nbqAvailKey(d,p)),b.dataset.pre,o)},
-  part:b=>{avToggle(b,!b.classList.contains('on'))},
-  more:()=>{AV.from='empty_more';avOpenSheet('pick')},
+  pick:b=>avPick(b.dataset.from||'status',[],b.dataset.pre),
   edit:b=>avPick(b.dataset.from||'status'),
-  dismiss:()=>{const m=avMem();m.nudge=nbqAvailNudgeNext(m.nudge,'dismiss',avToday());avMemSave(m);avEv('avail_nudge',{act:'dismiss'});AV.nudgeDay=-1;avPaint();toast('可在“我的”中设置')},
   notify:()=>avNotify(),
   save:()=>avPut(new Set(AV.draft),AV.from),
   clear:()=>avPut(new Set(),AV.from),
   take:b=>avTakeSlot(b.dataset.k,b.dataset.from),
-  notNow:()=>{const m=avMem();if(AV.moment)m.quiet[AV.moment.ev]=avToday()+30;avMemSave(m);AV.moment=null;avPaint();toast('可在“我的”中设置')},
-  again:()=>{const next=new Set(AV.sel);avNextWeek().forEach(k=>next.add(k));if(next.size===AV.sel.size){avPick('status');return}avPut(next,'again')},
   same:b=>{avNextWeek().forEach(k=>{const el=document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`);if(el&&!el.classList.contains('on'))avToggle(el,true)});b.remove()},
-  notNext:()=>{const m=avMem(),l=AV.st.last||[];if(l.length)m.done.push('lapse:'+l[l.length-1].day);m.nudge.quietUntil=avToday()+30;avMemSave(m);avPaint();toast('可在“我的”中设置')},
   close:()=>avClose(),
   view:b=>{avEv('avail_found',{act:'view'});AV.sheet=null;INV_CLOSE();avOpenGame(b.dataset.g)},
   intro:()=>{avEv('avail_intro',{});avOpenSheet('intro')},
@@ -113,7 +73,6 @@ if(NBQ_AVAIL_ON){
   after('renderDisc',()=>{if(AV.key!==avUserKey())avLoad(true);else{avLoad();avPaint()}});
   after('renderMe',avPaintMe);after('renderLeft',avPaintMe);
   after('renderDetail',avPaintDetail);after('renderRight',avPaintDetail);
-  after('openDetail',()=>{AV.opened=true});after('select',()=>{AV.opened=true});
   after('cxDraw',avPaintChat);after('cxPatch',t=>avPaintChat(t&&t.id));
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
     const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';
