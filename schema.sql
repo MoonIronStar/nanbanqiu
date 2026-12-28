@@ -14756,7 +14756,9 @@ begin
     union all select 'stale', no from live where verified_at is null or verified_at < mel_today() - 120
     union all select 'outside_city', no from live where city = 'melb' and not (st_y(location::geometry) between -38.6 and -37.4 and st_x(location::geometry) between 144.3 and 145.9)
     union all select 'duplicate', a.no from live a where exists (select 1 from live b join venue_session_times tb on tb.session_id = b.id join venue_session_times ta on ta.session_id = a.id
-       where b.venue_id = a.venue_id and b.id < a.id and b.audience = a.audience and ta.dow = tb.dow and ta.start_time is not distinct from tb.start_time))
+       where b.venue_id = a.venue_id and b.id < a.id and b.audience = a.audience and ta.dow = tb.dow and ta.start_time is not distinct from tb.start_time
+         -- 水平和参加方式两样都写明且都不同 = 两个组（例：中高级要预约 / 所有水平直接来，#2013）；有一样没写清或相同仍算重复
+         and not (a.level_band <> b.level_band and 'unknown' not in (a.level_band, b.level_band) and a.access <> b.access)))
   select jsonb_build_object(
     'live', (select count(*) from live),
     'problems', coalesce((select jsonb_object_agg(k, nos) from (select k, jsonb_agg(distinct no) as nos from bad group by k) z), '{}'::jsonb),
@@ -16427,3 +16429,6 @@ begin
 end $$;
 
 insert into schema_migrations(version) values ('20270121_noshow_result') on conflict do nothing;
+
+-- ============ Club Social 重复场次规则（迁移 20270211_social_dup_rule；函数已并进上面的 svc_social_invariants） ============
+insert into schema_migrations(version) values ('20270211_social_dup_rule') on conflict do nothing;
