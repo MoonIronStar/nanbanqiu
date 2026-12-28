@@ -66,12 +66,12 @@ function rkCardHTML(uid){const u=USERS[uid],L=u&&!u.gone&&Array.isArray(u.racket
 /* ---- 弹层（PWA 底部弹层 / 网页端弹窗，同一份内容）：品牌 → 系列两步列表，点到系列就保存 ---- */
 // RK.brand：品牌组 | '*'（其他品牌）| null；RK.ser：系列 | null；view：brand（选品牌 + 搜索）/ series（选系列）/ text（其他：写名字）/ slot（操作）/ del（删除确认）
 const RK={i:0,mode:'add',brand:null,ser:null,q:'',other:'',view:null,touched:false,keepNick:null,curKey:null};
-const rkSheet=()=>typeof openSheet==='function';
+const rkSheet=()=>nbqLayer.shell()==='sheet';
 function rkShow(html){
   const host=$(rkSheet()?'#sheet.show':'#mbg.show #modal'),pk=host&&host.querySelector('.rk-pk:not(.ut-pk)');   // .rk-pk 类 UTR 弹层也在用，别劫持它
   if(pk){RK.hold=Math.max(RK.hold||0,pk.offsetHeight);pk.style.setProperty('--rk-h',RK.hold+'px');pk.innerHTML=html;return}   // 弹层已开着：原地换内容，不重建外壳；高度锁在见过的最大值，品牌页 ⇄ 输入页不上下跳、不闪
-  RK.hold=0;html=`<div class="rk-pk">${html}</div>`;if(rkSheet())openSheet(html,false,false,NBQ_RK_TOP_ON);else openModal(`<div class="m-b">${html}</div>`,'sm')}
-const rkHide=()=>{RK.view=null;if(rkSheet())closeSheet();else closeModal()};
+  RK.hold=0;html=`<div class="rk-pk">${html}</div>`;nbqLayer.open(html,{top:NBQ_RK_TOP_ON})}
+const rkHide=()=>{RK.view=null;nbqLayer.close()};
 // 选拍弹层开着吗（看底板：手机端 #sheet 的 show 要下一帧才加，#sbg 是立刻加的）
 const rkOpen=()=>rkSheet()?!!(document.querySelector('#sbg.show')&&document.querySelector('#sheet .rk-pk')):!!(document.querySelector('#mbg.show')&&document.querySelector('#modal .rk-pk'));
 // 包里别的槽位已有的（编辑时，自己这把不算）

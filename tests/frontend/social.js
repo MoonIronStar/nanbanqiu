@@ -38,7 +38,7 @@ const H = 3600e3;
       if (S.fail > 0) { S.fail--; return J(500, { error: 'db_unavailable' }) }
       if (p === '/api/social') return J(200, { city: 'melb', from: TODAY, days: 7, items });
       const mm = p.match(/^\/api\/social\/(\d+)$/); if (mm) { const x = items.find(i => i.no === +mm[1]); if (!x) return J(404, { error: 'not_found' });
-        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: x.nx || [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱', venue: { ...x.venue, ...(x.no === 1 ? { surfaces: ['synthetic', 'clay'], courts: 6, lights: true } : { surfaces: [], courts: null, lights: false }) } }, venue_social: { contact_phone: x.phone || null, website_url: 'https://example.org/social', contact_email: 'club@example.org' } }) }
+        return J(200, { session: { ...x, format: 'doubles', bring: '球拍', join_url: x.no === 3 ? 'https://example.org/book' : null, next: x.nx || [{ date: TODAY, start: x.start, end: x.end }, { date: '2026-10-21', start: x.start, end: x.end }], cancelled: x.cx || [], includes: ['lights', 'balls'], how_to_join: '到了去会所登记、付钱', venue: { ...x.venue, ...(x.no === 1 ? { surfaces: ['synthetic', 'clay'], courts: 6, lights: true } : { surfaces: [], courts: null, lights: false }) } }, venue_social: { contact_phone: x.phone || null, website_url: 'https://example.org/social', contact_email: 'club@example.org' } }) }
       return J(404, { error: 'not_found' }) };
     for (const f of ['leaflet.css', 'leaflet.js']) await pg.route('https://nanbanqiu.app/vendor/leaflet/' + f, r => r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet', f)) }));   // 同 map.js：M.install 给 /vendor 空文件
     await pg.route('https://nanbanqiu.app/api/social**', social);
@@ -174,6 +174,15 @@ const H = 3600e3;
     await wait(pg, () => /No Time TC/.test((document.getElementById('snDet') || {}).textContent || ''));
     T(F + ' 直接打开没写开始时间的那场：写「时间待定」', await E(pg, () => /时间待定/.test((document.querySelector('#snDet .csn-when') || {}).textContent || '')));
     T(F + ' 场地信息查不到：不显示「场地」，不写没灯', !/场地|没灯|无灯/.test(await det(pg)), await det(pg)); await ctx.close();
+    // 截图回归看到的两处（#1981）：今天停办已有红框，停办列表不再说一遍；「不在了」卡片和正文一样留边
+    ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [{ ...ITEMS[0], cx: [{ date: TODAY, note: '场地维修' }, { date: '2026-10-21', note: null }] }] }));
+    await wait(pg, () => /这天停办/.test((document.getElementById('snDet') || {}).textContent || ''));
+    T(F + ' 今天停办：红框说一次，下面的停办列表只列以后的', await E(pg, () => { const d = document.getElementById('snDet'), l = d.querySelector('.csn-cx');
+      return (d.textContent.match(/场地维修/g) || []).length === 1 && !!l && /10 月 21 日 停一次/.test(l.textContent) && !/今晚|今天/.test(l.textContent) }), await det(pg)); await ctx.close();
+    ({ pg, ctx } = await open({ web, url: '/#/social/999' }));
+    await wait(pg, () => /这场活动不在了/.test((document.getElementById('snDet') || {}).textContent || ''));
+    T(F + ' 「这场活动不在了」卡片左右留边，不贴详情页两边', await E(pg, () => { const e = document.querySelector('#snDet .csn-empty'), p = document.getElementById('snDet'), a = e.getBoundingClientRect(), b = p.getBoundingClientRect();
+      return a.left - b.left >= 12 && b.right - a.right >= 12 }), await E(pg, () => [document.querySelector('#snDet .csn-empty')?.getBoundingClientRect().left, document.getElementById('snDet')?.getBoundingClientRect().left])); await ctx.close();
 
     // 分享、主按钮
     ({ pg, ctx } = await open({ web }));

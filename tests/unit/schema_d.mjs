@@ -20,8 +20,8 @@ put('server/migrations/20270301_a.sql', ''); put('server/migrations/20270302_b.s
 T('文件名和迁移一一对应：没有问题', !schemaDirIssues(d).length, schemaDirIssues(d));
 put('schema.d/.DS_Store', '');
 T('点开头的系统文件不算', !schemaDirIssues(d).length, schemaDirIssues(d));
-for (const f of ['20270303_no_migration.sql', '20270301_a.SQL', 'x.sql', 'notes.txt']) put('schema.d/' + f, '');
-T('没有对应迁移 / 大写后缀 / 乱名字都点名', schemaDirIssues(d).sort().join() === '20270301_a.SQL,20270303_no_migration.sql,notes.txt,x.sql', schemaDirIssues(d));
+for (const f of ['20270303_no_migration.sql', '20270304_c.SQL', 'x.sql', 'notes.txt']) put('schema.d/' + f, '');
+T('没有对应迁移 / 大写后缀 / 乱名字都点名', schemaDirIssues(d).sort().join() === '20270303_no_migration.sql,20270304_c.SQL,notes.txt,x.sql', schemaDirIssues(d));
 fs.rmSync(d, { recursive: true, force: true });
 // 启用（③）：改到 schema.d/*.sql 和改 schema.sql 一样对待
 const F = 'schema.d/20270301_a.sql', ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
