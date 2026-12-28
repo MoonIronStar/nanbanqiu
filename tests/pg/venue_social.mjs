@@ -134,6 +134,19 @@ try {
   // ---- TA 平台网址不能当发布依据（20270217）：条款限制复制建库，搜索缓存草稿不得据此发布；能挂来源，不能凭它上线 ----
   for (const u of ['https://play.tennis.com.au/eastburwood/social', 'https://c.clubspark.net/a']) T(`TA 网址来源发布被拒：${u}`, (await SRC(op, SOC.no, 'clubspark', u)).ok && err(await verify(op, SOC.no, 'active'), 'invalid', 'source'));
   T('TA 网址来源：直接写表也拦', await (async () => { try { await q(`update venue_sessions set status='active', verified_at=current_date where id=$1`, [SOC.id]); return false } catch (e) { return e.message === 'invalid' && e.detail === 'source' } })());
+  // 人打开原页核对过：带声明的那一笔放行（收尾方案处置段）；默认一键仍拦，声明不留到下一次
+  const seen = (f, st, flag) => f(`select admin_social_verify($1, $2, null, null, false, $3) as r`, [SOC.no, st, flag]);
+  await SRC(op, SOC.no, 'clubspark', 'https://play.tennis.com.au/eastburwood/social');
+  T('没声明看过原页：仍拒', err(await seen(op, 'active', false), 'invalid', 'source'));
+  T('只读管理员声明了也不行', !(await seen(vw, 'active', true)).ok);
+  T('声明看过原页：放行', (await seen(op, 'active', true)).ok && (await one(`select status from venue_sessions where id=$1`, [SOC.id])).status === 'active');
+  T('声明记进操作记录（带网址）', +(await one(`select count(*) n from admin_audit_log where detail->>'action'='social_seen_source' and detail->>'url'='https://play.tennis.com.au/eastburwood/social'`)).n === 1);
+  T('下次核对不带声明仍拒', err(await verify(op, SOC.no, 'active'), 'invalid', 'source'));
+  await SRC(op, SOC.no, 'club_site', 'https://www.tennis.com.au/');
+  await q(`update venue_sessions set status='draft' where id=$1`, [SOC.id]);
+  await q(`update venue_sessions set source_id = (select id from venue_sources where venue_id=$1 and url like 'https://play.tennis%' limit 1) where id=$2`, [V1, SOC.id]);
+  T('声明也救不了总会首页这类本来就不算的来源', await (async () => { const id = (await one(`insert into venue_sources(venue_id, url, kind) values ($1, 'https://www.tennis.com.au/x', 'other') returning id`, [V1])).id; await q(`update venue_sessions set source_id=$2 where id=$1`, [SOC.id, id]); const r = await seen(op, 'active', true); await q(`delete from venue_sources where id=$1`, [id]); return err(r, 'invalid', 'source') })());
+  T('六参只给 nbq_admin', (await one(`select has_function_privilege('nbq_admin', 'admin_social_verify(bigint,text,date,int,boolean,boolean)', 'execute') a, has_function_privilege('nbq_user', 'admin_social_verify(bigint,text,date,int,boolean,boolean)', 'execute') u, has_function_privilege('nbq_viewer', 'admin_social_verify(bigint,text,date,int,boolean,boolean)', 'execute') v`).then(x => x.a && !x.u && !x.v).catch(() => false)));
   const srcOk = async (url, kind) => (await one(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, $2, $3) on conflict (venue_id, url) where url is not null do update set kind = excluded.kind returning id) select id from x`, [V2, url, kind])).id;
   const okOf = async (url, kind = 'other') => (await one(`select social_source_ok($1) b`, [await srcOk(url, kind)])).b;
   for (const u of ['https://tennis.com.au/clubs/x', 'https://PLAY.Tennis.com.AU/a', 'https://play.tennis.com.au:443/a', 'https://play.tennis.com.au./a', 'https://me@play.tennis.com.au/a', 'https://clubspark.tennis.com.au/x', 'https://clubspark.lta.org.uk/a', 'http://clubspark.com.au?x=1'])
@@ -150,7 +163,7 @@ try {
   T('核对日 = 今天、下次核对按编号错开在 75–105 天', +s1.next_check_at - +s1.verified_at === (75 + SOC.no % 31) * 86400000, s1);
   T('TA 平台和 clubspark 来源不定期抓，自有网站照抓', (await q(`select x.u, social_watchable(row(gen_random_uuid(), $1::uuid, x.u, x.k, true, null, null, null, null, null, now(), '[]'::jsonb, 0, null)::venue_sources) as w from (values (1,'https://play.tennis.com.au/a','other'),(2,'https://tennis.com.au/a','club_site'),(3,'https://c.clubspark.net/a','other'),(4,'https://club.example.org/a','clubspark'),(5,'https://club.example.org/a','club_site'),(6,'https://nottennis.com.au/a','club_site'),(7,'https://www.facebook.com/a','club_site')) x(i,u,k) order by i`, [V1])).rows.map(r => +r.w).join('') === '0000110');
   T('球场结论跟着变成 has_open、核对日同步', (await one(`select social_state, social_checked_at from venues where id=$1`, [V1])).social_state === 'has_open');
-  T('后台留了操作记录', +(await one(`select count(*) n from admin_audit_log where action='venue.review' and detail->>'action'='social_verify'`)).n === 1);
+  T('后台留了操作记录', +(await one(`select count(*) n from admin_audit_log where action='venue.review' and detail->>'action'='social_verify'`)).n >= 1);
   await q(`update venues set geo_source = 'suburb_centroid' where id=$1`, [V1]);
   const near = (await list(anon, { lat: -37.8, lng: 145.1, km: 60 })).r?.items?.[0];
   T('坐标只是区中心：不给坐标、不算距离', !!near && near.km === null && near.venue.lat === null && near.venue.lng === null, near);
@@ -284,7 +297,7 @@ try {
   T('版本对得上直接改', (await vr(SOC.no, 'paused', rv + 1)).ok);
   T('版本对得上也照样过发布闸门（没来源不能上线）', await (async () => { const { rev } = await one(`select rev from venue_sessions where id=$1`, [SOC.id]); const sid = (await one(`select source_id from venue_sessions where id=$1`, [SOC.id])).source_id;
     await q(`update venue_sessions set source_id = null where id=$1`, [SOC.id]); const r = await vr(SOC.no, 'active', rev); await q(`update venue_sessions set source_id = $2 where id=$1`, [SOC.id, sid]); return err(r, 'invalid', 'source') })());
-  T('旧三参还在、新五参另立（先加后删）', +(await one(`select count(*) n from pg_proc where proname='admin_social_verify'`)).n === 2);
+  T('旧三参还在、五参六参另立（先加后删）', +(await one(`select count(*) n from pg_proc where proname='admin_social_verify'`)).n === 3);
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { if (pool) await pool.end(); c.stop() }
 console.log(`venue_social: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
