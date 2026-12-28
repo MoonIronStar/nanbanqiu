@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { loadAcorn, stripHtml } from './lib/strip_comments.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 发布路径 ← 仓库里的文件
@@ -143,6 +144,7 @@ export function buildId() {
   return '';
 }
 export const BUILD_PAGES = ['pwa.html', 'web.html'];
+export const SLIM_PAGES = [...BUILD_PAGES, 'admin.html'];   // 发布时删脚本注释的页面（ADR 0040）
 export const stampBuild = (html, id) => id ? html.replace(/<head>/i, `<head><meta name="nbq-build" content="${id}">`) : html;
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -267,6 +269,9 @@ export function build(out = path.join(ROOT, 'site')) {
     for (const f of [...Object.keys(FILES), ...GENERATED]) { const p = path.join(out, f); if (fs.existsSync(p)) fs.unlinkSync(p) }
   } else fs.mkdirSync(out);
   for (const [to, from] of Object.entries(FILES)) { fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true }); fs.copyFileSync(path.join(ROOT, from), path.join(out, to)) }
+  // ADR 0040：三个页面删掉脚本注释再发布（行号不变）；取不到解析器就原样发布，不挡发版
+  const acorn = loadAcorn(); if (!acorn) console.warn('⚠️ 没有 acorn（根目录依赖没装？）：页面带着注释原样发布');
+  else for (const f of SLIM_PAGES) { const p = path.join(out, f), h = fs.readFileSync(p, 'utf8'), n = stripHtml(h, acorn); fs.writeFileSync(p, n); console.log(`${f}：删注释 ${Buffer.byteLength(h) >> 10} → ${Buffer.byteLength(n) >> 10} KB`) }
   const bid = buildId();
   for (const f of BUILD_PAGES) fs.writeFileSync(path.join(out, f), stampBuild(fs.readFileSync(path.join(out, f), 'utf8'), bid));
   fs.writeFileSync(path.join(out, 'build.json'), JSON.stringify({ build: bid }) + '\n');

@@ -13,8 +13,10 @@ const ROOT = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
   const files = walk(out).sort(), want = [...Object.keys(S.FILES), ...S.GENERATED].sort();
   T('site/ 只有白名单里的文件', JSON.stringify(files) === JSON.stringify(want), { files, want });
   T('不含进度记录、数据库、测试、服务端代码', !files.some(f => /\.(md|sql|py|mjs|cjs)$|^tests|^server|^src/.test(f)), files);
-  T('页面和仓库里的文件逐字节一致（手机版 / 网页版只多了构建号 meta）', Object.entries(S.FILES).every(([to, from]) => S.BUILD_PAGES.includes(to)
-    ? fs.readFileSync(path.join(out, to), 'utf8').replace(/<meta name="nbq-build" content="[^"]*">/, '') === fs.readFileSync(path.join(ROOT, from), 'utf8')
+  // ADR 0040：三个页面发布时删了脚本注释（删得对不对见 unit/strip_comments），其余文件原样
+  const { loadAcorn, stripHtml } = await import(url.pathToFileURL(path.join(ROOT, 'tools/lib/strip_comments.mjs')).href), raw = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  T('页面 = 仓库里的页面删掉脚本注释（手机版 / 网页版多了构建号 meta），其余文件逐字节一致', Object.entries(S.FILES).every(([to, from]) => S.SLIM_PAGES.includes(to)
+    ? fs.readFileSync(path.join(out, to), 'utf8').replace(/<meta name="nbq-build" content="[^"]*">/, '') === stripHtml(raw(from), loadAcorn())
     : fs.readFileSync(path.join(out, to)).equals(fs.readFileSync(path.join(ROOT, from)))));
   // 构建号（#63 第 3 件）：提交时间秒数 + 提交号前 7 位；写进两端页面，并和 /build.json 一致（页面回到前台时比较这两个）
   { const bj = JSON.parse(fs.readFileSync(path.join(out, 'build.json'), 'utf8')).build, metas = S.BUILD_PAGES.map(f => (fs.readFileSync(path.join(out, f), 'utf8').match(/<meta name="nbq-build" content="([^"]*)">/) || [])[1]);
