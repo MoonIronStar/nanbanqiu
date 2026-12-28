@@ -1,5 +1,5 @@
 // tools/weekly_metrics.mjs：每周研发指标的计算与告警（11-07）。
-import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS, flagDue, cycle, fetchFirstCommits, portfolio, boardMainPerDay, ledgerStats, OPEN_MAX } from '../../tools/weekly_metrics.mjs';
+import { compute, render, ledger, fetchAnnots, WIP_LIMIT, isMergeMain, drillDays, DRILL_MAX_DAYS, flagDue, cycle, fetchFirstCommits, fetchRuns, paged, portfolio, boardMainPerDay, ledgerStats, OPEN_MAX } from '../../tools/weekly_metrics.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const now = '2026-11-08T00:00:00Z', at = (h, m = 0) => new Date(Date.parse(now) - h * 3600e3 + m * 60e3).toISOString();
 const run = (o) => ({ path: '.github/workflows/tests.yml', event: 'push', head_branch: 'main', head_sha: 'a', status: 'completed', conclusion: 'success', created_at: at(10), run_started_at: at(10), updated_at: at(10, 10), ...o });
@@ -132,5 +132,23 @@ T('没有问题时写「无」', render(compute({ runs: [], pulls: [], now })).i
   T('超目标进「要处理」：开着太多、看板太吵、通知回合太高', /开着 31 个 PR/.test(md) && /每天 4\.3 条/.test(md) === false && /通知回合/.test(md) && /发生在被通知叫醒的回合/.test(md), md);
   T('窗口外的评论不算', compute({ runs, pulls, now, comments: [cm('<!-- nbq-main:o -->', 1, 24 * 9)] }).boardPerDay === 0);
   T('没给开着的 PR / 评论 → 四行写「—」', /开着的 PR（含草稿） \| — /.test(render(compute({ runs, pulls, now }))));
+}
+// 12-29：整段日期一次查会被接口悄悄截到 1000 条（周报两周 1321 分钟 vs 账单 94406）→ 按天取、超上限按小时取、取不全要说
+{ const asked = [];
+  const fake = async url => { const c = /created=([^&]+)/.exec(url)[1], p = +/&page=(\d+)/.exec(url)[1]; asked.push(c);
+    const total = c === '2026-11-07' ? 1500 : c.startsWith('2026-11-07T03') ? 1200 : c.startsWith('2026-11-07T') ? 1 : 150;   // 7 号超上限；7 号 03 时仍超
+    const n = c === '2026-11-07' || total === 1200 ? (p <= 10 ? 100 : 0) : Math.max(0, Math.min(100, total - (p - 1) * 100));
+    return { total_count: total, workflow_runs: Array.from({ length: n }, (_, i) => ({ id: `${c}#${(p - 1) * 100 + i}` })) } };
+  const r = await fetchRuns('o/r', 't', '2026-11-06', now, fake);
+  T('按天取：每天单独查，不用 >= 一次查整段', asked.every(c => !c.includes('>=')) && ['2026-11-06', '2026-11-07', '2026-11-08'].every(d => asked.includes(d)), asked.slice(0, 3));
+  T('超过上限的那天按小时重取 24 段', new Set(asked.filter(c => c.startsWith('2026-11-07T'))).size === 24);
+  T('某小时仍取不全 → 记进 short', r.short.length === 1 && /2026-11-07 03 时只取到 1000\/1200/.test(r.short[0]), r.short);
+  T('周报里说出来，且分钟标明是墙钟', (() => { const t = render(compute({ runs: [], pulls: [], now, short: r.short })); return /运行记录没取全/.test(t) && /不是计费分钟/.test(t) })());
+}
+{ const short = [], full = async () => Array.from({ length: 100 }, () => ({})), half = async () => [{}];
+  const a = await paged(full, 'repos/o/r/commits?sha=main', { max: 3, short });
+  T('翻到上限仍是满页 → 记进 short', a.length === 300 && short.length === 1 && /commits 翻到第 3 页/.test(short[0]), short);
+  await paged(half, 'repos/o/r/pulls', { max: 3, short }); await paged(full, 'repos/o/r/pulls', { max: 3, short, stop: () => true });
+  T('取完或到了时间边界不算没取全', short.length === 1, short);
 }
 console.log(`\nweekly_metrics: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
