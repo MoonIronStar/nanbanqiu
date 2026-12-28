@@ -4,8 +4,8 @@ const AV_HOL={'12-25':'圣诞','12-26':'节礼日','01-01':'元旦','01-26':'国
 const avIc=p=>`<svg class="av-ic" viewBox="0 0 24 24">${p}</svg>`;
 const AV_ICONS={check:'<path d="M5 13l4 4L19 7"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
   pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',ball:'<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5c3 3 3 8 0 11M17.5 6.5c-3 3-3 8 0 11"/>'};
-// 入口图标：九宫时间格，两格亮着（简约版网格；所有入口同一个）
-AV_ICONS.grid=Array.from({length:9},(_,i)=>`<rect x="${3+i%3*6.5}" y="${3+(i/3|0)*6.5}" width="5" height="5" rx="1.6" fill="currentColor" stroke="none"${i===4||i===5?'':' opacity=".4"'}/>`).join('');
+// 入口图标：两行三列时间格，两个亮格（相连的一段时间）错开呼吸；所有入口同一个
+AV_ICONS.grid=Array.from({length:6},(_,i)=>`<rect${i===4?' class="av-on"':i===5?' class="av-on b"':' opacity=".3"'} x="${2+i%3*7.2}" y="${5.4+(i/3|0)*7.2}" width="5.8" height="5.8" rx="1.9" fill="currentColor" stroke="none"/>`).join('');
 const avGlyph=()=>`<span class="av-glyph" aria-hidden="true">${avIc(AV_ICONS.grid)}</span>`;
 const avPeerOf=day=>[...AV.peers].map(nbqAvailUnkey).filter(s=>s.day===day&&!AV.sel.has(nbqAvailKey(s.day,s.part))).sort((a,b)=>a.part-b.part)[0]||null;
 const avWhen=i=>{const d=new Date(i.starts_at);return `${avDayName(i.day)}${NBQ_AVAIL_PARTS[i.part][0]}`};
@@ -89,7 +89,7 @@ const avNear=()=>{const k=[...AV.sel].sort()[0];if(!k)return false;const s=nbqAv
 // 等待中只占一行（没约上不另说：引荐结束后就是回到这一行）。临近还没配上时多一个「发起球局」
 const avSummary=sep=>nbqAvailSummary([...AV.sel],avDayName,sep);
 function avLiveHTML(){const near=avNear();
-  return `<div class="av-status"><button type="button" class="av-hit" data-av="edit"><span class="av-ball" aria-hidden="true"></span><span><b>${avSummary()}</b>，替你留意着</span>${near?'':'<i aria-hidden="true">›</i>'}</button>${near?'<button type="button" class="av-go" data-a="create">发起球局</button>':''}</div>`}
+  return `<div class="av-status"><button type="button" class="av-hit" data-av="edit">${avGlyph()}<span><b>${avSummary()}</b>，替你留意着</span>${near?'':'<i aria-hidden="true">›</i>'}</button>${near?'<button type="button" class="av-go" data-a="create">发起球局</button>':''}</div>`}
 // 同一时刻只放一张：引荐 > 事后卡片 > 在找 > 这周没碰上
 function avStatusHTML(){
   const s=AV.st;if(!s||s.off)return'';const i=s.intro;
