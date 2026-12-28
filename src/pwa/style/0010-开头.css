@@ -3,6 +3,7 @@
   --bg:#F2F4F2;--ink:#1B2620;--ink2:#44504A;--mut:#5F6D66;--dim:#7F8882;--line:#E5E8E5;--line2:#EFF1EF;--card:#FAFBFA;
   --amber:#8A5A00;--amberbg:#FFF4D6;--red:#D14343;--redbg:#FDECEC;--blue:#2F80ED;
   --sb:0px;--hb:0px;--wx:0px;
+  --bdg-t:2px;--bdg-r:0px;--bdg-lh:14px;   /* 右上角铃铛红点的位置和行高：只在这里定，发现 / 球局 / 我的 / 场边（Shadow DOM 靠变量继承）都引用 */
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}

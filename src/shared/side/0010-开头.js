@@ -984,7 +984,7 @@ svg.i{width:18px;height:18px;flex:none}
 /* 右上角消息：和 App 其他页同一个位置（离顶 状态栏 + 7px，离右 8px）、同样大小，红点同一套样式 */
 .hd .bell{position:absolute;top:calc(var(--st) + 4px);right:8px;width:38px;height:38px;display:grid;place-items:center;color:var(--nbq-ink,var(--ink));z-index:2}
 .hd .bell svg{width:23px;height:23px}
-.hd .bell b{position:absolute;top:3px;right:1px;box-sizing:border-box;min-width:16px;height:16px;padding:0 3px;border-radius:9px;border:1.5px solid #fff;background:#E5484D;color:#fff;font:700 10px/13px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.2px;text-align:center}
+.hd .bell b{position:absolute;top:var(--bdg-t);right:var(--bdg-r);box-sizing:border-box;min-width:16px;height:16px;padding:0 3px;border-radius:9px;border:1.5px solid #fff;background:#E5484D;color:#fff;font:700 10px/var(--bdg-lh) -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.2px;text-align:center}
 .hd .bell b[hidden]{display:none}
 
 .hd h3[data-gohome]{cursor:pointer;outline:none}
