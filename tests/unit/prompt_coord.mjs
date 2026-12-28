@@ -113,7 +113,7 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   T('③ 载入后 openSheet / nbqSysTake / pnAfterLogin / openLocSheet 还是原来那个', Object.keys(fns).every(k => c[k] === fns[k]));
   // T6 #1430 起逐片接线：除了本文件，只有 tests/spec/prompts.json 里 coord:true 的提示登记过的文件可以调 nbqPrompt*（12-16 第一片：首页引导条 0502）
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-  const users = walk(path.join(DIR, 'src')).filter(f => /\.(js|html)$/.test(f) && !f.endsWith('0495-提示协调器.js') && /nbqPrompt|NBQ_PROMPT_COORD_ON/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(DIR, f));
+  const users = walk(path.join(DIR, 'src')).filter(f => /\.(js|html)$/.test(f) && !f.endsWith('0495-提示协调器.js') && !f.endsWith('0650-触达监控.js') /* 触达监控只旁听 nbqPromptEv 记原因，不占名额 */ && /nbqPrompt|NBQ_PROMPT_COORD_ON/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(DIR, f));
   const REG = JSON.parse(fs.readFileSync(path.join(DIR, 'tests/spec/prompts.json'), 'utf8')).prompts, okFiles = new Set(REG.filter(p => p.coord).flatMap(p => p.hooks.map(h => h.file)));
   const rel = users.map(f => f.split(path.sep).join('/'));
   T('③ 只有登记表里 coord:true 的入口文件接协调器', rel.length > 0 && rel.every(f => okFiles.has(f)), rel.filter(f => !okFiles.has(f)));

@@ -4,7 +4,7 @@
 //   ② 新增文字字段在造数据里是空值又记成 safe → 加文字列时在 tests/pg/xss_fields.mjs 造数据处塞 XM。
 const OBJECTS = {
   top: { safe: 'registered user venues games anon game participants profiles invites player profile notifications blocks buddies incoming outgoing prefs feels impressions noshows appeals badges rackets reports threads messages' },
-  user: { text: { nickname: 'name', last_initial: 'last', wechat_id: 'wechat' }, safe: 'id member_no utr utr_estimated avatar_kind avatar_animal avatar_color card_theme created_at seal_roll invite_from mail_set mail_prefs gender pact_accepted_at installed a2hs club_ids' },
+  user: { text: { nickname: 'name', last_initial: 'last', wechat_id: 'wechat' }, safe: 'id member_no utr utr_estimated avatar_kind avatar_animal avatar_color card_theme created_at seal_roll invite_from mail_set mail_prefs gender pact_accepted_at installed a2hs prompts club_ids' },
   a2hs: { safe: 'confirmed dismiss_count passive_count' },
   venues: { text: { name: 'name', short_name: 'short', suburb: 'suburb', booking_url: 'booking_url' }, safe: 'id surfaces courts lights indoor aliases lat lng' },
   aliases: { text: { t: 't' }, safe: 'k' },

@@ -1,0 +1,1 @@
+{"id":"reminder-v2-distribution","title":"在正式库跑只读查询 docs/查询/提醒现状分布.sql（或 Actions → smoke 手动运行，query 填 提醒现状分布.sql；要先合进 main 才能从 Actions 跑，现在可在 Supabase SQL 编辑器跑），看现在的人停在哪一步","blocks":"决定开关先对谁开"}

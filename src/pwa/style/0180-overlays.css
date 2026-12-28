@@ -29,3 +29,4 @@
 .wxg .kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.2);color:#fff}
 .wxg .btn{margin-top:auto;background:#fff;color:#111}
 
+.jn-on .toast{z-index:990}   /* 提醒 v2：整屏引导（.wxg 970）上的「链接已复制」要看得见 */

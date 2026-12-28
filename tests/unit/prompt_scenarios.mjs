@@ -11,7 +11,7 @@ let pass = 0, fail = 0, pend = 0; const T = (n, ok, x) => { ok ? pass++ : fail++
 const cut = (src, a, b, f) => { const i = src.indexOf(a), j = b ? src.indexOf(b, i) : src.length; if (i < 0 || j < 0) { T('找到要测的代码：' + f + ' 「' + a + '」', false); process.exit(1) } return src.slice(i, j) };
 const S0496 = rd('src/shared/script/0496-推送引导.js'), S0263 = rd('src/pwa/script/0263-添加到桌面_入口接线.js'), S0120 = rd('src/pwa/script/0120-渲染.js');
 const PUSH_SRC = cut(S0496, "const PN_ASK_KEY=", '// 锁屏通知的样子', '0496'), INST_SRC = cut(S0263, 'function nbqIsInstalled', 'function a2pDecide', '0263');
-const GEO_SRC = cut(S0120, "if(tab==='disc'&&!LOC.asked", 'render()}', '0120 go()');
+const GEO_SRC = cut(S0120, "if(tab==='disc'&&!NBQ_JOURNEY_ON", 'render()}', '0120 go()');
 const SRC = [['src/shared/script/0495-提示协调器.js'], ['src/shared/script/0501-首页引导条_规则.js'], ['src/pwa/script/0262-添加到桌面_提示规则.js']].map(([f]) => [f, rd(f)])
   .concat([['0496 片段', PUSH_SRC], ['0263 片段', INST_SRC], ['0120 片段', 'function geoGo(tab,quiet){' + GEO_SRC + '}']]);
 // 组合：C1 照正式站开关表
@@ -22,7 +22,7 @@ T('C1 = 正式站现状：协调器关、N3 N4 开（release_contract 变了这�
 function boot(o) {
   const cb = COMBOS[o.combo], ls = {}, timers = [], shown = []; let now = 1e12, sheet = null;
   const ff = { NBQ_PROMPT_COORD_ON: cb.coord, NBQ_PN_NORETRY_ON: cb.n3, NBQ_SYS_BUDGET_ON: cb.n4 };
-  const c = { NBQ_ENV: 'prod', NBQ_A2HS2_ON: true, AN_BUILD: 'pwa', ENV: 'pwa', ME: o.login ? { id: 'u1' } : null, UI: { detail: null }, LOC: { asked: !!o.locAsked }, NBQ_INTRO: { deep: !!o.deep }, quiet: false, closeSheet: () => { sheet = null },
+  const c = { NBQ_ENV: 'prod', NBQ_A2HS2_ON: true, AN_BUILD: 'pwa', ENV: 'pwa', NBQ_JOURNEY_ON: !!o.journey, ME: o.login ? { id: 'u1' } : null, UI: { detail: null }, LOC: { asked: !!o.locAsked }, NBQ_INTRO: { deep: !!o.deep }, quiet: false, closeSheet: () => { sheet = null },
     nbqFF: (k, v) => (k in ff ? ff[k] : v), pushState: () => 'ask', render: () => {}, pnSampleHTML: () => '', console,
     localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v) } },
     window: { Notification: { permission: 'default' } }, Notification: { permission: 'default' },
@@ -120,4 +120,8 @@ const a2 = (c, st = {}) => ALL.map(entry => dec({ entry, kind: 'ios_safari', env
 { const runs = [{ login: true, intro: true }, { login: true, intro: false, geoClose: 2000 }, { login: false, intro: true, deep: true }];
   T('S12 C1 下几种启动，协调器名额 / 原因都没被碰过', runs.every(o => (r => r.P.held === null && !r.P.sysUsed && JSON.stringify(r.P.why) === '{}')(boot({ combo: 'C1', ...o }))));
   T('S12 开关关时引导条照旧直接显示，不去占协调器名额', (r => r.shown[0] === 'intro_bar' && r.P.held === null)(boot({ combo: 'C1', login: false, intro: true }))); }
+// S13 提醒 v2（NBQ_JOURNEY_ON）：进发现页不再自动弹定位层（定位改为发现页一行 + 点地图才问）；开关关时上面各行不变
+{ const r = boot({ combo: 'C2', login: false, intro: false, journey: true });
+  T('S13 开 [journey]：进发现页不自动问定位', !r.shown.includes('geo_auto'), r.shown);
+  T('S13 关：照旧自动问', boot({ combo: 'C1', login: false, intro: false }).shown.includes('geo_auto')); }
 console.log(`prompt_scenarios: ${pass} passed, ${fail} failed（挂起 ${pend} 项，等 T6 各片接线后转成必过）`); process.exit(fail ? 1 : 0);

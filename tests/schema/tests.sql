@@ -266,3 +266,33 @@ begin
   assert not has_table_privilege('nbq_user', 'user_a2hs_state', 'select'), '前台角色不能直接读表，只能走函数';
   assert has_function_privilege('nbq_user', 'api_me_a2hs_put(text)', 'execute') and not has_function_privilege('nbq_viewer', 'api_me_a2hs_put(text)', 'execute'), '只有登录用户（和服务）能调';
 end $$;
+-- ## 提醒 v2 账号级提示状态：只看 / 改自己；白名单；服务器时间；计数封顶；done 只记第一次；限流 60/时；注销匿名化即删；没登录进不来
+do $$
+declare c uuid := '00000000-0000-0000-0000-000000000006'; b uuid := '00000000-0000-0000-0000-000000000005'; g uuid := '00000000-0000-0000-0000-000000000007'; j jsonb; bad boolean; i int; d0 bigint;
+begin
+  perform set_config('nbq.uid', c::text, false);
+  assert api_me_prompts() = '{}'::jsonb, '新用户是空对象';
+  perform api_me_prompt_put('push', 'shown'); j := api_me_prompt_put('push', 'shown');
+  assert (j->'push'->>'shown_count')::int = 2 and abs((j->'push'->>'last_shown_at')::bigint - extract(epoch from now()) * 1000) < 5000, format('shown 记 2 次、服务器时间：%s', j);
+  j := api_me_prompt_put('push', 'dismiss'); assert (j->'push'->>'dismiss_count')::int = 1 and (j->'push' ? 'last_dismissed_at'), format('dismiss：%s', j);
+  j := api_me_prompt_put('geo', 'done'); d0 := (j->'geo'->>'done_at')::bigint; assert d0 > 0 and (j->'geo'->>'shown_count')::int = 0, format('done：%s', j);
+  j := api_me_prompt_put('geo', 'done'); assert (j->'geo'->>'done_at')::bigint = d0, 'done 只记第一次';
+  update user_prompt_state set shown_count = 99 where user_id = c and prompt_id = 'push'; j := api_me_prompt_put('push', 'shown');
+  assert (j->'push'->>'shown_count')::int = 99, '计数封顶 99';
+  bad := false; begin perform api_me_prompt_put('install', 'shown'); exception when others then bad := true; end; assert bad, '不在白名单的提示必须被拒';
+  bad := false; begin perform api_me_prompt_put('push', 'hack'); exception when others then bad := true; end; assert bad, '不在白名单的事件必须被拒';
+  bad := false; begin perform api_me_prompt_put(null, null); exception when others then bad := true; end; assert bad, '空参数必须被拒';
+  perform set_config('nbq.uid', b::text, false);
+  assert api_me_prompts() = '{}'::jsonb, '别人的状态不会串到我身上';
+  perform set_config('nbq.uid', g::text, false);
+  for i in 1..60 loop perform api_me_prompt_put('push', 'shown'); end loop;
+  bad := false; begin perform api_me_prompt_put('push', 'shown'); exception when others then bad := true; end; assert bad, '每小时 60 次，第 61 次必须被限流';
+  update users set anonymized_at = now() where id = g;
+  assert not exists (select 1 from user_prompt_state where user_id = g), '匿名化即删';
+  assert exists (select 1 from user_prompt_state where user_id = c), '别人的不动';
+  perform set_config('nbq.uid', '', false);
+  bad := false; begin perform api_me_prompts(); exception when others then bad := true; end; assert bad, '没登录读不了';
+  bad := false; begin perform api_me_prompt_put('push', 'shown'); exception when others then bad := true; end; assert bad, '没登录写不了';
+  assert not has_table_privilege('nbq_user', 'user_prompt_state', 'select'), '前台角色不能直接读表';
+  assert has_function_privilege('nbq_user', 'api_me_prompt_put(text,text)', 'execute') and not has_function_privilege('nbq_viewer', 'api_me_prompt_put(text,text)', 'execute'), '只有登录用户（和服务）能调';
+end $$;

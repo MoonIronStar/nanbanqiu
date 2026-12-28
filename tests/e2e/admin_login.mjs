@@ -148,7 +148,7 @@ try {
     const { ctx, pg, pe } = await open(); await loginAs(pg, 'a2@x.com');
     // 已接真数据的页面：每接一页在这里加一个（11-12 起由 #27 第 4 步各块追加）；和页面里的 REAL_PAGES 必须一致
     const REAL = ['account', 'review', 'venues', 'users', 'games', 'safety', 'admin', 'cities', 'switches', 'internal', 'digests', 'watch', 'watchposts',
-      'overview', 'cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb', 'stopic', 'ssched', 'sguide', 'events', 'buddystats', 'map_wall', 'map_court'];
+      'overview', 'cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'reach', 'life', 'after', 'grow', 'sb', 'stopic', 'ssched', 'sguide', 'events', 'buddystats', 'map_wall', 'map_court'];
     T('7.0 页面登记的真数据页（REAL_PAGES）和这里的清单一致', JSON.stringify(Object.keys(await pg.evaluate(() => Object.fromEntries(Object.keys(REAL_PAGES).map(k => [k, 1])))).sort()) === JSON.stringify([...REAL].sort()), await pg.evaluate(() => Object.keys(REAL_PAGES)));
     const keys = await pg.evaluate(() => [...new Set([...PAGES.filter(p => p[0] !== 'h').map(p => p[0]), 'life', 'after', 'grow', 'sb', 'stopic', 'ssched', 'sguide', 'no_such_page'])]);
     const mock = await pg.evaluate(() => [...USERS.slice(0, 40).map(u => u.name), ...VENUES.slice(0, 30).map(v => v[1])].filter(x => x && x.length > 3));
@@ -166,6 +166,13 @@ try {
     // 从界面点：点导航里的占位页
     await pg.click('#nav [data-pg="review"]'); T('7.3 点导航「待审核」：是举报队列（没有数据时说「还没有举报」），并如实写明场边举报在下面、球场审核在「球场」页', await until(async () => /还没有举报/.test(await pg.evaluate(() => document.getElementById('page').innerText))) && /场边举报在下面一张卡片；球场审核在「球场」页/.test(await pg.evaluate(() => document.getElementById('page').innerText)));
     T('7.4 占位页的导航项带「待接入」标记，已接真数据的没有', await pg.evaluate(REAL => [...document.querySelectorAll('#nav [data-pg]')].every(b => REAL.includes(b.dataset.pg) ? !b.querySelector('.soon') : !!b.querySelector('.soon')), REAL));
+    // 触达监控的导出：列名和「没出的原因」都是中文（原来是英文代号）
+    await pg.evaluate(() => { S.page = 'reach'; render() });
+    const sel = '[data-stx="export"][data-fn="reach_missing"]';
+    T('7.6a 触达监控页有「应发没发」的导出按钮', await until(() => vis(pg, sel)));
+    const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 8000 }), pg.click(sel)]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    T('7.6b 导出的 CSV 表头是中文', csv.replace(/^\uFEFF/, '').split('\n')[0] === '应发规则,应该发（条）,漏发（条）', csv.slice(0, 200));
     T('7.5 没有页面报错', !pe.length, pe); await ctx.close();
   }
 

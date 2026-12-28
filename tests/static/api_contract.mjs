@@ -25,7 +25,7 @@ const SPEC_ONLY = new Set(Object.keys(SPEC_ONLY_WHY));
 // 已登记：不走 act() 的写接口（各自有登录 / 来源校验，见各行原因）。新增写接口不要加在这里，用 act
 const NO_ACT = new Set([
   'POST /api/session/handoff/check', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout',   // 登录交接：自己验令牌 / 本人
-  'POST /api/client-errors', 'POST /api/events', 'POST /api/city-waitlist',                                                  // 匿名上报：自带限流 / 只写不读
+  'POST /api/client-errors', 'POST /api/events', 'POST /api/city-waitlist', 'POST /api/push/ack',                                                  // 匿名上报：自带限流 / 只写不读
   'POST /api/me/register',                                                                                                    // 注册：先验登录手机号，库里还没有用户行
   'DELETE /api/sideline/posts/:id',                                                                                          // 内部包了 act，要先取照片键
   'PUT /api/sideline/photos/:name', 'PUT /api/sideline/photos/:uid/:name',                                                   // 照片上传：photoPut 里自己验登录与大小

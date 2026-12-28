@@ -411,6 +411,7 @@ const IC={
  events:'<path d="M5 4h14M5 9h14M5 14h9M5 19h6"/>',
  platform:'<rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M6 19h6M9 15v4"/><rect x="16.5" y="8" width="5" height="11" rx="1.2"/>',
  env:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+ reach:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
  traffic:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
  safety:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M12 8v5M12 16.5v.5"/>',
  regions:'<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
@@ -420,7 +421,7 @@ const IC={
  cities:'<path d="M3 21h18M5 21V9l5-3v15M10 21V4l9 4v13"/><path d="M13 10h3M13 14h3M7 12h1M7 16h1"/>',
  admin:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/><path d="M19 4l1.5 1.5L23 3"/>',
 };
-const PAGES=[['h','总览'],['overview','概览'],['h','球友'],['users','球友'],['cards','球员卡'],['h','约球'],['games','球局'],['venues','球场'],['regions','区域'],['h','来源与使用'],['traffic','访问与页面'],['growth','分享与拉新'],['platform','手机与电脑'],['env','打开方式'],['h','管理'],['review','待审核'],['safety','风险用户'],['cities','城市'],['digests','每日海报'],['switches','开关'],['internal','内部账号'],['admin','管理员'],['events','数据口径']];
+const PAGES=[['h','总览'],['overview','概览'],['h','球友'],['users','球友'],['cards','球员卡'],['h','约球'],['games','球局'],['venues','球场'],['regions','区域'],['h','来源与使用'],['traffic','访问与页面'],['growth','分享与拉新'],['platform','手机与电脑'],['env','打开方式'],['reach','触达监控'],['h','管理'],['review','待审核'],['safety','风险用户'],['cities','城市'],['digests','每日海报'],['switches','开关'],['internal','内部账号'],['admin','管理员'],['events','数据口径']];
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pg],[data-rg],[data-pl],[data-mt],[data-act],[data-tab2]');if(!b)return;const d=b.dataset;
   if(d.pg){S.page=d.pg;scrollTo(0,0)}if(d.rg)S.range=+d.rg;if(d.pl)S.plat=d.pl;if(d.mt)S.metric=d.mt;if(d.tab2)S.tab2=d.tab2;if(d.act)return act(d);render()});
 
@@ -460,14 +461,14 @@ const EVDEF=[];   // 事件字典见文件末尾 B1_EVENTS（唯一来源）
 
 /* ---------------- 页面：账号与权限 ---------------- */
 // 系统状态（5d）：与数据库 monitor_thresholds 逐条相同（代码 · 区域 · 名称 · 警告 · 严重）；真实环境读 monitor_checks()，这里是演示值
-const MON_CHECKS=[["jobs_stale","系统","定时任务没在跑",1,1],["notif_backlog","系统","提醒积压",1,20],["push_fail_rate","系统","推送失败率",0.1,0.3],["email_bounce","系统","邮件退信率",0.05,0.1],["email_failed","系统","邮件发送失败",5,20],["otp_fail","系统","验证码输错激增",50,200],["rate_hit_spike","系统","频率限制触发激增",3,10],["client_errors","系统","页面报错",3,10],["db_connections","系统","数据库连接数",0.8,0.95],["long_queries","系统","慢查询",1,5],["restore_drill","系统","恢复演练",35,60],["fill_rate_drop","业务","人齐率骤降",0.7,0.5],["signup_drop","业务","新注册骤降",0.5,0.25],["reports_spike","业务","举报激增",3,10],["expiry_rate","业务","申请失效率",0.4,0.6],["sender_stale","系统","发送程序没在跑",10,30]];
-const MON_DEMO={"jobs_stale":0,"notif_backlog":0,"push_fail_rate":0.021,"email_bounce":0.008,"email_failed":0,"otp_fail":6,"rate_hit_spike":1.2,"client_errors":0.8,"db_connections":0.18,"long_queries":0,"restore_drill":12,"fill_rate_drop":0.97,"signup_drop":1.08,"reports_spike":0.9,"expiry_rate":0.14,"sender_stale":0.3};
+const MON_CHECKS=[["jobs_stale","系统","定时任务没在跑",1,1],["notif_backlog","系统","提醒积压",1,20],["push_fail_rate","系统","推送失败率",0.1,0.3],["email_bounce","系统","邮件退信率",0.05,0.1],["email_failed","系统","邮件发送失败",5,20],["otp_fail","系统","验证码输错激增",50,200],["rate_hit_spike","系统","频率限制触发激增",3,10],["client_errors","系统","页面报错",3,10],["db_connections","系统","数据库连接数",0.8,0.95],["long_queries","系统","慢查询",1,5],["restore_drill","系统","恢复演练",35,60],["fill_rate_drop","业务","人齐率骤降",0.7,0.5],["signup_drop","业务","新注册骤降",0.5,0.25],["reports_spike","业务","举报激增",3,10],["expiry_rate","业务","申请失效率",0.4,0.6],["sender_stale","系统","发送程序没在跑",10,30],["reach_red","系统","触达监控有红项",1,1]];
+const MON_DEMO={"jobs_stale":0,"notif_backlog":0,"push_fail_rate":0.021,"email_bounce":0.008,"email_failed":0,"otp_fail":6,"rate_hit_spike":1.2,"client_errors":0.8,"db_connections":0.18,"long_queries":0,"restore_drill":12,"fill_rate_drop":0.97,"signup_drop":1.08,"reports_spike":0.9,"expiry_rate":0.14,"sender_stale":0.3,"reach_red":0};
 const MON_LOW=new Set(['fill_rate_drop','signup_drop']),MON_PCT=new Set(['push_fail_rate','email_bounce','db_connections','expiry_rate']),MON_X=new Set(['rate_hit_spike','client_errors','reports_spike','fill_rate_drop','signup_drop']);
 const monFmt=(c,v)=>v==null?'—':MON_PCT.has(c)?(v*100).toFixed(1)+'%':MON_X.has(c)?(c==='fill_rate_drop'||c==='signup_drop'?(v*100).toFixed(0)+'%':'×'+(+v).toFixed(1)):c==='restore_drill'?v+' 天前':c==='sender_stale'?v+' 分钟前':String(v);
 const monLv=(c,v,w,cr)=>v==null?'ok':MON_LOW.has(c)?(cr!=null&&v<=cr?'crit':v<=w?'warn':'ok'):(cr!=null&&v>=cr?'crit':v>=w?'warn':'ok');
 function monCard(){const rows=MON_CHECKS.map(([c,a,l,w,cr])=>{const v=MON_DEMO[c],lv=monLv(c,v,w,cr);return {c,a,l,w,cr,v,lv}}),bad=rows.filter(r=>r.lv!=='ok');
   const dot=lv=>`<span class="pill ${lv==='ok'?'g':lv==='warn'?'w':'c'}">${lv==='ok'?'正常':lv==='warn'?'警告':'严重'}</span>`;
-  return `<div class="card"><div class="ch"><b>系统状态</b><small>每 5 分钟检查 16 项 · 有警告 / 严重时发邮件给超级管理员 · 处理办法见《出事处理手册》</small></div>
+  return `<div class="card"><div class="ch"><b>系统状态</b><small>每 5 分钟检查 17 项 · 有警告 / 严重时发邮件给超级管理员 · 处理办法见《出事处理手册》</small></div>
   <p class="cap" style="margin:0 0 8px">${bad.length?`<b style="color:var(--crit)">${bad.length} 项需要处理</b>`:'全部正常'} · 演示数据</p>
   <table><thead><tr><th>状态</th><th>项目</th><th class="r">现在</th><th class="r">警告 / 严重</th></tr></thead><tbody>${['系统','业务'].map(a=>`<tr><td colspan="4" style="color:var(--mut);font-size:12px;padding-top:12px">${a}</td></tr>`+rows.filter(r=>r.a===a).map(r=>`<tr><td>${dot(r.lv)}</td><td>${esc(r.l)}</td><td class="r num">${monFmt(r.c,r.v)}</td><td class="r" style="color:var(--mut)">${monFmt(r.c,r.w)}${r.cr!=null?' / '+monFmt(r.c,r.cr):''}</td></tr>`).join('')).join('')}</tbody></table></div>`}
 function pageAdmin(){const AD=[['Han','han@nanbanqiu.app','owner',''],['备用 owner','[待定]','owner','你不在时处理紧急情况、能恢复你的账号'],['Amy','amy@nanbanqiu.app','operator','示例 · 以后按需添加'],['Leo','leo@nanbanqiu.app','viewer','示例 · 以后按需添加']];   // 第 5 项：负责的城市（空 = 全部）
