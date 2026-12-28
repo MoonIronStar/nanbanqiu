@@ -5,7 +5,7 @@ import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db', '20270182_social_verify_rev'];
+const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db', '20270182_social_verify_rev', '20270217_social_source_no_ta'];
 const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
@@ -131,6 +131,19 @@ try {
   T('没写几点开始不能上线', err(await verify(op, SOC.no, 'active'), 'invalid', 'start'));
   await q(`update venue_session_times set start_time = $2, end_time = $3 where session_id=$1`, [SOC.id, was.start_time, was.end_time]);
   T('俱乐部自己的页面算来源', (await SRC(op, SOC.no, 'club_site', 'https://ebtc.example.org/social')).ok && (await SRC(op, SOC.no, 'club_site', 'https://ebtc.example.org/social')).ok);
+  // ---- TA 平台网址不能当发布依据（20270217）：条款限制复制建库，搜索缓存草稿不得据此发布；能挂来源，不能凭它上线 ----
+  for (const u of ['https://play.tennis.com.au/eastburwood/social', 'https://c.clubspark.net/a']) T(`TA 网址来源发布被拒：${u}`, (await SRC(op, SOC.no, 'clubspark', u)).ok && err(await verify(op, SOC.no, 'active'), 'invalid', 'source'));
+  T('TA 网址来源：直接写表也拦', await (async () => { try { await q(`update venue_sessions set status='active', verified_at=current_date where id=$1`, [SOC.id]); return false } catch (e) { return e.message === 'invalid' && e.detail === 'source' } })());
+  const srcOk = async (url, kind) => (await one(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, $2, $3) on conflict (venue_id, url) where url is not null do update set kind = excluded.kind returning id) select id from x`, [V2, url, kind])).id;
+  const okOf = async (url, kind = 'other') => (await one(`select social_source_ok($1) b`, [await srcOk(url, kind)])).b;
+  for (const u of ['https://tennis.com.au/clubs/x', 'https://PLAY.Tennis.com.AU/a', 'https://play.tennis.com.au:443/a', 'https://play.tennis.com.au./a', 'https://me@play.tennis.com.au/a', 'https://clubspark.tennis.com.au/x', 'https://clubspark.lta.org.uk/a', 'http://clubspark.com.au?x=1'])
+    T(`不能当发布依据：${u}`, await okOf(u) === false);
+  for (const u of ['https://nottennis.com.au/a', 'https://tennis.com.au.example.org/a', 'https://club.example.org/?ref=play.tennis.com.au', 'https://club.example.org/clubspark.net', 'https://myclubspark.example.org/a', 'https://www.facebook.com/a', 'https://www.example.vic.gov.au/a'])
+    T(`照常能当发布依据：${u}`, await okOf(u) === true);
+  T('自有网站存成 clubspark 类型照常（看网址不看类型）', await okOf('https://own.example.org/a', 'clubspark') === true);
+  for (const k of ['phone', 'email', 'visit']) T(`电话 / 邮件 / 实地不受影响：${k}`, await okOf(null, k) === true);
+  await SRC(op, SOC.no, 'club_site', 'https://ebtc.example.org/social');
+  await q(`delete from venue_sources where venue_id = $2 or (venue_id = $1 and url ~ 'play\\.tennis|clubspark\\.net')`, [V1, V2]);
   r = await verify(op, SOC.no, 'active');
   T('核对上线：版本 +1', r.ok && r.r.status === 'active' && r.r.rev >= 2, r);
   const s1 = await one(`select verified_at, next_check_at, rev from venue_sessions where id=$1`, [SOC.id]);
