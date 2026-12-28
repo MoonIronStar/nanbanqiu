@@ -23,6 +23,24 @@ export function promptNote(input) {
   return `[nbq:newtask] 本会话上下文已约 ${Math.round(ctx / 1000)}K，每一轮都要整段重读。先判断这条用户消息：①是新任务（不依赖本会话已做 / 已查 / 已定的东西）→ 不在这里做，用 start_session（initiation "offer"）开新会话，brief ≤ 5 行（现状 / 下一步 / 坑；有 Issue 用 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿）；②是本会话的延续、小修或追问 → 照常做，不用提这条。（NBQ_NEWTASK_K=0 可关）`;
 }
 
+// ①d 12-28 开场自动核对：会话第一条消息点名的 #编号，先查状态再开工（#1865 已做完，仍有 3 个会话开工重跑）。只提示不拦；没编号不联网；查不到 / 超时（约 5 秒）静默
+export const issueRefs = s => [...new Set([...String(s || '').matchAll(/(?<![\w&/#])#(\d{1,5})(?!\w)/g)].map(m => +m[1]))].filter(Boolean);
+const ghLook = ns => {   // 并发查，总共最多 5 秒；issues 接口同时认 Issue 和 PR
+  const r = spawnSync('bash', ['-c', 'for n in "$@"; do gh api "repos/$0/issues/$n" --jq "{number,state,pull_request}" 2>/dev/null & done; wait', REPO, ...ns.map(String)], { encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL' }), out = {};
+  for (const l of (r.stdout || '').split('\n')) try { const o = JSON.parse(l); out[o.number] = o } catch { }
+  return out;
+};
+export function openNote(prompt, look = ghLook) {
+  try {
+    const all = issueRefs(prompt), ns = all.slice(0, 5); if (!ns.length) return null;
+    const got = look(ns), st = ns.filter(n => got[n]).map(n => { const o = got[n], pr = o.pull_request; return o.state === 'open' ? [n, '开着', 0] : pr && !pr.merged_at ? [n, '未合并就关闭', 0] : [n, pr ? '已合并' : '已关闭', 1] });
+    if (!st.length) return null;
+    return `[nbq:done] ${st.map(([n, t]) => `#${n} ${t}`).join(' · ')}` + (st.length === all.length && st.every(x => x[2]) ? '。点名的都已完成：先核对是否已做完，做完就说明并结束，不重跑测试。' : '');
+  } catch { return null }
+}
+const answered = f => { try { const fd = fs.openSync(f, 'r'), b = Buffer.alloc(1 << 20); try { return b.toString('utf8', 0, fs.readSync(fd, b, 0, b.length, 0)).includes('"type":"assistant"') } finally { fs.closeSync(fd) } } catch { return false } };   // 记录里已有回复 = 续接的会话，不是第一条
+export const firstNote = input => once(input, 'open') || answered(input.transcript_path) ? null : openNote(input.prompt);
+
 // ① 手写轮询 / 会 403 重试的命令 → 直接拒绝并给替代品（PreToolUse）
 export function pollingBlock(cmd) {
   if (typeof cmd !== 'string' || /tools\/(ci_wait|pr_state|pr_merge|gate)\.sh/.test(cmd.split(/[;&|\n]/)[0])) return null;
