@@ -54,6 +54,8 @@ async function run(web) {
   await pg.evaluate(() => { window.L = api.list; api.list = () => [] }); await load();
   t('没局日：给「选择有空时间」', /选择有空时间/.test(await txt('.av-empty') || ''), await txt('.av-empty'));
   t('没局日：标题上方的点阵图标保留', !!(await pg.$('.av-empty > .av-glyph')));
+  const lamp = await pg.evaluate(() => { const l = [...document.querySelectorAll('.av-empty .av-lamp')]; return { x: l.map(e => e.getAttribute('x')), y: l.map(e => e.getAttribute('y')), anim: l.map(e => getComputedStyle(e).animationName + ' ' + getComputedStyle(e).animationDelay), defs: document.querySelectorAll('#av-core').length } });
+  t('图标：上下两格同一列、同时亮（两个人的同一段时间）', lamp.x.length === 2 && lamp.x[0] === lamp.x[1] && lamp.y[0] !== lamp.y[1] && lamp.anim[0] === lamp.anim[1] && /^av-lamp /.test(lamp.anim[0]) && lamp.defs === 1, lamp);
   t('没局日：文案不说「找球友」', !/帮我找|正在找|找球友/.test(await txt('.av-empty') || ''), await txt('.av-empty'));
   const bt = await pg.evaluate(() => { const c = document.querySelector('.av-empty').getBoundingClientRect(), r = e => document.querySelector(e).getBoundingClientRect(), p = r('.av-empty [data-av="pickDay"]'), a = r('.av-empty .av-alt'); return { card: c.width, pw: p.width, ph: p.height, ah: a.height } });
   t('没局日：主按钮随字宽不撑满，两个按钮点按高度 ≥ 44', bt.pw < bt.card * .8 && bt.ph >= 44 && bt.ah >= 44, bt);

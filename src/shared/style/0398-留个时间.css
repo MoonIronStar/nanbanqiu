@@ -18,10 +18,21 @@
 .av-status .av-hit{min-height:44px;padding:0;gap:10px;font-size:13px;color:var(--mut,#667085)}
 .av-status .av-hit b{color:var(--ink,#1b2620);font-weight:600}.av-status .av-hit i{margin-left:auto;font-style:normal;font-size:18px}
 .av-status .av-go{min-height:44px}
-.av-status .av-glyph{width:32px;height:32px;border-radius:10px}.av-status .av-glyph .av-ic{width:20px;height:20px}
-.av-ic .av-on{animation:av-breathe 2.8s ease-in-out infinite}.av-ic .av-on.b{animation-delay:.7s}
-@keyframes av-breathe{50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){.av-ic .av-on{animation:none}}
+.av-status .av-glyph{width:36px;height:36px;border-radius:11px}.av-status .av-glyph .av-ic{width:25px;height:25px}
+/* 时间格灯：一口气 6 秒，缓缓亮起→停→更慢地暗下→静；灯体先亮，灯芯、光晕依次漫开 */
+.av-defs{position:absolute;overflow:hidden}
+.av-s-core{stop-color:#7FD3A8}.av-s-halo{stop-color:#2BA878}.av-s-edge{stop-color:color-mix(in srgb,#2BA878 60%,var(--g))}.av-s-white{stop-color:#fff}
+.av-ic :is(.av-off,.av-lamp,.av-amb,.av-near,.av-heart){stroke:none;transform-box:fill-box;transform-origin:center}
+.av-ic .av-off{fill:rgba(23,107,74,.11)}
+.av-ic .av-lamp{fill:url(#av-core);animation:av-lamp 6s cubic-bezier(.65,0,.35,1) infinite both}
+.av-ic .av-heart{fill:url(#av-warm);animation:av-heart 6s .12s cubic-bezier(.65,0,.35,1) infinite both}
+.av-ic .av-near{fill:url(#av-halo);animation:av-near 6s .22s cubic-bezier(.65,0,.35,1) infinite both}
+.av-ic .av-amb{fill:url(#av-halo);animation:av-amb 6s .4s cubic-bezier(.65,0,.35,1) infinite both}
+@keyframes av-lamp{0%,90%,100%{opacity:.16}36.7%,46.7%{opacity:1}}
+@keyframes av-heart{0%,90%,100%{opacity:0;transform:scale(.35)}36.7%,46.7%{opacity:1;transform:scale(1)}}
+@keyframes av-near{0%,90%,100%{opacity:0;transform:scale(.62)}36.7%,46.7%{opacity:.75;transform:scale(1)}}
+@keyframes av-amb{0%,90%,100%{opacity:0;transform:scale(.66)}36.7%,46.7%{opacity:.5;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.av-ic :is(.av-lamp,.av-heart,.av-near,.av-amb){animation:none}.av-ic .av-near{opacity:.5}.av-ic .av-amb{opacity:.3}}
 .av-lapse{padding:14px 16px 4px}
 .av-lapse>div{display:flex;gap:18px;margin-top:2px}
 .av-lapse>div button{border:0;background:none;font:600 13px/1.4 inherit;padding:6px 0;min-height:44px;cursor:pointer}
@@ -32,8 +43,8 @@
 .av-float .av-card{box-shadow:0 8px 24px rgba(0,0,0,.12)}
 #colC .av-float{bottom:12px}
 .av-hit{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.av-glyph{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:var(--gs,#e6f2eb);color:var(--g)}
-.av-glyph .av-ic{width:26px;height:26px}
+.av-glyph{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:color-mix(in srgb,var(--gs,#E6F2EB) 72%,#fff);overflow:hidden;color:var(--g)}
+.av-glyph .av-ic{width:30px;height:30px;overflow:visible}
 .av-empty{text-align:center;padding:30px 20px 12px}
 .av-empty .av-glyph{margin:0 auto 14px}
 .av-empty b{font-size:17px}
