@@ -71,6 +71,12 @@ const mw = fs.readFileSync(path.join(ROOT, 'functions', '_middleware.js'), 'utf8
 T('functions/_middleware.js 用 siteRoute，不归它管时 next()', /siteRoute/.test(mw) && /ctx\.next\(\)/.test(mw));
 T('worker/index.mjs 也用 siteRoute', /siteRoute\(request\)/.test(fs.readFileSync(path.join(ROOT, 'worker', 'index.mjs'), 'utf8')));
 const S = await import(path.join(ROOT, 'tools', 'site.mjs')), inc = S.ROUTES.include;
+// Pages 对未知路径回落到入口页（tools/site.mjs 的 indexHTML）：正式域名回首页，预览站照旧
+{ const js = S.indexHTML('x', 'y').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const at = (hostname, pathname, search = '', hash = '') => { let to = null; vm.runInNewContext(js, { innerWidth: 390, location: { hostname, pathname, search, hash, replace: u => { to = u } } }); return to };
+  T('正式站打错网址 → 回首页，参数和 # 带上', at('www.nanbanqiu.app', '/nope-xyz') === '/' && at('nanbanqiu.app', '/a/b', '?n=1', '#x') === '/?n=1#x' && at('www.nanbanqiu.app', '/g/abc') === '/');
+  T('正式站 / 不跳（防死循环）', at('www.nanbanqiu.app', '/') === null);
+  T('预览站：打错网址留在入口页，/g/ /p/ 照旧转手机端', at(PREVIEW_ROOT, '/nope-xyz') === null && at('evilnanbanqiu.app', '/nope') === null && at(PREVIEW_ROOT, '/g/W2m5') === '/pwa.html#/g/W2m5' && at('staging.' + PREVIEW_ROOT, '/p/12') === '/pwa.html#/p/12'); }
 T('_routes.json：/、/materials、/api/*、/g/*、/p/* 经过函数；没有 /*（静态文件不算函数调用）', ['/', '/melbourne/', '/sydney/', '/pwa.html', '/web.html', '/materials', '/materials.html', '/api/*', '/g/*', '/p/*'].every(x => inc.includes(x)) && !inc.includes('/*') && inc.length <= 100, inc);
 // 地图（ADR 0033）：/melbourne/walls 回应用壳 + 地图自己的卡片，上线前不收录；/w/编号 走函数（下面目录检查覆盖）
 { const a = await siteRoute(req('https://www.nanbanqiu.app/melbourne/walls')), b = await siteRoute(req('https://www.nanbanqiu.app/melbourne/walls/')), h = a && await a.text();
