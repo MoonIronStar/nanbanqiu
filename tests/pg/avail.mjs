@@ -17,7 +17,7 @@ try {
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = async (s, p) => (await admin.query(s, p)).rows;
   await q(`create role nbq_api login in role nbq_user, nbq_service`);
-  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270208_avail_save_from', '20270209_avail_review', '20270210_avail_review2', '20270211_avail_filter']) {
+  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270208_avail_save_from', '20270209_avail_review', '20270210_avail_review2', '20270211_avail_filter', '20270212_avail_held']) {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
@@ -328,6 +328,47 @@ try {
     await clean(); await q('update users set status=$2 where id=$1', [who.A, st]); T(`S2 ${st}：接收人自己照常收现成局提醒`, await hitFor(who.B));
   }
   await clean();
+
+  // —— 个人门槛 S3–S8：阈值上下各一例、到期恢复（P3 后举报只影响两个人，所以举报人都用旁人） ——
+  await clean(); await add('R1', 5.0); await add('R2', 5.0); await add('R3', 5.0);
+  const out = async (name, want) => { await wipe(); await set('A', [S(d2, 2)]); const x = await set('B', [S(d2, 2)]); T(name, x.j.matched === (want ? 0 : 1), x) };
+  const reset = async () => { await clean(); await q('delete from user_risk') };
+  const risk = (k, score, level, status = 'open') => q(`insert into user_risk(user_id, score, level, signals, status) values ($1,$2,$3,'{}',$4)`, [who[k], score, level, status]);
+  await reset(); await risk('A', 60, 'high'); await out('S3 风险分高（60）不进池', true);
+  await reset(); await risk('B', 75, 'high', 'watching'); await out('S3 观察中仍是高分：不进池', true);
+  await reset(); await risk('A', 55, 'watch'); await out('S3 观察档（55）照配', false);
+  await reset(); await risk('A', 75, 'high', 'ignored'); await out('S3 运营标了忽略（误报）：照配', false);
+  let ngs = 0; const oldGame = async (host, daysAgo) => (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,now() - make_interval(days => $4),60,'singles',2,1,16.5,'private') returning id`, ['pa' + String(++ngs).padStart(4, '0'), host, V1, daysAgo]))[0].id;
+  const noshow = async (k, daysAgo) => { const gm = await oldGame(who.R1, daysAgo); await q(`insert into game_participants(game_id, user_id, role, status, via, attendance) values ($1,$2,'player','approved','invite','no_show')`, [gm, who[k]]); return gm };
+  await reset(); await noshow('A', 10); await out('S4 90 天内爽约 1 次照配', false);
+  await reset(); await noshow('A', 10); await noshow('A', 89); await out('S4 90 天内爽约 2 次不进池', true);
+  await reset(); await noshow('A', 10); await noshow('A', 91); await out('S4 早一次超过 90 天：恢复', false);
+  await reset(); await noshow('A', 10); const g2 = await noshow('A', 20); await q(`insert into noshow_appeals(game_id, user_id, reason, status) values ($1,$2,'came','upheld')`, [g2, who.A]); await out('S4 申诉成立的不算', false);
+  const late = async (k, leftDaysAgo, hoursBefore = 3) => { const gm = await oldGame(who.R1, leftDaysAgo);
+    await q(`insert into game_participants(game_id, user_id, role, status, via, approved_at, left_at) select id, $2, 'player', 'left', 'invite', starts_at - interval '3 days', starts_at - make_interval(hours => $3) from games where id = $1`, [gm, who[k], hoursBefore]) };
+  await reset(); await late('A', 1); await late('A', 2); await out('S5 30 天内临时退出 2 次照配', false);
+  await reset(); await late('A', 1); await late('A', 2); await late('A', 29); await out('S5 30 天内临时退出 3 次不进池', true);
+  await reset(); await late('A', 1); await late('A', 2); await late('A', 32); await out('S5 有一次超过 30 天：恢复', false);
+  await reset(); for (const i of [1, 2, 3]) await late('A', i, 30); await out('S5 开打 24 小时以前退出不算', false);
+  const rep = async (by, k, status, daysAgo = 1) => q(`insert into reports(reporter_id, target_type, target_id, reason, status, source, entered_by, created_at, handled_at) values ($1,'user',$2,'harass',$3,'email',$4,now() - make_interval(days => $5), case when $3 = 'open' then null else now() - make_interval(days => $5) end)`, [who[by], who[k], status, adm, daysAgo]);
+  await reset(); await rep('R1', 'A', 'actioned', 89); await out('S6 举报属实 1 次（90 天内）不进池', true);
+  await reset(); await rep('R1', 'A', 'actioned', 91); await out('S6 超过 90 天：恢复', false);
+  await reset(); await rep('R1', 'A', 'dismissed'); await rep('R2', 'A', 'dismissed'); await out('S6 驳回的举报不让人出池', false);
+  await reset(); await rep('R1', 'A', 'open'); await out('S7 一个人的待处理举报照配', false);
+  await reset(); await rep('R1', 'A', 'open'); await report(who.R1, 'sb_post', (await q(`insert into sb_posts(user_id, city, body) values ($1,'melb','帖') returning id`, [who.A]))[0].id, 'open', 'sideline'); await out('S7 同一人举报两处不算两个人', false);
+  await reset(); await rep('R1', 'A', 'open'); await rep('R2', 'A', 'open', 25); await out('S7 30 天内两个人待处理：不进池', true);
+  await reset(); await rep('R1', 'A', 'open', 40); await rep('R2', 'A', 'open', 45); await out('S7 一直没处理就一直不进池', true);
+  await reset(); await rep('R1', 'A', 'open'); await rep('R2', 'A', 'open', 45); await out('S7 两次相隔超过 30 天：照配', false);
+  await reset(); await rep('R1', 'A', 'open'); await rep('R2', 'A', 'dismissed'); await out('S7 处理掉一个：恢复', false);
+  const less = (by, k, reason, daysAgo = 1) => q(`insert into player_prefs(user_id, target_id, pref, reason, updated_at) values ($1,$2,'less',$3,now() - make_interval(days => $4))`, [who[by], who[k], reason, daysAgo]);
+  await reset(); await less('R1', 'A', 'reliability'); await less('R2', 'A', 'uncomfortable'); await out('S8 两个人少遇到照配', false);
+  await reset(); await less('R1', 'A', 'reliability'); await less('R2', 'A', 'uncomfortable'); await less('R3', 'A', null, 89); await out('S8 三个人（不守约 / 不舒服 / 未填）不进池', true);
+  await reset(); await less('R1', 'A', 'level'); await less('R2', 'A', 'style'); await less('R3', 'A', 'reliability'); await out('S8 水平 / 打法不合不算差评', false);
+  await reset(); await less('R1', 'A', null); await less('R2', 'A', null); await less('R3', 'A', null, 91); await out('S8 有一条超过 90 天：恢复', false);
+  await reset(); await risk('B', 80, 'high'); T('S3 被拦的人看到的和没人合适一样', (await peers('B')).peers.length === 0 && (await peers('A')).peers.length === 0);
+  await reset(); await risk('B', 80, 'high'); T('S3 被拦的发起人：局不当现成局推', !(await hitFor(who.B)));
+  await reset(); await risk('A', 80, 'high'); T('S3 接收人自己照常收现成局提醒', await hitFor(who.B));
+  await reset();
 
   // —— 发送前作废与文字 ——
   await wipe(); await q('delete from games'); await set('A', [S(d2, 1)]); await set('B', [S(d2, 1)]);
