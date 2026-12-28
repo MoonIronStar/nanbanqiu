@@ -87,7 +87,8 @@ supplement() {   # 只在「本地 = PR 头」时补跑（工作区干净前面�
   echo "▶ 补跑相关测试（可能超过 10 分钟，land_pr 请放后台）· 完整日志：$log"
   # 12-09（#1155）：本机默认并发（4）在 Mac 上让 buddies / a2hs_v2 超时、venue_add_real 偶发报错；本机限 2 路（NBQ_LAND_JOBS 可调），CI 上不变
   local J=(); [ -n "${CI:-}" ] || J=("--jobs=${NBQ_LAND_JOBS:-2}")
-  node tests/run_all.mjs --changed=origin/main ${SMK:+--smoke} ${J[@]+"${J[@]}"} >"$log" 2>&1; trc=$?
+  # 12-28：测试不许继承本脚本的读失败记录（gh_read 的 export -f gh）——单测里假仓库的读失败会记进来，之后 gh_stop 误报退出 7
+  (unset -f gh; unset NBQ_GH_FAIL; node tests/run_all.mjs --changed=origin/main ${SMK:+--smoke} ${J[@]+"${J[@]}"}) >"$log" 2>&1; trc=$?
   tail -15 "$log"
   if [ "$trc" = 2 ] && grep -qE '浏览器启动不了|找不到 playwright' "$log"; then echo "ℹ️ 本机起不了浏览器"; cloud; return 0; fi
   [ "$trc" = 0 ] || { echo "❌ 补测没过（run_all 退出 ${trc}，2 = 环境不满足），不转 Ready；日志：$log"; exit 1; }
