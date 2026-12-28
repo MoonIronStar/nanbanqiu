@@ -8,7 +8,7 @@ function rmonCards(){if(!realCan('audit.view'))return '';
   if(!RMON.d)return `<div class="card nodata rmon"><h2>系统状态</h2><p>${RMON.err?esc(RMON.err)+' <button class="btn sm" data-rmon="reload">重试</button>':'读取中…'}</p></div>`;
   const C=RMON.d.checks,bad=C.filter(r=>r.level!=='ok').length,pill=l=>`<span class="pill ${l==='ok'?'g':l==='warn'?'w':'c'}">${l==='ok'?'正常':l==='warn'?'警告':'严重'}</span>`;
   const name=r=>esc(r.label+(r.city_name?' · '+r.city_name:'')),val=r=>monFmt(r.code,r.value==null?null:Math.round(r.value*1000)/1000);
-  return `<div class="card rmon" style="margin-top:14px"><div class="ch"><b>系统状态</b><small>打开页面时现查 · 处理办法见《出事处理手册》</small><div class="r"><button class="btn sm" data-rmon="reload">刷新</button></div></div>
+  return `<div class="card rmon"><div class="ch"><b>系统状态</b><small>打开页面时现查 · 处理办法见《出事处理手册》</small><div class="r"><button class="btn sm" data-rmon="reload">刷新</button></div></div>
     <p class="cap">${RMON.err?esc(RMON.err)+' · 下面是上次读到的':bad?`<b style="color:var(--crit)">${bad} 项需要处理</b>`:'全部正常'}</p>
     <table class="tbl"><tr><th>状态</th><th>项目</th><th class="r">现在</th><th class="r">警告 / 严重</th></tr>${C.map(r=>`<tr><td>${pill(r.level)}</td><td>${name(r)}</td><td class="r">${esc(val(r))}</td><td class="r">${esc(monFmt(r.code,r.warn)+' / '+monFmt(r.code,r.crit))}</td></tr>`).join('')}</table></div>
     <div class="card rmon"><div class="ch"><b>最近的报警</b><small>最多 20 条</small></div>${RMON.d.alerts.length?`<table class="tbl"><tr><th>状态</th><th>项目</th><th>开始</th><th>恢复</th></tr>${RMON.d.alerts.map(a=>`<tr><td>${pill(a.resolved_at?'ok':a.level)}</td><td>${name(a)}</td><td>${esc(upDate(a.opened_at))}</td><td>${a.resolved_at?esc(upDate(a.resolved_at)):'—'}</td></tr>`).join('')}</table>`:'<p class="cap">还没有报警记录。</p>'}</div>`}
