@@ -76,6 +76,19 @@ async function run(web) {
     await pg.evaluate(() => { AV.net.put = P0; FAKE.log.length = 0 }); await click('#toast .tst-act');
     t('点「重试」：按原来选的存上', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 3)));
     await pg.evaluate(() => { AV.fail = false; avClose() }); await load();
+    // 复核：筛过的列表不说「已结束」、不点亮邀请；登录后读失败时所选时间不丢
+    await pg.evaluate(() => { api.list = () => [ONE]; UI.day = 0; F.utr = { lo: 1, hi: 2 }; render() }); await pg.settle(300);
+    t('开着 UTR 筛选：不说「今天的球局已结束」', !/今天的球局已结束/.test(await txt('#calView')), await txt('#calView'));
+    await pg.evaluate(() => { api.list = () => []; UI.day = 1; render() }); await pg.settle(300);
+    t('开着 UTR 筛选、这天筛空：不出空日卡', !(await pg.$('.av-empty')), await txt('#calView'));
+    await pg.evaluate(() => { F.utr = null; F.radius = 5; render() }); await pg.settle(300);
+    t('缩小距离筛空：不出空日卡', !(await pg.$('.av-empty')), await txt('#calView'));
+    await pg.evaluate(() => { F.radius = RADIUS_DEFAULT; api.list = L; UI.day = 0; window.G1 = AV.net.get; AV.net.get = async () => ({ ok: false, status: 0, code: 'network' }); FAKE.log.length = 0; render() });
+    await pg.evaluate(() => avPutAfterLogin(new Set([nbqAvailKey(avDay(1), 4)]), 'meet_after')); await pg.settle(300);
+    t('登录后读不到：不写入、给「重试」', await pg.evaluate(() => !FAKE.log.some(x => x[0] === 'put')) && /重试/.test(await txt('#toast .tst-act') || ''), await txt('#toast'));
+    await pg.evaluate(() => { AV.net.get = G1 }); await click('#toast .tst-act');
+    t('点「重试」：原来选的存上了', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length >= 1)));
+    await pg.evaluate(() => { avClose() }); await load();
     await pg.evaluate(() => { api.list = L; UI.day = 0; render(); FAKE.state.slots = [{ day: avDay(3), part: 1 }]; FAKE.log.length = 0 });
     await pg.evaluate(() => avPutAfterLogin(new Set([nbqAvailKey(avDay(1), 4)]), 'meet_after')); await pg.settle(500);
     t('访客登录后：和账号里原有时间合在一起存', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 2);

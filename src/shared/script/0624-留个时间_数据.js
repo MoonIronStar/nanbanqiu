@@ -26,7 +26,7 @@ const avStorage=()=>{try{localStorage.setItem(AV_KEY+'_t','1');localStorage.remo
 // 出过一次就不再出；旧提示条手动关过的人也算问过
 const avAsked=()=>{const m=avMem();return m.meet!==undefined||!!(m.nudge&&m.nudge.dismissed)};
 const avUserKey=()=>CITY.key+'|'+(ME?ME.id:'');
-function avReset(){AV.st=null;AV.sel=new Set();AV.at=0}
+function avReset(){AV.missed=null;AV.st=null;AV.sel=new Set();AV.at=0}
 // 读：我的时间、引荐。换了人 / 城市先清空；60 秒内不重读。读失败 = 保持「不知道」，页面安静
 async function avLoad(force){
   if(!avOn())return false;const key=avUserKey();
@@ -59,7 +59,7 @@ async function avPut(set,from){
     set.size?pactGate(run):run()})}
 // 访客先选了时间再登录：账号里原来留着的不能被这一组整个盖掉（G4）。读不到就不写
 async function avPutAfterLogin(set,from){const r=await AV.net.get('/api/avail',{city:CITY.key});
-  if(!r.ok){toast(apiErrText(r.code));return false}
+  if(!r.ok){toast('刚才没存上',{kind:'err',sub:'选的内容还在，再点一下就好',act:{label:'重试',run:()=>avPutAfterLogin(set,from)}});return false}
   return avPut(new Set([...avKeys(r.data.slots),...set]),from)}
 // 存完给什么：现成局优先 → 当场配上了直接给引荐 → 其余不弹层，轻提示一句，状态落在首页卡
 function avSaved(set,matched,before,from){

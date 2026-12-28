@@ -48,7 +48,7 @@ function renderCal(items){
   if(!items.length&&!ex){if(!avFiltered()){emptyDay(h);return}
     $('#calView').innerHTML=h+`<div class="none"><p>当前条件下，这天没有球局</p><button class="none-go" data-a="create" data-ngday="${UI.day}">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`;return}
   const ended=items.filter(c=>c.past).sort((x,y)=>x.start-y.start);   // 已结束的局默认折叠到当天底部一行（12-01 所有者同意）
-  if(UI.day===0&&!ex&&ended.length===items.length)h+=`<div class="none"><p>今天的球局已结束</p><button class="none-go" data-a="create" data-ngday="0">发起一局</button></div>`;
+  if(UI.day===0&&!ex&&!avFiltered()&&ended.length===items.length)h+=`<div class="none"><p>今天的球局已结束</p><button class="none-go" data-a="create" data-ngday="0">发起一局</button></div>`;
   BANDS.forEach(b=>{const list=items.filter(c=>!c.past&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]);if(!list.length)return;
     const ranked=[...list].sort((x,y)=>rank(x)-rank(y)),show=ranked.slice(0,BAND_MAX).sort((x,y)=>x.start-y.start),rest=ranked.slice(BAND_MAX).sort((x,y)=>x.start-y.start),key=UI.day+'-'+b[0],open=UI.exp.has(key);
     h+=`<div class="band" data-b="${b[0]}">${b[1]}</div><div class="glist">${show.map(c=>grHTML(c)).join('')}`;
