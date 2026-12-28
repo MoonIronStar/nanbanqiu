@@ -138,4 +138,8 @@ for (const [url, kind] of [['https://www.stonnington.vic.gov.au/x', 'council'], 
 const own = await govRun('https://notgov.au.example.org/x', 'club_site');
 T('俱乐部自己的页面照常提', own.length === 2 && own[0].phone === '(03) 9518 3555' && own[1].sql.includes('club_report'), own);
 
+const { drillRun } = await mod('watch.mjs');
+const dr = await drillRun({ page: async () => ({ status: 'gone' }), wait: async () => {} });
+T('告警演练：4 个假来源都没读到 → 按失败退出，网址是 .invalid', dr.due === 4 && dr.failed.length === 4 && broken(dr), dr);
+
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
