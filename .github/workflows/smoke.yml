@@ -208,7 +208,7 @@ jobs:
           if ${SMOKE_CMD:-node tools/smoke_prod.mjs --sha="$SHA"}; then echo "重跑一次绿了，不回退"; exit 0; fi
           git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch -q origin "$BEFORE" 2>/dev/null
           git merge-base --is-ancestor "$BEFORE" "$SHA" 2>/dev/null || { say "读不到推送前的提交（${BEFORE:0:7}），没有开回退 PR，请人工处理。"; exit 0; }
-          if ! git diff --quiet "$BEFORE" "$SHA" -- schema.sql server/migrations; then
+          if ! git diff --quiet "$BEFORE" "$SHA" -- schema.sql schema.d server/migrations; then
             say "这次推送改了库结构 / 迁移，不回退（迁移只往前）。按 出事处理手册.md §6 处理。"; exit 0
           fi
           br="revert/smoke-${SHA:0:7}"

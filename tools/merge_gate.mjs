@@ -73,7 +73,7 @@ export function gather(N, { ci: inCi = false } = {}) {
   }
   // 数据库判断与 pr_merge.sh 一致：两点 diff（origin/main 对 PR 头），main 自己改了库结构而 PR 没合进来时也要求 db-parity（更严）
   const dbFiles = git('diff', '--name-only', 'origin/main', sha).stdout.split('\n').filter(Boolean);
-  const dbChanged = dbFiles.some(x => (x === 'schema.sql' || x.startsWith('server/migrations/')) && x !== 'server/migrations/_bundle.sql');
+  const dbChanged = dbFiles.some(x => (x === 'schema.sql' || x.startsWith('schema.d/') || x.startsWith('server/migrations/')) && x !== 'server/migrations/_bundle.sql');
   let dbParity = false;
   if (dbChanged) {
     dbParity = sh('bash', ['tools/merge_drift.sh', '--db-parity', sha]).status === 0;   // 和 pr_merge.sh ④ 同一份实现（11-13，#241）：以库结构最后一次改动为准
