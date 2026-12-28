@@ -4,6 +4,9 @@
  */
 var THREADS=[],MSGS=[],LASTREAD={},CXCUR=null;
 const QUICK=['我到了','晚到 10 分钟','晚到 20 分钟','下雨了，还打吗？','我带球','谢谢，下次再约！'];
+// 场地还没订的局（留个时间约成）换一组短句；点了才发
+const QUICK_TBD=['我来订场','你订方便吗？','这个时间可以改一下吗？'];
+const cxQuickList=t=>{const g=t&&t.type==='game'&&GAMES.find(x=>x.id===t.game_id);return g&&g.note===GAME_TBD?QUICK_TBD:QUICK};
 const gMembers=gid=>PARTS.filter(p=>p.game_id===gid&&p.status==='approved').map(p=>p.user_id);
 const cxOther=t=>t.members.find(x=>x!==ME.id);
 function cxMember(t,uid){return t.type==='game'?gMembers(t.game_id).includes(uid):t.members.includes(uid)}
@@ -37,7 +40,7 @@ function threadHTML(t){const ms=tRows(t),closed=gameClosed(t),solo=!closed&&cxSo
     h+=`<div class="cx-m${me?' mine':''}">${me?'':`<span data-user="${u.id}">${av(u,'sm')}</span>`}<div>${!me&&t.type==='game'?`<small>${esc(u.name.split(' ')[0])}</small>`:''}<p>${esc(m.text)}</p></div></div>`});
   return `<div class="cx-th" data-t="${t.id}" data-closed="${closed}" data-solo="${solo}"><div class="cx-hd">${CX_BACK?`<button class="cx-back" data-cx="inbox">‹</button>`:''}${cxAv(t)}<div><b>${esc(cxTitle(t))}</b><small>${sub}</small></div>${t.type==='game'?`<button class="cx-link" data-cx="toGame" data-g="${t.game_id}">球局</button>`:`<button class="cx-link" data-user="${other.id}">球员卡</button>`}</div>
     <div class="cx-msgs" id="cxMsgs">${h||`<div class="cx-ts">${t.type==='game'?'和同局球友打个招呼吧':'说点什么吧'}</div>`}</div>
-    ${closed?`<div class="cx-closed">球局已结束，聊天已关闭</div>`:`${solo?`<div class="cx-in"><input id="cxIn" disabled placeholder="现在群里只有你一个人，有人加入后再聊。" autocomplete="off"><button disabled>发送</button></div>`:`<div class="cx-quick">${QUICK.map(q=>`<button data-cx="quick" data-v="${q}">${q}</button>`).join('')}</div>
+    ${closed?`<div class="cx-closed">球局已结束，聊天已关闭</div>`:`${solo?`<div class="cx-in"><input id="cxIn" disabled placeholder="现在群里只有你一个人，有人加入后再聊。" autocomplete="off"><button disabled>发送</button></div>`:`<div class="cx-quick">${cxQuickList(t).map(q=>`<button data-cx="quick" data-v="${q}">${q}</button>`).join('')}</div>
     <div class="cx-in"><input id="cxIn" enterkeyhint="send" maxlength="200" placeholder="开始聊天" autocomplete="off"><button data-cx="send">发送</button></div>`}
     <div class="cx-foot">不会显示你的手机号 · 只能发文字 · <a data-cx="report">举报</a></div>`}</div>`}
 function openThread(tid){if(NBQ_NET){nbqThreadOpen(tid);return}cxDraw(tid)}   // 真实模式：先在服务器建会话、读消息，再画

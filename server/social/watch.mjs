@@ -1,22 +1,26 @@
 // Club Social 来源定期检查（ADR 0036，metrics.yml social-watch）：问库里哪些网址到期 → 抓 → 抽事实 → 上报。
 // 只上报：有变化进后台审核队列、把复核日提前；任何对外的值都不在这里改。
 //   环境变量：NBQ_DB_URL（必填）· NBQ_SOCIAL_DRY（只抓只看、不写库）· NBQ_SOCIAL_REPORT（摘要写到这个文件）· GITHUB_OUTPUT（写 alert=1）
+//   NBQ_SOCIAL_DRILL=1（告警演练）：抓 4 个不存在的 .invalid 网址，不连库不写库，按失败退出，让工作流真的开一次 Issue
 //   退出码：0 跑完 · 1 出错，或抓了 4 个以上、过半没读到（error / gone / blocked），或全部被拒
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { facts, factsHash, landline } from './extract.mjs';
+import { facts, factsHash, landline, contacts } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const govHost = h => /(^|\.)gov\.au\.?(:\d+)?$/i.test(h)
 // 心跳：坏了，或试过的一个都没读到 = 这次不算成功
-export const beat = out => broken(out) || (out.due > (out.excluded || 0) && out.ok === 0) ? 'failed' : 'ok';
+// 失败重试的来源不算（每天重试同一个坏网址，不该天天报「这次没跑成」）
+const fresh = out => { const r = out.retry || { n: 0, ok: 0, bad: 0, blocked: 0 }; return { n: out.due - (out.excluded || 0) - r.n, ok: out.ok - r.ok, bad: out.error + out.gone + (out.blocked || 0) - r.bad, blocked: (out.blocked || 0) - r.blocked } };
+export const beat = out => { const f = fresh(out); return broken(out) || (f.n > 0 && f.ok === 0) ? 'failed' : 'ok' };
 // 熔断：比得出变化的来源里超过两成「变了」（至少 10 个）= 多半是改版或解析坏了，这一批的变化整批不入队
 export const TRIP_MIN = 10, TRIP_RATE = 0.2;
-export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep } = {}) {
+export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep, runId = '', club = false } = {}) {
   const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
   const due = await call('select svc_social_watch_due($1) as r', [limit]);
-  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, changed: [], failed: [] }, hit = new Map();
-  const reps = [];
+  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, club: 0, changed: [], failed: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 } }, hit = new Map();
+  const reps = [], info = new Map();   // info: 来源 id → 页面上的俱乐部资料（库里有 20270194 才交）
   for (const s of due) {
     let host = ''; try { host = new URL(s.url).host } catch { /* 抓取时记 error */ }
     if (hit.has(host)) await wait(gap);
@@ -24,20 +28,28 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
     const r = await page(s.url), rep = { id: s.id, status: r.status };
     out[r.status]++;
     if (r.status === 'excluded') continue;   // 禁止抓的站：不请求、不上报
+    if (s.retry) { out.retry.n++; out.retry[r.status === 'ok' ? 'ok' : 'bad']++; if (r.status === 'blocked') out.retry.blocked++ }
     if (r.status === 'ok') {
-      const f = facts(r.html), ph = landline(r.html);
+      // 市政 / 政府网页上的电话、邮箱是市政的，不是俱乐部的：只看活动事实
+      const gov = s.kind === 'council' || govHost(host), f = facts(r.html), ph = gov ? null : landline(r.html);
       if (!f.length) out.empty++;
       Object.assign(rep, { facts: f }, f.length ? { hash: factsHash(f) } : {}, ph ? { phone: ph } : {});
+      if (club && !gov && s.kind === 'club_site') { const c = contacts(r.html); if (c.email || c.social || ph) info.set(s.id, { id: s.id, ...c, ...(ph ? { phone: ph } : {}), ...(runId ? { run: runId } : {}) }) }
     } else out.failed.push(`${s.venue}（${r.status}）`);
     reps.push({ s, rep });
   }
-  const compared = reps.filter(x => x.s.hash && x.rep.hash), differs = compared.filter(x => x.s.hash !== x.rep.hash);
+  // 原来有事实、现在一条抽不到也算「变了」（熔断要看得见；s.had = 库里还记着事实）
+  const compared = reps.filter(x => x.s.hash && x.rep.status === 'ok' && (x.rep.hash || x.s.had)), differs = compared.filter(x => x.s.hash !== x.rep.hash);
   out.tripped = !accept && compared.length >= TRIP_MIN && differs.length > compared.length * TRIP_RATE ? differs.length : 0;
   if (out.tripped) for (const x of differs) { delete x.rep.hash; delete x.rep.facts; delete x.rep.phone }   // 旧指纹留着，下次照样能认出来
   else if (dry) out.changed.push(...differs.map(x => x.s.venue));
   for (const { s, rep } of dry ? [] : reps) {
-    try { if ((await call('select svc_social_watch_report($1::jsonb) as r', [JSON.stringify(rep)])).changed) out.changed.push(s.venue) }
-    catch (e) { out[rep.status]--; out.error++; out.failed.push(`${s.venue}（上报失败：${String(e.message).slice(0, 60)}）`) }   // 一家出错不拖垮整轮
+    // runId = 这次运行的号（库里有 20270192 才传）：写进待审提醒，后台能按号整批驳回
+    try { if ((await call(`select svc_social_watch_report${runId ? '_run' : ''}($1::jsonb) as r`, [JSON.stringify(runId ? { ...rep, run: runId } : rep)])).changed) out.changed.push(s.venue) }
+    catch (e) { out[rep.status]--; out.error++; out.failed.push(`${s.venue}（上报失败：${String(e.message).slice(0, 60)}）`); continue }   // 一家出错不拖垮整轮
+    // 熔断时（解析可能坏了）资料建议也不交
+    if (info.has(s.id) && !out.tripped) try { out.club += (await call('select svc_social_club_report($1::jsonb) as r', [JSON.stringify(info.get(s.id))])).proposed }
+    catch (e) { out.failed.push(`${s.venue}（资料上报失败：${String(e.message).slice(0, 60)}）`) }
   }
   return out;
 }
@@ -50,7 +62,8 @@ export function summary(out, h, dry) {
   const s = h.sessions;
   const lines = [
     `## Club Social 来源检查${dry ? '（试跑，没写库）' : ''}`,
-    `- 抓取：到期 ${out.due} 个，读到 ${out.ok}（其中读不出事实 ${out.empty}）、打不开 ${out.gone}、不让抓 ${out.blocked}、出错 ${out.error}、禁抓站点跳过 ${out.excluded || 0}`,
+    `- 抓取：到期 ${out.due} 个，读到 ${out.ok}（其中读不出事实 ${out.empty}）、打不开 ${out.gone}、不让抓 ${out.blocked}、出错 ${out.error}、禁抓站点跳过 ${out.excluded || 0}${out.retry?.n ? `（其中失败重试 ${out.retry.n} 个）` : ''}`,
+    out.club ? `- 俱乐部资料建议：${out.club} 条（电话 / 邮箱 / 社交链接）` : '',
     `- 页面有变化：${out.changed.length ? [...new Set(out.changed)].join('、') : '无'}`,
     out.tripped ? `- ❌ 熔断：${out.tripped} 个来源同时「变了」，超过两成，整批没有入队（先看是不是网站改版或解析坏了；确认是真的批量改动，手动运行 watch 选 social-accept 放行）` : '',
     out.failed.length ? `- 没抓到：${out.failed.slice(0, 20).join('、')}` : '',
@@ -61,16 +74,27 @@ export function summary(out, h, dry) {
   return { text: lines.join('\n'), alerts };
 }
 // 读到率骤降（4 个以上、过半没读到，被拒也算）或试过的全被拒 = 这次运行失败
-export const broken = out => { if (out.tripped) return true; const n = out.due - (out.excluded || 0), bad = out.error + out.gone + (out.blocked || 0); return (n >= 4 && bad * 2 > n) || (n > 0 && out.blocked === n) };
+export const broken = out => { if (out.tripped) return true; const f = fresh(out); return (f.n >= 4 && f.bad * 2 > f.n) || (f.n > 0 && f.blocked === f.n) };
+
+// 告警演练（ClubSocial_数据与运营方案 §12.3）：抓取走真代码，到期清单是假的（.invalid 保证打不开），dry = 什么都不上报
+export const DRILL = [1, 2, 3, 4].map(n => ({ id: `drill-${n}`, url: `https://drill-${n}.invalid/`, kind: 'club_site', venue: `演练来源 ${n}`, hash: null }));
+export const drillRun = (opt = {}) => run({ query: async () => ({ rows: [{ r: DRILL }] }) }, { gap: 0, ...opt, dry: true, club: false });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = (code, text) => { console.log(text); if (process.env.NBQ_SOCIAL_REPORT) fs.writeFileSync(process.env.NBQ_SOCIAL_REPORT, text + '\n'); process.exit(code) };
+  if (process.env.NBQ_SOCIAL_DRILL) {
+    const r = await drillRun();
+    out(broken(r) ? 1 : 0, `## Club Social 抓取失败告警演练（不是真故障，没连库）\n- 假来源 ${r.due} 个，读到 ${r.ok}、没读到：${r.failed.join('、')}`);
+  }
   try {
     const { default: pg } = await import('pg'), db = new pg.Client({ connectionString: process.env.NBQ_DB_URL });
     await db.connect();
     try {
       if ((await db.query("select to_regprocedure('svc_social_watch_due(integer)') is null as x")).rows[0].x) out(0, '这个库还没执行迁移 20270151，跳过');
-      const dry = !!process.env.NBQ_SOCIAL_DRY, r = await run(db, { dry, accept: !!process.env.NBQ_SOCIAL_ACCEPT });
+      const has = async f => !(await db.query('select to_regprocedure($1) is null as x', [f])).rows[0].x;
+      if (await has('svc_social_watch_off()') && (await db.query('select svc_social_watch_off() as r')).rows[0].r) out(0, '## Club Social 来源检查\n- ⏸ 开关 off_social_watch 开着，这次没抓');
+      const dry = !!process.env.NBQ_SOCIAL_DRY, runId = await has('svc_social_watch_report_run(jsonb)') ? new Date().toISOString().slice(0, 19) + 'Z' : '';
+      const r = await run(db, { dry, runId, club: await has('svc_social_club_report(jsonb)'), accept: !!process.env.NBQ_SOCIAL_ACCEPT });
       const h = (await db.query('select svc_social_health() as r')).rows[0].r, s = summary(r, h, dry);
       if (!dry && !(await db.query("select to_regprocedure('svc_collector_run(jsonb)') is null as x")).rows[0].x)   // 记账 = 心跳；迁移 20270172 没跑的库跳过
         await db.query('select svc_collector_run($1::jsonb)', [JSON.stringify({ collector: 'social_watch', status: beat(r), counts: { due: r.due, ok: r.ok, gone: r.gone, blocked: r.blocked, error: r.error, excluded: r.excluded, changed: r.changed.length, tripped: r.tripped } })]);

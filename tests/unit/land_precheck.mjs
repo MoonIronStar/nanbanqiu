@@ -10,7 +10,7 @@ const git = (...a) => spawnSync('git', a, { cwd: w, env, encoding: 'utf8' });
 const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
 try {
   fs.mkdirSync(w); fs.mkdirSync(bin); git('init', '-q', '-b', 'main');
-  for (const f of ['tools/land_pr.sh', 'tools/lib/repo.mjs']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const f of ['tools/land_pr.sh', 'tools/lib/repo.mjs']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0'));
   put('tools/pr_body_check.mjs', "import fs from 'fs'; fs.appendFileSync(process.env.LOG, 'check ' + process.argv.slice(2).join(' ') + '\\n'); if (process.env.BAD) { console.log('❌ ' + process.env.BAD); process.exit(1) }\n");
   put('tools/pr_state.sh', 'echo "pr_state $*" >> "$LOG"; exit 1\n');
   git('add', '-A'); git('commit', '-qm', 'base');

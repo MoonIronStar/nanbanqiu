@@ -3,7 +3,7 @@
 // 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge, created, md, src})
 import { execFileSync, spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
 import { REPO } from './lib/repo.mjs';
-const CODE = /^(src\/|server\/|schema\.sql|sw\.js|worker\/)/;
+const CODE = /^(src\/|server\/|schema\.sql|schema\.d\/|sw\.js|worker\/)/;
 const POSTER_MD = /^\.claude\/skills\/nanbanqiu-(map-)?poster\/.*\.md$/;
 const ticked = (b, re) => new RegExp(`- \\[[xX]\\][^\\n]*${re}`).test(b);
 const has = (b, re) => new RegExp(`- \\[[ xX]\\][^\\n]*${re}`).test(b);
@@ -29,6 +29,8 @@ export const autoNames = b => ((/^[ \t>*-]*持久化自动覆盖\s*[:：][ \t]*(
 // 12-26（#1912 第 1 项，所有者同意）：开关默认关的改动合并不等真机，开正式开关前集中看一次。
 //   写法「真机清单：免（开关默认关，开正式开关前看）NBQ_XXX_ON」：同一行点名的开关在 PR 头的 release_contract.json 里得是 false，否则照旧要真机
 const FLAG_DEFER = /^[ \t>*-]*真机清单\s*[:：]\s*免[（(]开关默认关[^）)\n]*[）)][^\n]*/m;   // 只认行首，正文里引用这句话不算
+// 12-27：新开关登记在 release_contract.d/ 小文件里，只读主文件会当成「没登记」；同一开关两处不一致按开着算
+export const mergeFlags = tables => tables.reduce((m, t) => { for (const [k, v] of Object.entries(t?.flags || {})) m[k] = k in m ? m[k] || v : v; return m }, {});
 export const flagDeferred = (b, flags) => ((FLAG_DEFER.exec(b || '') || [''])[0].match(/NBQ_[A-Z0-9_]+_ON/g) || []).some(f => flags?.[f] === false);
 export const UI_PATH = /^(src\/.*(视口|键盘|输入|弹层|Sheet|overlays|NbqFlow|表单|搜索|书写)|tests\/spec\/(inputs|kb_modes)\.json$)/;
 export const UI_ADD = /<(input|textarea|select)\b|contenteditable|NbqKb|NbqFlow|visualViewport|kbhide|\.sheet\b/;
@@ -47,6 +49,9 @@ export const deviceFlags = b => { const parts = [devSec(b), ...[...String(b || '
 export const LOGIN_PATH = /^(sw\.js$|docs\/应急\/sw|functions\/|worker\/|server\/site_route|server\/admin\/auth|server\/api\/[^/]*(auth|login|session|handoff|handler|jwt)|src\/[^/]+\/page\/[^/]*开头|server\/migrations\/[^/]*(auth|login|session)|src\/[^/]+\/script\/[^/]*(登录|账号|会话|启动|-API\.|接口调用))/i;
 export const LOGIN_ADD = /refresh_?token|access_?token|serviceWorker|nbq\w*(session|token|auth)|nbq_sb|\bsba[A-Z]\w*\(|localStorage\.clear|whoIs|makeSession|makeVerifier/i;
 export const needsPersist = (b, files = [], src = {}, srcDel = {}) => !/入口清单\s*[:：]\s*无[（(][^）)]{4,}[）)]/.test(b) || files.some(f => LOGIN_PATH.test(f) || (/^src\//.test(f) && [...(src?.[f] || []), ...(srcDel?.[f] || [])].some(l => LOGIN_ADD.test(l))));
+// 12-25（#510 第 4 项）：改了库结构的 PR 要写一行「旧前端兼容：…」——迁移先跑、前端后发，中间老页面还在用新库。模板占位不算。
+export const DB_PATH = /^(schema\.sql$|schema\.d\/|server\/migrations\/)/;
+export const oldFrontOk = b => { const v = (/^[ \t>*-]*旧前端兼容\s*[:：][ \t]*(.*)$/m.exec(b || '') || [])[1]?.trim() || ''; return v.length >= 6 && !/^[（(]改了库/.test(v); };
 // 测试类改动的断言数（#1334）：只提示、不拦。按 diff 的增删行数断言调用（T( / ok( / check( / expect( / assert），换写法而数量不减的不点名。
 export const ASSERT_RE = /(?<![\w.])(?:T|ok|check|expect|assert(?:\.\w+)?)\(|^\s*assert\s/g;
 const nAssert = lines => lines.reduce((a, l) => a + (/^\s*(\/\/|#|--)/.test(l) ? 0 : (l.match(ASSERT_RE) || []).length), 0);
@@ -97,6 +102,8 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   // 12-15（#1359 第 3 条、§13 T3a）：改了通知 / 放到桌面 / 首页引导条入口文件的 PR，描述要有「环境矩阵：」一行（真机清单.md §5d 四种环境各一句），
   //   模板里的占位说明不算；确实不改显示（纯重构）写「环境矩阵：无（理由）」。只管 12-16 起开的 PR，在途的不卡
   if ((files || []).some(f => NOTIF_ENTRY.test(f)) && Date.parse(created) >= Date.parse('2026-12-16T00:00:00Z') && !envMatrixOk(b)) bad.push('改了通知 / 放到桌面 / 引导条入口：描述要写「环境矩阵：」一行——Safari 标签 · iOS 26 书签图标 · 桌面 App · 微信 各一句结果（怎么认环境见 真机清单.md §5d）；确实不改显示写「环境矩阵：无（理由）」');
+  // 只管 12-26 起开的 PR，在途的不卡
+  if ((files || []).some(f => DB_PATH.test(f)) && Date.parse(created) >= Date.parse('2026-12-26T00:00:00Z') && !oldFrontOk(b)) bad.push('改了库结构 / 迁移：描述要写一行「旧前端兼容：…」——迁移跑完、新前端还没发布时，老页面读写会不会出错（如「只加列且有默认值，老页面不读不写」）；不兼容就写清怎么分两次发');
   // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
@@ -124,7 +131,10 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const n = process.argv[2], merge = process.argv.includes('--merge'), R = REPO;
   if (!n) { console.error('用法：node tools/pr_body_check.mjs <PR号> [--merge]'); process.exit(2) }
-  const gh = a => JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  // 读接口失败（404 除外）≠ 描述没过：退出码 3 = 环境问题，结果未知
+  const gh = a => { try { return JSON.parse(execFileSync('gh', ['api', ...a], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] })) } catch (e) {
+    const why = String(e.stderr || e.message).split('\n')[0].slice(0, 120); if (/HTTP 404/.test(why)) throw e;
+    console.log(`⚠️ 环境问题（限流 / 网络），结果未知：读接口失败（${why}）。没判红，过一会重跑。`); process.exit(3) } };
   const pr = gh([`repos/${R}/pulls/${n}`]), fl = gh(['--paginate', `repos/${R}/pulls/${n}/files?per_page=100`]), files = fl.map(f => f.filename);
   const md = Object.fromEntries(fl.filter(f => /\.md$/.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));   // 没有 patch（过大 / 二进制）的跳过
   const src = Object.fromEntries(fl.filter(f => /^src\//.test(f.filename) && f.patch).map(f => [f.filename, addedLines(f.patch)]));
@@ -132,7 +142,12 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   const addedTests = fl.filter(f => /^tests\//.test(f.filename) && f.patch).flatMap(f => addedLines(f.patch)).join('\n');
   const flagTest = f => addedTests.includes(f) || spawnSync('git', ['grep', '-q', '-F', f, 'origin/main', '--', 'tests'], { stdio: 'ignore' }).status === 0;
   const scenarios = autoNames(pr.body).length ? fsScenarios(Buffer.from(gh([`repos/${R}/contents/tests/e2e/fullstack.mjs?ref=${pr.head.sha}`]).content, 'base64').toString('utf8')) : null;   // 读 PR 头上的版本（工作流只稀疏检出 tools/）
-  const flags = FLAG_DEFER.test(pr.body || '') ? JSON.parse(Buffer.from(gh([`repos/${R}/contents/tests/spec/release_contract.json?ref=${pr.head.sha}`]).content, 'base64').toString('utf8')).flags : null;
+  const readJson = f => JSON.parse(Buffer.from(gh([`repos/${R}/contents/${f}?ref=${pr.head.sha}`]).content, 'base64').toString('utf8'));
+  let flags = null;
+  if (FLAG_DEFER.test(pr.body || '')) {
+    let small = []; try { small = gh([`repos/${R}/contents/tests/spec/release_contract.d?ref=${pr.head.sha}`]).filter(f => f.name.endsWith('.json')) } catch { /* 404 = 没有这个目录 */ }
+    flags = mergeFlags([readJson('tests/spec/release_contract.json'), ...small.map(f => readJson(f.path))]);
+  }
   const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios, flags });
   const note = assertNote(assertDelta(fl)); if (note) console.log(note);
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));

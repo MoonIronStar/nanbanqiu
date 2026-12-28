@@ -6,6 +6,7 @@
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { execSync, execFileSync, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { alive } from '../lib/alive.mjs';
+import { readSchema, schemaParts } from '../lib/schema.mjs';
 export { alive };
 
 const SELF = fileURLToPath(import.meta.url), PREFIX = 'nbq-pg-';
@@ -85,8 +86,11 @@ export function startCluster(settings = {}) {
   };
 }
 
-// 执行 schema.sql，返回出错的语句（ON_ERROR_STOP=0，逐条报告）
+// 执行 SQL 文件，返回出错的语句（ON_ERROR_STOP=0，逐条报告）。建整库（schema.sql）时同目录的 schema.d/ 一起按序执行（tests/lib/schema.mjs）
 export function loadSchema(c, db, file) {
+  if (path.basename(file) === 'schema.sql' && schemaParts(path.dirname(file)).length) {
+    const full = path.join(c.dir, 'schema_full.sql'); fs.writeFileSync(full, readSchema(path.dirname(file))); file = full;
+  }
   let out = '';
   try { out = execSync(`"${c.bin}/psql" -X -q -d ${db} -v ON_ERROR_STOP=0 -f "${file}" 2>&1`, { env: c.env, stdio: 'pipe', maxBuffer: 64 << 20 }).toString() }
   catch (e) { out = (e.stdout || '') + (e.stderr || '') }

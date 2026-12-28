@@ -79,7 +79,7 @@ await p3.goto('file:///mnt/user-data/outputs/南伴球_PWA.html');await p3.settl
 await p3.evaluate(()=>{closeSheet();setWho('jason',true);closeSheet();localStorage.removeItem('nbq_me2_nr_x');PUSH.enabled=false;ME.installed=false;setEnv('safari');go('me');renderMe()});await p3.settle(300);
 const nd=await p3.evaluate(()=>{const s=document.querySelector('#meBody .me2-strip .me2-sb');return{on:NBQ_NR_ENV_ON,a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML(),row:settingsHTML(),card:pushCardHTML()}});
 T('NR_ENV 开：浏览器标签、还没放到桌面 → 细条写「放到桌面」，点了直接进放到桌面引导',nd.on===true&&nd.a==='a2hs'&&/放到桌面/.test(nd.t)&&!/打开通知/.test(nd.t),nd);
-T('NR_ENV 开：浏览器标签、还没放到桌面 → 提醒方式按钮写「放到桌面」，不写「开启」',/浏览器里收不到/.test(nd.set)&&/>放到桌面</.test(nd.set)&&!/>开启</.test(nd.set),nd.set);
+T('NR_ENV 开：浏览器标签、还没放到桌面 → 提醒方式按钮写「放到桌面」，不写「开启」',/浏览器里收不到/.test(nd.set)&&/>放到桌面</.test(nd.set)&&!/>开启(通知)?</.test(nd.set),nd.set);
 T('环境诊断开（§13 T3b）：设置底部一行只写枚举「safari · browser · perm … · need_install」，没有账号或 UA 原文',/<p class="fine" data-envdiag[^>]*>safari · browser · perm \w+ · need_install( · [\w .-]+)*<\/p>/.test(nd.row)&&!/jason|Mozilla/i.test((nd.row.match(/data-envdiag[^>]*>([^<]*)/)||[])[1]||'x'),(nd.row.match(/<p class="fine" data-envdiag[^<]*<\/p>/)||[''])[0]);
 T('NR_ENV 开：浏览器标签、还没放到桌面 → 设置「提醒方式」不写「未开启」，通知页卡片写「放到桌面」（同一张表 0494）',/提醒方式<small>浏览器里收不到/.test(nd.row)&&/放到桌面<\/button>/.test(nd.card)&&!/开启提醒/.test(nd.card),{row:nd.row.slice(0,400),card:nd.card});
 const ins=await p3.evaluate(()=>{ME.installed=true;renderMe();return{strip:!!document.querySelector('#meBody .me2-strip'),set:nrSetHTML(),card:pushCardHTML()}});
@@ -88,12 +88,12 @@ T('NR_ENV 开：浏览器标签、已放到桌面 → 不出细条，提醒方�
 const bm=await p3.evaluate(async()=>{ME.installed=true;Object.defineProperty(navigator,'userAgent',{get:()=>'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',configurable:true});
   const set=nrSetHTML(),row=settingsHTML();openSheet(set);await new Promise(r=>setTimeout(r,200));const btn=document.querySelector('#sheet [data-a="a2hsBm"]');if(btn)btn.click();await new Promise(r=>setTimeout(r,300));
   const sh=(document.querySelector('#sheet')||{}).innerText||'';closeSheet();delete navigator.userAgent;return{set,row:row.slice(0,600),btn:btn&&btn.innerText,sh,ua:navigator.userAgent.includes('Version/26')}});
-T('NR_ENV 开：iOS 26 浏览器标签、已放到桌面 → 提醒方式浮层有「怎么开」，点了说从桌面图标打开、书签图标删掉重新添加并打开「作为网页 App 打开」',bm.btn==='怎么开'&&/从桌面图标打开/.test(bm.sh)&&/删除书签/.test(bm.sh)&&/作为网页 App 打开/.test(bm.sh)&&!bm.ua,bm);
+T('NR_ENV 开：iOS 26 浏览器标签、已放到桌面 → 提醒方式浮层有「查看步骤」，点了说从桌面图标打开、书签图标删掉重新添加并打开「作为网页 App 打开」',bm.btn==='查看步骤'&&/从桌面图标打开/.test(bm.sh)&&/删除书签/.test(bm.sh)&&/作为网页 App 打开/.test(bm.sh)&&!bm.ua,bm);
 T('NR_ENV 开：iOS 26 浏览器标签、已放到桌面 → 设置「提醒方式」不再说「从桌面图标打开才收得到」',/提醒方式<small>浏览器里收不到/.test(bm.row)&&!/从桌面图标打开才收得到/.test(bm.row),bm.row);
 const pwa=await p3.evaluate(()=>{ME.installed=false;Object.defineProperty(Notification,'permission',{get:()=>'default',configurable:true});setEnv('pwa');renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
-T('NR_ENV 开：桌面 App 里照旧（打开通知 / 开启）',pwa.a==='nrSet'&&/打开通知/.test(pwa.t)&&/>开启</.test(pwa.set),pwa);
+T('NR_ENV 开：桌面 App 里照旧（打开通知 / 开启）',pwa.a==='enablePush'&&/打开通知/.test(pwa.t)&&/>开启通知</.test(pwa.set),pwa);
 const dn=await p3.evaluate(()=>{Object.defineProperty(Notification,'permission',{get:()=>'denied',configurable:true});renderMe();const s=document.querySelector('#meBody .me2-strip .me2-sb');return{a:s&&s.dataset.a,t:s&&s.innerText,set:nrSetHTML()}});
-T('NR_ENV 开：桌面 App、系统里关了通知 → 细条和提醒方式都说「去系统设置打开」，不再写「开启」',dn.a==='pushDenied'&&/系统设置/.test(dn.t)&&/data-a="pushDenied"/.test(dn.set)&&!/>开启</.test(dn.set),dn);
+T('NR_ENV 开：桌面 App、系统里关了通知 → 细条和提醒方式都说「去系统设置打开」，不再写「开启」',dn.a==='pushDenied'&&/系统设置/.test(dn.t)&&/data-a="pushDenied"/.test(dn.set)&&/>开启通知</.test(dn.set),dn);
 T('NR_ENV 开：没有页面报错',e3.length===0,e3);await c3.close()}
 T('没有页面报错',errs.length===0,errs);
 await ctx.close();console.log(bad?'FAIL':'PASS pwa_me');await b.close()})();

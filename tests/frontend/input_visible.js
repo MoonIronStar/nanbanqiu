@@ -3,7 +3,7 @@
 // 主体是下面 R004 生成用例：按 tests/spec/inputs.json 每条登记的 open 打开，{未滚动, 滚到底, 框贴底} × {560, 699, 844} 下点框、弹键盘，
 //   断言框完整在弹层与可视区内、最上层是它、输入后仍看得见，并核对键盘类别属实；前面几段是球拍弹层、同屏重画保草稿、聊天弹层的专项。
 // 新增输入框：在 tests/spec/inputs.json 登记 open（打开它的脚本），就会自动被检查（#1350 删了手写 FLOWS，见下面 R004 生成用例）。
-const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js');   // 本文件按旧弹层的输入框（npName / npLast 草稿）测键盘可见性；新整页见 np_profile_v3
+const { chromium } = require('playwright'); const { pinOldProfile } = require('../lib/np_profile.js'); const pool = require('../lib/pool.js');   // 本文件按旧弹层的输入框（npName / npLast 草稿）测键盘可见性；新整页见 np_profile_v3
  const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 // #1743：这份太慢（CI 约 12 分钟，拖着整片），run_all 分两份并行跑：NBQ_IV_PART=1/2、2/2。生成用例按序号交替分，专项只在第 1 份跑；不设 = 全跑（手动直接 node 本文件）。
@@ -66,6 +66,16 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   const CAT_BASELINE = [];   // #1320：已清零（手帐三条靠弹层 / 书写页的 data-kb-scroller 归 B）
   // 可见性存量缺陷（只许减）：键在这里 = 已知看不见，另有 Issue；这几条失败只记数、不算红，一条都不再失败了就要从这里删
   const VIS_BASELINE = [];   // #1319（发起球局「添加新球场」${a}AN / AS / AU / Q）已修：0180 聚焦期间盯弹层高度露出，从基线删掉
+  // 收起存量缺陷（只许减，同 VIS_BASELINE）：键在这里 = 已知收起后看不见，另有 Issue；修好一条 → 从名单删、上限一起改小
+  const CLOSE_BASELINE = [], CLOSE_MAX = 0; let gen3 = 0;
+  T(`R019③ CLOSE_BASELINE 只许减：不超过 ${CLOSE_MAX} 条`, CLOSE_BASELINE.length <= CLOSE_MAX, CLOSE_BASELINE);
+  // #1350 第 4 项：两份基线「只许减」由断言管，不只靠注释。修好一条 → 从名单删、把上限一起改小；上限只许改小
+  const CAT_MAX = 3, VIS_MAX = 0;
+  T(`CAT_BASELINE 只许减：不超过 ${CAT_MAX} 条（新的类别不属实要修登记或实现，不往名单加）`, CAT_BASELINE.length <= CAT_MAX, CAT_BASELINE);
+  T(`VIS_BASELINE 只许减：不超过 ${VIS_MAX} 条（新的看不见要修，不往名单加）`, VIS_BASELINE.length <= VIS_MAX, VIS_BASELINE);
+  // 时间几乎全在固定等待（实测 402s 里 CPU 约 8s）：用例分给 NBQ_IV_JOBS 路同时跑；每条用例开一个新页面（结果不随执行顺序变：共用一页时前一条的残留会影响后一条），等待时长和断言不变。
+  const JOBS = +process.env.NBQ_IV_JOBS || 4;
+  const mkPage = async () => {
   const c4 = await b.newContext({ viewport: { width: 390, height: 699 }, hasTouch: true, isMobile: true });
   await c4.addInitScript(() => { localStorage.setItem('nbq_ff_growth', '1'); Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => window.__kbh || innerHeight }) });
   const p4 = await c4.newPage(); p4.on('pageerror', e => errs.push(e.message));
@@ -106,18 +116,17 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     el.blur(); await new Promise(r => setTimeout(r, 150)); window.__kbh = 0; visualViewport.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 700));
     if (!el.isConnected) el = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length && !/^(hidden|checkbox|radio|range|file)$/.test(e.type) && !e.readOnly)[i];
     return el ? { before, ...window.__shown(el) } : { gone: true } }, [sel, i]);
-  // 收起存量缺陷（只许减，同 VIS_BASELINE）：键在这里 = 已知收起后看不见，另有 Issue；修好一条 → 从名单删、上限一起改小
-  const CLOSE_BASELINE = [], CLOSE_MAX = 0; let gen3 = 0;
-  T(`R019③ CLOSE_BASELINE 只许减：不超过 ${CLOSE_MAX} 条`, CLOSE_BASELINE.length <= CLOSE_MAX, CLOSE_BASELINE);
-  // #1350 第 4 项：两份基线「只许减」由断言管，不只靠注释。修好一条 → 从名单删、把上限一起改小；上限只许改小
-  const CAT_MAX = 3, VIS_MAX = 0;
-  T(`CAT_BASELINE 只许减：不超过 ${CAT_MAX} 条（新的类别不属实要修登记或实现，不往名单加）`, CAT_BASELINE.length <= CAT_MAX, CAT_BASELINE);
-  T(`VIS_BASELINE 只许减：不超过 ${VIS_MAX} 条（新的看不见要修，不往名单加）`, VIS_BASELINE.length <= VIS_MAX, VIS_BASELINE);
-  let gen = 0, lastH = 0;
-  for (const c of mine(CASES)) {
+  let lastH = 0;
+  // 换机型：844→560 布局矮了 284，0285 会当成键盘（真机不会这样缩）→ 让它像转屏一样重记基准
+  const size = async full => { if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full } };
+    return { p4, kbd, open, seen, collapse, size, done: () => c4.close() };
+  };
+  const each = (list, fn) => pool(list, JOBS, async x => { const pg = await mkPage(); try { await fn(x, pg) } finally { await pg.done() } });
+  let gen = 0;
+  await each(mine(CASES), async (c, { p4, kbd, open, seen, collapse, size }) => {
     let n = 1, catOk = null, visBad = 0, tested = 0, openBad = false, close3Bad = 0;
     for (let i = 0; i < n; i++) for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
-      await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }   // 换机型：844→560 布局矮了 284，0285 会当成键盘（真机不会这样缩）→ 让它像转屏一样重记基准
+      await kbd(0); await size(full);
       const o = await open(c, i, from); n = o.n || 0;
       if (!o.cat) { T(`登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」（找不到就是打开方式失效）`, false, o); openBad = true; i = n = 0; break }
       if (catOk === null) catOk = c.cat in o.cat ? o.cat[c.cat] : true;
@@ -139,25 +148,27 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     if (CLOSE_BASELINE.includes(c.k)) { console.log(`  收起基线 ${c.k}：${close3Bad} 个组合收起后看不见`); T(`R019③ 登记 ${c.k}：仍在收起基线里就该还有看不见的组合（全好了就从 CLOSE_BASELINE 删）`, close3Bad > 0, close3Bad) }
     if (VIS_BASELINE.includes(c.k)) { console.log(`  基线 ${c.k}：${visBad} 个组合看不见`); T(`登记 ${c.k}：仍在可见性基线里就该还有看不见的组合（全好了就从 VIS_BASELINE 删）`, visBad > 0, visBad) }
     if (catOk !== null) T(`登记 ${c.k}：类别 ${c.cat} 属实${CAT_BASELINE.includes(c.k) ? '（基线：仍不属实，属实了就从 CAT_BASELINE 删）' : ''}`, CAT_BASELINE.includes(c.k) ? !catOk : catOk, c);
-  }
+  });
   // #1319 真机二轮（12-12）：添加新球场填完点键盘上的 ✓，框失焦、键盘收起后弹层跳回顶部，看不到刚填的框。Safari 没有 overflow-anchor，关掉 Chromium 自带的补偿，像 iOS 一样
-  await p4.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });
-  for (const c of (PI === 1 ? CASES : []).filter(c => /^\$\{a\}A[NSU]($|「)/.test(c.k))) for (const [full, vis] of [[699, 369], [844, 460]]) {
-    await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
-    const o = await open(c, 0, '框贴底'); if (!o.tappable) { T(`#1319 收起键盘：${c.k} ${full} 框贴底点得到`, false, o); continue }
+  const ADD = (PI === 1 ? CASES : []).filter(c => /^\$\{a\}A[NSU]($|「)/.test(c.k));
+  await each(ADD.flatMap(c => [[699, 369], [844, 460]].map(v => [c, v])), async ([c, [full, vis]], { p4, kbd, open, size }) => {
+    await p4.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });
+    await kbd(0); await size(full);
+    const o = await open(c, 0, '框贴底'); if (!o.tappable) { T(`#1319 收起键盘：${c.k} ${full} 框贴底点得到`, false, o); return }
     await kbd(vis); await p4.waitForTimeout(280); await p4.evaluate(() => document.activeElement.blur()); await p4.waitForTimeout(150); await kbd(0); await p4.waitForTimeout(500);
     const r = await p4.evaluate(sel => { const el = document.querySelector(sel), sh = el && el.closest('.sheet'); if (!sh) return { gone: true }; const c = el.getBoundingClientRect(), s = sh.getBoundingClientRect(), kb = document.querySelector('.device').classList.contains('kb');
       return { t: Math.round(c.top), b: Math.round(c.bottom), s: [Math.round(s.top), Math.round(s.bottom)], kb, ok: !kb && c.top >= s.top - 1 && c.bottom <= s.bottom + 1 } }, c.sel);
     T(`#1319 收起键盘：${c.k} ${full}→${vis} 框贴底填完失焦、键盘收起后，刚填的框还在弹层可见处`, r.ok, r);
-  }
+  });
   // ---- R019 ④ 点选后重画：登记里带 pick（键盘开着、框聚焦时点选的脚本，像 iOS 点结果那样先让框失焦再点）和 picked（选中后该看得见的那一项）的，
   // {未滚动, 滚到底, 框贴底} × {560, 699, 844}：点框 → 键盘弹出 → pick（表单重画、框没了）→ 键盘收起 → 选中项完整在眼前。pick 里设 window.__pk 时还核对选中的就是它（data-v）
   let gen4 = 0;
   // 一个框有几种点选（选中结果 / 点「添加球场」展开表单）时登记成 picks:[{名, pick, picked}]，逐条测（12-14 #1380 真机：点「添加球场」后表单在下方）
   const PICKS = CASES.flatMap(c => [...(c.pick ? [c] : []), ...(Array.isArray(c.picks) ? c.picks : []).map(p => ({ ...c, k: `${c.k}「${p.名 || '?'}」`, pick: p.pick, picked: p.picked }))]);
-  for (const c of mine(PICKS)) { let tested = 0;
+  await each(mine(PICKS), async (c, { p4, kbd, open, size }) => { let tested = 0;
+    await p4.addStyleTag({ content: '.sheet{overflow-anchor:none!important}' });
     for (const [full, vis] of [[560, 300], [699, 369], [844, 460]]) for (const from of ['未滚动', '滚到底', '框贴底']) {
-      await kbd(0); if (full !== lastH) { await p4.setViewportSize({ width: 390, height: full }); await p4.evaluate(() => dispatchEvent(new Event('orientationchange'))); await p4.waitForTimeout(450); lastH = full }
+      await kbd(0); await size(full);
       const o = await open(c, 0, from); if (!o.cat) { T(`R019④ 登记 ${c.k}（${full} 从${from}）：open 打开后找得到「${c.sel}」`, false, o); continue } if (!o.tappable) continue;
       await kbd(vis); await p4.waitForTimeout(280);
       const r = await p4.evaluate(async ([pick, picked, sel]) => { window.__pk = null;
@@ -169,7 +180,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       gen4++; tested++; T(`R019④ 登记 ${c.k} ${full}→${vis} 从${from}：点选后表单重画、键盘收起，选中的那一项完整在眼前`, r.ok, r);
     }
     T(`R019④ 登记 ${c.k}：至少测到 1 个组合（都点不到 = 这条等于没测）`, tested > 0, c.k);
-  }
+  });
   T('R019③ 收起检查数量合理（防止检查失效）', gen3 >= atLeast(20), gen3);
   T('R019④ 点选检查数量合理（防止检查失效：inputs.json 里至少一条带 pick，且测到）', gen4 >= atLeast(3), gen4);
   T('登记生成的可见性检查数量合理（防止检查失效）', gen >= atLeast(150), gen);

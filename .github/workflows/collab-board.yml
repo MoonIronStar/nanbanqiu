@@ -72,21 +72,28 @@ jobs:
           git config user.email shadow@invalid && git config user.name shadow
           echo '| PR | 提交 | merge-gate | pr_merge --check | 一致 | 不过的项 |' >> "$GITHUB_STEP_SUMMARY"
           echo '|---|---|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
-          for n in $(gh api 'repos/${{ github.repository }}/pulls?state=open&per_page=30' --jq '.[]|select(.draft==false)|.number'); do
+          for n in $(gh api --paginate 'repos/${{ github.repository }}/pulls?state=open&per_page=100' --jq '.[]|select(.draft==false)|.number'); do
             out=$(node tools/merge_gate.mjs "$n" --shadow 2>&1 | tail -1) || true
             # shellcheck disable=SC2016  # node -e 里的 ${} 是 JS 模板，不是 shell 变量
             if echo "$out" | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));const m=b=>b?"✅":"❌";console.log(`| #${j.pr} | ${j.sha} | ${m(j.gate)} | ${m(j.pr_merge)} | ${j.agree?"是":"**否**"} | ${(j.gateFails||[]).join(",")} |`);if(!j.agree)console.log(`::warning::merge-gate 与 pr_merge.sh 结论不一致：#${j.pr} ${JSON.stringify(j)}`)' >> "$GITHUB_STEP_SUMMARY" 2>/tmp/err; then :; else echo "| #$n | — | 读不到 | — | — | ${out:0:80} |" >> "$GITHUB_STEP_SUMMARY"; fi
             echo "shadow #$n: $out"
           done
 
-  # 合并机器人（12-25，复盘 12-24 §11 T1，R042）：PR 带「自动合并」标签、不是草稿、tests 对它的头提交跑绿 → 用默认分支上的 pr_merge.sh --check 核对全部闸门；
+  # 合并机器人（12-25，复盘 12-24 §11 T1，R042）：PR 带「自动合并」标签、不是草稿 → 用默认分支上的 pr_merge.sh --check 核对全部闸门；
   #   全过才动。真合并要两样都在：仓库变量 NBQ_AUTOMERGE=on + 密钥 NBQ_MERGE_TOKEN（人的令牌；用 GITHUB_TOKEN 合并不会触发 main 上的 tests / smoke / 部署通知，所以不用它合）。
   #   缺任一样 = 演练：只在 PR 上回一条「这个提交可以自动合并」（同一提交只回一次），不合并。红线 / 要独立复核 / 迁移没跑 / 描述没过，pr_merge.sh --check 本来就不过。
   #   本作业的 GITHUB_TOKEN 只有读 + 写评论；不检出、不执行 PR 的代码（只 fetch 比对，和 shadow 作业一样）。
   #   落后 main（12-26）：闸门唯一没过的是「不能快进」→ 用 update-branch 接口让 GitHub 把 main 合进 PR 分支（人的令牌推的，tests 才会重跑；
   #   GitHub 端合并，不在这里跑 PR 代码）。冲突 → 回帖 @ 作者，不硬推。每次运行最多同步 1 个（全同步会互相追着重跑 CI）。开关同上，缺一样只演练。
+  #   12-27（#1912 第 4 项）：事件只当闹钟，每次按标签扫全部 PR（排队中的运行会被后来的顶掉，只处理触发提交会漏）；回帖按「类别:提交号」去重。
+  #   加 6 小时定时对账和非机器人的「复核」留言（复核晚到、纯文档 PR 没有 tests 事件）。评论正文只进 if，不进脚本。
   automerge:
-    if: (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'tests' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'tests' && github.event.workflow_run.conclusion == 'success')
+      || github.event_name == 'push'
+      || github.event_name == 'workflow_dispatch'
+      || github.event_name == 'schedule'
+      || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type != 'Bot' && contains(github.event.comment.body, '复核'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency: { group: collab-board-automerge, cancel-in-progress: false }
@@ -103,24 +110,31 @@ jobs:
           GH_TOKEN: '${{ github.token }}'
           MERGE_TOKEN: '${{ secrets.NBQ_MERGE_TOKEN }}'
           AUTOMERGE: '${{ vars.NBQ_AUTOMERGE }}'
-          RUN_SHA: '${{ github.event.workflow_run.head_sha }}'
           REPO: '${{ github.repository }}'
         run: |
           set -u
           git config user.email automerge@invalid && git config user.name automerge
           live=; [ "$AUTOMERGE" = on ] && [ -n "$MERGE_TOKEN" ] && live=1
-          say() {   # say <类别> <正文>：同一提交同一类只回一次
+          say() {   # say <类别> <正文>：同一提交同一类只回一次；真发出去才 said=1
+            said=
             local mark="<!-- nbq-automerge-$1:${sha:0:7} -->"
-            gh api "repos/$REPO/issues/$n/comments?per_page=100" --jq '.[].body' | grep -qF "$mark" && return 0
+            gh api --paginate "repos/$REPO/issues/$n/comments?per_page=100" --jq '.[].body' | grep -F "$mark" >/dev/null && return 0
             gh api "repos/$REPO/issues/$n/comments" -f body="$mark
-          合并机器人$([ -n "$live" ] || echo '（演练）')：$2" >/dev/null && echo "#$n ${sha:0:7} 已回帖（$1）"
+          合并机器人$([ -n "$live" ] || echo '（演练）')：$2" >/dev/null && { said=1; echo "#$n ${sha:0:7} 已回帖（$1）"; }
           }
+          # 按标签查并翻页：首行是本页条数（含草稿和 Issue），不到 100 就停
+          list=
+          for page in $(seq 1 10); do
+            pg=$(gh api -X GET "repos/$REPO/issues" -f state=open -f labels=自动合并 -f per_page=100 -f page="$page" --jq '(length|tostring), (.[]|select(.pull_request and .draft==false)|.number)') || { echo "::error::读带「自动合并」标签的列表失败（第 $page 页）"; exit 1; }
+            list="$list $(echo "$pg" | sed 1d | tr '\n' ' ')"
+            [ "$(echo "$pg" | head -1)" -ge 100 ] || break
+          done
+          echo "扫了 $(echo "$list" | wc -w | tr -d ' ') 个带「自动合并」标签的非草稿 PR"
           synced=
-          for n in $(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[]|select(.draft==false and ([.labels[].name]|index("自动合并")))|.number'); do
+          for n in $list; do
             read -r sha author hrepo <<<"$(gh api "repos/$REPO/pulls/$n" --jq '[.head.sha, .user.login, (.head.repo.full_name // "-")]|join(" ")')"
             [ -n "$sha" ] || continue
-            [ -z "$RUN_SHA" ] || [ "$sha" = "$RUN_SHA" ] || continue        # workflow_run：只看这次 tests 测的那个提交
-            if ! out=$(bash tools/pr_merge.sh "$n" --check 2>&1); then
+            if ! out=$(NBQ_EXPECT_SHA="$sha" bash tools/pr_merge.sh "$n" --check 2>&1); then
               echo "#$n ${sha:0:7} 还不能合：$(echo "$out" | grep -m3 '❌' | tr '\n' ' ')"
               # 只同步「别的都过了、只差落后 main」的同仓库分支：别的项没过时同步只会白跑 CI
               [ "$(echo "$out" | grep -c '^❌')" = 1 ] && echo "$out" | grep -q '^❌ 不能快进' && [ "$hrepo" = "$REPO" ] || continue
@@ -129,7 +143,7 @@ jobs:
               [ "$rc" = 0 ] || { echo "#$n 合并预演跑不了（退出 $rc）"; continue; }
               [ -z "$synced" ] || continue
               if [ -z "$live" ]; then
-                say sync "提交 ${sha:0:7} 只差落后 main，开了真合并就会自动把 main 合进本分支并重跑测试。现在是演练，没有动分支，照常 bash tools/sync_main.sh。"; synced=1
+                say sync "提交 ${sha:0:7} 只差落后 main，开了真合并就会自动把 main 合进本分支并重跑测试。现在是演练，没有动分支，照常 bash tools/sync_main.sh。"; [ -z "$said" ] || synced=1
               elif err=$(GH_TOKEN="$MERGE_TOKEN" gh api -X PUT "repos/$REPO/pulls/$n/update-branch" -f expected_head_sha="$sha" 2>&1); then
                 say sync "@$author 已把 main 合进本分支（原提交 ${sha:0:7}），等测试重跑。本地接着改之前先 git pull。"; synced=1
               else
@@ -139,7 +153,13 @@ jobs:
             fi
             if [ -n "$live" ]; then
               GH_TOKEN="$MERGE_TOKEN" gh auth setup-git   # 能快进时 pr_merge.sh 直接 git push main，检出没留凭据
-              GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n" 2>&1 | tail -5
+              rc=0; out=$(NBQ_EXPECT_SHA="$sha" GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n" 2>&1) || rc=$?
+              echo "$out" | tail -5
+              if [ "$rc" != 0 ]; then
+                why=$({ echo "$out" | grep -E '❌|失败' || echo "$out" | tail -1; } | head -3 | tr '\n' ' ')
+                echo "::warning::#$n ${sha:0:7} 真合并失败（退出 $rc）"
+                say mergefail "@$author 提交 ${sha:0:7} 闸门核对通过但合并失败（退出 $rc）：${why:0:300}"
+              fi
             else
               say dry "提交 ${sha:0:7} 的合并闸门全部通过，开了真合并就会自动压缩合并。现在是演练，没有合并，照常 bash tools/land_pr.sh $n。"
             fi
