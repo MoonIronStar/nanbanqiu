@@ -54,7 +54,7 @@ jobs:
           if [ -n "$PR" ]; then list="$PR"
           elif [ "$RUN_NAME" = db-parity ]; then   # 它在 main 上跑，对不上某个 PR：重判开着的、改了库结构的 PR
             list=""; for n in $(open_prs '.[]|select(.draft|not)|.number'); do
-              if gh api "repos/$GITHUB_REPOSITORY/pulls/$n/files?per_page=100" --jq '.[].filename' | grep -qE '^(schema\.sql|server/migrations/)'; then list="$list $n"; fi
+              if gh api "repos/$GITHUB_REPOSITORY/pulls/$n/files?per_page=100" --jq '.[].filename' | grep -qE '^(schema\.sql|schema\.d/|server/migrations/)'; then list="$list $n"; fi
             done
           else list=$(open_prs ".[]|select(.head.sha==\"$RUN_SHA\")|.number"); fi
           rc=0; for n in $list; do node tools/lib/ci_ok.mjs "$n" --gate --post || rc=1; done; exit $rc
