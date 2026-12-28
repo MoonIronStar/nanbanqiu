@@ -29,8 +29,7 @@ const a2n=(o,n)=>(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?n:o;
 function iosPushOk(ua){ua=ua===undefined?(navigator.userAgent||''):ua;const m=/(?:iPhone|iPad|iPod).*? OS (\d+)_(\d+)/.exec(ua);return!m||+m[1]>16||(+m[1]===16&&+m[2]>=4)}
 const PN_TXT={game:['有人申请，第一时间知道','未打开南伴球时也会提醒'],invite:['对方回复，不错过','接受、回复或换时间，都会提醒你'],avail:['开启匹配提醒'],applied:['发起人回复时提醒你']};
 const PN_V2_T={game:'有人申请，马上知道',invite:'对方回复，马上知道',applied:'发起人回复，马上知道'};
-const PN_AVAIL_SUB={ask:'开启通知，匹配成功时提醒你',need_install:'添加到主屏幕后可开启通知',denied:'通知已关闭，开启后可收到提醒',wechat:'微信内无法提醒，请用浏览器打开'};
-const PN_BTN={ask:['开启提醒','enablePush','i-bell'],need_install:['放到主屏幕','a2hs','i-plus'],denied:['怎么开','pushDenied','i-bell'],wechat:['怎么换','wxguide','i-share']};
+const PN_BTN={ask:['开启通知','enablePush','i-bell'],need_install:['放到主屏幕','a2hs','i-plus'],denied:['开启通知','pushDenied','i-bell'],wechat:['在浏览器打开','wxguide','i-share']};
 // 一处决定「要不要出、出哪种」：返回 null 或 {st, t, sub, b}。场景只报 why，画成卡片（pushNudgeHTML）还是底部条（pnBar）由这里的调用方定
 function pnNudge(why){
   if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME)return null;   // 电脑端不推送（11-03 你定的），只有手机端引导
@@ -41,14 +40,14 @@ function pnNudge(why){
   if(pnV2()&&PN_V2_T[why||'game'])t[0]=PN_V2_T[why||'game'];   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
   const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
-  return{st,t:t[0],sub:why==='avail'?PN_AVAIL_SUB[st]:sub,b}}
+  return{st,t:t[0],sub:why==='avail'?'':sub,b}}
 // 开关 NBQ_PN_BAR_ON：申请 / 邀约 / 分享这些业务浮层里不放引导按钮，只留一个记号；浮层关掉时出底部条。默认开（所有者 12-27 决定）；后台 off_pn_bar 远程熄灭；本机 nbq_ff_pn_bar=1 / 0
 const NBQ_PN_BAR_ON=nbqFF('NBQ_PN_BAR_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_bar');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const pnLaterHTML=why=>`<span data-pnlater="${why}" hidden></span>`;
 if(NBQ_PN_BAR_ON){const _o=window.closeSheet;if(typeof _o==='function')window.closeSheet=function(){const m=document.querySelector('#sheet [data-pnlater]'),open=m&&document.getElementById('sheet').classList.contains('show'),r=_o.apply(this,arguments);if(open)pnBar(m.dataset.pnlater);return r}}
 function pushNudgeHTML(why){if(NBQ_PN_BAR_ON)return pnLaterHTML(why);const n=pnNudge(why);if(!n)return'';const{t,sub,b}=n;
   return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
-// 底部可关的提示条（业务浮层关掉以后出，不嵌进业务浮层）。一次打开最多一次；点 × 静默 30 天
+// 底部可关的提示条（业务浮层关掉以后出，不嵌进业务浮层）。只有一行标题 + 动作按钮，不带副标题（12-28 共同所有者定）；按钮直接说动作，不写问句。一次打开最多一次；点 × 静默 30 天
 const PN_BAR_KEY='nbq_pnbar';
 let PN_BAR_SHOWN=false;
 function pnBarClose(){const e=document.getElementById('pnbar');if(e)e.remove()}
@@ -56,7 +55,7 @@ function pnBar(why){
   if(PN_BAR_SHOWN||document.getElementById('pnbar'))return false;
   try{if(Date.now()<+(localStorage.getItem(PN_BAR_KEY)||0))return false}catch(_){return false}
   const n=pnNudge(why),host=document.getElementById('sheet');if(!n||!host)return false;PN_BAR_SHOWN=true;
-  host.parentNode.insertAdjacentHTML('beforeend',`<div class="pnbar" id="pnbar" role="status"><div><b>${n.t}</b>${n.sub?`<span>${n.sub}</span>`:''}</div><button class="pc-go" data-a="${n.b[1]}" data-pf="${why}">${n.b[0]}</button><button class="pnbar-x" type="button" aria-label="关闭">×</button></div>`);
+  host.parentNode.insertAdjacentHTML('beforeend',`<div class="pnbar" id="pnbar" role="status"><div><b>${n.t}</b></div><button class="pc-go" data-a="${n.b[1]}" data-pf="${why}">${n.b[0]}</button><button class="pnbar-x" type="button" aria-label="关闭">×</button></div>`);
   document.getElementById('pnbar').addEventListener('click',e=>{if(e.target.closest('.pnbar-x')){try{localStorage.setItem(PN_BAR_KEY,String(Date.now()+30*864e5))}catch(_){}if(typeof a2pLater==='function')a2pLater();pnBarClose()}else if(e.target.closest('.pc-go'))setTimeout(pnBarClose,0)});
   return true}
 // 记下是从哪个引导点进来的（push_enable 埋点带 from）
@@ -66,7 +65,7 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
   const steps=ios?['打开 iPhone 的「设置」','点「通知」，找到「南伴球」','打开「允许通知」']:['长按桌面上的南伴球图标，点「应用信息」','点「通知」','打开「允许通知」'];
   if(pnV2()){   // 新版：三步各配一个图标，最后一步画出「开关打开」的样子；用户从设置回来时自动检测（见下面的 visibilitychange），不用再点按钮
     const ic=[ios?'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>':'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/>','<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>','<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.4"/>'];
-    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知已关闭</h2><p class="a2v-s">在手机设置中开启后，完全关闭并重新打开南伴球</p></div>
+    openSheet(`<div class="a2v"><h2 class="a2v-t sm">开启通知</h2><p class="a2v-s">通知已关闭。在手机设置中开启后，完全关闭并重新打开南伴球</p></div>
     <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b>${k===2?'<span class="pd-tg" aria-hidden="true"><i></i></span>':''}</li>`).join('')}</ol>
     <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`);return}
   openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
