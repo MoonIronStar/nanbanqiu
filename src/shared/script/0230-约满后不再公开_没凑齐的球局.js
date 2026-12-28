@@ -12,8 +12,8 @@ const ufCan=c=>c.isHost&&c.status!=='cancelled'&&c.status!=='full'&&c.spots>0&&c
 function ufKeep(){GAMES.forEach(g=>{if(g.status==='cancelled'||g.status==='full'||g.visibility==='private')return;const t=new Date(g.starts_at)-NOW;if(t>2*36e5||t<-6*36e5)return;
   const hasPend=PARTS.some(p=>p.game_id===g.id&&p.status==='pending');const sp=g.capacity-PARTS.filter(p=>p.game_id===g.id&&p.status==='approved').length-(g.filled||0);if(sp<=0)return;const push=k=>notify(g.host_id,k,g.id,g.host_id);
   if(t>0&&!g.ufRemind){g.ufRemind=true;push('unfilled')}else if(t<=-LATE_JOIN&&!g.ufEnd&&!hasPend){g.ufEnd=true;push('unfilled_end')}})}
-const UF_OPEN=h=>typeof openSheet==='function'?openSheet(h):openModal(`<div class="m-b">${h}</div>`,'sm');
-const UF_CLOSE=()=>typeof closeSheet==='function'?closeSheet():closeModal();
+const UF_OPEN=h=>nbqLayer.open(h);   // 两端弹层走 0158（ADR 0037）
+const UF_CLOSE=()=>nbqLayer.close();
 const UF_RENDER=()=>{render();if(typeof renderDetail==='function'&&UI.detail)renderDetail()};
 const ufRow=(k,id,t,s,cls='')=>`<button class="uf-r ${cls}" data-uf="${k}" data-g="${id}"><b>${t}</b><small>${s}</small></button>`;
 function openUnfilled(id){const c=api.get(id);if(!c)return;const g=GAMES.find(x=>x.id===id),ended=+c.start+LATE_JOIN<=NOW,n=c.appr.filter(p=>p.user_id!==c.host_id).length;
