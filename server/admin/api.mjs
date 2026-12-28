@@ -551,6 +551,11 @@ export const ROUTES = {
     return authed(req, d, route, async db => { await db.query('select admin_set_cities($1::uuid, $2::text[], $3)', [b.id, b.cities, b.reason]); return { ok: true } }, b);
   } },
   // 操作日志（audit.view：owner / 运营）。按时间倒序每页 100；before = 上一页最后一条的 id；action 按前缀筛（user. / report. …）。日志只追加，后台不能改
+  // ---------- 系统状态（#2043）：当前各项检查 + 最近的报警；只读，不写报警表（开 / 恢复由 pg_cron 的 job_monitor 做） ----------
+  'GET /admin/api/monitor': { name: 'monitor', perm: 'audit.view', run: (req, d, b, route) => authed(req, d, route, async db => ({
+    checks: (await db.query(`select code, area, label, level, value::float8 as value, warn::float8 as warn, crit::float8 as crit, note, city_name from monitor_checks()`)).rows,
+    alerts: (await db.query(`select a.code, t.label, c.name_zh as city_name, a.level, a.value::float8 as value, a.opened_at, a.resolved_at from monitor_alerts a join monitor_thresholds t on t.code = a.code left join cities c on c.key = a.city order by a.opened_at desc limit 20`)).rows,
+  })) },
   'GET /admin/api/audit': { name: 'audit', perm: 'audit.view', run: (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, before = sp.get('before') || '', act = sp.get('action') || '';
     if ((before && !/^\d{1,18}$/.test(before)) || (act && !/^[a-z_]{2,20}\.?[a-z_]{0,20}$/.test(act))) return fail(bad(), 'audit');

@@ -322,8 +322,9 @@ try {
   {
     const op = await session('ops@x.com'); await goPage(op.p, 'admin');
     T('4.1 运营：看得到操作日志（前面几节的处理都在），看不到管理员名单', await until(async () => { const t = await txt(op.p, '#page'); return /操作日志/.test(t) && /只有超级管理员能看/.test(t) && /Amy/.test(t) && /user\.status/.test(t) }));
+    T('4.1b 系统状态读的是真数据：列出检查项和阈值', await until(async () => { const t = await txt(op.p, '#page .rmon'); return /定时任务没在跑/.test(t) && !/演示数据/.test(t) }));
     await op.p.click('[data-ra="cat"][data-v="risk"]');
-    T('4.2 日志按类别筛：只剩风险类', await until(() => op.p.evaluate(() => { const rows = [...document.querySelectorAll('#page table tbody tr')]; return rows.length > 0 && rows.every(r => /risk\./.test(r.innerText)) })));
+    T('4.2 日志按类别筛：只剩风险类', await until(() => op.p.evaluate(() => { const rows = [...document.querySelectorAll('#page .card:not(.rmon) table tbody tr')]; return rows.length > 0 && rows.every(r => /risk\./.test(r.innerText)) })));
     T('4.3 运营没有页面错误', !op.pe.length, op.pe); await op.ctx.close();
 
     const { p, pe, ctx } = await session('han@x.com'); await goPage(p, 'admin');

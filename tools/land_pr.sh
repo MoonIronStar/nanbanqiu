@@ -15,8 +15,8 @@ for a in "$@"; do case "$a" in --dry|--check) DRY=1;; --stack) STACK=1;; -*) ech
 R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
 . tools/lib/gh_read.sh
 # 12-27：会话不自己合并，交给 collab-board.yml 的 automerge 机器人。机器人真合要 owner_todo automerge-token；没配时它只回帖演练，
-#   这时交出去 = 没人合，所以过渡期留 0（照旧由本脚本合）。看到机器人真合过一次，再单开一行改 1。
-BOT_LIVE=0
+#   这时交出去 = 没人合。12-28 起机器人已真合，开为 1；机器人停用时改回 0（照旧由本脚本合）。
+BOT_LIVE=1
 # 12-25（复盘 12-24 §11 T6，R043）：合并列车 --stack <底层 PR>：从底层起顺着「基 = 下层分支」往上找成一条链，一个一个落地；
 #   每合一层，上一层的基若没被 GitHub 自动改成 main 就改（PATCH base=main），再对它跑一次普通 land_pr（它会并 main、等 CI、过闸门再合）。
 #   任一层没过就停，上面的不动。链里有 PR 改了库结构 / 迁移 → 整条不开（迁移的 PR 单独落地，正式库迁移一次只走一个）。--dry 只列链、只检查底层。

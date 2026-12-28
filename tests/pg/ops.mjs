@@ -132,6 +132,17 @@ try {
   const rm = await MON.runMonitor(pool, { mail });
   T('报警邮件只发给在职的 owner（运营、已停用的不发）', JSON.stringify(sent.map(x => x.to).sort()) === '["bk@x.com","han@x.com"]' && /已恢复/.test(sent[0].subject), sent.map(x => [x.to, x.subject]));
 
+  // ---------- #2043：发送程序发报警邮件（pg_cron 已把通知项记走，这里读 monitor_alerts + 水位） ----------
+  sent.length = 0; let ma = await MON.mailAlerts(pool, { mail: { send: async () => { throw new Error('down') } } });
+  T('一封都发不出去 → 不记水位', ma.alerts > 0 && ma.sent === 0 && !(await one(`select 1 x from ops_heartbeats where name='monitor_mail'`)), ma);
+  ma = await MON.mailAlerts(pool, { mail });
+  T('下一次补发给两位在职 owner', ma.sent === 2 && sent.length === 2, [ma, sent.map(x => x.subject)]);
+  sent.length = 0; ma = await MON.mailAlerts(pool, { mail });
+  T('没有新事件就不重发', ma.alerts === 0 && sent.length === 0, ma);
+  await q(`update monitor_alerts set resolved_at = now() + interval '1 day' where id = (select id from monitor_alerts where resolved_at is null limit 1)`);
+  ma = await MON.mailAlerts(pool, { mail });
+  T('之后恢复的 → 只发这一条「已恢复」', ma.alerts === 1 && sent.length === 2 && /已恢复/.test(sent[0].subject), [ma, sent.map(x => x.subject)]);
+
   // ---------- 发送程序：送达失败、心跳 ----------
   await q(`delete from delivery_errors`); await q(`update notifications set pushed_at=now() where pushed_at is null`);
   const dv = (await one(`insert into user_devices(user_id,platform,push_endpoint,push_p256dh,push_auth) values ($1,'mobile','e500','p','a') returning id`, [U])).id;
