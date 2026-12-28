@@ -4,8 +4,9 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
+const { readSchema } = require('../lib/schema.mjs');   // schema.sql + schema.d/
 const FILE = path.join(DIR, '南伴球_后台.html');
-const sch = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8');
+const sch = readSchema(DIR);
 const enumOf = n => { const m = sch.match(new RegExp(`create type ${n}\\s+as enum \\(([^)]*)\\)`)); const v = m ? [...m[1].matchAll(/'([a-z_]+)'/g)].map(x => x[1]) : [];
   [...sch.matchAll(new RegExp(`alter type ${n} add value if not exists '([a-z_]+)'`, 'g'))].forEach(x => v.push(x[1])); return v };
 const lastCheck = (re) => { const all = [...sch.matchAll(re)]; return all.length ? [...all[all.length - 1][1].matchAll(/'([a-z_]+)'/g)].map(x => x[1]) : [] };

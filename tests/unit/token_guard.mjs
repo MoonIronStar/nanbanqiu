@@ -48,6 +48,8 @@ T('上下文 > 150K 就提醒（哪怕文件不大），并带自动统计', (h 
 // 11-17 第二批：大会话拒绝订阅 / 唤醒、整读大文件、收尾提问（协作者用量记录：通知回合空转 0.23–0.42M、「要我…吗」每次一个整段重读回合）
 T('大会话（≥60K）拒绝订阅 PR / send_later / 唤醒；小会话放行；NBQ_NOSUB_K=0 关闭', !!G.wakeBlock('mcp__github__subscribe_pr_activity', 80000) && !!G.wakeBlock('mcp__claude-code-remote__send_later', 60000) && !G.wakeBlock('mcp__github__subscribe_pr_activity', 30000) && !G.wakeBlock('Bash', 200000) && (() => { process.env.NBQ_NOSUB_K = '0'; const r = G.wakeBlock('ScheduleWakeup', 200000); delete process.env.NBQ_NOSUB_K; return r === null })());
 T('大图（>250KB 的 png / jpg / webp）拒绝并指向预览图；小图、pdf 放行（11-22 每日球局海报会话教训）', !!G.bigReadBlock('Read', { file_path: '/a/D01@2x.png' }, 600000) && /-看\.jpg/.test(G.bigReadBlock('Read', { file_path: '/a/x.jpg' }, 300000)) && !G.bigReadBlock('Read', { file_path: '/a/x-看.jpg' }, 60000) && !G.bigReadBlock('Read', { file_path: '/a/x.pdf' }, 900000));
+T('预览图（-看.jpg）自己超限时：提示再缩，不叫人去读「-看.jpg」（12-28 复盘：一周 14 次）', (() => { const r = G.bigReadBlock('Read', { file_path: '/a/sheet-看.jpg' }, 300000); return !!r && /已经是预览图/.test(r) && !/读同目录/.test(r) })());
+T('开场规矩提到两类高频被拦写法：查 PR / Issue 列表、手写 sleep 轮询（12-28 复盘：一周 188 次）', /gh api/.test(G.START_NOTE) && /view\|list/.test(G.START_NOTE) && /sleep/.test(G.START_NOTE));
 T('整读 >20KB 文件拒绝；带 limit / offset、小文件、图片放行', !!G.bigReadBlock('Read', { file_path: '/a/进度记录.md' }, 30000) && !G.bigReadBlock('Read', { file_path: '/a/b.md', limit: 50 }, 30000) && !G.bigReadBlock('Read', { file_path: '/a/b.md' }, 5000) && !G.bigReadBlock('Read', { file_path: '/a/x.png' }, 90000) && !G.bigReadBlock('Edit', { file_path: '/a/b.md' }, 90000));
 const big = path.join(tmp, 'big.md'); fs.writeFileSync(big, 'x'.repeat(30000));
 T('钩子：Read 大文件 → deny；带 limit → 放行', /"deny"/.test(run(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: big } })).stdout) && !run(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: big, limit: 40 } })).stdout);
@@ -100,9 +102,10 @@ const tl = path.join(tmp, 'led.jsonl'); fs.writeFileSync(tl, lj);
 const L1 = G.postLedger({ transcript_path: tl, session_id: 'L1' }, { dir: tmp, run: fake });
 T('postLedger：首次 POST 到台账 Issue，记下评论号；5 分钟内不重复；之后 PATCH 同一条', /^NBQ-LEDGER/.test(L1 || '') && calls.some(c => /POST repos\/[^/]+\/nanbanqiu\/issues\/349\/comments/.test(c)) && G.postLedger({ transcript_path: tl, session_id: 'L1' }, { dir: tmp, run: fake }) === null && (G.postLedger({ transcript_path: tl, session_id: 'L1' }, { dir: tmp, run: fake, now: Date.now() + 600e3 }), calls.some(c => /PATCH repos\/[^/]+\/nanbanqiu\/issues\/comments\/777/.test(c))), calls);
 T('postLedger：NBQ_LEDGER=0 / 会话太短 / gh 失败 → 静默不写', (() => { process.env.NBQ_LEDGER = '0'; const a = G.postLedger({ transcript_path: tl, session_id: 'L2' }, { dir: tmp, run: fake }); delete process.env.NBQ_LEDGER; const sh = path.join(tmp, 'short.jsonl'); fs.writeFileSync(sh, [hu('human'), u('s1', 1000)].join('\n')); const b = G.postLedger({ transcript_path: sh, session_id: 'L3' }, { dir: tmp, run: fake }); const c = G.postLedger({ transcript_path: tl, session_id: 'L4' }, { dir: tmp, run: () => ({ status: 1, stdout: '' }) }); return a === null && b === null && c === null })());
-T('唤醒类只拦第一次（用户明确要就放行）；create_trigger（新开会话的定时任务）不拦', (() => { const w = { hook_event_name: 'PreToolUse', tool_name: 'mcp__github__subscribe_pr_activity', tool_input: {}, transcript_path: tc, session_id: 'wk3' }; const a = run(JSON.stringify(w)).stdout, b = run(JSON.stringify(w)).stdout, c = run(JSON.stringify({ ...w, tool_name: 'mcp__claude-code-remote__create_trigger', session_id: 'wk4' })).stdout; return /"deny"/.test(a) && !b && !c })());
+T('唤醒类只拦第一次（用户明确要就放行）；create_trigger（每次开新会话的）不拦', (() => { const w = { hook_event_name: 'PreToolUse', tool_name: 'mcp__github__subscribe_pr_activity', tool_input: {}, transcript_path: tc, session_id: 'wk3' }; const a = run(JSON.stringify(w)).stdout, b = run(JSON.stringify(w)).stdout, c = run(JSON.stringify({ ...w, tool_name: 'mcp__claude-code-remote__create_trigger', tool_input: { create_new_session_on_fire: true }, session_id: 'wk4' })).stdout; return /"deny"/.test(a) && !b && !c })());
 // 防漂移：护栏已接线、经验文档点名了它（改了一边忘另一边会红）
 const st = JSON.parse(fs.readFileSync(path.join(DIR, '.claude/settings.json'), 'utf8')), sk = ['SKILL.md', '省token.md'].map(n => fs.readFileSync(path.join(DIR, '.claude/skills/collaborator-pitfalls', n), 'utf8')).join('\n');   // E1a：§十 搬到了 省token.md
+T('settings.json 的 PreToolUse 匹配得到 create_trigger（不接上，定时任务护栏等于没装）', st.hooks.PreToolUse.some(h => new RegExp(h.matcher).test('mcp__claude-code-remote__create_trigger')));
 T('settings.json 的 PreToolUse 还接了 Read / 订阅 / 唤醒类工具',/subscribe_pr_activity/.test(JSON.stringify(st.hooks.PreToolUse)) && /Read/.test(JSON.stringify(st.hooks.PreToolUse)));
 T('settings.json 接了 PreToolUse（手写轮询拦截）和 Stop', !!(st.hooks.PreToolUse && JSON.stringify(st.hooks.PreToolUse).includes('role_guard.mjs')) && JSON.stringify(st.hooks.Stop).includes('role_guard.mjs'));
 T('技能 §十 点名 token_report.mjs 与 NBQ_CTX_K', /token_report\.mjs/.test(sk) && /NBQ_CTX_K|150K/.test(sk));
@@ -153,4 +156,24 @@ T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000,
   const d = G.preDecision({ tool_name: 'Bash', tool_input: { command: 'S=/nx && ' + hd('$S/b.md', 'hi') + 'gh api repos/a/b/pulls -X POST -F body=@$S/b.md' } });
   T('preDecision：漏口只注入 [nbq:prgap] 提示、不 deny', !d || (!d.hookSpecificOutput.permissionDecision && /\[nbq:prgap\]/.test(d.hookSpecificOutput.additionalContext)), JSON.stringify(d)); }
 T('settings.json 接了 UserPromptSubmit', JSON.stringify(st.hooks.UserPromptSubmit || '').includes('role_guard.mjs'));
+// 12-28 开场自动核对：第一条消息点名的 #编号 → 注入状态（#1865 有 3 个会话开工时已做完，白跑）。只提示不拦，查不到就静默
+{ const it = (state, merged, pr = merged !== undefined) => ({ state, ...(pr ? { pull_request: { merged_at: merged || null } } : {}) });
+  const DB = { 1865: it('closed'), 2054: it('closed', '2026-12-28T02:51:26Z'), 2077: it('open', null), 1700: it('closed', null) }, asked = [], look = ns => { asked.push(ns); return Object.fromEntries(ns.filter(n => DB[n]).map(n => [n, DB[n]])) };
+  const D = (p, l = look) => G.openNote ? G.openNote(p, l) : '(没有 openNote)';
+  T('issueRefs：去重、保序；颜色值 / 链接锚点 / 单词里的 # 不算', JSON.stringify(G.issueRefs?.('做 #1865、#2054，再看 #1865；色值 #123456 #12ab a#12 /pull/9#3 &#39;')) === '[1865,2054]', G.issueRefs?.('做 #1865'));
+  T('全部已完成 → 一行状态 + 先核对', (n => /^\[nbq:done\] #1865 已关闭 · #2054 已合并\n?/.test(n) && /先核对是否已做完/.test(n) && /不重跑测试/.test(n))(D('继续 #1865 和 #2054') || ''), D('继续 #1865 和 #2054'));
+  T('有一个还开着、或 PR 没合就关了 → 只报状态，不说已做完', /#2077 开着/.test(D('#1865 #2077')) && !/先核对/.test(D('#1865 #2077')) && /#1700 未合并就关闭/.test(D('#1700')) && !/先核对/.test(D('#1700')));
+  T('有一个查不到、或超过 5 个没查全 → 不说全部已做完', /#1865 已关闭/.test(D('#1865 #9999')) && !/先核对|9999/.test(D('#1865 #9999')) && !/先核对/.test(D('#1865 #2054 #1 #2 #3 #4')));
+  asked.length = 0; T('没有编号 → 零输出、不联网；超过 5 个只查前 5 个', D('修一下首页') === null && asked.length === 0 && (D('#1 #2 #3 #4 #5 #6'), asked[0].length === 5), asked);
+  T('全查不到 / 查询抛错 → 静默', D('#9999') === null && D('#1865', () => { throw new Error('x') }) === null);
+  // 真钩子：假 gh 放在 PATH 最前面，数它被叫了几次
+  const w = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-open-')), log = path.join(w, 'gh.log'); fs.writeFileSync(path.join(w, 'gh'), `#!/bin/bash\necho "$*" >> ${log}\n[ -n "$SLOW" ] && exec sleep 20\ncase "$*" in *issues/1865*) echo '{"number":1865,"state":"closed"}';; *) exit 1;; esac\n`, { mode: 0o755 });
+  const calls = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').length } catch { return 0 } };
+  const hook = (sid, prompt, tp, env = {}) => spawnSync('node', [path.join(DIR, 'tools/role_guard.mjs')], { input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: sid, prompt, transcript_path: tp }), encoding: 'utf8', env: { ...process.env, PATH: w + path.delimiter + process.env.PATH, NBQ_GUARD_DIR: w, ...env } });
+  const a = hook('o1', '继续 #1865'), b = hook('o1', '再看 #1865');
+  T('钩子：第一条消息出提示、退出 0、不拦；第二条消息不查', a.status === 0 && /^\[nbq:done\] #1865 已关闭/.test(a.stdout) && !/"block"/.test(a.stdout) && b.stdout === '' && calls() === 1, [a.stdout, b.stdout, calls()]);
+  const old = path.join(w, 'old.jsonl'); fs.writeFileSync(old, JSON.stringify({ type: 'assistant', message: { content: [] } }) + '\n');
+  T('钩子：标记丢了但记录里已有回复（续接的会话）→ 不算第一条；第一条没编号 → 第二条也不查', hook('o2', '#1865', old).stdout === '' && hook('o3', '你好').stdout === '' && hook('o3', '#1865').stdout === '' && calls() === 1, calls());
+  const t0 = Date.now(), s = hook('o4', '#1865', undefined, { SLOW: '1' }), ms = Date.now() - t0;
+  T('钩子：gh 卡住 → 约 5 秒内放弃、静默放行', s.status === 0 && s.stdout === '' && ms < 7000 && ms > 3000, [s.stdout, ms]); }
 console.log(`token_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -56,6 +56,22 @@ try {
   out = await watch();
   T('处理过的同一版页面不再进队列', !out.changed.length && !(await queue()).length, out);
 
+  // 到期 → 复核 → 恢复（§12.3）：超过 120 天没核对就不列，后台点「核对过」后回来
+  const listed = async () => (await pub()).j.items.length;
+  await q(`update venue_sessions set verified_at = mel_today() - 121 where no = $1`, [no]);
+  T('过期：公开接口不列', await listed() === 0);
+  T('后台点「核对过」', (await call('POST', '/admin/api/social/verify', { body: { no, status: 'active' }, cookie: as.operator })).s === 200);
+  T('复核后恢复列出', await listed() === 1);
+
+  // 俱乐部资料同一条链（§12.4）：页面上出现公共邮箱 → 队列 → 通过 → 球场档案
+  phone += '<a href="mailto:info@golden.example.org">mail</a>';
+  await q(`update venue_sources set next_fetch_at = null`);
+  out = await run(cl, { page: get, wait: async () => {}, runId: 'e2e-run', club: true });
+  const mail = (await queue()).find(x => x.changes?.contact_email);
+  T('俱乐部邮箱进审核队列', out.club === 1 && mail, { out, q: await queue() });
+  T('通过后写进球场', (await call('POST', '/admin/api/social/review', { body: { id: mail?.id, action: 'apply' }, cookie: as.operator })).s === 200
+    && (await one(`select contact_email e from venues where id = $1`, [V])).e === 'info@golden.example.org');
+
   down = true; out = await watch();
   T('第一次打不开：这次运行记失败', beat(out) === 'failed', out);
   for (let i = 0; i < 2; i++) out = await watch();

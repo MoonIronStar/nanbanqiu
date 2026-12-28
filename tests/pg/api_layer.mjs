@@ -2,6 +2,7 @@
 //   没登录 / 令牌错 / 没注册 / 已注销、健康检查、数据库连不上不泄露细节、连接用完即还。
 import fs from 'fs'; import os from 'os'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const { handleApi } = await import(path.join(DIR, 'server/api/handler.mjs')), { makeVerifier } = await import(path.join(DIR, 'server/api/jwt.mjs')), { makeDb } = await import(path.join(DIR, 'server/api/db.mjs'));
@@ -76,7 +77,7 @@ try {
     await admin.query(sqlf('20261103_schema_migrations.sql')); await admin.query(sqlf('20261103_schema_migrations.sql')); await admin.query(sqlf('20261102_apply_rate_loosen.sql'));
     r = await call('GET', '/api/version'); T('迁移文件可重复执行，并在 schema_migrations 记下自己', r.j.schema && r.j.schema.versions.includes('20261102_apply_rate_loosen') && r.j.schema.versions.includes('20261103_schema_migrations'), r.j.schema) }
   { // 11-04：Supabase SQL 编辑器把整段当一个事务跑；新枚举值（chat）在同一事务里不能被用（55P04）。旧库没有 chat → 整个迁移放进一个事务里跑，必须成功，且可重复
-    c.createdb('nbq_old'); const oldSql = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8').replace(",'reopen','chat');", ",'reopen');").replace("alter table notifications add column if not exists thread_id", "-- alter table notifications add column if not exists thread_id");
+    c.createdb('nbq_old'); const oldSql = readSchema(DIR).replace(",'reopen','chat');", ",'reopen');").replace("alter table notifications add column if not exists thread_id", "-- alter table notifications add column if not exists thread_id");
     const oldF = path.join(os.tmpdir(), 'nbq_old_schema.sql'); fs.writeFileSync(oldF, oldSql); const e0 = loadSchema(c, 'nbq_old', oldF); const o = new pg.Client({ host: c.host, port: c.port, user: 'postgres', database: 'nbq_old' }); await o.connect();
     let had = (await o.query(`select 1 from pg_enum where enumtypid='notif_kind'::regtype and enumlabel='chat'`)).rowCount;
     let err = null; try { await o.query('begin'); await o.query(fs.readFileSync(path.join(DIR, 'server/migrations/20261104_chat_notify.sql'), 'utf8')); await o.query('commit') } catch (e) { err = e.code + ' ' + e.message; await o.query('rollback').catch(() => {}) }

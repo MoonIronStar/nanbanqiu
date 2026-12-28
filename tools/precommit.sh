@@ -39,7 +39,7 @@ fi
 
 # 2. 只有涉及代码的提交才跑检查
 staged=$(git -c core.quotePath=false diff --cached --name-only)
-if echo "$staged" | grep -qE '^(src/|tools/|tests/(static|spec|lint|unit)/|南伴球_|schema\.sql|server/|sw\.js|manifest)'; then
+if echo "$staged" | grep -qE '^(src/|tools/|tests/(static|spec|lint|unit)/|南伴球_|schema\.sql|schema\.d/|server/|sw\.js|manifest)'; then
   node tools/build.mjs >/dev/null || { node tools/build.mjs | tail -5; echo "提交前检查：src 拼不出 HTML（上面是原因，多半是新文件没写进 list）"; fail=1; }   # ADR 0011：HTML 不入库，这里只验证能拼
   out=$(node tests/run_all.mjs --grep=static/check,static/build,static/lint,static/persist_audit,static/action_audit,static/input_audit,static/migration_audit,static/doc_budget,unit/ 2>&1)
   echo "$out" | grep -qE '全部通过' || { echo "$out" | grep -vE '^\s*$' | tail -15; echo "提交前检查：静态检查没过（报告见上）"; fail=1; }

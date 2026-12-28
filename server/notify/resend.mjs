@@ -5,7 +5,7 @@ export function resend({ apiKey, from }) {
     async send({ to, subject, text, unsubscribe }) {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to, subject, text, headers: { 'List-Unsubscribe': `<${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }),
+        body: JSON.stringify({ from, to, subject, text, ...(unsubscribe && { headers: { 'List-Unsubscribe': `<${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }) }),
       });
       if (!r.ok) throw new Error('resend ' + r.status + ' ' + (await r.text()).slice(0, 200));
       return { id: (await r.json()).id };

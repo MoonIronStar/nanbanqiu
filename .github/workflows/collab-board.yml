@@ -129,7 +129,7 @@ jobs:
             list="$list $(echo "$pg" | sed 1d | tr '\n' ' ')"
             [ "$(echo "$pg" | head -1)" -ge 100 ] || break
           done
-          echo "扫了 $(echo "$list" | wc -w) 个带「自动合并」标签的非草稿 PR"
+          echo "扫了 $(echo "$list" | wc -w | tr -d ' ') 个带「自动合并」标签的非草稿 PR"
           synced=
           for n in $list; do
             read -r sha author hrepo <<<"$(gh api "repos/$REPO/pulls/$n" --jq '[.head.sha, .user.login, (.head.repo.full_name // "-")]|join(" ")')"
