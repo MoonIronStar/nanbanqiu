@@ -112,6 +112,10 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     T(name + ' G 落盘 3 位小数、内存原值', kept[0] === -37.878312 && kept[1].lat === -37.878 && kept[1].lng === 145.165, kept);
     await pg.evaluate(() => sbaLogout()); s = await state(pg);
     T(name + ' G 退出登录：本机位置清掉、回到城市默认', s.saved === null && s.src === 'default', s);
+    await pg.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => { window.__late = () => ok({ coords: { latitude: -37.878, longitude: 145.165, accuracy: 20 } }) }; vpLocate(() => {}); sbaLogout(); window.__late() }); s = await state(pg);
+    T(name + ' G 退出前发出、退出后才回来的定位不落地', s.saved === null && s.src === 'default', s);
+    await pg.evaluate(() => { setWho('jason', true); setLoc(-37.878, 145.165, 'Glen Waverley', 'gps', 20); acctDelete() }); s = await state(pg);
+    T(name + ' G 注销账号：本机位置清掉', s.saved === null && s.src === 'default', s);
     T(name + ' G 无脚本错误', errs.length === 0, errs); await ctx.close();
   }
   await b.close();

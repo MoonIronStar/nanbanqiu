@@ -212,7 +212,8 @@ const vpFmt=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
 //   超时（3）自动用更长的时限重试一次；回调只处理第一个结果；浏览器一直不回调（如 Firefox 关掉授权框）60 秒后报 unavailable，之后真来了结果仍照常交给 ok。
 //   ok 多给第 4 个参数 accuracy（米，可能是 undefined）：IP / Wi‑Fi 粗定位常差几公里，调用方据此提示可手选区。
 const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
-function nbqGeoFix(ok,fail){if(!navigator.geolocation)return fail('nogeo');
+let GEO_EPOCH=0;   // 退出 / 注销时 +1（0498 nbqLocClear）：之前发出的定位回来也不再落地
+function nbqGeoFix(ok,fail){const ep=GEO_EPOCH,o0=ok,f1=fail;ok=(...a)=>{if(ep===GEO_EPOCH)o0(...a)};fail=r=>{if(ep===GEO_EPOCH)f1(r)};if(!navigator.geolocation)return fail('nogeo');
   let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
   const good=p=>{if(done)return;stop();GEO_RUN_OK=true;const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
     const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};

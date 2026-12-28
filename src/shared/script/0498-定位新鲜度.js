@@ -31,4 +31,4 @@ function nbqLocTestAge(){try{if(NBQ_ENV==='staging'&&/[?&]locold=1\b/.test(locat
 const LOC_DROP_MS=30*864e5;
 const nbqLocDp=v=>NBQ_LOCFRESH_ON&&LOC.source==='gps'?Math.round(v*1000)/1000:v;   // 只管落盘；内存里刚取到的仍用原值算距离
 function nbqLocExpire(){if(!nbqLocStale(LOC_DROP_MS))return;const s=SUBURBS.find(x=>x.name===LOC.label)||CITY;LOC={...LOC,lat:s.lat,lng:s.lng,acc:null};nbqLocSave()}
-function nbqLocClear(){try{localStorage.removeItem('nbq_loc')}catch(e){}LOC={label:CITY.center,lat:CITY.lat,lng:CITY.lng,source:'default',asked:LOC.asked}}   // 共用手机：下一个人看不到上一个人常在哪；asked 保留，当场不再弹定位
+function nbqLocClear(){GEO_EPOCH++;try{localStorage.removeItem('nbq_loc')}catch(e){}LOC={label:CITY.center,lat:CITY.lat,lng:CITY.lng,source:'default',asked:LOC.asked}}   // 共用手机：下一个人看不到上一个人常在哪；asked 保留，当场不再弹定位
