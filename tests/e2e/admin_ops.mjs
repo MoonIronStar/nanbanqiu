@@ -318,6 +318,31 @@ try {
     T('10.9 没有页面错误', !pe.length, pe); await ctx.close();
   }
 
+  // ================= 14. 切走再回来不清空正在写的内容（后台诊断 A1） =================
+  {
+    const H = await user('切走发起人');
+    await q(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max,status,visibility) values ('KEEP1',$1,(select id from venues where status='active' limit 1),now()+interval '2 days',90,'singles',2,3,6,'open','public')`, [H.id]);
+    const { p, pe, ctx } = await session('han@x.com');
+    // 模拟离开超过 20 秒再切回来：等 /me 回来、并给重画留出时间
+    const back = async () => { const me = p.waitForResponse(r => r.url().endsWith('/admin/api/me')); await p.evaluate(() => { RL.touchAt = 0; document.dispatchEvent(new Event('visibilitychange')) }); await me; await sleep(300) };
+    const val = s => p.evaluate(s => document.querySelector(s)?.value, s);
+    await goPage(p, 'games'); await until(() => p.evaluate(() => !!document.querySelector('[data-gpa="cancel"][data-code="KEEP1"]')));
+    await p.click('[data-gpa="cancel"][data-code="KEEP1"]'); await sleep(50); await p.fill('#gpWhy', '发起人受伤要求取消'); await back();
+    T('14.1 球局取消理由写到一半，切走再回来还在，光标也还在', await val('#gpWhy') === '发起人受伤要求取消' && await p.evaluate(() => document.activeElement?.id === 'gpWhy'), await val('#gpWhy'));
+    await goPage(p, 'cities'); await until(() => p.evaluate(() => !!document.querySelector('[data-rc2="edit"][data-c="syd"]')));
+    await p.click('[data-rc2="edit"][data-c="syd"]'); await p.fill('#rcTag', '#悉尼网球'); await p.fill('#rcWhy', '改话题'); await back();
+    T('14.2 城市编辑表单写到一半，切走再回来还在', await val('#rcTag') === '#悉尼网球' && await val('#rcWhy') === '改话题', [await val('#rcTag'), await val('#rcWhy')]);
+    await goPage(p, 'review'); await until(() => p.evaluate(() => RP.list !== null && !RP.loading));
+    const again = async () => { let n = 0; const f = r => { if (r.url().endsWith('/admin/api/reports')) n++ }; p.on('request', f); await p.evaluate(() => { RP.loadedAt = 0 }); await back(); p.off('request', f); return n };
+    T('14.3 待审核队列过期了，切回来照样自动重读', await again() === 1);
+    await until(() => p.evaluate(() => !RP.loading)); await p.evaluate(() => { document.getElementById('page').insertAdjacentHTML('beforeend', '<textarea id="tKeep"></textarea>') }); await p.fill('#tKeep', '写到一半');
+    T('14.4 待审核页有没提交的输入时不重画', await again() === 0 && await val('#tKeep') === '写到一半');
+    await goPage(p, 'games'); await q(`update admin_users set role='viewer' where email='han@x.com'`); await back();
+    T('14.5 权限变了照旧重画（侧栏只剩只读能看的）', await p.evaluate(() => S.role === 'viewer' && !document.querySelector('#nav [data-pg="review"]')));
+    await q(`update admin_users set role='owner' where email='han@x.com'`);
+    T('14.6 没有页面错误', !pe.length, pe); await ctx.close();
+  }
+
   // ================= 4. 管理员与操作日志（放最后：会改管理员角色） =================
   {
     const op = await session('ops@x.com'); await goPage(op.p, 'admin');
