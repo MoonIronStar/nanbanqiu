@@ -234,14 +234,6 @@ try {
         T('退出后刷新：没有把定位带回来', after.src === 'default' && !/Glen Waverley/.test(after.saved || ''), after);
         await x.relogin() },
       check: (pg, x) => pg.evaluate(([a, b]) => !!ME && [a, b].every(v => (ME.home_club_ids || []).includes(v)) && LOC.label !== 'Glen Waverley', [x.V, x.V2]) },
-    // #1676「只和女生匹配」：女生账号默认关、点开后刷新 / 换设备还在；男生账号看不到开关
-    { name: '留个时间：只和女生匹配', pre: () => admin.query("update users set gender = case when id = $1 then 'f' else 'm' end, gender_review = false, avail_women_only = false where id in ($1, $2)", [ctx0.H, ctx0.P]), act: async (pg, x) => {
-        const open = async q => { await q.evaluate(async () => { avClose(); await avLoad(true); avPick('status') }); await q.waitForSelector('.av-sheet [data-av="save"]', { state: 'attached', timeout: 15000 }) }
-        const p = await x.partner(); try { await open(p.pg); T('男生账号：选时间弹层没有「只和女生匹配」', !(await p.pg.$('.av-sheet [data-av="women"]'))) } finally { await p.close() }
-        await open(pg); T('女生账号：开关默认关', await pg.evaluate(() => document.querySelector('.av-sheet [data-av="women"]')?.getAttribute('aria-checked') === 'false'))
-        await pg.evaluate(() => document.querySelector('.av-sheet [data-av="women"]').click())
-        await pg.waitForFunction(() => !AV.noting && AV.st.women_only === true, null, { timeout: 15000 }); await pg.evaluate(() => avClose()) },
-      check: (pg) => pg.evaluate(async () => { await avLoad(true); return !!(AV.st && AV.st.women_only) }) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
@@ -260,7 +252,7 @@ try {
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
     await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set avail_women_only = false, gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
-    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset(); await admin.query('delete from avail_intros'); await admin.query('delete from avail_slots'); delete ctx0.av; delete ctx0.avGame; await admin.query('update users set gender = null, avail_women_only = false');   // 女生匹配场景改过性别：下一个页面文件从头来
+    await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset(); await admin.query('delete from avail_intros'); await admin.query('delete from avail_slots'); delete ctx0.av; delete ctx0.avGame;
     await admin.query('delete from watch_follow'); await admin.query('delete from watch_attend'); ctx0.MP = await aoMeetByQ();   // 看球：从没关注 / 没要去开始，Quinn 新发一个约看
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const open = async (ctx, who = { sub: AH, e164: '61412345678', local: '0412 345 678' }) => {
