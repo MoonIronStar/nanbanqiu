@@ -188,6 +188,15 @@ try {
     T('演练失败也清干净（nbq_backup 是新建的，整个删掉）', await cnt('nbq2', `select count(*) n from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relname like 'nbq_backup_drill%' or n.nspname = 'nbq_backup'`) === 0);
     const f1 = rlsReport('测试库', rlsFacts(url('nbq'))), f2 = rlsReport('测试库', rlsFacts(url('nbq2')));
     T('只读核对：超级用户能读全', f1.ok && /能读全（超级用户）/.test(f1.text), f1.text);
+    // 备份容量（prod-db-backup-capacity）：报告要能看出空间被谁占了——public 最大的表、每次备份各占多少
+    { const q = sql => execFileSync(process.env.NBQ_PSQL, [url('nbq'), '-X', '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', sql], { encoding: 'utf8' });
+      q(`create table public.size_big as select g, repeat('x', 500) v from generate_series(1, 20000) g; create schema if not exists nbq_backup;
+         create table if not exists nbq_backup.runs (tag text primary key, files text not null, tables text[] not null, bytes bigint not null, made_at timestamptz not null default now());
+         create table nbq_backup.r7__size_big as table public.size_big; insert into nbq_backup.runs values ('r7', '20990101_x.sql', array['size_big'], 1, now())`);
+      const t = rlsReport('测试库', rlsFacts(url('nbq'))).text;
+      T('容量：列出 public 最大的表和大小', /public 最大的表.*size_big \d+ MB/.test(t), t);
+      T('容量：列出 nbq_backup 总占用和每次备份（标签、实际大小、日期）', /nbq_backup 占 \d+ MB.*r7 \d+ MB（\d{2}-\d{2}）/.test(t), t);
+      q(`drop table public.size_big; drop table nbq_backup.r7__size_big; delete from nbq_backup.runs where tag = 'r7'`) }
     T('只读核对：读不全的表点名报出来、判为不通过', !f2.ok && /读不全\*\*：secret\(主人 postgres\)/.test(f2.text), f2.text);
     let ro = null; try { execFileSync(process.env.NBQ_PSQL, [url('nbq'), '-X', '-v', 'ON_ERROR_STOP=1', '-qAt', '-1', '-c', 'set transaction read only', '-c', 'create table nope (id int)'], { stdio: 'pipe' }) } catch (x) { ro = String(x.stderr) }
     T('只读核对用的写法真是只读事务（写会被拒）', /read-only transaction/.test(ro || ''), ro); }
