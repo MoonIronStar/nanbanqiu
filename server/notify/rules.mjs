@@ -125,7 +125,7 @@ export function pushText(n, ctx) {
     request: [ctx.applicantEta && ctx.game && +new Date(ctx.game.starts_at) <= (ctx.now || Date.now()) ? `${a} 想加入，预计 ${ctx.applicantEta} 分钟到` : `${a} 申请加入你的球局`, w], joined: [`${a} 加入了你的球局`, w], approved: [`${a} 接受了你的申请 🎾`, w], rejected: ['这局没排上', w], full: ['这局已经满员啦', w],
     expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
      changed: ['球局有改动', w], postponed: ['球局顺延了 1 小时', w],
-    avail_intro: [`匹配到一位球友 · ${ctx.avail?.when || '有个时间'}`, `${a}这个时间有空${ctx.avail?.utr ? ' · UTR ' + ctx.avail.utr : ''}`], avail_game: [`已约好：${w}`, `与${a}单打 · 场地待定`], avail_hit: ['有可加入的球局', w],
+    avail_intro: ['有个小惊喜', '点击查看'], avail_game: [`已约好：${w}`, `与${a}单打 · 场地待定`], avail_hit: ['有可加入的球局', w],
     soon: ['30 分钟后开打', w], unfilled: ['还缺人', w], unfilled_end: ['这局没有凑齐', w], reopen: ['又有空位了', w], follow_game: [`${a} 发了新球局`, w], recap: ['打得怎么样？', w],
     invite: [`${a} 约你打球`, ''], invite_counter: [`${a} 想换个时间`, ''], invite_accepted: [`${a} 接受了你的邀约`, w], invite_declined: [`${a} 这次不方便`, ''], invite_expired: ['邀约已失效', ''],
     buddy_request: [`${a} 想加你为球友`, '点开确认'], buddy_accepted: [`你和 ${a} 成为球友了`, ''], watch_join: [`${a} 加入了你的约看`, '点开看搭子组'],   // 球友（#110）：当面扫码，像邀约一样立刻推
