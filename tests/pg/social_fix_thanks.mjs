@@ -40,5 +40,11 @@ try {
   }
   const y = await sug(); await set(y, 'applied');
   T('开关恢复后照常发', (await notes()).length === 1);
+  const S2 = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors, status) values ($1, 'Sunday Hit', 'social', 'drop_in', 'yes', 'draft') returning id, no::int as no`, [V]);
+  const s2 = async origin => (await one(`insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence) values ($1, $2, '{"v":2}', $3, 'session', $4, 'flag', '{}', '{}') returning id`, [V, U, origin, S2.id])).id;
+  const im = await s2('import'); await set(im, 'applied');
+  T('导入的（带了提交人也）不发', !(await notes()).some(n => n.no === S2.no));
+  const rj = await s2('user'); await set(rj, 'rejected'); await set(rj, 'applied');
+  T('先驳回后又通过：发', (await notes()).filter(n => n.no === S2.no).length === 1, await notes());
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
 console.log(`social_fix_thanks: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
