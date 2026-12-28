@@ -55,16 +55,18 @@ async function run(web) {
   const openPick = async () => { await pg.evaluate(() => avPick('me')); await pg.settle(400) };
   // —— 首页只管发现球局：空日就是原来的空状态 ——
   await pg.evaluate(() => { window.L = api.list; api.list = () => [] }); await load();
-  t('没局日：首页没有任何相关卡片', !(await pg.$('.av-card,.av-host,[data-av]')) && !!(await pg.$('.none')));
+  if (web) t('没局日：电脑端首页没有任何相关卡片', !(await pg.$('.av-card,.av-host,[data-av]')) && !!(await pg.$('.none')));
+  else { const c = await txt('.av-empty') || '';
+    t('没局日第一步：只说事实、一个「发起一局」，格子不动', /暂无球局换一天看看，或自己发起一场发起一局/.test(c) && !/留下时间|遇见/.test(c) && await pg.evaluate(() => getComputedStyle(document.querySelector('.av-empty .av-lamp')).animationName === 'none' && !document.querySelector('.none').offsetParent), c) }
   if (!web) {   // G1 / G3 / G4：读取中、失败、今天打完、访客登录后不盖掉原时间
     // 固定球局（SERIES）会在读列表时补生成一局，一起挪开才算「一局都没拿到」
     const listAs = async st => { await pg.evaluate(st => { window.HELD = window.HELD || GAMES.slice(); window.HELDS = window.HELDS || SERIES.splice(0); GAMES.length = 0; NBQ_LIST = st; api.list = L; render() }, st); await pg.settle(300); return txt('#calView') };
     const wait = await listAs('wait');
     t('球局读取中：不写「没有球局」', /正在读取/.test(wait) && !/还没有球局/.test(wait), wait);
     const failed = await listAs('fail');
-    t('球局读取失败：给重试，偶遇不认这一天', /暂时没连上.*重试/.test(failed) && await pg.evaluate(() => avMeetSpot()) === '', failed);
+    t('球局读取失败：给重试，不出空日卡', /暂时没连上.*重试/.test(failed) && !(await pg.$('.av-empty')), failed);
     await pg.evaluate(() => { GAMES.push(...HELD); SERIES.push(...HELDS); NBQ_LIST = 'ok'; window.ONE = { ...V(HELD[0]), past: true, start: dayAt(0, '08:00') }; api.list = () => [ONE]; UI.day = 0; render() }); await pg.settle(300);
-    t('今天的局都打完：说清楚，还能发起', /今天的球局已结束.*发起一局.*已结束 1 局/.test(await txt('#calView')), await txt('#calView'));
+    t('今天的局都打完：说清楚，还能发起', /今天的球局已结束.*发起一局[\s\S]*已结束 1 局/.test(await txt('#calView')), await txt('#calView'));
     await pg.evaluate(() => { api.list = L; UI.day = 0; render(); FAKE.state.slots = [{ day: avDay(3), part: 1 }]; FAKE.log.length = 0 });
     await pg.evaluate(() => avPutAfterLogin(new Set([nbqAvailKey(avDay(1), 4)]), 'meet_after')); await pg.settle(500);
     t('访客登录后：和账号里原有时间合在一起存', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 2);
@@ -286,6 +288,44 @@ async function run(web) {
   await pg.evaluate(() => { window.EVS = []; window.TRACK0 = track; track = (n, p) => n.startsWith('avail_') && EVS.push(n + ':' + (p && (p.act || p.from) || '')) });
   await pg.evaluate(() => { window.PS = PARTS.slice(); for (let i = PARTS.length - 1; i >= 0; i--) if (PARTS[i].user_id === ME.id) PARTS.splice(i, 1) });   // 未来 7 天没有球局的人
   const empty = async () => { await pg.evaluate(() => { api.list = () => [] }); await load() };
+  if (!web) {
+    const cardAt = () => txt('.av-empty');
+    const freshCard = async () => { await fresh(); await pg.evaluate(() => { clearTimeout(AV_LIT.timer); Object.assign(AV_LIT, { on: false, day: '' }); AV_LIT.days.clear() }) };
+    await freshCard(); await pg.evaluate(() => { AV_WAIT.empty = 1500 }); await empty();
+    t('空日：停一会之前只有第一步', /暂无球局/.test(await cardAt() || '') && !/留下时间/.test(await cardAt()), await cardAt());
+    await pg.settle(1600);
+    const two = await cardAt() || '';
+    t('停一会：两格亮起，「留下时间」成主按钮，不弹浮层', /还有一种遇见方式.*没有也不打扰。.*留下时间.*发起一局/.test(two) && !(await shown()) && await pg.evaluate(() => getComputedStyle(document.querySelector('.av-empty .av-lamp')).animationName === 'av-lamp' && document.querySelector('.av-empty .btn-p').dataset.av === 'meetGo'), two);
+    t('记下出现', (await EV()).includes('avail_nudge:shown'));
+    await pg.emulateMedia({ reducedMotion: 'reduce' });
+    t('减少动态效果：静止', await pg.evaluate(() => getComputedStyle(document.querySelector('.av-empty .av-lamp')).animationName === 'none'));
+    await pg.emulateMedia({ reducedMotion: 'no-preference' });
+    await pg.evaluate(() => { UI.day = 1; render() }); await pg.settle(300);
+    t('亮过一次后，别的空日直接是第二步', /留下时间/.test(await cardAt() || ''), await cardAt());
+    await freshCard(); await pg.evaluate(() => { AV_WAIT.empty = 20000; AV_WAIT.again = 150 }); await empty(); await pg.evaluate(() => { UI.day = 1; render() }); await pg.settle(600);
+    t('看到第二个空日：很快亮起', /留下时间/.test(await cardAt() || ''), await cardAt()); await EV();
+    await pg.evaluate(() => { window.FIT0 = nbqAvailFit; nbqAvailFit = () => null });
+    for (const [preset, label, ok] of [['after', '下班以后', s => s.part >= 3 && s.dow > 0 && s.dow < 6], ['weekend', '周末白天', s => s.part <= 2 && (s.dow === 0 || s.dow === 6)]]) {
+      await freshCard(); await empty(); await pg.settle(1000); await click('.av-empty [data-av="meetGo"]');
+      const pick = await txt('.av-sheet') || '';
+      t(`${label}：第二屏三个选择，没有保存按钮`, /哪些时间方便打球/.test(pick) && /下班以后/.test(pick) && /周末白天/.test(pick) && /自己选/.test(pick) && !/时间仅自己可见/.test(pick) && !(await pg.$('.av-sheet [data-av="save"]')), pick);
+      await click(`.av-sheet [data-p="${preset}"]`);
+      const slots = await pg.evaluate(() => (FAKE.log.filter(x => x[0] === 'put').pop()?.[2].slots || []).map(s => ({ part: s.part, dow: new Date(s.day + 'T00:00:00Z').getUTCDay() })));
+      t(`${label}：一点就存上，时段都对`, slots.length > 0 && slots.every(ok), slots);
+      t(`${label}：浮层收起，轻提示`, !(await shown()) && /已记下，有消息通知你/.test(await txt('#toast') || ''), await txt('#toast'));
+      t(`${label}：存完卡片回到第一步，不报进度`, /暂无球局/.test(await cardAt() || '') && !/留下时间|匹配/.test(await cardAt()), await cardAt());
+      const ev = await EV(); t(`${label}：记下点开和保存`, ev.includes('avail_nudge:tap') && ev.includes('avail_save:meet_' + preset), ev);
+      await pg.settle(1200); t(`${label}：飞向「我的」的小图标自己消失`, !(await pg.$('.av-fly')));
+    }
+    await pg.evaluate(() => { nbqAvailFit = FIT0 });
+    await freshCard(); await empty(); await pg.settle(1000); await click('.av-empty [data-av="meetGo"]'); await click('.av-sheet [data-av="own"]');
+    t('自己选：整张时间格', await pg.evaluate(() => document.querySelectorAll('.av-sheet .av-cell').length) === 35);
+    await freshCard(); await pg.evaluate(() => { window.PZ = PARTS.slice(); const g = GAMES.find(x => x.status === 'open' && +new Date(x.starts_at) > +NOW && dOff(V(x).start) < 7); PARTS.push({ game_id: g.id, user_id: ME.id, status: 'approved', role: 'player' }) }); await empty(); await pg.settle(1000);
+    t('未来 7 天有球局：只有第一步', !/留下时间/.test(await cardAt() || '') && /暂无球局/.test(await cardAt()), await cardAt());
+    await pg.evaluate(() => { PARTS.length = 0; PARTS.push(...PZ); api.list = L; render() }); await pg.settle(300);
+    t('这天有球局：没有空日卡', !(await pg.$('.av-empty')));
+  }
+  if (web) {
   await fresh({ empty: 2000 }); await empty();
   t('空日：先照常是原来的空状态，不马上弹', !(await shown()) && !!(await pg.$('.none')));
   await pg.settle(2000);
@@ -330,11 +370,6 @@ async function run(web) {
     t('不出：' + why, !(await shown()), await txt('.av-sheet'));
     await pg.evaluate(() => { PARTS.length = 0; PARTS.push(...PZ) });
   }
-  if (!web) {   // 开着 Club Social 时，没有球友局的那天是另一种空行
-    await fresh(); await empty(); await pg.evaluate(() => { clearTimeout(AV.timer); AV.spot = ''; const n = document.querySelector('#calView .none'); if (n) n.className = 'csn-nogame'; avMeetWatch() }); await pg.settle(1000);
-    t('Club Social 开着：没有球友局的那天同样浮上来', /还有一种遇见方式/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
-    await pg.evaluate(() => avClose()); await pg.settle(300);
-  }
   if (web) {   // 电脑端开着 Club Social：这几天没有球友局时是一张空格子，俱乐部场次在下面单独一块
     await fresh(); await empty(); await pg.evaluate(() => { clearTimeout(AV.timer); AV.spot = ''; const n = document.querySelector('#colC .none'); if (n) n.outerHTML = '<div class="card ag"><div class="ag-grid"></div></div><div class="card ag csn-box"><button class="gc row-csn"></button></div>'; avMeetWatch() }); await pg.settle(1000);
     t('电脑端 Club Social 开着：这几天没有球友局同样浮上来', /还有一种遇见方式/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
@@ -346,6 +381,7 @@ async function run(web) {
   await fresh(); await pg.evaluate(() => { api.list = L }); await load(); await pg.settle(900);
   t('不出：这天有球局', !(await shown()) && await pg.evaluate(() => avDayGames(0).length === 0 || !document.querySelector('.none')));
 
+  }
   // —— 点开进不去的局 ——
   for (const [st, want] of [['full', true], ['cancelled', true], ['rejected', true], ['host', false]]) {
     await fresh(); await pg.evaluate(() => { api.list = L }); await load();

@@ -15,6 +15,9 @@ const avGlyph=()=>`<span class="av-glyph" aria-hidden="true">${avIc(AV_ICONS.gri
 const avWhen=i=>{const d=new Date(i.starts_at);return `${avDayName(i.day)}${NBQ_AVAIL_PARTS[i.part][0]}`};
 const avDate=d=>`${WD[cwOf(d).getDay()]} ${cwOf(d).getMonth()+1}月${cwOf(d).getDate()}日`;
 
+/* 手机空日卡（定稿 12-29）：① 只说事实、格子是暗的 → ② 停一下两格亮起，才请人留时间（接线在 0626） */
+const avEmptyHTML=(title,day,lit)=>`<div class="av-empty${lit?' lit':''}">${avGlyph()}<b>${title}</b><p>${lit?'还有一种遇见方式：留下想打球的时间。<br>有合适的球友就告诉你，没有也不打扰。':'换一天看看，或自己发起一场'}</p>${lit?'<button type="button" class="btn btn-p" data-av="meetGo">留下时间</button>':''}<button type="button" class="btn ${lit?'btn-link av-alt':'btn-p'}" data-a="create" data-ngday="${day}">发起一局</button></div>`;
+
 /* ---------- 弹层 ---------- */
 const avPresetKeys=id=>nbqAvailPreset(id,Array.from({length:7},(_,o)=>{const day=avDay(o);return{day,dow:new Date(day+'T00:00:00Z').getUTCDay()}}),
   k=>{const s=nbqAvailUnkey(k);return avSlotOpen(avOff(s.day),s.part)&&!avBusyAt(k)});

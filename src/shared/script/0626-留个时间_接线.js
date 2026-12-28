@@ -17,11 +17,11 @@ const avMissed=c=>!c.isHost&&(stateOf(c)==='full'||stateOf(c)==='rejected'||stat
 function avMeetSpot(){
   const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&id===AV.picked&&GAMES.find(x=>x.id===id);
   if(g&&(!web||UI.tab==='disc'))if(avMissed(V(g)))return'full:'+id;
-  if(!web&&UI.detail)return'';
-  // 开着 Club Social 时空日不是 .none：手机端是 .csn-nogame 那一行，电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
+  if(!web)return'';   // 手机空日不弹浮层，改用空日卡（avPaintEmpty）
+  // 开着 Club Social 时空日不是 .none：电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
   const box=avHomeHost();if(!box||avFiltered()||(typeof nbqListDown==='function'&&nbqListDown()))return'';
   const grid=web&&box.querySelector('.ag:not(.csn-box)');
-  if(web?!(box.querySelector('.none')||grid&&!grid.querySelector('.gc')):!box.querySelector('.none,.csn-nogame')||avDayGames(avHomeDay()).length)return'';
+  if(!(box.querySelector('.none')||grid&&!grid.querySelector('.gc')))return'';
   return'empty:'+avDay(avHomeDay())}
 const avCovered=()=>document.visibilityState==='hidden'||!!document.querySelector('#sheet.show,#mbg.show,#pop.show,#pnbar,#mpPage:not([hidden])')||typeof snAt==='function'&&!!snAt();
 function avMeetWhy(){return nbqAvailMeet({on:true,deep:!!(UI.landing||(typeof NBQ_INTRO!=='undefined'&&NBQ_INTRO.deep)),ready:avReady(),storage:avStorage(),asked:avAsked(),
@@ -37,11 +37,30 @@ function avMeetTry(spot){
   if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;
   const m=avMem();m.meet=avToday();if(!avMemSave(m))return;
   avEv('avail_nudge',{act:'shown'});avMeetOpen()}
-// 首页不放任何卡片；状态只在「我的」
+/* ---------- 手机空日卡 ---------- */
+// lit = 本次打开已经亮过一次（之后的空日直接亮着）
+const AV_LIT={on:false,day:'',timer:0,days:new Set()};
+// 邀请（第二步）给谁看：读到了、没留过时间、没有引荐、未来 7 天没有球局、还有能选的时段
+const avInviteOk=()=>avReady()&&!AV.sel.size&&!avIntro()&&!avHasGame()&&Object.keys(NBQ_AVAIL_PRESETS).some(k=>avPresetKeys(k).length);
+function avPaintEmpty(){
+  if(avWebShell())return;const box=avHomeHost();box&&box.querySelector('.av-hidden')?.classList.remove('av-hidden');
+  const none=box&&box.querySelector('.none');
+  if(!none||avFiltered()||AV.st&&AV.st.off||(typeof nbqListDown==='function'&&nbqListDown())||avDayGames(UI.day).length){clearTimeout(AV_LIT.timer);AV_LIT.day='';return}
+  const day=avDay(UI.day),ok=avInviteOk(),over=none.textContent.includes('已结束'),o=UI.day;
+  const title=over?'今天的球局已结束':`${o===0?'今天':o===1?'明天':avDayName(day)}暂无球局`;
+  none.classList.add('av-hidden');none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
+  if(AV_LIT.on||!ok||AV_LIT.day===day)return;
+  clearTimeout(AV_LIT.timer);AV_LIT.day=day;AV_LIT.days.add(day);
+  AV_LIT.timer=setTimeout(()=>avLight(day),AV_LIT.days.size>1?AV_WAIT.again:AV_WAIT.empty)}
+function avLight(day){
+  if(!avHomeHost()||avDay(UI.day)!==day||!avInviteOk()){AV_LIT.day='';return}
+  if(document.visibilityState==='hidden'||document.querySelector('#sheet.show')){AV_LIT.timer=setTimeout(()=>avLight(day),1000);return}
+  AV_LIT.on=true;avEv('avail_nudge',{act:'shown'});avPaint()}
+// 首页只有空日卡；状态只在「我的」
 function avPaint(){
   if(!avOn())return;
   document.querySelectorAll('.av-host').forEach(e=>e.remove());
-  avPaintMe();
+  avPaintMe();avPaintEmpty();
 }
 // 「我的」里的入口：不是主功能，新版列表（.me2）里排在最后一组（设置）前面；旧版列表沿用 .group
 function avPaintMe(){
