@@ -117,6 +117,31 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     await pg.evaluate(() => { setWho('jason', true); setLoc(-37.878, 145.165, 'Glen Waverley', 'gps', 20); acctDelete() }); s = await state(pg);
     T(name + ' G 注销账号：本机位置清掉', s.saved === null && s.src === 'default', s);
     T(name + ' G 无脚本错误', errs.length === 0, errs); await ctx.close();
+
+    // H：精度与失败（S3）——更粗的不覆盖近期更准的；几十米的波动照常覆盖；离城、粗定位写在位置条上
+    ({ ctx, pg, errs } = await open(b, name, file, { ff: '1', perm: 'prompt', loc: { ...old, age: 5 * 6e4 } }));
+    const note = () => pg.evaluate(() => { render(); return (document.querySelector('.lage') || {}).textContent || '' });
+    const coarse = await pg.evaluate(() => [setLoc(-37.9, 145.2, 'Dandenong', 'gps', 6000), LOC.label]);
+    T(name + ' H 6 km 的粗定位不覆盖 20 m 的', coarse[0] === false && coarse[1] === 'Malvern', coarse);
+    const quiet = await pg.evaluate(() => { const t = document.getElementById('toast'); t.textContent = ''; const r = setLoc(-37.9, 145.2, 'Dandenong', 'gps', 6000, true); return [r, t.textContent] });
+    T(name + ' H 后台悄悄重取到粗定位：不覆盖、也不弹提示', quiet[0] === false && quiet[1] === '', quiet);
+    const near = await pg.evaluate(() => [setLoc(-37.88, 145.16, 'Glen Waverley', 'gps', 150), LOC.label]);
+    T(name + ' H 150 m（未超过 1 公里下限）照常覆盖', near[0] !== false && near[1] === 'Glen Waverley', near);
+    await pg.evaluate(() => { LOC.t = Date.now() - 4 * 36e5; setLoc(-37.9, 145.2, 'Dandenong', 'gps', 8000) });
+    T(name + ' H 现有位置已旧：粗的也收，位置条标约 8 km', await pg.evaluate(() => LOC.label) === 'Dandenong' && (name !== 'pwa' || /误差约 8 km/.test(await note())), await note());
+    await pg.evaluate(() => { GEO_LAST = ''; navigator.geolocation.getCurrentPosition = ok => ok({ coords: { latitude: -33.87, longitude: 151.21, accuracy: 30 } }); vpLocate(() => {}) });
+    const far = await pg.evaluate(() => [LOC.label, GEO_LAST]);
+    T(name + ' H 离城：保留原位置并记下原因', far[0] === 'Dandenong' && far[1] === 'far', far);
+    if (name === 'pwa') {
+      const w = await pg.evaluate(() => { render(); const f = document.querySelector('.locrow .fic').getBoundingClientRect(); return [(document.querySelector('.lage') || {}).textContent || '', Math.round(f.right), innerWidth] });
+      T(name + ' H 位置条写「不在墨尔本附近」、筛选钮仍在屏内', /不在墨尔本附近/.test(w[0]) && w[1] > 0 && w[1] <= w[2], w);
+      // 窄屏（360）+ 旧且取不到 +「更新」钮：常见长度的区名不能被挤成省略号
+      await pg.setViewportSize({ width: 360, height: 740 });
+      const n = await pg.evaluate(() => { LOC = { ...LOC, label: 'Glen Waverley', source: 'gps', t: Date.now() - 5 * 36e5 }; GEO_LAST = 'unavailable'; render(); const lt = document.querySelector('.lt1'), f = document.querySelector('.locrow .fic').getBoundingClientRect(); return { txt: document.querySelector('.locrow .locb').textContent, cut: lt.scrollWidth > lt.clientWidth, h: Math.round(document.querySelector('.locrow').getBoundingClientRect().height), right: Math.round(f.right), up: !!document.querySelector('.locup') } });
+      T(name + ' H 窄屏旧且取不到：区名完整、不换行、筛选钮在屏内', !n.cut && n.up && /取不到/.test(n.txt) && n.h <= 40 && n.right <= 360, n);
+      await pg.setViewportSize({ width: 390, height: 844 });
+    }
+    T(name + ' H 无脚本错误', errs.length === 0, errs); await ctx.close();
   }
   await b.close();
   console.log(`loc_fresh: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

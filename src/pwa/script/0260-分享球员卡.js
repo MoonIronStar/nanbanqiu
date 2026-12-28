@@ -36,7 +36,7 @@ function openLocSheet(){LOC.asked=true;nbqLocSave();
   openSheet(`<div class="a2v"><h2 class="a2v-t sm">发现附近的球局</h2>${locPreviewHTML()}<p class="lc-priv">位置只用来排序，不会公开给任何人</p></div>
   <button class="btn btn-p" data-a="locAllow">使用我的位置</button><button class="lc-skip" data-a="locPick">手动选择</button>`)}
 const nbqLocSave=()=>{try{localStorage.setItem('nbq_loc',JSON.stringify({city:CITY.slug,lat:nbqLocDp(LOC.lat),lng:nbqLocDp(LOC.lng),label:LOC.label,source:LOC.source,t:LOC.t||0,acc:LOC.acc==null?null:LOC.acc}))}catch(e){}};
-function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{setLoc(lat,lng,b.name,'gps',acc);toast('已定位到 '+b.name+geoCoarse(acc))},r=>{r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r));if(r==='denied')openGeoDenied()})}
+function requestLocation(){closeSheet();nbqGeoFix((lat,lng,b,acc)=>{if(setLoc(lat,lng,b.name,'gps',acc)!==false)toast('已定位到 '+b.name+geoCoarse(acc))},r=>{r==='unavailable'?locNoFix(geoWhy(r)):fallbackLoc(geoWhy(r));if(r==='denied')openGeoDenied()})}
 // 被拒绝后：页面不能再弹系统窗口，只能指引去设置（Issue #981，和通知的 openPushDenied 同一家族）；本次打开 App 只弹一次
 let GEO_DENIED_SHOWN=false;
 function openGeoDenied(){if(GEO_DENIED_SHOWN)return;GEO_DENIED_SHOWN=true;const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1);
