@@ -29,7 +29,7 @@ T('run_all 开跑前排队（注释掉不算）', /^[^\n\/]*\bawait waitTurn\(\{
 const gone = spawnSync(process.execPath, ['-e', '']).pid;   // 已退出的真进程：不给 isAlive，验默认判活
 fs.writeFileSync(f, JSON.stringify({ pid: gone, at: 'x' })); T('默认判活认得出死进程', acquire(f) === null);
 fs.rmSync(f);
-const holder = spawn('sh', ['-c', 'sleep 0 & echo $!; exec sleep 30']);   // 换成 sleep 后没人 wait 子进程 → 僵尸
+const holder = spawn('sh', ['-c', 'sleep 0.5 & echo $!; exec sleep 30']);   // 子进程要在父进程换成 sleep 之后才退出（sleep 0 会被 sh 提前回收，偶发造不出僵尸）→ 没人 wait → 僵尸
 const z = await new Promise(r => holder.stdout.once('data', x => r(Number(x))));
 for (let i = 0; i < 50 && !spawnSync('ps', ['-o', 'stat=', '-p', String(z)], { encoding: 'utf8' }).stdout.trim().startsWith('Z'); i++) await new Promise(r => setTimeout(r, 100));
 const stat = spawnSync('ps', ['-o', 'stat=', '-p', String(z)], { encoding: 'utf8' }).stdout.trim();

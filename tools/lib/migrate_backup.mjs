@@ -161,6 +161,9 @@ export function rlsFacts(url) {
     size: ro(`select pg_size_pretty(coalesce(sum(pg_total_relation_size(c.oid)), 0)) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'm')`),
     dbMb: +ro(`select pg_database_size(current_database()) / 1048576`), publicMb: +ro(`select (coalesce(sum(pg_total_relation_size(c.oid)), 0) / 1048576)::bigint from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'm')`),
     hasSchema: ro(`select to_regnamespace('nbq_backup') is not null`) === 't',
+    top: ro(`select coalesce(string_agg(n || ' ' || pg_size_pretty(b), '、' order by b desc), '无') from (select r.relname n, sum(pg_total_relation_size(c.oid))::bigint b from pg_class c join pg_namespace s on s.oid = c.relnamespace join pg_class r on r.oid = coalesce(pg_partition_root(c.oid), c.oid) where s.nspname = 'public' and c.relkind in ('r', 'm') group by 1 order by 2 desc limit 8) t`),
+    bkSize: ro(`select pg_size_pretty(coalesce(sum(pg_total_relation_size(c.oid)), 0)) from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'nbq_backup' and c.relkind = 'r'`),
+    bkTags: ro(`select coalesce(string_agg(g.tag || ' ' || pg_size_pretty(g.b) || '（' || ${hasRuns ? `coalesce((select to_char(r.made_at at time zone 'Australia/Melbourne', 'MM-DD') from nbq_backup.runs r where r.tag = g.tag), '?')` : `'?'`} || '）', '、' order by g.b desc), '无') from (select split_part(c.relname, '__', 1) as tag, sum(pg_total_relation_size(c.oid))::bigint as b from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'nbq_backup' and c.relkind = 'r' group by 1 order by 2 desc limit 10) g`),
     runs: hasRuns ? ro(`select count(*) || ' 次备份记录，最近 ' || coalesce(to_char(max(made_at) at time zone 'Australia/Melbourne', 'YYYY-MM-DD HH24:MI'), '无') from nbq_backup.runs`) : '还没有 nbq_backup' };
 }
 export function rlsReport(label, f) {
@@ -170,7 +173,8 @@ export function rlsReport(label, f) {
   const lines = [`## ${label}迁移账号：\`${f.user}\``, `- 行级安全：${verdict}`,
     `- 建 nbq_backup（库上 CREATE 权限）：${f.create ? '能' : f.hasSchema ? '不能，但 nbq_backup 已经建好' : '**不能**，第一次备份会失败'}`,
     `- 恢复时关触发器 / 外键检查（要超级用户）：${f.su ? '能' : '不能，恢复时触发器照常触发（见 出事处理手册.md §3）'}`,
-    `- public 体积 ${f.size}，整个库 ${f.dbMb} MB；整库备份后约 ${f.dbMb + f.publicMb} MB（备份后上限 450MB，${f.dbMb + f.publicMb > 450 ? '**整库备份会停**' : '整库备份放得下'}）；${f.runs}`];
+    `- public 体积 ${f.size}，整个库 ${f.dbMb} MB；整库备份后约 ${f.dbMb + f.publicMb} MB（备份后上限 450MB，${f.dbMb + f.publicMb > 450 ? '**整库备份会停**' : '整库备份放得下'}）；${f.runs}`,
+    `- public 最大的表：${f.top}`, `- nbq_backup 占 ${f.bkSize}：${f.bkTags}`];
   return { ok: full && (f.create || f.hasSchema), text: lines.join('\n') + '\n' };
 }
 
