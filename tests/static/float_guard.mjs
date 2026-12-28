@@ -19,6 +19,7 @@ const BODY = {
   'shared/script/0504-手帐_演示.js': [1, '演示环境角标'],
   'shared/script/0508-手帐_足迹.js': [1, '收：szYvX（年度回顾）'],
   'shared/script/0161-选文件.js': [1, '选文件的一次性隐藏 input（nbqPick，ADR 0037）：选完 / 取消当场移除，没结算的由下一次开选收掉；不可见、不挡操作，和登录无关'],
+  'shared/script/0625-留个时间_页面.js': [1, '图标渐变定义（零尺寸、看不见），和登录无关'],
   'shared/script/0618-看球_墙大图.js': [1, '现场墙送球的小动画，动画放完当场移除'],
   'pwa/script/0260-分享球员卡.js': [3, '离屏画图，当场移除'],
   'pwa/script/0261-NbqFlow.js': [1, '收：closeSheet → NbqFlow.close'],
