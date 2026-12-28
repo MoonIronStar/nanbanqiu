@@ -3,13 +3,14 @@
 --   单个人的一次举报或反馈只影响他和对方两个人（见 nbq_avail_barred），不会让对方被全站排除。
 --   撤销：重跑 20270211 的 nbq_avail_held；drop function nbq_avail_reports(uuid);
 
--- 针对这个人的举报：直接举报本人，或举报他的消息、场边帖子、回复
+-- 针对这个人的举报：直接举报本人，或举报他的消息、场边帖子、回复、他发起的球局（后台也算在发起人头上）
 create or replace function nbq_avail_reports(u uuid) returns setof reports language sql stable security definer set search_path = public as $$
   select r.* from reports r
    where (r.target_type = 'user' and r.target_id = u::text)
       or (r.target_type = 'message' and exists (select 1 from messages m where m.sender_id = u and m.id::text = r.target_id))
       or (r.target_type = 'sb_post' and exists (select 1 from sb_posts s where s.user_id = u and s.id::text = r.target_id))
       or (r.target_type = 'sb_reply' and exists (select 1 from sb_replies s where s.user_id = u and s.id::text = r.target_id))
+      or (r.target_type = 'game' and exists (select 1 from games g where g.id::text = r.target_id and g.host_id = u))
 $$;
 
 create or replace function nbq_avail_held(u uuid) returns boolean language sql stable security definer set search_path = public as $$
