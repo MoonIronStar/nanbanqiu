@@ -316,6 +316,16 @@ async function run(web) {
     t('不出：' + why, !(await shown()), await txt('.av-sheet'));
     await pg.evaluate(() => { PARTS.length = 0; PARTS.push(...PZ) });
   }
+  if (!web) {   // 开着 Club Social 时，没有球友局的那天是另一种空行
+    await fresh(); await empty(); await pg.evaluate(() => { clearTimeout(AV.timer); AV.spot = ''; const n = document.querySelector('#calView .none'); if (n) n.className = 'csn-nogame'; avMeetWatch() }); await pg.settle(1000);
+    t('Club Social 开着：没有球友局的那天同样浮上来', /还有一种遇见方式/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
+    await pg.evaluate(() => avClose()); await pg.settle(300);
+  }
+  if (web) {   // 电脑端开着 Club Social：这几天没有球友局时是一张空格子，俱乐部场次在下面单独一块
+    await fresh(); await empty(); await pg.evaluate(() => { clearTimeout(AV.timer); AV.spot = ''; const n = document.querySelector('#colC .none'); if (n) n.outerHTML = '<div class="card ag"><div class="ag-grid"></div></div><div class="card ag csn-box"><button class="gc row-csn"></button></div>'; avMeetWatch() }); await pg.settle(1000);
+    t('电脑端 Club Social 开着：这几天没有球友局同样浮上来', /还有一种遇见方式/.test(await txt('.av-sheet') || ''), await txt('.av-sheet'));
+    await pg.evaluate(() => avClose()); await pg.settle(300);
+  }
   await fresh(); await pg.evaluate(() => { api.list = L }); await load(); await pg.settle(900);
   t('不出：这天有球局', !(await shown()) && await pg.evaluate(() => avDayGames(0).length === 0 || !document.querySelector('.none')));
 

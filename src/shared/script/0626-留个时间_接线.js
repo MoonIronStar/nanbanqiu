@@ -18,7 +18,10 @@ function avMeetSpot(){
   const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&id===AV.picked&&GAMES.find(x=>x.id===id);
   if(g&&(!web||UI.tab==='disc'))if(avMissed(V(g)))return'full:'+id;
   if(!web&&UI.detail)return'';
-  const box=avHomeHost();if(!box||!box.querySelector('.none')||avFiltered()||avDayGames(avHomeDay()).length)return'';
+  // 开着 Club Social 时空日不是 .none：手机端是 .csn-nogame 那一行，电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
+  const box=avHomeHost();if(!box||avFiltered())return'';
+  const grid=web&&box.querySelector('.ag:not(.csn-box)');
+  if(web?!(box.querySelector('.none')||grid&&!grid.querySelector('.gc')):!box.querySelector('.none,.csn-nogame')||avDayGames(avHomeDay()).length)return'';
   return'empty:'+avDay(avHomeDay())}
 const avCovered=()=>document.visibilityState==='hidden'||!!document.querySelector('#sheet.show,#mbg.show,#pop.show,#pnbar');
 function avMeetWhy(){return nbqAvailMeet({on:true,deep:!!(UI.landing||(typeof NBQ_INTRO!=='undefined'&&NBQ_INTRO.deep)),ready:avReady(),storage:avStorage(),asked:avAsked(),
