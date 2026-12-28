@@ -135,6 +135,12 @@ async function run(web) {
   await pg.evaluate(() => avOpenIntro()); await pg.settle(400); await click('.av-sheet [data-av="see"]'); await click('.av-sheet [data-av="yes"]'); await pg.settle(600);
   const done = await txt('.av-sheet') || '';
   t('已约好：两个人、时间地点、打个招呼', /阿明也想打，已约好/.test(done) && /打个招呼/.test(done) && await pg.evaluate(() => document.querySelectorAll('.av-sheet .av-pair>*').length === 2), done);
+  if (!web) {
+    await pg.evaluate(() => { avClose(); typeof closeSheet === 'function' && closeSheet() }); await goTab('disc');
+    const top = await txt('.av-booked-top') || '';
+    t('已约好：首页顶上一张小卡（时间、对方、查看）', /已约好 · .+ \d\d:00阿明 · 单打查看/.test(top) && await pg.evaluate(() => document.querySelector('#calView').firstElementChild.contains(document.querySelector('.av-booked-top'))), top);
+    await click('.av-booked-top'); t('点小卡 → 已约好那一屏', !!(await pg.$('.av-sheet [data-av="chat"]')));
+  } else t('电脑端首页不放小卡', !(await pg.$('.av-booked-top')));
   await click('.av-sheet [data-av="chat"]'); await pg.settle(600);
   t('打个招呼：浮层收起、进到聊天', !(await pg.$('.av-sheet [data-av="chat"]')) && !!(await pg.$('.cx-th')), await pg.evaluate(() => [UI.detail, UI.sel, !!document.querySelector('.cx-th'), !!document.querySelector('[data-cx="game"]')]));
   await pg.evaluate(() => { AV.net.post = P0; GAMES[0].note = N0; nbqRefresh = RF; PARTS.length = 0; PARTS.push(...PY); typeof closeSheet === 'function' && closeSheet(); typeof closeModal === 'function' && closeModal(); UI.detail && closeDetail(); if (avWebShell()) UI.sel = null; document.querySelectorAll('#sheet,#modal').forEach(e => { e.innerHTML = '' }) }); await pg.settle(400);
@@ -305,10 +311,10 @@ async function run(web) {
     await freshCard(); await pg.evaluate(() => { AV_WAIT.empty = 20000; AV_WAIT.again = 150 }); await empty(); await pg.evaluate(() => { UI.day = 1; render() }); await pg.settle(600);
     t('看到第二个空日：很快亮起', /留下时间/.test(await cardAt() || ''), await cardAt()); await EV();
     await pg.evaluate(() => { window.FIT0 = nbqAvailFit; nbqAvailFit = () => null });
-    for (const [preset, label, ok] of [['after', '下班以后', s => s.part >= 3 && s.dow > 0 && s.dow < 6], ['weekend', '周末白天', s => s.part <= 2 && (s.dow === 0 || s.dow === 6)]]) {
+    for (const [preset, label, ok] of [['after', '下班以后', s => s.part >= 3 && s.dow > 0 && s.dow < 6], ['weekend', '周末白天', s => (s.part === 1 || s.part === 2) && (s.dow === 0 || s.dow === 6)]]) {
       await freshCard(); await empty(); await pg.settle(1000); await click('.av-empty [data-av="meetGo"]');
       const pick = await txt('.av-sheet') || '';
-      t(`${label}：第二屏三个选择，没有保存按钮`, /哪些时间方便打球/.test(pick) && /下班以后/.test(pick) && /周末白天/.test(pick) && /自己选/.test(pick) && !/时间仅自己可见/.test(pick) && !(await pg.$('.av-sheet [data-av="save"]')), pick);
+      t(`${label}：第二屏三个选择，没有保存按钮`, /哪些时间方便打球/.test(pick) && /下班以后/.test(pick) && /周末白天/.test(pick) && /自己选/.test(pick) && /周一至周五 17–22 点/.test(pick) && /周六、周日 9–17 点/.test(pick) && !/时间仅自己可见/.test(pick) && !(await pg.$('.av-sheet [data-av="save"]')), pick);
       await click(`.av-sheet [data-p="${preset}"]`);
       const slots = await pg.evaluate(() => (FAKE.log.filter(x => x[0] === 'put').pop()?.[2].slots || []).map(s => ({ part: s.part, dow: new Date(s.day + 'T00:00:00Z').getUTCDay() })));
       t(`${label}：一点就存上，时段都对`, slots.length > 0 && slots.every(ok), slots);
@@ -347,7 +353,7 @@ async function run(web) {
 
   // 点一项就存（现成局那条路另有用例，这里固定没有）
   await pg.evaluate(() => { window.FIT0 = nbqAvailFit; nbqAvailFit = () => null });
-  for (const [preset, label, ok] of [['after', '下班以后', s => s.part >= 3 && s.dow > 0 && s.dow < 6], ['weekend', '周末白天', s => s.part <= 2 && (s.dow === 0 || s.dow === 6)]]) {
+  for (const [preset, label, ok] of [['after', '下班以后', s => s.part >= 3 && s.dow > 0 && s.dow < 6], ['weekend', '周末白天', s => (s.part === 1 || s.part === 2) && (s.dow === 0 || s.dow === 6)]]) {
     await fresh(); await empty(); await pg.settle(1000);
     await click('.av-sheet [data-av="meetGo"]');
     const two = await txt('.av-sheet') || '';
@@ -392,6 +398,7 @@ async function run(web) {
       render(); avOpenGame(g.id); return g.id }, st);
     await pg.settle(900);
     t(`点开局（${st}）：详情里不再塞卡片`, !(await pg.$('.av-full')));
+    if (!web) { t(`点开局（${st}）：还在详情上不弹`, !(await shown())); await pg.evaluate(() => closeDetail()); await pg.settle(900); }
     t(`点开局（${st}）：${want ? '浮层出现' : '自己取消的不出'}`, !!(await shown()) === want, [id, await pg.evaluate(() => [stateOf(V(GAMES.find(g => g.id === AV.picked))), avMeetWhy()])]);
     await pg.evaluate(() => { avClose(); UI.detail && closeDetail(); if (avWebShell()) UI.sel = null; PARTS.length = 0; PARTS.push(...PZ); GAMES.forEach((x, i) => Object.assign(x, GS[i])); render() }); await pg.settle(400);
   }

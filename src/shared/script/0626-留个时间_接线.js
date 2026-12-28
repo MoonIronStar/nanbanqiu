@@ -11,13 +11,14 @@ const avReady=()=>!!(AV.st&&!AV.st.off&&AV.key===avUserKey());
 // 本次打开出过别的提示 / 引导条正开着：偶遇让路
 const avOtherPrompt=()=>!!((typeof nbqIntroShowing==='function'&&nbqIntroShowing())||(typeof NBQ_PROMPT!=='undefined'&&(NBQ_PROMPT.held||NBQ_PROMPT.any)));
 /* ---------- 失望后的偶遇（只一次） ---------- */
-const AV_WAIT={empty:3000,again:600,full:1200};   // 毫秒：空日停一会；第二个空日、点开进不去的局快一些
+const AV_WAIT={empty:3000,again:600,full:1200,back:600};   // 毫秒：空日停一会；第二个空日快一些；进不去的局：电脑端 full，手机端返回列表后 back
 const avMissed=c=>!c.isHost&&(stateOf(c)==='full'||stateOf(c)==='rejected'||stateOf(c)==='cancelled'&&(c.mine==='approved'||c.mine==='pending'))&&!(ME&&blockedPair(ME.id,c.host_id));
 // 此刻停在哪个「失望」上：点开的满员 / 没排上 / 取消的局，或首页一局都没有的那一天
 function avMeetSpot(){
   const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&id===AV.picked&&GAMES.find(x=>x.id===id);
-  if(g&&(!web||UI.tab==='disc'))if(avMissed(V(g)))return'full:'+id;
-  if(!web)return'';   // 手机空日不弹浮层，改用空日卡（avPaintEmpty）
+  // 手机端：人还在看这场局时不打断，记下来，返回首页列表后再弹。手机空日不弹浮层，改用空日卡（avPaintEmpty）
+  if(!web){if(UI.detail){AV.missed=g&&avMissed(V(g))?id:null;return''}return AV.missed&&avHomeHost()?'full:'+AV.missed:''}
+  if(g&&UI.tab==='disc'&&avMissed(V(g)))return'full:'+id;
   // 开着 Club Social 时空日不是 .none：电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
   const box=avHomeHost();if(!box||avFiltered()||(typeof nbqListDown==='function'&&nbqListDown()))return'';
   const grid=web&&box.querySelector('.ag:not(.csn-box)');
@@ -31,9 +32,10 @@ function avMeetWatch(){
   if(!avReady()||avAsked())return;const spot=avMeetSpot();if(spot===AV.spot)return;   // 还在同一处：计时照走
   clearTimeout(AV.timer);AV.spot=spot;if(!spot)return;
   const empty=spot.startsWith('empty:');if(empty)AV.empties.add(spot);
-  AV.timer=setTimeout(()=>avMeetTry(spot),!empty?AV_WAIT.full:AV.empties.size>1?AV_WAIT.again:AV_WAIT.empty)}
+  AV.timer=setTimeout(()=>avMeetTry(spot),!empty?(avWebShell()?AV_WAIT.full:AV_WAIT.back):AV.empties.size>1?AV_WAIT.again:AV_WAIT.empty)}
 function avMeetTry(spot){
-  AV.spot='';if(avMeetSpot()!==spot||avCovered()||avMeetWhy()!=='show')return;
+  AV.spot='';if(avMeetSpot()!==spot)return;
+  AV.missed=null;if(avCovered()||avMeetWhy()!=='show')return;   // 返回后只试这一次
   if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;
   const m=avMem();m.meet=avToday();if(!avMemSave(m))return;
   avEv('avail_nudge',{act:'shown'});avMeetOpen()}
@@ -56,11 +58,15 @@ function avLight(day){
   if(!avHomeHost()||avDay(UI.day)!==day||!avInviteOk()){AV_LIT.day='';return}
   if(document.visibilityState==='hidden'||document.querySelector('#sheet.show')){AV_LIT.timer=setTimeout(()=>avLight(day),1000);return}
   AV_LIT.on=true;avEv('avail_nudge',{act:'shown'});avPaint()}
-// 首页只有空日卡；状态只在「我的」
+function avPaintTop(){
+  if(avWebShell())return;const box=avHomeHost(),i=box&&avIntro();if(!i||!i.game_id)return;
+  const d=new Date(i.starts_at),g=GAMES.find(x=>x.id===i.game_id);if(+d+36e5<=+NOW||g&&g.status==='cancelled')return;
+  box.insertAdjacentHTML('afterbegin',`<div class="av-host">${avBookedHTML(i,d)}</div>`)}
+// 首页只有两样：约上了的小卡、空日卡；其余状态只在「我的」
 function avPaint(){
   if(!avOn())return;
   document.querySelectorAll('.av-host').forEach(e=>e.remove());
-  avPaintMe();avPaintEmpty();
+  avPaintMe();avPaintEmpty();avPaintTop();
 }
 // 「我的」里的入口：不是主功能，新版列表（.me2）里排在最后一组（设置）前面；旧版列表沿用 .group
 function avPaintMe(){
@@ -125,7 +131,7 @@ if(NBQ_AVAIL_ON){
   after('renderDisc',()=>{if(AV.key!==avUserKey())avLoad(true);else{avLoad();avPaint();avMeetWatch()}});
   after('renderMe',avPaintMe);after('renderLeft',avPaintMe);
   after('renderDetail',avPaintDetail);after('renderRight',avPaintDetail);
-  const picked=id=>{AV.picked=id;avMeetWatch()};after('openDetail',picked);after('select',picked);
+  const picked=id=>{AV.picked=id;avMeetWatch()};after('openDetail',picked);after('select',picked);after('closeDetail',avMeetWatch);
   after('cxDraw',avPaintChat);after('cxPatch',t=>avPaintChat(t&&t.id));
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
     const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';
