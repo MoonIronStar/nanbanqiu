@@ -30,45 +30,21 @@ const court=(hz,z0,hc,cx=810,al=.8)=>{const f=1500,P=(X,Z)=>[cx+f*X/(z0+Z),hz+f*
 const ink='#070B17',ground=(hz,a,bb)=>{g.fillStyle=lg(0,hz,0,H,[[0,a],[1,bb]]);g.fillRect(0,hz,W,H-hz)};
 const dusk=(hz,warm='#EDB27E')=>{sky(hz,[[0,'#080D26'],[.42,'#17214B'],[.7,'#4A3C6C'],[.87,'#A96A72'],[1,warm]]);stars(420,hz*.7);clouds(hz,36)};
 const rr=(x,y,w,h,rad_,f)=>{g.fillStyle=f;g.beginPath();g.roundRect(x,y,w,h,rad_);g.fill()};
-if(v==='tram'){ // 有朋自远方来：墨尔本 W 型老电车
- const hz=1540;dusk(hz);
- // 远处：艺术中心尖塔、弗林德斯车站的穹顶与钟
- const far='rgba(30,32,68,.92)';line([[1390,hz],[1420,1010]],far,6);line([[1450,hz],[1420,1010]],far,6);line([[1420,1010],[1420,860]],far,3);for(let y=1080;y<hz;y+=52){const k=(y-1010)/(hz-1010)*30;line([[1420-k,y],[1420+k,y+30]],far,2);line([[1420+k,y],[1420-k,y+30]],far,2)}
- g.fillStyle=far;g.fillRect(40,1250,190,hz-1250);g.beginPath();g.ellipse(135,1190,74,86,0,Math.PI,0);g.fill();g.fillRect(61,1190,148,64);line([[135,1105],[135,1062]],far,5);g.fillStyle='rgba(255,226,170,.85)';g.beginPath();g.arc(135,1212,22,0,7);g.fill();line([[135,1212],[135,1198]],ink,3);line([[135,1212],[146,1216]],ink,3);
- hills(hz+4,26,'#1C2040',2.6);ground(hz,'#17252F','#04090E');
- const cream1='#EBDDB4',green='#14503F',dk='#0C2F27',gold='#D9B25F';
- rad(810,1360,860,[[0,'rgba(255,214,145,.24)'],[1,'rgba(255,214,145,0)']]);
- for(const[a,bb]of[[620,640],[705,722]])line([[0,a],[W,bb]],'rgba(5,9,20,.8)',3);line([[0,590],[W,700]],'rgba(5,9,20,.45)',2);
- line([[835,1078],[985,668]],ink,7);g.fillStyle=ink;g.beginPath();g.arc(985,668,9,0,7);g.fill();rr(805,1064,60,22,6,ink);
- // 车顶：银灰弧顶 + 带气窗的高顶
- rr(250,1076,1120,74,[34,34,8,8],'#8E99A0');rr(232,1122,1156,44,[22,22,4,4],'#AEB6B8');for(let x=420;x<1200;x+=74)rr(x,1096,52,20,5,lg(0,1096,0,1116,[[0,'#FFE9B8'],[1,'#E9A862']]));
- const x0=190,x1=1430,top=1160,belt=1356,bot=1500;
- rr(x0,top,x1-x0,bot-top+4,[46,46,20,20],green);rr(x0+8,top+10,x1-x0-16,belt-top-6,[34,34,0,0],cream1);
- const glow=(y0,y1)=>lg(0,y0,0,y1,[[0,'#FFF3CC'],[1,'#EFAE64']]);
- const win=(x,w,y,h)=>{rr(x-5,y-5,w+10,h+10,12,'#6E4A28');rr(x,y,w,h,8,glow(y,y+h));line([[x,y+38],[x+w,y+38]],'#6E4A28',5);line([[x+w/2,y],[x+w/2,y+38]],'#6E4A28',4)};
- // 两端驾驶室、两节车厢、中间敞开的低地台车门
- for(const x of[214,1330])win(x,76,1204,136);
- for(let i=0;i<4;i++){win(322+i*92,76,1204,136);win(938+i*92,76,1204,136)}
- rr(696,1188,230,340,[14,14,0,0],dk);rr(708,1198,100,318,6,glow(1198,1516));rr(814,1198,100,318,6,glow(1198,1516));for(const x of[758,864]){line([[x,1210],[x,1500]],'#9A6A36',7)}line([[696,1516],[926,1516]],gold,9);rr(706,1528,210,14,4,ink);
- // 车厢里的拉手吊环，一把球拍靠在窗边
- for(let i=0;i<4;i++)for(const x of[360+i*92,976+i*92]){line([[x,1244],[x,1266]],'rgba(80,48,24,.8)',3);g.strokeStyle='rgba(80,48,24,.8)';g.lineWidth=3;g.beginPath();g.arc(x,1275,9,0,7);g.stroke()}
- g.save();g.translate(1052,1338);g.rotate(.24);g.strokeStyle='#3A2414';g.lineWidth=7;g.beginPath();g.ellipse(0,-84,25,34,0,0,7);g.stroke();g.lineWidth=1.5;for(let k=-18;k<=18;k+=9){line([[k,-112],[k,-56]],'#3A2414',1.5);line([[-22,-84+k],[22,-84+k]],'#3A2414',1.5)}line([[0,-52],[0,0]],'#3A2414',10);g.restore();
- // 腰线：双金线、车号
- for(const[a,bb]of[[x0,696],[926,x1]]){line([[a+14,belt+14],[bb-14,belt+14]],gold,6);line([[a+22,belt+28],[bb-22,belt+28]],gold,2);g.strokeStyle=gold;g.lineWidth=3;g.beginPath();g.roundRect(a+36,belt+48,bb-a-72,80,14);g.stroke()}
- T('983',443,belt+106,54,gold,6);T('983',1178,belt+106,54,gold,6);
- // 目的地牌与线路灯箱
- rr(1196,1058,196,82,12,ink);rr(1208,1070,172,58,6,'#F6EBC8');T('球 场',1294,1112,40,'#14221D',8);
- rr(232,1076,86,64,10,ink);T('35',275,1123,40,'#F6EBC8',2);
- // 车灯、排障栅、转向架
- for(const x of[x0+6,x1-6]){lampGlow(x,1452,96);g.fillStyle='#FFF6DC';g.beginPath();g.arc(x,1452,15,0,7);g.fill()}
- rr(x0+24,bot,x1-x0-48,26,8,dk);for(const x of[x0-4,x1-92]){for(let k=0;k<=96;k+=16)line([[x+k,bot+18],[x+k-6,bot+70]],ink,5);line([[x,bot+44],[x+96,bot+44]],ink,5)}
- for(const c0 of[420,1200]){rr(c0-130,bot+24,260,30,12,ink);for(const k of[-70,70]){g.fillStyle=ink;g.beginPath();g.arc(c0+k,bot+66,38,0,7);g.fill();g.strokeStyle='#4A5560';g.lineWidth=4;g.beginPath();g.arc(c0+k,bot+66,20,0,7);g.stroke()}}
- // 轨道、倒影、站牌、梧桐落叶
- for(const y of[bot+108,bot+138])line([[0,y],[W,y]],cream(.32),4);
- g.save();g.filter='blur(14px)';for(let i=0;i<4;i++)for(const x of[322+i*92,938+i*92])fill([[x,1668],[x+76,1668],[x+92,1850],[x-16,1850]],'rgba(255,206,140,.09)');fill([[708,1668],[914,1668],[960,1900],[662,1900]],'rgba(255,206,140,.13)');g.restore();
- line([[1530,1660],[1530,1300]],ink,11);rr(1490,1262,80,100,14,'#1F6B4F');rr(1498,1270,64,84,8,cream1);T('15',1530,1328,40,'#14503F',0);
- for(let i=0;i<34;i++){const x=r()*W,y=1672+r()*190;g.save();g.translate(x,y);g.rotate(r()*3);g.fillStyle=`rgba(${190+r()*50|0},${110+r()*40|0},55,${.35+r()*.4})`;g.beginPath();g.ellipse(0,0,7+r()*8,3+r()*3,0,0,7);g.fill();g.restore()}
- tiny(1250,1688,13);
+if(v==='tram'){ // 有朋自远方来：墨尔本老电车亮着窗进站
+ const hz=1540;dusk(hz);hills(hz+4,34,'#1C2040',2.6);ground(hz,'#17252F','#04090E');
+ for(const[x,h]of[[90,300],[1500,360],[1390,190]])tree(x,hz+30,h,'#0A1022');
+ const x=230,y=1190,w=1080,h=330;rad(x+w/2,y+h/2,820,[[0,'rgba(255,214,145,.22)'],[1,'rgba(255,214,145,0)']]);
+ for(const yy of[690,760])line([[0,yy],[W,yy+10]],'rgba(5,9,20,.8)',3);line([[760,y-40],[880,705]],ink,7);line([[700,y-40],[760,y-40]],ink,9);
+ rr(x+60,y-42,w-120,60,30,'#0E2E28');rr(x,y,w,h,60,'#123D33');rr(x,y+205,w,30,0,'#E9DDB8');rr(x+14,y+h-14,w-28,34,12,ink);
+ for(let i=0;i<9;i++){const wx=x+48+i*111;rr(wx,y+44,86,140,[14,14,6,6],lg(0,y+44,0,y+184,[[0,'#FFF0C2'],[1,'#F2B66C']]));line([[wx+43,y+90],[wx+43,y+184]],'rgba(18,61,51,.8)',5)}
+ for(const k of[180,290,790,900]){g.fillStyle=ink;g.beginPath();g.arc(x+k,y+h+26,36,0,7);g.fill()}
+ rr(x+170,y-70,w-340,34,[14,14,0,0],'#0E2E28');
+ rr(x+w-214,y-64,150,44,8,'#F6EBC8');T('球 场',x+w-139,y-32,30,'#14221D',6);
+ line([[x+30,y+262],[x+w-30,y+262]],'#D9B25F',4);T('983',x+w/2,y+305,44,'#D9B25F',6);
+ for(const x0 of[x-6,x+w-74])for(let k=0;k<=80;k+=16)line([[x0+k,y+h+16],[x0+k-5,y+h+50]],ink,4);
+ lampGlow(x+w+4,y+250,130);for(const yy of[y+h+64,y+h+92])line([[0,yy],[W,yy]],cream(.3),4);
+ g.save();g.filter='blur(16px)';for(let i=0;i<9;i++)fill([[x+52+i*111,1630],[x+130+i*111,1630],[x+150+i*111,1800],[x+32+i*111,1800]],'rgba(255,206,140,.09)');g.restore();
+ pole(130,1560,900,7);tiny(1200,1662,13);
  T('有朋自远方来',810,340,128,cream(.97),38);g.fillStyle=cream(.4);g.fillRect(770,414,80,2);T('不亦打球乎',810,520,62,cream(.82),34);
 }else if(v==='bay'){ // 天涯若比邻：海湾尽头一盏盏灯
  const hz=1160;dusk(hz,'#F0BC86');hills(hz+2,30,'#1B1F40',5);ground(hz,'#3C3A5E','#050A17');
@@ -97,8 +73,8 @@ if(v==='tram'){ // 有朋自远方来：墨尔本 W 型老电车
  V('偷得浮生一局闲',910,250,78,cream(.97),104);V('下班了',790,270,36,cream(.66),54);
 }
 rad(810,H*.55,1700,[[0,'rgba(0,0,0,0)'],[.62,'rgba(0,0,0,0)'],[1,'rgba(2,5,16,.6)']]);
-const s0=62;g.font=`400 40px ${serif}`;g.letterSpacing='16px';const tw=g.measureText('南伴球').width-16,lx=(W-s0-24-tw)/2,ly=H-190;
-g.save();g.beginPath();g.roundRect(lx,ly,s0,s0,15);g.clip();g.drawImage(logo,lx,ly,s0,s0);g.restore();g.fillStyle=cream(.94);g.textAlign='left';g.fillText('南伴球',lx+s0+24,ly+45);
+g.save();g.translate(810,H-200);g.scale(1.5,1.5);g.fillStyle='#C6EA3D';g.beginPath();g.arc(-14,-4,11,0,7);g.fill();g.beginPath();g.arc(6,8,7,0,7);g.fill();g.strokeStyle='#0B3B2A';g.lineWidth=2.5;g.stroke();g.restore();
+g.font='700 58px "PingFang SC"';g.letterSpacing='20px';g.fillStyle=cream(.96);g.textAlign='left';g.fillText('南伴球',810-(g.measureText('南伴球').width-20)/2,H-128);
 g.font='300 21px "PingFang SC"';g.letterSpacing='9px';const t='CLUB SOCIAL NIGHTS · MELBOURNE',w2=g.measureText(t).width-9;g.fillStyle=cream(.5);g.fillText(t,810-w2/2,H-72);
 const n=g.getImageData(0,0,W,H),d=n.data;for(let i=0;i<d.length;i+=4){const e=(r()-.5)*9;d[i]+=e;d[i+1]+=e;d[i+2]+=e}g.putImageData(n,0,0);
 return c.toDataURL('image/jpeg',.94)},[A,v]);fs.writeFileSync(`${O}/verse-${v}.jpg`,Buffer.from(url.split(',')[1],'base64'))}
