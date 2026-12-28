@@ -107,6 +107,7 @@ const AV_ACT={
   pick:b=>avPick(b.dataset.from||'status',[],b.dataset.pre),
   edit:b=>avPick(b.dataset.from||'status'),
   notify:()=>avNotify(),
+  women:()=>avWomen(),
   save:()=>avPut(new Set(AV.draft),AV.from),
   clear:()=>avPut(new Set(),AV.from),
   meetGo:()=>{avEv('avail_nudge',{act:'tap'});avOpenSheet('meetPick')},
