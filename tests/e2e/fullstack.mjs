@@ -192,12 +192,11 @@ try {
     { name: '球场活动：提交一条更正', act: async (pg, x) => { await admin.query(`update users set created_at = now() - interval '3 days' where id = $1`, [x.H]);   // 注册 24 小时内不收更正
         const r = await pg.evaluate(([v, no]) => NBQ_NET.call('POST', '/api/venues/suggest', { body: { venue_id: v, target: 'session', op: 'flag', session_no: no, changes: {}, evidence: { kind: 'club_confirmed', note: 'e2e 非会员现在 12 元' } } }), [x.V, x.SN]); T('更正提交成功', r.ok, r) },
       check: async (pg, x) => { const l = await x.aCall('GET', '/admin/api/social/queue', null, await x.adminLogin()); return (l.j?.items || []).some(i => i.evidence?.note === 'e2e 非会员现在 12 元' && i.evidence?.kind === 'club_confirmed') }, undone: true },   // 下一个场景会处理掉它
-    { name: '球场活动：后台改过再通过后费用更新', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
+    { name: '球场活动：后台改过再通过后费用更新、提交人收到通知', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
         const r = await x.aCall('POST', '/admin/api/social/review', { id, action: 'apply', changes: { fee_visitor: 12 }, verified: true }, await x.adminLogin()); T('后台改后通过', r.s === 200, r.j) },
-      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && +r.data.session?.fee_visitor === 12) }, x.SN) },
-    // 采纳后提交人收到「已经改好了」（迁移 20270216）：上一个场景的通过会触发，这里只读回
-    { name: '球场活动：更正采纳后提交人收到通知', act: async () => {},
-      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/notifications'); return !!(r.ok && (r.data.notifications || []).some(n => n.kind === 'social_fixed' && +n.social_no === no)) }, x.SN) },
+      // 通过后提交人还会收到「已经改好了」（social_fixed，迁移 20270216）
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no), m = await NBQ_NET.get('/api/notifications');
+        return !!(r.ok && +r.data.session?.fee_visitor === 12 && m.ok && (m.data.notifications || []).some(n => n.kind === 'social_fixed' && +n.social_no === no)) }, x.SN) },
     { name: '球场活动：后台直接改费用说明', act: async (pg, x) => { const rev = (await admin.query(`select rev from venue_sessions where no = $1`, [x.SN])).rows[0].rev;
         const r = await x.aCall('POST', '/admin/api/social/session', { no: x.SN, rev, changes: { fee_note: 'e2e 含球和灯' } }, await x.adminLogin()); T('后台直接改场次成功', r.s === 200, r.j) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && r.data.session?.fee_note === 'e2e 含球和灯') }, x.SN) },
