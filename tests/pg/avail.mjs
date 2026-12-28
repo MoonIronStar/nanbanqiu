@@ -259,6 +259,8 @@ try {
     'P3 举报球员': (x, y) => report(x, 'user', y),
     'P3 举报被驳回也算': (x, y) => report(x, 'user', y, 'dismissed'),
     'P3 举报对方的消息（后台录入）': async (x, y) => report(x, 'message', await msgFrom(y, x)),
+    'P3 球局群聊里举报（记的是这场局）': async (x, y) => { const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('rg0001',$1,$2,now() - interval '3 days',60,'doubles',4,1,16.5,'private') returning id`, [who.H, V1]))[0].id;
+      for (const p of [x, y]) await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player','approved','invite')`, [gm, p]); await report(x, 'game', gm, 'open', 'chat') },
     'P3 聊天里举报': (x, y) => report(x, 'user', y, 'open', 'chat'),
     'P3 举报对方的场边帖子': async (x, y) => report(x, 'sb_post', (await q(`insert into sb_posts(user_id, city, body) values ($1,'melb','帖子') returning id`, [y]))[0].id, 'open', 'sideline'),
     'P4 反馈对方爽约（未到确认）': async (x, y) => { const h = who.H, gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('ns0001',$1,$2,now() - interval '3 days',60,'doubles',4,1,16.5,'private') returning id`, [h, V1]))[0].id;
@@ -290,6 +292,19 @@ try {
   }
   await clean(); T('对照：没有任何规则时，对方发的局照提醒', await hitFor(who.B));
   await clean(); T('对照：没有任何规则时，对方在局里照提醒', await hitFor(who.H, [who.B, 'approved']));
+  // 现成局提醒排队期间才出现排除情况：发出前复查，不推
+  const nightHit = async (rule) => { await clean(); await q('delete from user_devices'); await q('delete from notification_deliveries');
+    await q(`insert into user_devices(user_id, platform, push_endpoint, push_p256dh, push_auth) values ($1,'mobile','https://push.test/h','k','a')`, [who.A]);
+    await hitFor(who.B); if (rule) await rule();
+    const out = [], pool = { connect: async () => { const cl = new pg.Client({ host: c.host, port: c.port, user: 'nbq_api', database: 'nbq' }); await cl.connect(); cl.release = () => cl.end(); return cl } };
+    const at = (await q(`select (extract(epoch from (city_today('melb') + time '12:00') at time zone 'Australia/Melbourne') * 1000)::float8 t`))[0].t;
+    await q(`update notifications set created_at = to_timestamp($1::float8 / 1000), send_after = null`, [at]);
+    await dispatch(pool, { push: { send: async (sub, p) => { out.push(p); return { status: 201 } } }, now: at, maxAgeMs: 1e12 });
+    return out.length };
+  T('对照：现成局提醒照推', (await nightHit()) === 1);
+  T('排队后举报了发起人：不推', (await nightHit(() => report(who.A, 'user', who.B))) === 0);
+  T('排队后发起人账号受限：不推', (await nightHit(() => q(`update users set status='limited' where id=$1`, [who.B]))) === 0);
+  await q('delete from user_devices');
   // 申诉成立则解除
   await clean(); await pairRules['P4 发起人标记对方没来'](who.A, who.B);
   const gNs = (await q('select game_id from game_participants where attendance=$1', ['no_show']))[0].game_id;
