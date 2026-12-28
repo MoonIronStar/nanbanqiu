@@ -85,7 +85,7 @@ function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now
   return{name:snName(v),now,fee:snGroup(x)!=='go'&&x.fee_visitor==null?'':snFee(x),
     sub:[x.kind&&x.kind!=='social'?SN_KIND[x.kind]:'',snKm(o.dist),...snTags(x),x.change==='moved'?'改时间':x.change==='extra'?'加场':''].filter(Boolean).join(' · ')}}
 // 场次读取失败：说一声并给重试，不当成「这天没有场次」（G5）
-const snFailHTML=()=>SN.state==='fail'?'<p class="csn-stale csn-fail">Club Social 场次暂时没取到 · <button type="button" class="csn-link" data-csn-retry>重试</button></p>':'';
+const snFailHTML=()=>SN.state==='fail'?'<p class="csn-stale">Club Social 场次暂时没取到 · <button type="button" class="csn-link" data-csn-retry>重试</button></p>':'';
 const snDemoNote=()=>snReal()?'':'<p class="csn-stale">Club Social 是演示数据</p>';
 // 地图上画俱乐部图钉（胶囊形，和球局的带尾巴方块分得开）。sel = 选中的那家，onPick 点图钉
 function snPinsDraw(map,layer,list,sel,onPick){const pins=snPins(list.map(o=>o.x)).filter(p=>p.venue.lat!=null&&isFinite(p.venue.lat)&&isFinite(p.venue.lng));
