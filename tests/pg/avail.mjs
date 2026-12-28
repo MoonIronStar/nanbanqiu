@@ -394,6 +394,11 @@ try {
     await q(`insert into game_participants(game_id, user_id, role, status, via, decline_reason, decided_at) values ($1,$2,'player','rejected','request',$3,now() - make_interval(days => $4))`, [gm, who[g], why, days]);
     await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]); T(`P7 ${h} 婉拒 ${g}（${why}，${days} 天前）${want ? '可配' : '不配'}`, r.j.matched === (want ? 1 : 0), r);
   }
+  await clean(); { const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('p7cxl1',$1,$2,now() + interval '30 days',60,'singles',2,1,16.5,'private') returning id`, [who.A, V1]))[0].id;
+    await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player','pending','request')`, [gm, who.B]);
+    await q(`update games set status='cancelled', cancelled_at=now() where id=$1`, [gm]);
+    T('前提：取消球局把待确认写成 rejected/pass', (await q('select status, decline_reason from game_participants where game_id=$1 and user_id=$2', [gm, who.B]))[0].status === 'rejected');
+    await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]); T('P7 取消球局不算婉拒', r.j.matched === 1, r); }
   for (const [why, want] of [['pass', false], ['week', true]]) {
     await clean(); await q(`insert into invites(from_user, to_user, starts_at, ends_at, venue_id, game_type, status, decline_reason, responded_at) values ($1,$2,(city_today('melb') + time '10:00') at time zone 'Australia/Melbourne' + interval '2 days',(city_today('melb') + time '11:00') at time zone 'Australia/Melbourne' + interval '2 days',$3,'singles','declined',$4,now())`, [who.A, who.B, V1, why]);
     await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]); T(`P7 邀约回 ${why} ${want ? '可配' : '不配'}`, r.j.matched === (want ? 1 : 0), r);

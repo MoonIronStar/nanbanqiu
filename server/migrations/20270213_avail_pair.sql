@@ -63,7 +63,9 @@ create or replace function nbq_avail_barred(a uuid, b uuid) returns boolean lang
                   order by i.starts_at desc, i.created_at desc limit 2) t)
      -- 发起人婉拒过对方的申请（水平不合 / 这次不了）、或邀约回了「这次不了」：90 天
      or exists (select 1 from game_participants p join games g on g.id = p.game_id join (values (a, b), (b, a)) d(f, t) on g.host_id = d.f and p.user_id = d.t
-                 where p.status = 'rejected' and p.decline_reason in ('level', 'pass') and p.decided_at > now() - interval '90 days')
+                 where p.status = 'rejected' and p.decline_reason in ('level', 'pass') and p.decided_at > now() - interval '90 days'
+                   -- 取消球局会把待确认的自动写成 rejected/pass（games_cancel_cleanup），那不是婉拒
+                   and not (g.status = 'cancelled' and p.decided_at >= coalesce(g.cancelled_at, p.decided_at) - interval '5 minutes'))
      or exists (select 1 from invites v join (values (a, b), (b, a)) d(f, t) on v.from_user = d.f and v.to_user = d.t
                  where v.status = 'declined' and v.decline_reason = 'pass' and v.responded_at > now() - interval '90 days')
 $$;
@@ -233,10 +235,9 @@ create or replace function nbq_avail_purge(p_now timestamptz default now()) retu
 declare n int; k int;
 begin
   delete from avail_slots where day < (p_now - interval '14 days')::date; get diagnostics n = row_count;
-  -- 两次「这次算了」= 永久不配，那两条记录要留着
+  -- 两次「这次算了」= 永久不配
   delete from avail_intros i where i.starts_at < p_now - interval '12 months'
-     and not (coalesce(i.ended_why, '') = 'no' and (select count(*) from avail_intros j where j.ended_why = 'no'
-                and least(j.user_a, j.user_b) = least(i.user_a, i.user_b) and greatest(j.user_a, j.user_b) = greatest(i.user_a, i.user_b)) >= 2); get diagnostics k = row_count;
+     and coalesce(i.ended_why, '') <> 'no';   -- 「这次算了」的记录要留着：第二次才算得出永久 get diagnostics k = row_count;
   return n + k;
 end $$;
 
