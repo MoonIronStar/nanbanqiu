@@ -19,7 +19,7 @@ function avMeetSpot(){
   if(g&&(!web||UI.tab==='disc'))if(avMissed(V(g)))return'full:'+id;
   if(!web&&UI.detail)return'';
   // 开着 Club Social 时空日不是 .none：手机端是 .csn-nogame 那一行，电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
-  const box=avHomeHost();if(!box||avFiltered())return'';
+  const box=avHomeHost();if(!box||avFiltered()||(typeof nbqListDown==='function'&&nbqListDown()))return'';
   const grid=web&&box.querySelector('.ag:not(.csn-box)');
   if(web?!(box.querySelector('.none')||grid&&!grid.querySelector('.gc')):!box.querySelector('.none,.csn-nogame')||avDayGames(avHomeDay()).length)return'';
   return'empty:'+avDay(avHomeDay())}

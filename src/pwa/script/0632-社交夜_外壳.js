@@ -10,7 +10,8 @@ function snBands(off){const list=snOn(off),tier=snAskTier(off);if(!list.length)r
   const c=snClock(),h=snHoliday(snDateAt(c,off))||{},first=off===0||!(snHoliday(snDateAt(c,off-1))||{}).school,ask=off===0?snAskDue(c.today):null;
   const out={box:()=>(ask?snAskHTML(ask):'')+snSecHTML(list.length+' 场'+(snFiltered()?' · 不受筛选影响':''),!!h.pub,first?h.school:'')+`<div class="glist csn-box">${snGroupHTML(off,list,snRow)}</div>`+tier};
   const game=api.list().some(c=>dOff(c.start)===off&&!c.past);
-  out.foot=(game?'':`<div class="csn-nogame"><span>${snFiltered()?'当前条件下，这天没有球友局':'这天还没有球友局'}</span><button class="csn-link" data-a="create" data-ngday="${off}">发起一局</button></div>`)+snDemoNote();
+  const over=off===0&&!game&&api.list().some(c=>dOff(c.start)===0);   // 今天的局都打完了（G3），不说成「还没有」
+  out.foot=(game||(typeof nbqListDown==='function'&&nbqListDown())?'':`<div class="csn-nogame"><span>${snFiltered()?'当前条件下，这天没有球友局':over?'今天的球局已结束':'这天还没有球友局'}</span><button class="csn-link" data-a="create" data-ngday="${off}">发起一局</button></div>`)+snDemoNote();
   return out}
 // 地图：同一天的俱乐部图钉和底部卡片（和球局卡按时间混排，一起横滑）。选中俱乐部时 UI.sel = 'sn:<球场>'
 const snSelKey=()=>String(UI.sel||'').startsWith('sn:')?UI.sel.slice(3):null;

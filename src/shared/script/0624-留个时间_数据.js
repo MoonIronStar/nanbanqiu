@@ -47,7 +47,7 @@ function avIntro(){const i=AV.st&&AV.st.intro||null,o=i&&i.other;
 const avSlots=set=>[...set].map(nbqAvailUnkey);
 // 保存整组时间。返回 true = 存上了。登录、球友约定、失败保留所选都在这里
 async function avPut(set,from){
-  if(!ME){openAuth(()=>avPut(set,from),'登录后保存这些时间');return false}
+  if(!ME){openAuth(()=>avPutAfterLogin(set,from),'登录后保存这些时间');return false}
   return new Promise(done=>{const run=async()=>{
     if(AV.saving)return done(false);AV.saving=true;AV.fail=false;avRedraw();
     const end=typeof nbqPend!=='undefined'?nbqPend.begin('avail',{verb:NBQ_PEND_V.save,done:null}):null;
@@ -57,6 +57,10 @@ async function avPut(set,from){
     AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0,from:from||''});
     AV.at=0;await avLoad(true);done(true);avSaved(set,!!r.data.matched,before,from)};
     set.size?pactGate(run):run()})}
+// 访客先选了时间再登录：账号里原来留着的不能被这一组整个盖掉（G4）。读不到就不写
+async function avPutAfterLogin(set,from){const r=await AV.net.get('/api/avail',{city:CITY.key});
+  if(!r.ok){toast(apiErrText(r.code));return false}
+  return avPut(new Set([...avKeys(r.data.slots),...set]),from)}
 // 存完给什么：现成局优先 → 当场配上了直接给引荐 → 其余不弹层，轻提示一句，状态落在首页卡
 function avSaved(set,matched,before,from){
   if(!set.size){avClose();toast('已停止匹配');avPaint();return}
