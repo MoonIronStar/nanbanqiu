@@ -23,7 +23,7 @@ function avMeetSpot(){
   const grid=web&&box.querySelector('.ag:not(.csn-box)');
   if(web?!(box.querySelector('.none')||grid&&!grid.querySelector('.gc')):!box.querySelector('.none,.csn-nogame')||avDayGames(avHomeDay()).length)return'';
   return'empty:'+avDay(avHomeDay())}
-const avCovered=()=>document.visibilityState==='hidden'||!!document.querySelector('#sheet.show,#mbg.show,#pop.show,#pnbar');
+const avCovered=()=>document.visibilityState==='hidden'||!!document.querySelector('#sheet.show,#mbg.show,#pop.show,#pnbar,#mpPage:not([hidden])')||typeof snAt==='function'&&!!snAt();
 function avMeetWhy(){return nbqAvailMeet({on:true,deep:!!(UI.landing||(typeof NBQ_INTRO!=='undefined'&&NBQ_INTRO.deep)),ready:avReady(),storage:avStorage(),asked:avAsked(),
   marked:!!(AV.sel.size||avIntro()),hasGame:avHasGame(),otherPrompt:avOtherPrompt(),openSlots:Object.keys(NBQ_AVAIL_PRESETS).some(k=>avPresetKeys(k).length)})}
 function avMeetWatch(){
