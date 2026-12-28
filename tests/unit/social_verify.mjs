@@ -8,7 +8,7 @@ const s = x => [...x].join();
 
 T('清单时间解析', JSON.stringify(parseWhen('每周一四 9:30–?；每月第1个周日 ?–?')) === '[{"days":[1,4],"start":"09:30"},{"days":[7],"start":null}]', parseWhen('每周一四 9:30–?；每月第1个周日 ?–?'));
 T('星期：全称、复数、区间', s(lineDays('Mondays and Thursdays')) === '1,4' && s(lineDays('Monday to Wednesday')) === '1,2,3' && s(lineDays('Sat-Sun')) === '6,7');
-T('开始时间：区间只取起点', s(lineStarts('7:00 - 9:00pm')) === '19:00' && s(lineStarts('9am–12pm')) === '09:00' && s(lineStarts('11-1pm')) === '11:00' && s(lineStarts('from noon')) === '12:00' && s(lineStarts('19:30')) === '19:30');
+T('开始时间：区间只取起点', s(lineStarts('7:00 - 9:00pm')) === '19:00' && s(lineStarts('9am–12pm')) === '09:00' && s(lineStarts('11-1pm')) === '11:00' && s(lineStarts('12-1:30pm')) === '12:00' && s(lineStarts('from noon')) === '12:00' && s(lineStarts('19:30')) === '19:30');
 T('价格和光数字不算时间', s(lineStarts('$10.00 per visit, 4 courts')) === '');
 const lines = ['Wednesday night social 7:00pm - 9:00pm', 'Saturday social', '1.00pm onwards'];
 T('吻合 / 时间不同 / 跨两行', compare('每周三 19:00–21:00', lines).level === 'match' && compare('每周三 19:30–?', lines).level === 'differs' && compare('每周六 13:00–?', lines).level === 'match');
