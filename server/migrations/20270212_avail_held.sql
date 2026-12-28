@@ -16,8 +16,9 @@ $$;
 create or replace function nbq_avail_held(u uuid) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from users x where x.id = u
                   and (x.status in ('review', 'limited', 'banned', 'deleted') or (x.status = 'suspended' and x.status_until > now())))
-     -- 风险分高（≥60，每小时重算）；运营标「忽略」的算误报
-     or exists (select 1 from user_risk k where k.user_id = u and k.level = 'high' and k.status <> 'ignored')
+     -- 风险分高（≥60，每小时重算）；运营把这人的提醒全部「忽略」= 误报（后台改的是 risk_alerts）
+     or exists (select 1 from user_risk k where k.user_id = u and k.level = 'high' and k.status <> 'ignored'
+                  and (not exists (select 1 from risk_alerts z where z.user_id = u) or exists (select 1 from risk_alerts z where z.user_id = u and z.status <> 'ignored')))
      -- 90 天内确认爽约 ≥2 次
      or (select count(*) from v_confirmed_noshow n where n.user_id = u and n.starts_at > now() - interval '90 days') >= 2
      -- 30 天内开打前 24 小时内退出 ≥3 次（与风险规则 late_leave 同一口径）
