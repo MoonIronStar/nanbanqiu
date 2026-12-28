@@ -35,7 +35,8 @@ cmp('G1 两端弹层分支', g1, BASELINE_G1, '用 nbqLayer.open / close / shell
 const bad = files.flatMap(([f, t]) => g2(t).map(w => f + '：' + w));
 T('G2 nbqConfirm 的操作按钮写动词（不写确定 / 确认 / 是 / 好）', !bad.length, bad);
 cmp('G3 form 提交没有输入法回车保护', g3, BASELINE_G3, '用 nbqComposer（0159），或在 keydown 里 if(nbqImeEnter(e)) e.preventDefault()');
-cmp('G5 手写 file 输入框', g5, {}, '用 nbqPick（0161）');
+// 0618 现场墙发照片是 main 上先有的 label 包 input 写法（#1738 那条线），登记为起点，方案 §五 P6 迁到 nbqPick.img 后清零。
+cmp('G5 手写 file 输入框', g5, {'0618-看球_墙发布.js':1}, '用 nbqPick（0161）');
 for (const l of ['src/pwa.list', 'src/web.list']) { const t = fs.readFileSync(path.join(ROOT, l), 'utf8');
   for (const f of KIT) T(`G4 ${l} 引用 ${path.basename(f)}`, t.split('\n').includes(f.replace(/^src\//, ''))) }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
