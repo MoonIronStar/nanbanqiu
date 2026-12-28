@@ -153,7 +153,7 @@ try {
           await q.waitForFunction(() => !AV.saving && AV.sel.has(nbqAvailKey(avDay(6), 1)), null, { timeout: 15000 }) }
         // 弹层会随读入重画：找到按钮和点它放在同一次页面执行里
         const tap = (q, sel) => q.waitForFunction(s => { const b = document.querySelector(s); if (b) b.click(); return !!b }, sel, { timeout: 15000 })
-        const yes = async q => { await q.evaluate(async () => { avClose(); await avLoad(true); avOpenIntro() }); await tap(q, '.av-sheet [data-av="see"]'); await tap(q, '.av-sheet [data-av="yes"]') }
+        const yes = async q => { await q.evaluate(async () => { avClose(); await avLoad(true); avOpenIntro() }); /* 保存时就配上的话揭晓已经弹过，再打开直接是认识页 */ await q.waitForFunction(() => { const s = document.querySelector('.av-sheet [data-av="see"]'); if (s) s.click(); return !!(s || document.querySelector('.av-sheet [data-av="yes"]')) }, null, { timeout: 15000 }); await tap(q, '.av-sheet [data-av="yes"]') }
         await admin.query(`update users set invite_from = 'all' where id = $1`, [x.H])   // 前面的场景把我改成「只限打过球的」并确认对方没来：按规则不该配上，这里改回默认
         await save(pg)
         const p = await x.partner(); try {
