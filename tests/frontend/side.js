@@ -47,6 +47,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
   T('右上角消息：四个页面位置、大小完全一样（发现 / 球局 / 我的 / 场边）', new Set([...bells, sb]).size === 1, [...bells, sb]);
   const bs = await E(() => { const f = e => { const c = getComputedStyle(e); return [c.backgroundColor, c.color, c.font, c.borderTop, c.minWidth, c.height, c.paddingLeft].join('|') }; return [f(document.querySelector('#nBadge')), f(document.querySelector('#sbHost').shadowRoot.querySelector('[data-bn]'))] });
   T('右上角红点：场边页和其他页同一套样式', bs[0] === bs[1], bs);
+  // 12-28：场边的红点曾比其他三页偏左、偏下各 1px，上面两条只比按钮坐标（还取整）和颜色字体，没拦住 → 量红点和数字本身，小数坐标，三种位数 × 有无刘海
+  const bdg = await pg.evaluate(async () => {
+    const dv = document.querySelector('.device'), nb = document.querySelector('#nBadge'), keep = [nb.hidden, nb.textContent, dv.style.getPropertyValue('--sb')], out = {};
+    for (const sb of ['0px', '47px']) for (const n of ['3', '12', '99+']) {
+      dv.style.setProperty('--sb', sb); nb.hidden = false; nb.textContent = n; await new Promise(r => setTimeout(r, 30)); const row = out[sb + ' ' + n] = {};
+      for (const t of ['disc', 'mine', 'me', 'side']) {
+        const scr = document.querySelector('#scr-' + t), hid = scr.hidden; scr.hidden = false;
+        const e = t === 'side' ? document.querySelector('#sbHost').shadowRoot.querySelector('[data-bn]') : scr.querySelector('.tbell .badge'), g = document.createRange(); g.selectNodeContents(e);
+        const d = dv.getBoundingClientRect(); row[t] = [e, g].flatMap(x => { const r = x.getBoundingClientRect(); return [r.left - d.left, r.top - d.top, r.width, r.height] }); scr.hidden = hid;
+      }
+    }
+    keep[2] ? dv.style.setProperty('--sb', keep[2]) : dv.style.removeProperty('--sb'); nb.textContent = keep[1]; nb.hidden = keep[0]; return out });
+  for (const [k, r] of Object.entries(bdg)) T(`右上角红点和数字：四页位置一致（≤0.1px，顶部留白 / 数字 = ${k}）`, r.disc[2] >= 16 && ['mine', 'me', 'side'].every(t => r[t].every((v, i) => Math.abs(v - r.disc[i]) <= 0.1)), r);
   const cfg = await E(() => { const id = SB.today(), t = SB.topics()[id]; return { id, t: t && t.t, k: t && t.k } });
   const card = await E(new Function(`const r=${SR};const c=r.querySelector('.itc');return c?c.textContent:''`));
   T('今日推荐卡片 = 配置算出的今日话题（测试时间周三 → 本周最热）', !!cfg.t && card.includes('#' + cfg.t) && card.includes('今日推荐 · 周三') && cfg.id === 'brain', { cfg, card: card.slice(0, 80) });

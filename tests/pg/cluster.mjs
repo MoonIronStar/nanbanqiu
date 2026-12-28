@@ -5,15 +5,13 @@
 // 需要本机装有 PostgreSQL 15/16 和 PostGIS（Ubuntu：apt install postgresql postgresql-16-postgis-3）；NBQ_PGBIN 可指定 bin 目录。
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { execSync, execFileSync, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
+import { alive } from '../lib/alive.mjs';
+import { readSchema, schemaParts } from '../lib/schema.mjs';
+export { alive };
 
 const SELF = fileURLToPath(import.meta.url), PREFIX = 'nbq-pg-';
 const root = () => process.getuid && process.getuid() === 0;   // initdb 不能用 root 跑：容器里换成 postgres 用户
 const sh = cmd => execSync(root() ? `su postgres -s /bin/sh -c ${JSON.stringify(cmd)}` : cmd, { stdio: 'pipe' }).toString();
-// 僵尸（Z）算已退出：父进程不回收时（云端沙箱的 PID 1），kill(pid, 0) 仍然成功
-export const alive = pid => {
-  try { process.kill(pid, 0) } catch (e) { if (e.code !== 'EPERM') return false }
-  return !ps(pid, 'stat').startsWith('Z');
-};
 // TZ / LC_ALL 固定：不同会话的时区不一样时，同一个进程的启动时间也要读出同一个字符串
 const ps = (pid, col) => { try { return execFileSync('ps', ['-ww', '-o', col + '=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch (_) { return '' } };
 // 进程号被别人复用（启动时间对不上）也算主人没了；查不到启动时间就当还在
@@ -88,8 +86,11 @@ export function startCluster(settings = {}) {
   };
 }
 
-// 执行 schema.sql，返回出错的语句（ON_ERROR_STOP=0，逐条报告）
+// 执行 SQL 文件，返回出错的语句（ON_ERROR_STOP=0，逐条报告）。建整库（schema.sql）时同目录的 schema.d/ 一起按序执行（tests/lib/schema.mjs）
 export function loadSchema(c, db, file) {
+  if (path.basename(file) === 'schema.sql' && schemaParts(path.dirname(file)).length) {
+    const full = path.join(c.dir, 'schema_full.sql'); fs.writeFileSync(full, readSchema(path.dirname(file))); file = full;
+  }
   let out = '';
   try { out = execSync(`"${c.bin}/psql" -X -q -d ${db} -v ON_ERROR_STOP=0 -f "${file}" 2>&1`, { env: c.env, stdio: 'pipe', maxBuffer: 64 << 20 }).toString() }
   catch (e) { out = (e.stdout || '') + (e.stderr || '') }

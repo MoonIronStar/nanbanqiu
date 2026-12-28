@@ -57,7 +57,18 @@ const FAKE = '2026-10-14T13:10:00+11:00';
     T(`${name}：${wantBar ? '演示里的模拟微信顶栏照常显示' : '没有第二层 ✕ / ··· 顶栏，也没给它留位置'}`, wantBar ? (x.env === 'wechat' && x.bar !== 'none' && x.wx === '44px') : (x.env === 'wechat' && x.bar === 'none' && x.wx === '0px'), x);
     if (!wantBar) { T('微信手机：顶部提示条仍在，引导去 Safari', x.tip, x);
       const tx = await pg.evaluate(() => ({ tip: document.querySelector('.wxtip').textContent }));
-      T('提示条文案：用 Safari 打开 / 不再弹提示', /Safari/.test(tx.tip) && /不再弹提示/.test(tx.tip), tx) }
+      T('提示条文案：微信里收不到通知 / 在浏览器打开', /收不到通知/.test(tx.tip) && /在浏览器打开/.test(tx.tip), tx);
+      // 12-28：场边（Shadow DOM）漏了提示条，切过去时右上角铃铛跳约 35px → 四页的提示条和铃铛都要在同一位置；不该显示时四页一起收走
+      const pos = off => pg.evaluate(async off => { document.documentElement.classList.toggle('a2p-wx-off', off); const o = {};
+        for (const t of ['disc', 'mine', 'me', 'side']) { go(t); document.documentElement.classList.toggle('a2p-wx-off', off); await new Promise(r => setTimeout(r, 400)); const s = document.querySelector('#scr-' + t), k = s.querySelector('.wxtip'), q = k ? k.getBoundingClientRect() : { height: -1 }, c = (t === 'side' ? document.querySelector('#sbHost').shadowRoot.querySelector('[data-bell]') : s.querySelector('.tbell')).getBoundingClientRect(); o[t] = [q.left, q.top, q.width, q.height, c.left, c.top] }
+        return o }, off);
+      for (const off of [false, true]) { const p = await pos(off); T(`微信手机：提示条${off ? '收走' : '显示'}时，发现 / 球局 / 我的 / 场边的提示条和铃铛位置一致`, (off ? p.disc[3] === 0 : p.disc[3] > 30) && ['mine', 'me', 'side'].every(t => p[t].every((v, i) => Math.abs(v - p.disc[i]) <= 0.1)), p) }
+      await pg.evaluate(() => { document.documentElement.classList.remove('a2p-wx-off'); go('side') }); await pg.settle(300);
+      const cov = await pg.evaluate(() => { const s = document.querySelector('#scr-side'), k = s.querySelector('.wxtip'), v = () => !!k && getComputedStyle(k).display !== 'none', a = v(); s.classList.add('top'); const b = v(); s.classList.remove('top'); return { a, b } });
+      T('微信手机：场边的发布 / 回复 / 照片盖满全屏时，提示条不挡在上面', cov.a && !cov.b, cov);
+      await pg.evaluate(() => closeSheet()); await pg.waitForFunction(() => !document.querySelector('#sbg').classList.contains('show'));   // 先关掉首次打开的弹层
+      const hit = await pg.locator('#scr-side .wxtip').click({ timeout: 4000 }).then(() => pg.waitForFunction(() => (g => !g.hidden && /在浏览器打开/.test(g.textContent))(document.querySelector('#wxg')), null, { timeout: 4000 })).then(() => true, e => String(e).slice(0, 200));
+      T('微信手机：点场边的提示条 → 打开「在浏览器打开」引导', hit === true, hit) }
     await ctx.close();
   }
   // 分享页载入应用后，标题 / og 不能被应用改回通用的（会执行脚本的抓取方先看到球局标题、随后被覆盖）

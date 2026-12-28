@@ -21,7 +21,10 @@ async function aoVote(id,i){if(!aoUid()){openAuth(()=>aoVote(id,i),'登录后可
   if(!r.ok){aoTally(id,i,was);if(was===undefined)delete AOM.votes[id];else AOM.votes[id]=was;aoPollMarks();toast(apiErrText(r.code),{kind:'err'})}}
 aoClicks.vote=b=>aoVote(b.dataset.p,+b.dataset.i);
 AO_TO.post=id=>aoViewOpen('t',id);
-/* 邀朋友：只复制链接（方案 D7） */
-function aoInvite(k){const url=shareURL('https://nanbanqiu.app/','copy')+'#/ao/s/'+k;
+/* 邀朋友：只复制链接（方案 D7）；/a/<码> 的预览带这一场 / 这个约看自己的标题（E5） */
+function aoCopyLink(code){const url=shareURL('https://nanbanqiu.app/a/'+code,'copy');
   (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('链接已复制，发给朋友'),()=>toast('没复制成，请从地址栏复制',{kind:'err'}))}
+function aoInvite(k){aoCopyLink(aoCode(k))}
+function aoMeetInvite(id){aoCopyLink(aoCode(id))}
 aoClicks.invite=b=>aoInvite(b.dataset.s);
+aoClicks.minvite=b=>aoMeetInvite(b.dataset.id,b.dataset.s);

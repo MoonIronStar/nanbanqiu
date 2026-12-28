@@ -115,7 +115,7 @@ export const latestMigration = () => migrations().pop() || null;
 export const GENERATED = ['index.html', 'materials.html', '_headers', 'manifest.webmanifest', 'version.json', '_routes.json', 'build.json'];
 // Pages Functions 只在这些路径上运行（其余静态文件直接给，不算函数调用次数）：
 //   /（跳城市网址）· /melbourne/ 等（按宽度载入手机版 / 网页版）· 旧 /pwa.html /web.html（导航请求跳城市网址）· server/site_route.mjs · 正式站 /materials 回首页 · /api · 分享短链接 /g、/p
-export const ROUTES = { version: 1, include: ['/', '/melbourne', '/melbourne/', '/sydney', '/sydney/', '/pwa', '/pwa.html', '/web', '/web.html', '/materials', '/materials.html', '/api/*', '/admin/api/*', '/g/*', '/p/*', '/w/*', '/c/*', '/melbourne/walls', '/melbourne/walls/', '/melbourne/courts', '/melbourne/courts/', '/robots.txt', '/sitemap.xml'], exclude: [] };
+export const ROUTES = { version: 1, include: ['/', '/melbourne', '/melbourne/', '/sydney', '/sydney/', '/pwa', '/pwa.html', '/web', '/web.html', '/materials', '/materials.html', '/api/*', '/admin/api/*', '/g/*', '/p/*', '/w/*', '/c/*', '/a/*', '/melbourne/walls', '/melbourne/walls/', '/melbourne/courts', '/melbourne/courts/', '/robots.txt', '/sitemap.xml'], exclude: [] };
 
 // 预览站的 manifest：仓库里的 manifest 是给正式站用的（根网址 / 就是应用）；预览站的根是入口页，
 // 应用在 /pwa.html，所以「添加到主屏幕」后要从 /pwa.html 打开（不然会打开入口页）
@@ -150,8 +150,10 @@ export function indexHTML(sha, when) {
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>南伴球 预览</title>
-<script>/* 分享短链接 /g/码、/p/编号：预览站没有后端，落到入口页后按屏幕宽度转到手机端 / 网页端，用 #/g/码 的写法交给页面 */
-(function(){var m=location.pathname.match(/^[/]([gp])[/]([A-Za-z0-9]+)/);if(m)location.replace((innerWidth<=820?'/pwa.html':'/web.html')+location.search+'#/'+m[1]+'/'+m[2])})()</script>
+<script>/* 正式站打错网址：Pages 回落到本页，直接回首页（参数和 # 带上；/ 本身不跳，防死循环）。
+分享短链接 /g/码、/p/编号：预览站没有后端，落到入口页后按屏幕宽度转到手机端 / 网页端，用 #/g/码 的写法交给页面 */
+(function(){var l=location;if(/^(www[.])?nanbanqiu[.]app$/.test(l.hostname)&&l.pathname!=='/'){l.replace('/'+l.search+l.hash);return}
+var m=location.pathname.match(/^[/]([gp])[/]([A-Za-z0-9]+)/);if(m)location.replace((innerWidth<=820?'/pwa.html':'/web.html')+location.search+'#/'+m[1]+'/'+m[2])})()</script>
 <style>
 :root{--bg:#F2F4F2;--ink:#1B2620;--mut:#5F6D66;--g:#176B4D;--line:#E5E8E5}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}

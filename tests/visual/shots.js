@@ -95,6 +95,23 @@ fs.mkdirSync(BASE, { recursive: true });
       await g.context().close();
       g = await gp({ logs: [], assess: [], skips: [] }); await check('web_手帐_空状态', g); await g.context().close();
     }
+  // Club Social 五种状态（ClubSocial_数据与运营方案 §9d「状态截图回归」；PWA 390，开关 nbq_ff_social=1，本地文件 = 演示数据，清单见 tests/visual/场景.md）
+  if (want('social')) {
+    const pg = await open('南伴球_PWA.html', { width: 390, height: 844 }, async pg => { await pg.evaluate(() => localStorage.setItem('nbq_ff_social', '1')); await pg.reload(); await SHELL(pg) });
+    await pg.evaluate(() => { const base = snDemo; window.snDemo = c => { const d = base(c), it = d.items[0];
+      d.items.push({ ...it, no: 21, date: '2026-11-03' }, { ...it, no: 22, fresh: 'aging', verified_at: '2026-07-20' }, { ...it, no: 23 }); return d } });
+    const detail = async (no, after) => { await pg.evaluate(n => snOpen(n), no); await pg.settle(600); if (after) { await pg.evaluate(after); await pg.settle(300) } };
+    await pg.click('#tabbar [data-tab="disc"]'); await pg.settle(600);
+    await pg.click('.csn-more'); await pg.settle(300);   // 这天有球友局时默认只留标题：展开看全部
+    await pg.evaluate(() => { const h = document.querySelector('.csn-hd'); h && h.scrollIntoView({ block: 'start' }) }); await pg.settle(300);
+    await check('pwa_社交_发现', pg);
+    await detail(1); await check('pwa_社交_详情', pg);
+    await detail(21); await check('pwa_社交_公共假期', pg);
+    await detail(23, () => { SN.d.s.cancelled = [{ date: snClock().today, note: '场地维修' }]; snDraw() }); await check('pwa_社交_停办', pg);
+    await detail(22); await check('pwa_社交_超期', pg);
+    await detail(999); await check('pwa_社交_下架', pg);
+    await pg.close();
+  }
   if (want('admin')) {
     const pg = await open('南伴球_后台.html', { width: 1360, height: 900 }, async pg => { await pg.waitForTimeout(500) });
     await check('admin_登录', pg);

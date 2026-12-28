@@ -19,10 +19,13 @@ T('只给会员 / 能不能去没写 / 没写开始时间的不列；要报名�
 const O = x => ({ x, dist: x.km }), nos = l => l.map(o => o.x.no).join();
 const BIG = [O(it(1, { km: 9 })), O(it(2, { km: 1, start: '20:00' })), O(it(3, { km: 2, access: 'booking', start: '18:00' })), O(it(4, { km: 3 })), O(it(5, { km: 4 })), O(it(6, { km: 30 }))];
 const at = now => BIG.map(o => ({ ...o, c: { today: D, now: H(now) } }));
-T('默认露出 2 场，按时间排；其余几家记在 hidden', (() => { const p = R.snPickRows(at('12:00')); return p.rows.length === 6 && nos(p.peek) === '3,4' && p.hidden === 4 })(), nos(R.snPickRows(at('12:00')).peek));
-T('露出的优先没开始的，不够再补已开始的（仍按时间排）', nos(R.snPickRows(at('18:30')).peek) === '4,5' && nos(R.snPickRows(at('19:45')).peek) === '3,2', [nos(R.snPickRows(at('18:30')).peek), nos(R.snPickRows(at('19:45')).peek)]);
-T('总共不超过 3 场：全露，没有「另外」', (() => { const p = R.snPickRows(BIG.slice(0, 3)); return p.peek.length === 3 && p.hidden === 0 })());
-T('组里全部按开始时间排；同一家两场算一家', (() => { const p = R.snPickRows([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)]); return p.clubs === 1 && p.rows.length === 2 && p.rows[1].x.no === 7 })());
+T('默认露出 2 场：最近的两场，画出来按时间排', (() => { const p = R.snPickRows(at('12:00')); return p.rows.length === 6 && nos(p.peek) === '3,2' })(), nos(R.snPickRows(at('12:00')).peek));
+T('露出的优先没开始的，不够再补已开始的（仍按时间排）', nos(R.snPickRows(at('18:30')).peek) === '4,2' && nos(R.snPickRows(at('19:45')).peek) === '3,2', [nos(R.snPickRows(at('18:30')).peek), nos(R.snPickRows(at('19:45')).peek)]);
+T('场次多时默认露最近的 2 场、下一步最近的 6 场，画出来仍按时间排（所有者 12-28：附近场次多像被淹没）', (() => { const big = [9, 1, 8, 7, 6, 5, 4, 3, 2].map((km, i) => O(it(i + 1, { km, start: (10 + i) + ':00', end: null }))), p = R.snPickRows(big);
+  return nos(p.peek) === '2,9' && nos(p.near) === '2,5,6,7,8,9' && p.rows.length === 9 })(), R.snPickRows(BIG).peek);
+T('只比一步多 1 场时直接露完（不出现「再看 1 场」）', R.snPickRows(BIG).near.length === 6 && R.snPickRows(BIG.concat(O(it(7, { km: 5 })))).near.length === 7);
+T('总共不超过 3 场：全露，没有「另外」', R.snPickRows(BIG.slice(0, 3)).peek.length === 3);
+T('组里全部按开始时间排；同一家两场各算一场', (() => { const p = R.snPickRows([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)]); return p.rows.length === 2 && p.rows[1].x.no === 7 })());
 T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.snWord([it(9, { start: '09:00' })]) === '今天' && R.snWord([M, P]) === '今晚');
 const pins = R.snPins([M, it(7, { venue: { id: 'v1' }, start: '21:00' }), C]);
 T('图钉：同一家两场合成一个，写最早时间；有能直接去的就是绿色', pins.length === 2 && pins[0].xs.length === 2 && pins[0].start === '19:30' && pins[0].go === true && pins[1].go === false);
@@ -51,7 +54,8 @@ const Y27 = ['01-01', '01-26', '03-08', '03-26', '03-27', '03-28', '03-29', '04-
 const got = []; for (let t = Date.UTC(2027, 0, 1); t < Date.UTC(2028, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (R.snPublicHoliday(d)) got.push(d) }
 T('2027 公共假期和官方清单一致（AFL 决赛前周五未公布，不猜）', got.join() === Y27.join());
 T('补假：2026 节礼日逢周六 → 12-28；2028 元旦逢周六 → 1-3；国庆日逢周末只算周一', R.snPublicHoliday('2026-12-28') === '节礼日补假' && R.snPublicHoliday('2028-01-03') === '元旦补假' && R.snPublicHoliday('2030-01-28') === '澳洲国庆日' && R.snPublicHoliday('2030-01-26') === '');
-T('公共假期优先于学校假期；学校假期首尾两天都算；平常日子没有', R.snHoliday('2026-12-25').pub === '圣诞节' && R.snHoliday('2027-01-27').school === '2027-01-27' && R.snHoliday('2026-12-30').school === '2027-01-27' && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-01-26').pub === '澳洲国庆日' && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-02-10') === null);
+T('公共假期撞上学校假期两个都带（所有者 12-27：12-28 节礼日补假那天学校假期提示没了）', R.snHoliday('2026-12-28').pub === '节礼日补假' && R.snHoliday('2026-12-28').school === '2027-01-27');
+T('公共假期和学校假期分开带；学校假期首尾两天都算；平常日子没有', R.snHoliday('2026-12-25').pub === '圣诞节' && R.snHoliday('2027-01-27').school === '2027-01-27' && R.snHoliday('2026-12-30').school === '2027-01-27' && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-01-26').pub === '澳洲国庆日' && R.snHoliday('2027-01-28') === null && R.snHoliday('2027-02-10') === null);
 T('学校假期数据还够用 90 天以上（不够就照维州教育部学期表补 SN_SCHOOL）', Date.parse(R.SN_SCHOOL[R.SN_SCHOOL.length - 1][1]) > Date.now() + 90 * 864e5);
 T('费用：$10 / 首次免费 / 免费 / 费用待定', R.snFee({ fee_visitor: 10 }) === '$10' && R.snFee({ first_free: true, fee_visitor: 10 }) === '首次免费' && R.snFee({ fee_visitor: 0 }) === '免费' && R.snFee({}) === '费用待定');
 // 球友纠错：表单状态 → 请求体（方案 §5.3 映射表穷举）

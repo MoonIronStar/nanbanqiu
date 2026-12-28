@@ -21,7 +21,7 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_growth', v); localStorage.setItem('nbq_ff_grwrite', '0') } catch (_) { } }, on ? '1' : '0');
-    let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
+    let seq = 100; const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: '2026-03-01T15:00:00.000Z', gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
       logs: null, opened: true, opens: 0, imp: [], games: [], parts: [], skips: [], skipPosts: [], assess: [], assessPosts: [], today: null, ins: [], later: [], log: [], posts: [], dels: [], gets: 0, getFail: false, postFail: null, closed: {}, recaps: [] };
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
@@ -356,6 +356,11 @@ const id = n => `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
       const saveBtn = () => pg.evaluate(() => { const b = document.querySelector('[data-a="szQkSave"]'); return b ? b.disabled : null });
       await load(); const a = await st();
       T(tag('起步页：问候下一句「从第一笔手记开始。」，没有年份 / 月份图 / 大数字 / 收起 / 页签 / 悬浮写一条'), a.hi === '从第一笔手记开始。' && a.quick && !a.yr && !a.dots && !a.big && !a.cvt && !a.tabs && !a.fab && !/还没有记录|都能记下/.test(a.text), a);
+      T(tag('起步页：第一笔手记有「加入南伴球」和加入日期（按城市时区：UTC 3 月 1 日 15:00 = 墨尔本 3 月 2 日）'), a.first.replace(/\s+/g, ' ').includes('加入南伴球 2026 年 3 月 2 日'), a.first);
+      // 页面时区固定墨尔本，和城市同一个，分不出用的是哪个：临时把城市换成檀香山（那边还是 3 月 1 日）
+      const tz = await pg.evaluate(() => { const t = CITY.tz; CITY.tz = 'Pacific/Honolulu'; return t }); await load();
+      T(tag('起步页：加入日期跟城市时区走，不跟手机时区'), (await st()).first.replace(/\s+/g, ' ').includes('加入南伴球 2026 年 3 月 1 日'), (await st()).first);
+      await pg.evaluate(t => { CITY.tz = t }, tz); await load();
       T(tag('起步页：第一笔手记列出常去球场；有自评卡'), /常去\s*Test Tennis Club/.test(a.first) && !/球拍/.test(a.first) && a.self, a);
       T(tag('快速记录：日期不预选，「记下」点不了'), (await saveBtn()) === true && await pg.evaluate(() => !document.querySelector('[data-card="quick"] .on')));
       const chips = await pg.evaluate(() => [...document.querySelectorAll('[data-a="szQkDay"]')].map(b => ({ t: b.textContent, d: b.dataset.d, h: b.getBoundingClientRect().height })));

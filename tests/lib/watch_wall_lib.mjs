@@ -22,7 +22,7 @@ export async function setup(extra = {}) {
   let n = 11;
   for (const k of Object.keys(AUTH)) ids[k] = (await admin.query(`insert into users(auth_id, phone_e164, nickname, utr, pact_accepted_at, created_at) values ($1,$2,$3,5, now(), now() - interval '3 days') returning id`, [AUTH[k], '+614000000' + n++, '用户' + k])).rows[0].id;
   await admin.query(`insert into watch_content(event_id, version, doc, note) values ('ao27', 1, $1, 't')`, [{ event: { id: 'ao27' }, players: [{ key: 'sinner' }], sessions: [{ key: '2027-01-17:n' }] }]);
-  return { T, call, admin, c, loadSchema, path: DIR,
+  return { T, call, admin, c, loadSchema, path: DIR, deps,   // deps：测缓存时要数查了几次库
     token: async k => ({ tok: await sign(AUTH[k]), uid: ids[k], auth: AUTH[k] }),
     sw: (key, on) => admin.query(`insert into app_switches(key, is_on) values ($1,$2) on conflict (key) do update set is_on = excluded.is_on`, [key, on]),
     done: async name => { try { await admin.end() } catch (_) { } c.stop(); console.log(`${name}: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0) } };
