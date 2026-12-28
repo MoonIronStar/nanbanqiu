@@ -10,6 +10,7 @@ const ME = U('a'), HOST = U('b'), OLD = U('d');
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_avail', '0'); localStorage.setItem('nbq_ff_pn_bar', '0') } catch (_) { } });   // 本文件验原有流程；「留个时间」和底部提示条另有 avail.js / pn_bar.js（两者 12-27 起默认开）
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} ${s}`;
     const S = { blocks: [OLD], reports: [], fail: null, log: [], bodies: {}, blockGets: 0 };

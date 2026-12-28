@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球帖子行与首页「正在约 / 大家在聊」（#1006 §9 #16）：分组与过滤、约看状态字、标签、标题转义、读失败可重试、没有帖子、窄屏不撑宽。接口一律 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');

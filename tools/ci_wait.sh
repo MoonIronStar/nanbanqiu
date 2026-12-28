@@ -107,6 +107,22 @@ if [ "$LOCAL" = 1 ]; then
   [ -z "$SMOKE" ] || SUF="${SUF}·冒烟"   # 12-18（#1572 C）：冒烟档，标题以 @提交号·冒烟 结尾（pr_state.sh ready 认）
   pick() { gh api "$W/runs?event=workflow_dispatch&per_page=50" --jq "[.workflow_runs[]|select((.display_title|endswith(\"@${LSHA}${SUF}\")) and (.head_branch==\"main\" or .head_branch==\"${BR:-main}\") and (.conclusion==null or .conclusion==\"success\") $1)][0].id // empty" 2>/dev/null; }
   ID=""; [ -n "$SUF" ] && [ -z "$SMOKE" ] || ID=$(pick "" | grep -xE '[0-9]+' || true)   # 工作流还没登记时 gh 把 404 正文打到标准输出，只认纯数字；选测每次新触发
+  # 12-23（Actions 分钟）：直接 --local（不带 --smoke）也按 ADR 0032 自动判冒烟——12-14~22 全量代跑约 60 分钟/次、占 local-tests 九成，
+  #   不少是公共层兜底命中却走了全量（land_pr 只在本地 = PR 头时才判）。口径同 land_pr preview：冒烟集项数 > 0 且少于全量才走；NBQ_SMOKE=0 回全量；已有完整代跑照旧沿用
+  if [ -z "$ID$SUF" ] && [ "${NBQ_SMOKE:-}" != 0 ]; then
+    if [ -n "${NBQ_SMOKE_COUNTS+x}" ]; then read -r LN LM <<< "$NBQ_SMOKE_COUNTS"   # 测试用：直接给「全量 冒烟」项数
+    else LN=0; LM=0; TD=$(mktemp -d)
+      { git cat-file -e "$LSHA^{commit}" 2>/dev/null || git fetch -q origin "$LSHA" 2>/dev/null; } && git fetch -q origin main 2>/dev/null && git worktree add -q --detach "$TD/w" "$LSHA" 2>/dev/null && {
+        LN=$(cd "$TD/w" && node tests/run_all.mjs --changed=origin/main --list 2>/dev/null | grep -v '^-' | grep -c . || true)
+        LM=$(cd "$TD/w" && node tests/run_all.mjs --changed=origin/main --smoke --list 2>/dev/null | grep -v '^-' | grep -c . || true)
+        git worktree remove --force "$TD/w" >/dev/null 2>&1; }
+      rmdir "$TD" 2>/dev/null || true
+    fi
+    if [ "${LM:-0}" -gt 0 ] && [ "${LM:-0}" -lt "${LN:-0}" ]; then
+      SMOKE=1; SUF="·冒烟"; echo "ℹ️ 公共层兜底命中：只代跑冒烟集 ${LM} 项（全量 ${LN} 项交 tests.yml，ADR 0032）；要全量设 NBQ_SMOKE=0"
+      ID=$(pick "" | grep -xE '[0-9]+' || true)
+    fi
+  fi
   if [ -n "$ID" ]; then echo "↺ 沿用提交 ${LSHA:0:7} 已有的代跑：https://github.com/$R/actions/runs/$ID"
   else
     REF=main   # 用 main 上的工作流定义（PR 改不了它）；手动工作流没进过 main 时 GitHub 不让触发

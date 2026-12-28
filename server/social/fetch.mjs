@@ -1,0 +1,93 @@
+// 抓一页（ADR 0036）：只抓公网的 http/https，跳转逐跳检查，守 robots.txt，限时限量。结果只分 ok / gone / blocked / error。
+import { lookup } from 'node:dns/promises';
+import net from 'node:net';
+export const UA = 'NanbanqiuBot/1.0 (club session checker)';
+const MAX = 1_500_000, HOPS = 3;
+
+// Tennis Australia 平台拒绝自动访问、条款限制复制建库：不抓、不绕（跳转过去的也不抓）。拿到书面许可才从这里移除
+export const DENY_HOSTS = ['tennis.com.au', 'clubspark.net', 'clubspark.co.uk', 'clubspark.lta.org.uk'];
+export const denied = u => { try { const h = new URL(u).hostname.toLowerCase().replace(/\.$/, ''); return DENY_HOSTS.some(d => h === d || h.endsWith('.' + d)) } catch { return false } };
+
+export function privateIp(ip) {
+  if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) }
+  const s = ip.toLowerCase(), v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);
+  if (v4) return privateIp(v4[1]);
+  return !/^[23]/.test(s);   // 只放行全球单播 2000::/3
+}
+export async function safeUrl(u, resolve = lookup) {
+  let x; try { x = new URL(u) } catch { return null }
+  if (!/^https?:$/.test(x.protocol) || x.username || x.password || (x.port && !['80', '443'].includes(x.port))) return null;
+  const host = x.hostname.replace(/^\[|\]$/g, '');
+  if (net.isIP(host)) return privateIp(host) ? null : x;
+  if (!host.includes('.') || /\.(local|internal|localhost)$/i.test(host)) return null;
+  try { const a = await resolve(host, { all: true }); return a.length && a.every(r => !privateIp(r.address)) ? x : null } catch { return x }   // 解析不了的交给 fetch 报错
+}
+
+// robots.txt：取针对我们或 * 的那组，最长匹配定允许 / 不允许
+export function allowed(robots, path) {
+  const groups = []; let cur = null, inAgents = false;
+  for (const raw of String(robots).split('\n')) {
+    const m = /^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i.exec(raw.replace(/#.*/, ''));
+    if (!m) continue;
+    const k = m[1].toLowerCase(), v = m[2];
+    if (k === 'user-agent') { if (!inAgents) groups.push(cur = { ua: [], rules: [] }); cur.ua.push(v.toLowerCase()); inAgents = true; continue }
+    inAgents = false;
+    if (cur && (k === 'allow' || k === 'disallow') && v) cur.rules.push([k === 'allow', v]);
+  }
+  // 同一个名字的几个组合并看（RFC 9309）；点名我们的优先于 *
+  const named = groups.filter(g => g.ua.some(a => a.split('/')[0] === 'nanbanqiubot'));
+  const mine = (named.length ? named : groups.filter(g => g.ua.includes('*'))).flatMap(g => g.rules);
+  let best = null;
+  for (const [ok, pat] of mine) {
+    const re = new RegExp('^' + pat.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*').replace(/\\\$$/, '$'));
+    if (re.test(path) && (!best || pat.length > best[1].length || (pat.length === best[1].length && ok))) best = [ok, pat];
+  }
+  return best ? best[0] : true;
+}
+
+async function readText(r) {
+  const chunks = []; let n = 0;
+  for await (const c of r.body) { n += c.length; chunks.push(c); if (n >= MAX) break }
+  return Buffer.concat(chunks).subarray(0, MAX).toString('utf8');
+}
+
+export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 15000 } = {}) {
+  const robots = new Map();
+  const get = u => fetchImpl(u, { redirect: 'manual', signal: AbortSignal.timeout(timeout), headers: { 'user-agent': UA, accept: 'text/html,text/plain' } });
+  async function rules(x) {
+    if (!robots.has(x.origin)) {
+      let t = '';
+      try {
+        let u = await safeUrl(x.origin + '/robots.txt', resolve);
+        for (let hop = 0; u && hop <= HOPS; hop++) {
+          if (denied(u.href)) { t = null; break }   // robots.txt 跳到禁抓站：不请求，也不抓这一页
+          const r = await get(u.href);
+          if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { u = await safeUrl(new URL(r.headers.get('location'), u).href, resolve); continue }
+          if (r.status >= 500 || r.status === 429) t = null;   // 暂时读不到 = 这次不抓（RFC 9309）；4xx = 没有限制
+          else if (r.ok) t = await readText(r);
+          break;
+        }
+      } catch (e) { if (e?.cause?.code !== 'ENOTFOUND') t = null }   // 超时 / 断线 = 这次不抓；域名没了交给页面请求归类 gone
+      robots.set(x.origin, t);
+    }
+    return robots.get(x.origin);
+  }
+  return async function page(url) {
+    try {
+      let x = await safeUrl(url, resolve);
+      for (let hop = 0; x && hop <= HOPS; hop++) {
+        if (denied(x.href)) return { status: hop ? 'blocked' : 'excluded' };   // 原网址就在禁抓站 = 跳过；后来跳过去的 = 要提醒后台换网址
+        const rb = await rules(x);
+        if (rb === null) return { status: 'error' };
+        if (!allowed(rb, x.pathname + x.search)) return { status: 'blocked' };
+        const r = await get(x.href);
+        if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { x = await safeUrl(new URL(r.headers.get('location'), x).href, resolve); continue }
+        if (r.status === 404 || r.status === 410) return { status: 'gone' };
+        if ([401, 403, 429, 451].includes(r.status)) return { status: 'blocked' };
+        if (!r.ok || !/text\/(html|plain)/i.test(r.headers.get('content-type') || '')) return { status: 'error' };
+        return { status: 'ok', html: await readText(r) };
+      }
+      return { status: 'error' };
+    } catch (e) { return { status: e?.cause?.code === 'ENOTFOUND' ? 'gone' : 'error' } }   // 域名没了算打不开，会提醒后台
+  };
+}

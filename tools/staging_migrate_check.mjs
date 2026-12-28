@@ -125,7 +125,9 @@ export function check(sql) {
   for (const m of code.matchAll(/\\/g)) issues.push({ line: lineOf(code, m.index), rule: '元命令', why: 'psql 元命令（\\! \\i \\o \\gexec…）会在 runner 上执行' });
   for (const [i, rule, why] of statementIssues(code)) issues.push({ line: lineOf(code, i), rule, why });
   // 黑名单扫描「去掉注释、保留字符串和 $$ 体」的全文：危险调用常藏在 do / 函数体里；字符串里的危险词宁可误拦（手动执行即可）
-  const t = lex(sql).toLowerCase();
+  // 12-23 例外：参数全是字面量的 select map_import(…) 一句，字符串是交给 jsonb 的数据、不会被执行（球场名「J.K Grant Reserve」+ 网址「Things-to-do」被当成 grant … to 拦下）→ 这一句的字符串内容不扫。
+  //   这一句本身能不能自动执行仍由下面 irreversibleIssues 判（本批改了 map_import 就不认）；别处的字符串照旧扫
+  const t = importDataBlank(lex(sql).toLowerCase(), lex(sql, { strings: true }).toLowerCase(), code);
   for (const [rule, re, why] of RULES) for (const m of t.matchAll(new RegExp(re.source, 'g'))) issues.push({ line: lineOf(t, m.index), rule, why });
   const q = lex(sql, { strings: true }).toLowerCase();
   for (const [rule, re, why] of QUOTE_RULES) { const m = q.match(re); if (m) issues.push({ line: lineOf(q, m.index), rule, why }) }   // 每条只报一次
@@ -190,6 +192,13 @@ const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;  
 //   本批迁移里有人重定义 map_import（函数内容就不是审过的那个了）→ 不认这个例外。
 const IMPORT_CALL = /^select (public\.)?map_import ?\( ?' *' ?, ?' *' ?, ?' *' ?, ?' *' ?:: ?jsonb ?\)$/;
 const REDEFINES_IMPORT = /\bfunction\s+(if\s+exists\s+)?("?public"?\s*\.\s*)?"?map_import\b/;
+// t（留字符串）里，凡是顶层整句是参数全字面量 map_import 调用的，换成 q（字符串内容已抹）那一段；三份等长、位置对得上
+function importDataBlank(t, q, code) {
+  let out = t, off = 0;
+  for (const raw of code.split(';')) { const at = off; off += raw.length + 1;
+    if (IMPORT_CALL.test(raw.trim().replace(/\s+/g, ' '))) out = out.slice(0, at) + q.slice(at, at + raw.length) + out.slice(at + raw.length) }
+  return out;
+}
 export const redefinesImport = sql => REDEFINES_IMPORT.test(lex(sql, { strings: true }).toLowerCase());
 // 12-22（所有者「不需要人工 approve，一定要做到自动化流程」）：撤不回 / 改写数据不再等人批，执行前先把涉及的表整表备份到正式库 nbq_backup（tools/lib/migrate_backup.mjs）。
 //   这里给每条 issue 标出要备份哪些表：语句里点名的表（update / delete / truncate / insert / alter table / drop table，含 do 块里的）；
@@ -215,9 +224,13 @@ const CTAS = /^create\b[^(]*\btable\b(?:[^(]*\bas\b|[\s\S]*\bas[\s(]+(?:with|sel
 const NEW_EFFECT = /\bon\s+(delete|update)\s+(cascade|set)\b|\bcreate\s+(or\s+replace\s+)?(constraint\s+)?trigger\b/;
 export function batchPlan(sqls, issues) {
   const code = sqls.map(q => lex(q, { strings: true }).toLowerCase()), tops = sqls.map(q => lex(q, { strings: true, bodies: true }).toLowerCase());
-  const calls = new Set();
+  const calls = new Set(), importChanged = sqls.some(redefinesImport);
   tops.forEach((top, k) => { let off = 0; for (const raw of top.split(';')) { const at = off; off += raw.length + 1;
     const head = raw.trim().replace(/\s+/g, ' '); if (!DATA_STMT.test(head) && !CTAS.test(head)) continue;
+    // 12-24（所有者选 1）：参数全字面量的 map_import 一句，和 irreversibleIssues 同一个例外（只新增 / 更新没人审过的待审核点、不删数据、有 map_import_undo），
+    //   不记进 calls。记了库端判成「调了改数据的函数」→ 整库备份（12-23 那次 205MB，正式库 + 备份超 450MB 就停，二期 5 处改免费卡在这）。
+    //   只备份球场表做不到：map_places 上有 attrs 校验触发器，备份规则见到触发器一律整库。本批重定义 map_import 就不认这个例外。
+    if (!importChanged && IMPORT_CALL.test(head)) continue;
     for (const m of code[k].slice(at, at + raw.length).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) calls.add(m[1]) } });
   let plan = issues.length ? backupPlan(issues) : { all: false, tables: [] };
   const made = new Set(sqls.flatMap(definedFunctions));

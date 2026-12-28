@@ -3,6 +3,7 @@
 //   「2 小时后再公开」「24 小时收进相册」按时间实时判断，任务不碰发布
 import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
@@ -131,6 +132,6 @@ try {
 
   // ---------- 记录 ----------
   T('每次都记了 job_runs', await n(`select count(*) from job_runs where job='sb_hourly' and ok`) >= 15);
-  T('没开 pg_cron 时 schema 也能执行（cron 登记在 if 里）', /cron\.schedule\('nbq_sb_hourly', '17 \* \* \* \*'/.test(require('fs').readFileSync(path.join(DIR, 'schema.sql'), 'utf8')));
+  T('没开 pg_cron 时 schema 也能执行（cron 登记在 if 里）', /cron\.schedule\('nbq_sb_hourly', '17 \* \* \* \*'/.test(readSchema(DIR)));
 } catch (e) { T('未捕获的错误', false, e.stack) } finally { if (pool) await pool.end(); c.stop() }
 console.log(`sb_jobs: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

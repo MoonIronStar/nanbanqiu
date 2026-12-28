@@ -1,7 +1,8 @@
     case'lvinfo':LVINFO_OPEN(lvInfoHTML(),!!el.closest('.lvcard'));break;
     case'lvback':LV_BACK();break;
     case'softNo':SOFT_OPEN(softNoHTML(d.g,d.u));break;
-    case'softNoGo':{const p=PARTS.find(p=>p.game_id===d.g&&p.user_id===d.u),nt=((document.getElementById('snNote')||{}).value||'').trim().slice(0,30);if(NBQ_NET){nbqDecline(d.g,d.u,d.v,nt).then(r=>{if(r)toast('已婉拒');SOFT_CLOSE();INV_RENDER()});break}ugExpire();if(p&&p.status==='pending'){p.reason=d.v;p.note=nt;api.decide(d.g,d.u,false);toast('已婉拒')}else api.decide(d.g,d.u,false);SOFT_CLOSE();INV_RENDER();break}
+    case'softNoPick':snPick(el);break;
+    case'softNoGo':snSend(el,d);break;   // 0330：先选理由再点「发给 TA」
     case'cardLink':copy(profileUrl(U(d.u),'link'),'球员卡链接已复制，可以发给朋友');break;
     case'cardShare':{const u=U(d.u);if(navigator.share)navigator.share({title:`${cardName(u)} 的南伴球球员卡`,url:profileUrl(u)}).catch(()=>{});else copy(profileUrl(u),'球员卡链接已复制');break}
     case'endSeries':{const s=seriesOf(G());s.active=false;toast('已停止 · 这一场照常进行');INV_RENDER();break}
@@ -47,7 +48,7 @@ function impressionsHTML(u,title){const e=Object.entries(impOf(u)).filter(x=>x[1
 function kudosTarget(uid){return gamesTogether(ME.id,uid).filter(g=>{const end=+new Date(g.starts_at)+g.duration_min*6e4;return end<+NOW&&+NOW-end<14*864e5}).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at))[0]}
 function kudosHTML(uid){if(!ME||uid===ME.id||blockedPair(ME.id,uid))return'';const g=kudosTarget(uid);if(!g)return'';const k=ME.id+'|'+uid+'|'+g.id,given=KUDOS.get(k)||[],d=cwOf(g.starts_at);
   const when=`${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]} · ${venTxt(g.venue_id)}`;
-  return `<div class="impg"><div class="impg-t">给 TA 留个印象<small>${esc(when)} 一起打过 · 点一下就送出，再点一下撤回</small></div>
+  return `<div class="impg"><div class="impg-t">给 TA 留个印象<small>${esc(when)} 一起打过 · 记在 TA 的球员卡上，不显示名字；再点一下撤回</small></div>
     <div class="impg-c">${IMP.map(x=>`<button data-sx="impPick" data-u="${uid}" data-g="${g.id}" data-v="${x[0]}" class="${given.includes(x[0])?'on':''}">${x[1]} ${x[2]}</button>`).join('')}</div></div>`}
 
 /* ---------- 球友等级：四个隐藏分（参与 · 可信 · 友善 · 贡献）→ 社区分 → Lv1–5。用户只看到等级，看不到分数 ---------- */
@@ -73,7 +74,7 @@ function journeyHTML(u,s){const self=ME&&u.id===ME.id,J=JOURNEY[s.lv];
 const JOURNEY_RULES='';
 const LV_REQ=['刚来到南伴球','完成 3 场球，球友觉得你友善','完成 10 场，赴约率 90% 以上，大家普遍觉得你友善','完成 30 场，赴约率 97% 以上，收到 25 次球友印象，友善度很高','完成 60 场，从不爽约，收到 60 次球友印象，友善度极高，零举报'];
 function lvInfoHTML(){const s=ME?stats(ME.id):null;
-  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">等级不看球技，也不看谁打得最多。<br><b>每一级都必须先满足「友善」</b>——打得再多，球友不觉得你友善，也不会升级。</p>
+  return `<div class="lvinfo"><div class="lvi-h">球友等级</div><p class="lvi-p">升级需先满足友善要求，与球技和场次无关。</p>
     <div class="lvi-list">${JOURNEY.map((j,i)=>`<div class="lvi-row${s&&s.lv===i?' on':''}"><span class="lvi-e">${j.e}</span><div><b>Lv${i+1} ${j.n}${s&&s.lv===i?'<em>你在这里</em>':''}</b><p>${j.d}</p><small>${LV_REQ[i]}</small></div></div>`).join('')}</div>
     <div class="lvi-sec"><b>友善从哪里来</b><p>打完球后，球友给你留下的印象：守时、友善、好搭子、新手友好……收到得越多、越稳定，友善度越高。被核实的辱骂、骚扰会直接扣除。</p></div>
     <div class="lvi-sec"><b>什么会让等级下降</b><p>放鸽子、开打前 24 小时内退出、被核实的辱骂或骚扰。改正之后，等级会慢慢回来。</p></div>
@@ -87,7 +88,8 @@ function lvInfoHTML(){const s=ME?stats(ME.id):null;
 const NG_TAGS=['newbie','women'],PACE=[['match','认真比赛','会计分，希望对手水平接近'],['relax','轻松随意','不计分，拉拉球、动一动就好']];
 function normTags(g){const t=new Set(g.tags||[]);if(['casual','easy','drill'].some(k=>t.has(k))){['casual','easy','drill'].forEach(k=>t.delete(k));if(!t.has('match'))t.add('relax')}
   if(t.has('newballs')){t.delete('newballs');if(!noteHas(g.note,'我带新球'))g.note=[...noteParts(g.note),'我带新球'].join('，')}t.delete('booked');g.tags=[...t]}
-function ngInit(){const mine=venDefaults(),o=firstFree(0)&&dayAt(0,'19:30')>NOW?0:1,t=dayAt(o,'18:00')>NOW?'18:00':firstFree(o);
+// day = 从某个空日子点「发起一局」带过来的第几天（0 = 今天）；不带、超出日期条或那天已经没空档 = 照旧取今天 / 明天
+function ngInit(day){const d=day==null||day===''?-1:+day,mine=venDefaults(),o=d>=0&&d<7&&Number.isInteger(d)&&firstFree(d)?d:firstFree(0)&&dayAt(0,'19:30')>NOW?0:1,t=dayAt(o,'18:00')>NOW?'18:00':firstFree(o);
   NG={o,t,per:perOf(t),dur:90,venue_id:mine[0]||null,search:!mine.length,q:'',type:'singles',miss:3,lv:'near',mn:null,mx:null,tags:new Set(),rep:false,hide:true,note:''};ngLv()}
 function ngLv(){const a=UTR_MIN,z=UTR_MAX;
   if(NG.lv==='near'){NG.mn=Math.max(a,ME.ntrp-1);NG.mx=Math.min(z,ME.ntrp+1)}else if(NG.lv==='any'){NG.mn=a;NG.mx=z}}
@@ -210,10 +212,11 @@ const vpFmt=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
 //   超时（3）自动用更长的时限重试一次；回调只处理第一个结果；浏览器一直不回调（如 Firefox 关掉授权框）60 秒后报 unavailable，之后真来了结果仍照常交给 ok。
 //   ok 多给第 4 个参数 accuracy（米，可能是 undefined）：IP / Wi‑Fi 粗定位常差几公里，调用方据此提示可手选区。
 const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
-function nbqGeoFix(ok,fail){const f0=fail;fail=r=>{GEO_LAST=r;f0(r)};if(!navigator.geolocation)return fail('nogeo');
+let GEO_EPOCH=0;   // 退出 / 注销时 +1（0498 nbqLocClear）：之前发出的定位回来也不再落地
+function nbqGeoFix(ok,fail){const ep=GEO_EPOCH,o0=ok,f1=fail;ok=(...a)=>{if(ep===GEO_EPOCH)o0(...a)};fail=r=>{if(ep===GEO_EPOCH){GEO_LAST=r;f1(r)}};if(!navigator.geolocation)return fail('nogeo');
   let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
   const good=p=>{if(done)return;stop();GEO_RUN_OK=true;const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
-    GEO_LAST='';const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
+    if(ep===GEO_EPOCH)GEO_LAST='';const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
   const go=(o,retry)=>navigator.geolocation.getCurrentPosition(good,e=>{if(done)return;const c=e&&e.code;
     if(c===3&&retry)return go({timeout:GEO_T2,maximumAge:6e5},false);stop();const r=c===1?'denied':'unavailable';if(r==='denied'||!told)fail(r)},o);
   dog=setTimeout(()=>{if(!done){told=true;fail('unavailable')}},GEO_DOG);go({timeout:GEO_T1,maximumAge:6e5},true)}
@@ -343,11 +346,11 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-vc]');if(p
   const r=e.target.closest('[data-vgo],.vcs [data-sel]');if(r){e.stopPropagation();VC_GO(r.dataset.vgo||r.dataset.sel)}},true);
 
 /* ---------- 婉拒：不说「拒绝」，选一句轻松的理由，让对方一笑而过 ---------- */
-const SOFTNO=[['full','人已经约满了','这局已经凑齐了'],['friends','这局是熟人局','这局是老球友的固定局，下次一起'],['level','想找水平更接近的','这局水平和你不太对路，帮你找了更合适的'],['next','这次先不了','这次先不了，下次一起打']];
+const SOFTNO=[['full','人已经约满了','球局人数已满'],['friends','这局是熟人局','本场为固定球友局'],['level','想找水平更接近的','这局不太合适，推荐以下球局'],['next','这次先不了','这次先不了，下次一起打']];
 function softNoHTML(g,uid){const u=U(uid);
   return `<div class="softno"><div class="sn-h">婉拒 ${esc(u.name.split(' ')[0])} 的申请</div>
     <input class="sn-note" id="snNote" maxlength="30" placeholder="想对 TA 说一句？（可选）比如：下周六还有一局"><div class="sn-list">${SOFTNO.map(([k,a,b])=>`<button data-sx="softNoGo" data-g="${g}" data-u="${uid}" data-v="${k}"><b>${a}</b><small>TA 会看到：「${b}」</small></button>`).join('')}</div></div>`}
-function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'这局人已经凑齐了')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
+function rejText(n){const p=PARTS.find(p=>p.game_id===n.game_id&&p.user_id===n.user_id),x=SOFTNO.find(x=>p&&x[0]===p.reason);const host=(()=>{const g=GAMES.find(g=>g.id===n.game_id);return g?U(g.host_id):null})();return (x?x[2]:'球局人数已满')+(p&&p.note?` · ${host?host.name.split(' ')[0]:'发起人'}：「${p.note}」`:'')}
 /* 座位（12-01 方案定稿）：我在的局（发起 / 已加入）第一个座位是深绿底「我」，申请中是浅绿底「我」（占一个空位）；别人实心圆点，保留的座位 .h，空位空心圈。总数 = 容量 */
 function listSeats(c){const id=ME&&ME.id,inN=c.appr.some(p=>p.user_id===id),pd=!inN&&c.mine==='pending',oth=c.appr.length-(inN?1:0),n=c.capacity-(inN||pd?1:0);
   let h=inN?'<i class="me"><span>我</span></i>':pd?'<i class="me p"><span>我</span></i>':'';

@@ -473,7 +473,7 @@
    "lat": -37.862718,
    "lng": 144.827076,
    "ok": true,
-   "note": "HOBSONS BAY：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（人工逐字核对 2026-12-23）；位置对上 J.K Grant Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "note": "HOBSONS BAY：区政府文件写明公共场免费使用（A 档，所有者 12-24 标成免费；原 B 档）（人工逐字核对 2026-12-24）；位置对上 J.K Grant Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
    "source": "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
    "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
   },
@@ -563,7 +563,7 @@
    "lat": -37.873387,
    "lng": 144.766054,
    "ok": true,
-   "note": "HOBSONS BAY：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（人工逐字核对 2026-12-23）；位置对上 Bruce Comben Reserve Tennis Court，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "note": "HOBSONS BAY：区政府文件写明公共场免费使用（A 档，所有者 12-24 标成免费；原 B 档）（人工逐字核对 2026-12-24）；位置对上 Bruce Comben Reserve Tennis Court，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
    "source": "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
    "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
   },
@@ -608,7 +608,7 @@
    "lat": -37.972188,
    "lng": 145.195564,
    "ok": true,
-   "note": "GREATER DANDENONG：区政府写明公共球场（B 档，没写免费，费用留空；ok = 确认是区政府指定的公共场）（人工逐字核对 2026-12-23）；位置对上 Fotheringham Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
+   "note": "GREATER DANDENONG：区政府文件写明公共场免费使用（A 档，所有者 12-24 标成免费；原 B 档）（人工逐字核对 2026-12-24）；位置对上 Fotheringham Reserve Tennis Courts，交叉验证高（区政府 + OSM + Vicmap 80 米内 + 公园分区）；卫星图审核时人工看",
    "source": "https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075",
    "checked": "2026-12-23 区政府原话 + 自动交叉验证（OSM / Vicmap / 规划分区）"
   }

@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 定位过期要能刷新、要让人看得出来（12-18 用户反馈：桌面 App 隔两天打开，还按上次的位置算球场距离；shared 0498，NBQ_LOCFRESH_ON）
 // 守的规则：①存位置带时间 t、精度 acc ②权限没「已允许」时不自动调定位（iPhone 桌面 App 会弹授权，11-03 决定不变）
 //   ③定位来的位置过期：切回前台时，已允许或本次打开成功定位过 → 悄悄重取；新鲜的不重取
@@ -111,6 +112,10 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     T(name + ' G 落盘 3 位小数、内存原值', kept[0] === -37.878312 && kept[1].lat === -37.878 && kept[1].lng === 145.165, kept);
     await pg.evaluate(() => sbaLogout()); s = await state(pg);
     T(name + ' G 退出登录：本机位置清掉、回到城市默认', s.saved === null && s.src === 'default', s);
+    await pg.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => { window.__late = () => ok({ coords: { latitude: -37.878, longitude: 145.165, accuracy: 20 } }) }; vpLocate(() => {}); sbaLogout(); window.__late() }); s = await state(pg);
+    T(name + ' G 退出前发出、退出后才回来的定位不落地', s.saved === null && s.src === 'default', s);
+    await pg.evaluate(() => { setWho('jason', true); setLoc(-37.878, 145.165, 'Glen Waverley', 'gps', 20); acctDelete() }); s = await state(pg);
+    T(name + ' G 注销账号：本机位置清掉', s.saved === null && s.src === 'default', s);
     T(name + ' G 无脚本错误', errs.length === 0, errs); await ctx.close();
 
     // H：精度与失败（S3）——更粗的不覆盖近期更准的；几十米的波动照常覆盖；离城、粗定位写在位置条上
