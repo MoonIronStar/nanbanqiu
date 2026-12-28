@@ -22,6 +22,7 @@
  *     channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
  *     ch:'moments',                     // 默认渠道（缺省 = 第一个）；只有一个渠道时不画标签
  *     make:ch=>Promise<Blob|null>,      // 生成这个渠道的分享图（慢，只会被调一次）
+ *     libs:['QRCode'],                  // 生图要用的库（0455），缺省 = 截图 + 二维码
  *     preview:(ch,M)=>html,             // 预览外壳（微信 / 小红书 的样子）；M(宽px) 给出放分享图的位置
  *     text:ch=>string,                  // 一键分享时复制的文案
  *     file:ch=>string,                  // 图片文件名
@@ -75,7 +76,7 @@ var NbqShare=(function(){
       if(!alive(s)){a.st='idle';a.p=null;return}           // 浮层已经关了 / 换了：不开始
       const t0=performance.now();let blob=null,why='';
       const slow=setTimeout(()=>{if(a.st==='busy'){a.st='slow';if(alive(s)){paintMedia(s,k);if(k===s.ch)sync(s)}emit(s,'error',{ch:k,reason:'timeout'})}},SLOW_MS);
-      try{if(await nbqShotLibs())blob=await s.cfg.make(k);else why='no_renderer'}catch(e){blob=null;why='render'}
+      try{if(await nbqShotLibs(s.cfg.libs))blob=await s.cfg.make(k);else why='no_renderer'}catch(e){blob=null;why='render'}
       clearTimeout(slow);
       const ms=Math.round(performance.now()-t0);
       if(blob&&alive(s)){a.blob=blob;a.url=URL.createObjectURL(blob);a.st='ok'}
@@ -129,7 +130,7 @@ var NbqShare=(function(){
     cfg.subs=cfg.subs||[];
     const s={cfg,ch:cfg.ch&&cfg.channels.some(c=>c.k===cfg.ch)?cfg.ch:cfg.channels[0].k,a:{},root:null};
     cfg.channels.forEach(c=>{s.a[c.k]=fresh()});
-    nbqShotLibs();   // 截图、二维码库先取着：图在点「分享」之前备好，点的那一下手势还在（iOS）
+    nbqShotLibs(cfg.libs);   // 截图、二维码库先取着：图在点「分享」之前备好，点的那一下手势还在（iOS）
     S=s;(cfg.open||SHARE_OPEN)(shell(s));
     s.root=document.getElementById('nbqs');
     if(!s.root){S=null;return null}

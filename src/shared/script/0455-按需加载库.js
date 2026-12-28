@@ -7,7 +7,7 @@ function nbqLib(k){if(window[k])return Promise.resolve(true);
   return NBQ_LIBP[k]||(NBQ_LIBP[k]=new Promise(res=>{const s=document.createElement('script');let t=0;
     const end=()=>{clearTimeout(t);delete NBQ_LIBP[k];const ok=!!window[k];if(!ok)s.remove();res(ok)};
     s.src=NBQ_LIBS[k];s.onload=s.onerror=end;t=setTimeout(end,15000);document.head.appendChild(s)}))}
-const nbqShotLibs=()=>Promise.all([nbqLib('html2canvas'),nbqLib('QRCode')]).then(r=>r[0]&&r[1]);   // 分享图里有二维码：少一个都不生成，免得发出扫不了的假码
+const nbqShotLibs=(ks=['html2canvas','QRCode'])=>Promise.all(ks.map(nbqLib)).then(r=>r.every(Boolean));   // 分享图里有二维码：少一个都不生成，免得发出扫不了的假码
 function nbqLibTip(el,what,again){const b=document.createElement('button');b.type='button';b.className='lib-re';b.textContent=what+'没加载出来，点这里重试';b.onclick=e=>{e.stopPropagation();b.remove();again()};el.appendChild(b)}
 // 地图：库没到时调用处先画示意图，再调这里；到了只在地图还看得见时重画（用户走开了就不动，下次进来直接是真地图）
 function nbqMapLib(el,again){el._again=again;if(el._wait)return;el._wait=true;

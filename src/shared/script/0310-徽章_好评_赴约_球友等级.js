@@ -251,7 +251,7 @@ async function bdgPoster2(uid,code,to){const s=stats(uid),b=s.badges.find(x=>x.c
   return cv}
 // 分享徽章：浮层是统一组件 NbqShare（0465）；这里只提供徽章的内容。小红书图不带二维码，朋友圈图保留。
 function bdgShare(uid,code){bdgClose(true);const u=U(uid),nm=u.name.split(' ')[0];
-  return NbqShare.open({key:'badge',meta:{code},cls:'bsh',title:'分享徽章',ratio:3/4,
+  return NbqShare.open({key:'badge',meta:{code},libs:['QRCode'],cls:'bsh',title:'分享徽章',ratio:3/4,
     channels:[{k:'moments',label:'微信',cta:'分享到微信',app:'微信'},{k:'xhs',label:'小红书',cta:'发到小红书',app:'小红书'}],
     make:async k=>{const cv=await bdgPoster2(uid,code,k);return new Promise(r=>cv.toBlob(b=>r(b),'image/png'))},
     preview:(k,M)=>{const t=bshText(uid,code,k);

@@ -3,7 +3,8 @@ const T=(n,ok,x='')=>console.log((ok?'PASS ':'FAIL ')+n,x);
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});const e=[];
  for(const f of ['Web','PWA']){const ctx=await b.newContext({viewport:f==='Web'?{width:1440,height:900}:{width:390,height:844},deviceScaleFactor:2});
  await ctx.addInitScript(ts=>{const off=ts-Date.now(),D=Date;class FD extends D{constructor(...a){a.length?super(...a):super(D.now()+off)}static now(){return D.now()+off}};window.Date=FD},+new Date('2026-10-12T15:10:00+11:00'));
- const w=await ctx.newPage();w.on('pageerror',x=>e.push(f+' '+x.message));await w.goto(`file:///mnt/user-data/outputs/南伴球_${f}.html`);await w.waitForTimeout(900);
+ const w=await ctx.newPage();w.on('pageerror',x=>e.push(f+' '+x.message));await w.goto(`file:///mnt/user-data/outputs/南伴球_${f}.html`);await w.waitForTimeout(900);await w.evaluate(()=>{window.QRCode=Object.assign(function(){this._oQRCode={getModuleCount:()=>25,isDark:(y,x)=>(x+y)%2===0}},{CorrectLevel:{M:0}})});   // 离线没有二维码库就不出图（0455），给个假的
+
  let r=await w.evaluate(()=>({pending:Object.values(BDG).reduce((a,o)=>a+Object.values(o).filter(x=>!x.seen).length,0),fx:!!document.getElementById('bdgFx')}));
  T(f+' seed: no burst of celebrations',r.pending===0&&!r.fx,JSON.stringify(r));
  await w.evaluate(()=>{const el=document.querySelector('[data-demo="badge"]');if(typeof runDemo==='function')runDemo('badge');else el.click()});await w.waitForTimeout(700);

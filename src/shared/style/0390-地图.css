@@ -111,4 +111,4 @@
 .mp-go{width:100%;padding:12px;font-size:15px}
 .mp-map .leaflet-marker-icon:focus{outline:none}
 .lib-re{min-height:44px;padding:0 14px;border-radius:12px;background:var(--bg);color:var(--g);font-size:14px;line-height:1.4}
-.mapel>.lib-re,.mp-map>.lib-re{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.mapel>.lib-re,.mp-map>.lib-re{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:9;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2)}
