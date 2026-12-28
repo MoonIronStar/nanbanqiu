@@ -131,10 +131,22 @@ try {
   await s.done();
 
   // ⑥ 申请发出后：弹层里的按钮（applied_cta）和嵌进页面的提醒卡（push_nudge）
-  u = await newUser(); s = await open({ user: u, app: true });
+  u = await newUser(); s = await open({ user: u, app: true, ls: { nbq_ff_pn_bar: '0' } });   // 弹层按钮只在底部条开关关着时出现
   await appear(s, 'applied_cta', () => s.pg.evaluate(g => { closeSheet(); openApplied(g) }, GAME), '申请已发送');
   await s.pg.evaluate(() => closeSheet()); T('applied_cta 关掉记「暂不」', await s.has('applied_cta', 'dismiss'));
   await appear(s, 'push_nudge', () => s.pg.evaluate(() => { const d = document.createElement('div'); d.id = 't_nudge'; d.style.cssText = 'position:fixed;top:60px;left:0;right:0;z-index:999'; d.innerHTML = pushNudgeHTML('apply'); document.body.append(d) }), '提醒卡');
+  await s.done();
+
+  // 开关默认开：申请后是底部提示条（push_nudge）
+  u = await newUser(); s = await open({ user: u, app: true });
+  await appear(s, 'push_nudge', () => s.pg.evaluate(g => { closeSheet(); openApplied(g); setTimeout(closeSheet, 100) }, GAME), '申请后的底部提示条');
+  await s.done();
+
+  u = await newUser(); s = await open({ user: u });
+  await s.pg.evaluate(() => closeSheet());
+  T('留个时间数据读到了', await until(() => s.pg.evaluate(() => avReady()), 40));
+  await appear(s, 'avail_nudge', () => s.pg.evaluate(() => { NBQ_PROMPT.any = false; NBQ_PROMPT.held = null; AV.seen = new Set([0, 1, 2]); UI.tab = 'disc'; UI.day = 2; AV.nudgeDay = null; render() }), '留个时间提示条');
+  await s.click('.av-nudge .av-x'); T('avail_nudge 点 × 记暂不', await s.has('avail_nudge', 'dismiss'));
   await s.done();
 
   // ⑦ 放到桌面：浏览器里出现 → 之后从桌面图标打开 → 达成
