@@ -8,7 +8,7 @@ const env = { ...cleanGitEnv(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYS
 const git = (...a) => spawnSync('git', a, { cwd: w, env, encoding: 'utf8' }).stdout.trim();
 const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
 const SRC = fs.readFileSync(path.join(ROOT, 'tools/land_pr.sh'), 'utf8');
-T('开关默认关（机器人真合开了才改 1）', /^BOT_LIVE=0\b/m.test(SRC));
+T('开关已开（机器人已真合；停用机器人时改回 0）', /^BOT_LIVE=1\b/m.test(SRC));
 const GH = `#!/usr/bin/env bash
 a="$*"; case "$a" in
   *dispatches*) echo "DISPATCH $a" >>"$LOG" ;;
@@ -27,10 +27,10 @@ try {
   put('tools/decision_card.mjs', "console.log(process.env.LEVEL || 'self')\n");
   put('tools/pr_state.sh', 'echo "pr_state $*" >>"$LOG"\n'); put('tools/pr_say.sh', 'echo "say $*" >>"$LOG"\n');
   put('tools/pr_merge.sh', 'echo "pr_merge $*" >>"$LOG"; echo "✅ ok"\n'); put('tools/merge_drift.sh', 'exit 0\n');
-  put('tools/land_pr.sh', SRC);
+  put('tools/land_pr.sh', SRC.replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0'));
   git('add', '-A'); git('commit', '-qm', 'base'); spawnSync('git', ['init', '-q', '--bare', path.join(tmp, 'o')], { env });
   git('remote', 'add', 'origin', path.join(tmp, 'o')); git('push', '-q', 'origin', 'main');
-  put('tools/land_pr.sh', SRC.replace(/^BOT_LIVE=0\b/m, 'BOT_LIVE=1')); git('checkout', '-qb', 'feat'); git('commit', '-qam', 'live'); git('push', '-q', 'origin', 'feat');
+  put('tools/land_pr.sh', SRC); git('checkout', '-qb', 'feat'); git('commit', '-qam', 'live'); git('push', '-q', 'origin', 'feat');
   const SHA = git('rev-parse', 'HEAD');
   fs.writeFileSync(path.join(bin, 'gh'), GH, { mode: 0o755 });
   const land = (x = {}, args = ['9'], branch = 'feat') => { git('checkout', '-q', branch); fs.writeFileSync(log, '');
@@ -51,7 +51,7 @@ try {
   r = land({ LEVEL: 'owner' });
   T('红线：检查照走，不贴标签、不真合并', r.st === 0 && /^pr_merge 9 --check$/m.test(r.log) && !merged(r) && !/^LABEL/m.test(r.log), r);
   T('红线：回帖 @ 所有者请人合', /^say 9 交接 \w{7} @SMG562 .*机器人合不了/m.test(r.log), r);
-  put('.git/info/exclude', 'tools/.land\n'); git('checkout', '-q', 'feat'); put('tools/land_pr.sh', SRC); git('commit', '-qam', 'off');
+  put('.git/info/exclude', 'tools/.land\n'); git('checkout', '-q', 'feat'); put('tools/land_pr.sh', SRC.replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0')); git('commit', '-qam', 'off');
   r = land(); T('开关关（过渡期）→ 照旧由脚本合并', merged(r), r);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 console.log(`land_handoff: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
