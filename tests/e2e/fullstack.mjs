@@ -207,6 +207,17 @@ try {
         T('页面的回答经 /api/events 入库、带登录身份', await until(async () => (await admin.query(`select 1 from events e join venue_sessions s on s.no = $2 where e.event = 'social_feedback' and e.user_id = $1 and e.occurred_at > s.updated_at`, [x.H, x.SN])).rows.length > 0));
         const r = (await admin.query(`select svc_social_autopause() as r`)).rows[0].r; T('每日检查自动暂停了这一场', (r.paused || []).includes(x.SN), r) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social', { days: 7, all: 1 }); return !!(r.ok && Array.isArray(r.data.items) && !r.data.items.some(i => i.no === no)) }, x.SN) },
+    // 定位 S2（#1563）：退出登录清掉本机位置（不分开关）→ 同一台手机重新登录照常用，账号里的数据不受影响
+    { name: '退出登录清掉本机位置、重新登录账号数据还在', act: async (pg, x) => {
+        await pg.evaluate(ids => nbqSetClubs(ids), [x.V2, x.V]);
+        await pg.evaluate(() => setLoc(-37.878312, 145.164789, 'Glen Waverley', 'gps', 20));
+        await clickAttrs(pg, { 'data-a': 'logout' });
+        const out = await pg.evaluate(() => ({ me: !!ME, src: LOC.source, saved: localStorage.getItem('nbq_loc') }));
+        T('退出后：未登录、位置回城市默认、本机不留定位', !out.me && out.src === 'default' && !/Glen Waverley/.test(out.saved || ''), out);
+        await pg.reload(); const after = await pg.evaluate(() => ({ src: LOC.source, saved: localStorage.getItem('nbq_loc') }));
+        T('退出后刷新：没有把定位带回来', after.src === 'default' && !/Glen Waverley/.test(after.saved || ''), after);
+        await x.relogin() },
+      check: (pg, x) => pg.evaluate(([a, b]) => !!ME && [a, b].every(v => (ME.home_club_ids || []).includes(v)) && LOC.label !== 'Glen Waverley', [x.V, x.V2]) },
     // 屏蔽放最后：屏蔽后和对方的球局、赛后都不再可见
     { name: '屏蔽一位球友', act: (pg, x) => pg.evaluate(p => nbqBlock(p, true), x.P), check: (pg, x) => pg.evaluate(p => !!ME.blocked && ME.blocked.has(p), x.P) },
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
@@ -243,15 +254,19 @@ try {
     // 11-05（#40）：固定 sleep 换成条件重试——页面脚本就绪后，开登录框 → 填手机号 → 发码 → 等验证码框（#otp 在发送成功后才画出来，输入监听再过 350ms 才挂上，所以等 oninput 就绪）；
     //   页面启动完成时会重画登录框（原来靠 sleep(600) 躲过），重画把元素换掉就整段重来，最多 10 次，不再靠猜时间
     await pg.goto('https://nanbanqiu.app/'); await pg.waitForFunction(() => typeof openAuth === 'function' && typeof nbqApply === 'function', null, { timeout: 30000 });
+    const login = async () => {
     let otpOk = false;
     for (let i = 0; i < 10 && !otpOk; i++) {
       try { await pg.evaluate(() => { openAuth(null) }); await pg.fill('#ph', who.local, { timeout: 3000 }); await pg.click('[data-a="sendCode"]', { timeout: 3000 }); await pg.waitForFunction(() => { const o = document.getElementById('otp'); return !!o && typeof o.oninput === 'function' }, null, { timeout: 5000 }); await pg.fill('#otp', '123456', { timeout: 3000 }); otpOk = true } catch (_) { await sleep(300) }
     }
     T(`${f} 验证码已填入`, otpOk);
     T(`${f} 登录（真实接口读入）`, await until(loggedIn, 160), await pg.evaluate(() => !!ME));   // 40 秒（原 10 秒：CI 里这个文件整体要 48 秒，负载下读入会超过 10 秒）
-    return { pg, perr, dbg, loggedIn };
     };
-    const { pg, perr, dbg, loggedIn } = await open(ctx);
+    await login();
+    return { pg, perr, dbg, loggedIn, login };
+    };
+    const { pg, perr, dbg, loggedIn, login } = await open(ctx);
+    ctx0.relogin = login;
     ctx0.partner = async () => { const c2 = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } }); return { ...(await open(c2, { sub: AP, e164: '61400000002', local: '0400 000 002' })), close: () => c2.close() } };
     for (const s of SCENARIOS) {
       if (s.pre) await s.pre();   // 手机端那一遍写过的行还在库里，网页端开做前清掉

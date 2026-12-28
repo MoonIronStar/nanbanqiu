@@ -212,7 +212,8 @@ const vpFmt=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
 //   超时（3）自动用更长的时限重试一次；回调只处理第一个结果；浏览器一直不回调（如 Firefox 关掉授权框）60 秒后报 unavailable，之后真来了结果仍照常交给 ok。
 //   ok 多给第 4 个参数 accuracy（米，可能是 undefined）：IP / Wi‑Fi 粗定位常差几公里，调用方据此提示可手选区。
 const GEO_T1=10000,GEO_T2=25000,GEO_DOG=60000,GEO_COARSE=5000;
-function nbqGeoFix(ok,fail){if(!navigator.geolocation)return fail('nogeo');
+let GEO_EPOCH=0;   // 退出 / 注销时 +1（0498 nbqLocClear）：之前发出的定位回来也不再落地
+function nbqGeoFix(ok,fail){const ep=GEO_EPOCH,o0=ok,f1=fail;ok=(...a)=>{if(ep===GEO_EPOCH)o0(...a)};fail=r=>{if(ep===GEO_EPOCH)f1(r)};if(!navigator.geolocation)return fail('nogeo');
   let done=false,told=false,dog=0;const stop=()=>{done=true;clearTimeout(dog)};
   const good=p=>{if(done)return;stop();GEO_RUN_OK=true;const{latitude:lat,longitude:lng,accuracy}=p.coords;if(km({lat,lng},CITY)>CITY.km+5)return fail('far');
     const b=sbGpsNear({lat,lng})||SUBURBS[0];ok(lat,lng,b,accuracy)};
@@ -308,7 +309,7 @@ function vpAct1(f,act,el){const v=el.dataset.v;
       if(name.length<3){toast('填一下球场全称');return false}if(!d.place&&!SUBURBS.some(x=>x.name===(d.suburb||'').trim())){toast('请选择所在区域');return false}if(!d.surf.length){toast('选一种场地类型');return false}
       const sb=d.place?placeSub(d.place):SUBURBS.find(x=>x.name===d.suburb.trim()),hit=venFind(Object.values(VEN),{name,short,suburb:sb?sb.name:''});
       if(hit){f.venue_id=hit.id;f.adding=null;f.search=false;f.q='';toast(`已有「${hit.short}」，直接选用了`);return true}
-      const base=VEN[(ME.home_club_ids||[])[0]]||{lat:LOC.lat,lng:LOC.lng},id='c'+(++NID);
+      const base=VEN[(ME.home_club_ids||[])[0]]||CITY,id='c'+(++NID);
       const pl=d.place;VEN[id]={id,name,short,suburb:sb?sb.name:'—',pc:sb?sb.pc:null,lat:pl?pl.lat:sb?sb.lat:base.lat,lng:pl?pl.lng:sb?sb.lng:base.lng,place_id:pl?pl.pid:null,surface:d.surf[0],surfaces:[...d.surf],custom:true,pending:true,owner:ME.id};
       f.venue_id=id;f.adding=null;f.search=false;f.q='';toast(NBQ_NET?'已添加，可以用来约 TA':'已添加，核实后会加入公共球场列表');return true}
   }return false}
