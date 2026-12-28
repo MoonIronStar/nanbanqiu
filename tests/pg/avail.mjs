@@ -332,12 +332,14 @@ try {
   // —— 个人门槛 S3–S8：阈值上下各一例、到期恢复（P3 后举报只影响两个人，所以举报人都用旁人） ——
   await clean(); await add('R1', 5.0); await add('R2', 5.0); await add('R3', 5.0);
   const out = async (name, want) => { await wipe(); await set('A', [S(d2, 2)]); const x = await set('B', [S(d2, 2)]); T(name, x.j.matched === (want ? 0 : 1), x) };
-  const reset = async () => { await clean(); await q('delete from user_risk') };
+  const reset = async () => { await clean(); await q('delete from user_risk'); await q('delete from risk_alerts') };
   const risk = (k, score, level, status = 'open') => q(`insert into user_risk(user_id, score, level, signals, status) values ($1,$2,$3,'{}',$4)`, [who[k], score, level, status]);
   await reset(); await risk('A', 60, 'high'); await out('S3 风险分高（60）不进池', true);
   await reset(); await risk('B', 75, 'high', 'watching'); await out('S3 观察中仍是高分：不进池', true);
   await reset(); await risk('A', 55, 'watch'); await out('S3 观察档（55）照配', false);
   await reset(); await risk('A', 75, 'high', 'ignored'); await out('S3 运营标了忽略（误报）：照配', false);
+  await reset(); await risk('A', 75, 'high'); await q(`insert into risk_alerts(user_id, rule_code, value, score, window_from, window_to, status) values ($1,'no_show',2,25,now(),now(),'ignored')`, [who.A]); await out('S3 运营在提醒上点忽略：照配', false);
+  await q(`insert into risk_alerts(user_id, rule_code, value, score, window_from, window_to, status) values ($1,'reported',2,30,now(),now(),'open')`, [who.A]); await out('S3 还有别的未处理提醒：不进池', true); await q('delete from risk_alerts');
   let ngs = 0; const oldGame = async (host, daysAgo) => (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,now() - make_interval(days => $4),60,'singles',2,1,16.5,'private') returning id`, ['pa' + String(++ngs).padStart(4, '0'), host, V1, daysAgo]))[0].id;
   const noshow = async (k, daysAgo) => { const gm = await oldGame(who.R1, daysAgo); await q(`insert into game_participants(game_id, user_id, role, status, via, attendance) values ($1,$2,'player','approved','invite','no_show')`, [gm, who[k]]); return gm };
   await reset(); await noshow('A', 10); await out('S4 90 天内爽约 1 次照配', false);
