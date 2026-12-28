@@ -18,6 +18,8 @@ const BODY = {
   'shared/script/0495-接口调用.js': [2, '版本更新条、维护页：和登录无关'],
   'shared/script/0504-手帐_演示.js': [1, '演示环境角标'],
   'shared/script/0508-手帐_足迹.js': [1, '收：szYvX（年度回顾）'],
+  'shared/script/0513-时刻.js': [3, '收：momClose（时刻卡、顶部提示条、第一次的小动作）'],
+  'shared/script/0515-时刻回看.js': [2, '收：momHistClose；另一处是下载链接'],
   'shared/script/0618-看球_墙大图.js': [1, '现场墙送球的小动画，动画放完当场移除'],
   'pwa/script/0260-分享球员卡.js': [3, '离屏画图，当场移除'],
   'pwa/script/0261-NbqFlow.js': [1, '收：closeSheet → NbqFlow.close'],
@@ -31,7 +33,7 @@ const extra = Object.entries(got).filter(([f, n]) => n > (BODY[f]?.[0] ?? 0)), s
 T('前台挂到 body 的浮层都登记过（新增的：让 sbaDropLayers 能收掉它，或在本文件登记理由）', !extra.length, extra);
 T('登记表没有过期项（处数变少要同步改小）', !stale.length, stale.map(([f, [n]]) => [f, n, got[f] || 0]));
 const drop = (files.find(f => f.rel === 'shared/script/0490-Supabase登录.js')?.s.match(/function sbaDropLayers\(\)\{[\s\S]*?\n(?=function )/) || [''])[0];
-const need = ['closeSheet', 'closeModal', 'bdgClose', 'lateChipOff', 'szYvX', '#imgSaveBox'];
+const need = ['momHistClose', 'momClose', 'closeSheet', 'closeModal', 'bdgClose', 'lateChipOff', 'szYvX', '#imgSaveBox'];
 T('登记为「收」的都在 sbaDropLayers 里', need.every(x => drop.includes(x)), need.filter(x => !drop.includes(x)));
 
 console.log(`float_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

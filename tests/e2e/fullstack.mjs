@@ -204,6 +204,9 @@ try {
         await admin.query(`insert into game_participants(game_id, user_id, role, status) values ($1,$2,'host','approved'), ($1,$3,'player','approved') on conflict (game_id, user_id) do update set status = 'approved'`, [id, x.P, x.H]); x.OG = id;
         await pg.reload(); await until(() => pg.evaluate(g => GAMES.some(z => z.id === g), id), 160); await pg.evaluate(g => coSave(g, 'me'), id) },
       check: (pg, x) => pg.evaluate(([g, me]) => !!g && coOf(g, me) === 'me', [x.OG || null, x.H]) },
+    { name: '时刻卡看过后记在账号上', pre: () => admin.query(`insert into user_moments(user_id, kind, key) values ($1,'first_game','e2e') on conflict do nothing`, [ctx0.H]).then(() => admin.query(`update user_moments set seen_at = null where user_id = $1 and key = 'e2e'`, [ctx0.H])),
+      act: async (pg, x) => { const id = +(await admin.query(`select id from user_moments where user_id = $1 and key = 'e2e'`, [x.H])).rows[0].id; await pg.evaluate(i => momSeen([i]), id) },
+      check: async (pg, x) => !!(await admin.query(`select 1 from user_moments where user_id = $1 and key = 'e2e' and seen_at is not null`, [x.H])).rows.length && pg.evaluate(async () => { const r = await NBQ_NET.get('/api/me/moments'); return !!r.ok && !(r.data.moments || []).some(m => m.key === 'e2e' && !m.seen_at) && momPending().length === 0 }) },
     { name: '球场活动：后台直接改费用说明', act: async (pg, x) => { const rev = (await admin.query(`select rev from venue_sessions where no = $1`, [x.SN])).rows[0].rev;
         const r = await x.aCall('POST', '/admin/api/social/session', { no: x.SN, rev, changes: { fee_note: 'e2e 含球和灯' } }, await x.adminLogin()); T('后台直接改场次成功', r.s === 200, r.j) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && r.data.session?.fee_note === 'e2e 含球和灯') }, x.SN) },

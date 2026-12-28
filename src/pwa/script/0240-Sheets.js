@@ -33,7 +33,7 @@ function openCard(uid){const u=U(uid),s=stats(uid),self=ME&&uid===ME.id;
   const pct=s.next?Math.round((s.points-LV[s.lv][0])/(s.next[0]-LV[s.lv][0])*100):100;
   openSheet(`<div class="selfcard">${flipCard(uid)}</div>${journeyHTML(U(uid),s)}
     <div class="sec-t" style="margin-top:22px">徽章 · ${s.badges.filter(b=>b.got).length}/${s.badges.length}</div>
-    <div class="bdgrid">${s.badges.map(b=>`<div class="bd${b.got?'':' lock'}" data-bdgd="${b.code}" data-u="${uid}"><div class="hx">${b.glyph}</div><b>${b.name}</b><span>${b.got?b.desc:b.val+'/'+b.target}</span>${b.got?'':`<div class="pg"><i style="width:${b.val/b.target*100}%"></i></div>`}</div>`).join('')}</div>
+    ${bdgWall(s,uid)}
     ${JOURNEY_RULES}
     <div style="height:14px"></div>${typeof NBQ_ME2_ON!=='undefined'&&NBQ_ME2_ON?`<button class="btn btn-mini" style="width:100%;margin-bottom:10px" data-a="custom"><svg><use href="#i-palette"/></svg>个性化球员卡</button>`:''}<button class="btn btn-p" data-a="saveCard" data-u="${uid}"><svg><use href="#i-share"/></svg>分享球员卡</button>`,true)}
 // 朋友圈分享图保留正反面和二维码；小红书只生成正面竖版图。
