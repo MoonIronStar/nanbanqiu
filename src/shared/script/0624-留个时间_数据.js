@@ -74,6 +74,11 @@ async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)re
   const r=await AV.net.put('/api/avail/notify',{on});AV.noting=false;
   if(!r.ok){if(AV.st)AV.st.notify=!on;avRedraw();toast(apiErrText(r.code));return}
   avEv('avail_notify',{on:on?1:0})}
+// 只和女生匹配（默认关，只有已确认的女生看得到）：先改画面，没存上改回来；改完服务器当场重配，重读一次
+async function avWomen(){if(!ME||!AV.st||AV.noting)return;const on=!AV.st.women_only;AV.noting=true;AV.st.women_only=on;avRedraw();
+  const r=await AV.net.put('/api/avail/women',{on});AV.noting=false;
+  if(!r.ok){if(AV.st)AV.st.women_only=!on;avRedraw();toast(apiErrText(r.code));return}
+  await avLoad(true);avRedraw()}
 async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
   const send=async()=>{if(AV.saving)return;AV.saving=true;const r=await AV.net.post('/api/avail/intros/'+i.id,{answer:a});AV.saving=false;
     if(!r.ok){toast(apiErrText(r.code));return}
