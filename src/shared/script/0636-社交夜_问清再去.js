@@ -70,8 +70,8 @@ function snAskList(){const has=new Set(snItems().map(x=>x.venue&&x.venue.name)),
   return SN_ASK_CLUBS.map(([name,suburb,url,lat,lng])=>({name,suburb,url,d:here&&lat!=null?km({lat,lng},LOC):null}))
     .filter(c=>!has.has(c.name)&&(c.d==null||c.d<=F.radius)).sort((a,b)=>(a.d??1e9)-(b.d??1e9))}
 // 只挂在今天下面。服务器说 social 关了（SN.state 不是 ok）就不画
-function snAskTier(off){if(!NBQ_SOCIAL_ASK_ON||off!==0||SN.state!=='ok')return'';const list=snAskList();if(!list.length)return'';const open=SN.fold.get('ask')===true;
-  return `<div class="csn-tier"><button class="morebtn csn-more" data-csn-fold="ask" aria-expanded="${open}">问清再去 · ${list.length} 家俱乐部<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>${open?`<p>公开资料提到过 social，时间和费用我们没核实，先问俱乐部再去。</p><ul>${list.map(c=>
-    `<li><span><b>${esc(c.name)}</b><small>${esc(c.suburb)}</small></span><a class="csn-btn" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">官方页面</a><button class="csn-btn" data-csn-enq="${esc(c.name)}">复制英文询问</button></li>`).join('')}</ul>`:''}</div>`}
+function snAskTier(off){if(!NBQ_SOCIAL_ASK_ON||off!==0||SN.state!=='ok')return'';const list=snAskList();if(!list.length)return'';const open=SN.fold.get('ask')===true,rest=list.length>7&&SN.fold.get('askall')!==true;
+  return `<div class="csn-tier"><button class="morebtn csn-more" data-csn-fold="ask" aria-expanded="${open}">问清再去 · ${list.length} 家俱乐部<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>${open?`<p>公开资料提到过 social，时间和费用我们没核实，先问俱乐部再去。</p><ul>${(rest?list.slice(0,6):list).map(c=>
+    `<li><span><b>${esc(c.name)}</b><small>${esc(c.suburb)}</small></span><a class="csn-btn" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">官方页面</a><button class="csn-btn" data-csn-enq="${esc(c.name)}">复制英文询问</button></li>`).join('')}</ul>${rest?`<button class="morebtn csn-more" data-csn-fold="askall" aria-expanded="false">看全部 ${list.length} 家</button>`:''}`:''}</div>`}
 if(NBQ_SOCIAL_ON&&NBQ_SOCIAL_ASK_ON)addEventListener('click',e=>{const b=e.target.closest('[data-csn-enq]');if(!b)return;const t=snAskMsg(b.dataset.csnEnq);
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('已复制，贴给俱乐部就行'),()=>toast('没复制成，请长按选中：'+t,{ms:8000}))});
