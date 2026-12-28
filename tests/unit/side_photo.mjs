@@ -1,6 +1,7 @@
 // #393 P3 照片管线的纯逻辑：命名、缩放、编码降级、解码回落、选图上限、上传队列（并发 / 重试 / 退避 / 取消 / 单张重试）、草稿。
 //   被测 = src/shared/side/0068-照片管线.js，空沙盒载入（页面里的东西一个都不给）；浏览器 / 画布一侧见 tests/frontend/side_photo.js。
 import fs from 'fs'; import vm from 'vm'; import path from 'path'; import { fileURLToPath } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 600))) };
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8'), F = 'src/shared/side/0068-照片管线.js';
@@ -28,7 +29,7 @@ T('随机名不以 -t / -b 结尾（会撞变体键）', names.every(n => !/-[tb
   T('抽到 -t / -b 结尾时重抽，最终名合格', calls === 3 && !/-[tb]$/.test(n2) && /^[A-Za-z0-9_-]{16,24}$/.test(n2), { calls, n2 });
 }
 
-const sch = rd('schema.sql'), m = sch.match(/\[A-Za-z0-9_-\]\{(\d+),(\d+)\}/);
+const sch = readSchema(DIR), m = sch.match(/\[A-Za-z0-9_-\]\{(\d+),(\d+)\}/);
 T('与数据库键正则的长度范围一致（8–64 ⊇ 16–24；找不到正则也算失败）', !!m && +m[1] <= 16 && +m[2] >= 24, m && m[0]);
 
 // ---- 缩放 ----

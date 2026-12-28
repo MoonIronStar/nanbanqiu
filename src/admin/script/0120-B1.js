@@ -10,6 +10,7 @@ const B1_EVENTS=[   // 与 events_spec.md v2 逐条一致（名称、分类、�
  ["session_start", "访问", "新会话开始（身份恢复之后再发）", "entry(share/external/direct/push), ref, landing(路径+hash), utm_source, utm_medium, utm_campaign, s, f, source(manifest ?source=), standalone, lang, vw", "client"],
  ["page_view", "访问", "切换页面（含首屏、分享落地页）", "screen, entry", "client"],
  ["page_time", "访问", "离开页面时停留时长", "screen, ms", "client"],
+ ["perf_timing", "访问", "页面切换 / 打开会话用了多久（只记毫秒）", "kind(tab/chat/push_warm/push_cold), ms, tab", "client"],
  ["app_hide", "访问", "页面转到后台", "", "client"],
  ["app_show", "访问", "页面回到前台", "", "client"],
  ["pwa_install_prompt", "安装", "浏览器给出安装提示", "", "client"],

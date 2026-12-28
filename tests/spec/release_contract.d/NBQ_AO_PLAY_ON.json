@@ -1,6 +1,6 @@
 {
  "flags": {
-  "NBQ_AO_PLAY_ON": false
+  "NBQ_AO_PLAY_ON": true
  },
  "flag_meta": {
   "NBQ_AO_PLAY_ON": {

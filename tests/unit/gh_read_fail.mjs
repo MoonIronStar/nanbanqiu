@@ -14,7 +14,7 @@ const fs = require('fs'), a = process.argv.slice(2), s = a.join(' '), E = proces
 if (/ (-X|-f) /.test(s)) { fs.appendFileSync(E.LOG, 'WRITE ' + s.split('\\n')[0] + '\\n'); process.exit(0) }
 const die = (c, m) => { process.stdout.write('{\\n  "message": "' + m + '"\\n}\\n'); process.stderr.write('gh: ' + m + ' (HTTP ' + c + ')\\n'); process.exit(1) };
 if (E.MISS && new RegExp(E.MISS).test(s)) die(404, 'Not Found');
-if (E.FAIL && new RegExp(E.FAIL).test(s)) die(403, 'API rate limit exceeded');
+if (E.FAIL && new RegExp(E.FAIL).test(s)) die(403, E.MSG || 'API rate limit exceeded');
 const out = x => { console.log(x); process.exit(0) };
 if (/pulls\\/9\\/files/.test(s)) out(/--jq/.test(s) ? 'a.js' : '[]');
 if (/pulls\\/9 --jq \\[\\.head\\.ref/.test(s)) out('feat\\tfalse\\topen\\tfalse\\t' + E.SHA);
@@ -35,19 +35,16 @@ try {
   git('add', '-A'); git('commit', '-qm', 'base'); spawnSync('git', ['init', '-q', '--bare', bare], { env }); git('remote', 'add', 'origin', bare); git('push', '-q', 'origin', 'main');
   git('checkout', '-qb', 'feat'); put('a.js', '1\n'); git('add', '-A'); git('commit', '-qm', 'x'); git('push', '-q', 'origin', 'feat'); const SHA = git('rev-parse', 'HEAD'); git('checkout', '-q', 'main');
   fs.writeFileSync(path.join(bin, 'gh'), GH, { mode: 0o755 });
-  const sh = (args, x = {}) => { fs.writeFileSync(log, ''); const r = spawnSync('bash', args, { cwd: w, encoding: 'utf8', timeout: 40e3, env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', LOG: log, SHA, FAIL: '', MISS: '', NBQ_PR_OVERRIDE: '', ...x } }); git('checkout', '-q', 'main'); return { st: r.status, out: r.stdout + r.stderr, log: fs.readFileSync(log, 'utf8') } };
+  const sh = (args, x = {}) => { fs.writeFileSync(log, ''); const r = spawnSync('bash', args, { cwd: w, encoding: 'utf8', timeout: 40e3, env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', LOG: log, SHA, FAIL: '', MISS: '', MSG: '', NBQ_PR_OVERRIDE: '', ...x } }); git('checkout', '-q', 'main'); return { st: r.status, out: r.stdout + r.stderr, log: fs.readFileSync(log, 'utf8') } };
   const unknown = r => r.st === 7 && /环境问题（限流 \/ 网络），结果未知/.test(r.out);
 
   let r = sh(['tools/pr_merge.sh', '9', '--check']); T('基线：接口正常 → 全部满足', r.st === 0 && /全部满足/.test(r.out), r);
-  for (const [name, re] of [['tests 运行记录', 'actions/runs'], ['部署检查', 'check-runs'], ['PR 本身', 'pulls/9 ']]) {
+  for (const [name, re] of [['tests 运行记录', 'actions/runs'], ['部署检查', 'check-runs'], ['当前账号', 'api user'], ['PR 本身', 'pulls/9 ']]) {
     r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: re });
     T(`pr_merge --check：读${name} 403 → 结果未知，不判红、不打出报错 JSON`, unknown(r) && !/^❌/m.test(r.out) && !/"message"|：\{/.test(r.out), r);
   }
-  // 12-27：合并机器人用内置令牌核对，读不到账号（GET /user 403）。非红线用不着账号，不能因此停；红线要判归属，读不到仍是「未知」
-  r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: 'api user' }); T('pr_merge --check 非红线：读不到账号不影响（合并机器人的情形）', r.st === 0 && /全部满足/.test(r.out), r);
-  put('tools/decision_card.mjs', "console.log('owner')\n"); git('add', '-A'); git('commit', '-qm', 'owner'); git('push', '-q', 'origin', 'main');
-  r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: 'api user' }); T('pr_merge --check 红线：读不到账号 → 结果未知', unknown(r), r);
-  git('reset', '-q', '--hard', 'HEAD~1'); git('push', '-qf', 'origin', 'main');
+  r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: 'api user', MSG: 'Resource not accessible by integration' });
+  T('pr_merge --check：Actions 令牌读 /user 403 → 照常核对，不算结果未知', r.st === 0 && /全部满足/.test(r.out), r);
   r = sh(['tools/land_pr.sh', '9'], { FAIL: 'actions/runs' }); T('land_pr：读接口 403 → 停下，一条评论都不发', unknown(r) && r.log === '' && !/交接/.test(r.out), r);
   r = sh(['tools/land_pr.sh', '9', '--dry'], { FAIL: 'actions/runs' }); T('land_pr --dry：403 → 不能说「检查全绿」', unknown(r) && !/检查全绿/.test(r.out), r);
   r = sh(['tools/land_pr.sh', '9'], { FAIL: 'pulls/9/files' }); T('land_pr：读 PR 文件 403 → 停下不合并', unknown(r) && r.log === '', r);

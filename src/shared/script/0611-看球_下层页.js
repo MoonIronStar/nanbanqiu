@@ -1,8 +1,8 @@
 /* ===== 一月看球：场次页、球员圈（#1006 §9 #16）=====
  * 整页下层：#/ao/s/<场次键>、#/ao/c/<球员键>（压一层历史，返回键 / 左上角退回）。画在 #aoView 里，打开时把首页内容藏起来，关上回到原来的滚动位置。
  * 底部「发帖」在 0613，「约一起看」在 #26。要去 / 关注人数读 GET /api/watch/summary（不用登录）。 */
-/* E2 看完约一场（开关 NBQ_AO_PLAY_ON，正式站默认关）→ 关看球页、开发起球局 */
-const NBQ_AO_PLAY_ON=nbqFF('NBQ_AO_PLAY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_play');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+/* E2 看完约一场（开关 NBQ_AO_PLAY_ON，12-28 起正式站默认开）→ 关看球页、开发起球局 */
+const NBQ_AO_PLAY_ON=nbqFF('NBQ_AO_PLAY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_play');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const aoPlayRow=()=>NBQ_AO_PLAY_ON&&typeof openCreate==='function'?'<button class="ao-next" data-ao="play"><b>看完约一场</b><span>发起球局，约球友打一场</span><i aria-hidden="true">›</i></button>':'';
 const AOV={key:null,state:'loading',posts:[],going:{},fans:{},y:0,depth:0,seq:0,post:null,to:null,draft:'',sending:false};
 const aoViewAt=()=>{const m=/^#\/ao\/([sct])\/([0-9a-z:_-]+)$/.exec(location.hash||'');return m?{t:m[1],k:m[2]}:null};
