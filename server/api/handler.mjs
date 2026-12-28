@@ -882,7 +882,7 @@ async function switchesOf(d, fresh) {
   return SW.v;
 }
 // 维护页开着时放行：读开关本身、版本、页面报错上报（前台要靠它们知道在维护、排查要靠它们）
-// 上线监控：没预料到的 503 记进 client_errors（后台「系统状态 · 页面报错」、超阈值发邮件）。只记路由和错误码；记不进去不影响回应，最多等 1 秒
+// 上线监控：没预料到的 503 记进 client_errors（暂时只能按《出事处理手册》§2.7 用 SQL 查，无邮件、无后台展示，见 #2043）。只记路由和错误码；记不进去不影响回应，最多等 1 秒
 async function logApiFail(deps, name, e) {
   let t; try {
     await Promise.race([deps.db.asService(q => q('select client_error_log($1,$2,$3,$4,$5)', ['web', '', `接口失败 ${name} ${(e && (e.code || e.name)) || ''}`.slice(0, 200), 'server', 0])), new Promise(r => { t = setTimeout(r, 1000) })]);
