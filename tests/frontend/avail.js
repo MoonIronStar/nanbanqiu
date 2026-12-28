@@ -35,7 +35,7 @@ async function run(web) {
   // —— 开关关着：页面上什么都不多 ——
   let { b, pg, errs } = await open(web, false);
   await pg.evaluate(fake); await pg.evaluate(() => render()); await pg.settle(400);
-  t('开关关：没有任何新卡片', !(await pg.$('.av-card,.av-host,.av-create')));
+  t('开关关：没有任何新卡片', !(await pg.$('.av-card,.av-host')));
   t('开关关：函数没有被包装', await pg.evaluate(() => !/avOn\(\)/.test(String(renderDisc))));
   await b.close();
 
@@ -297,7 +297,7 @@ async function run(web) {
   await reset(); await pg.evaluate(() => { FAKE.state.off = true; api.list = () => [] }); await load();
   t('后台熄灭：首页没有任何卡片', !(await pg.$('.av-card')));
   await pg.evaluate(() => { const b = document.querySelector('[data-a="create"]'); b && b.click() }); await pg.settle(700);
-  t('后台熄灭：发起球局页顶部入口也没有', !(await pg.$('.av-create')));
+  t('后台熄灭：发起球局页没有任何入口', !(await pg.$('[data-av]')));
   await pg.evaluate(() => { avClose(); typeof closeSheet === 'function' && closeSheet() }); await pg.settle(400);
 
   // —— 提示条 ——
@@ -336,10 +336,8 @@ async function run(web) {
   t('入口不排第一', await pg.evaluate(() => { const g = document.querySelector('.me2 .av-megroup'); return !g || !!g.previousElementSibling }));
   await pg.evaluate(() => { typeof go === 'function' ? go('disc') : (UI.tab = 'disc'); render() }); await pg.settle(300);
   await pg.evaluate(() => { const b = document.querySelector('[data-a="create"]'); b && b.click() }); await pg.settle(700);
-  t('发起球局页顶部有入口', !!(await pg.$('.av-create')));
-  await click('.av-create');
-  t('入口打开选时间', !!(await pg.$('.av-sheet .av-grid')));
-  await pg.evaluate(() => avClose()); await pg.settle(300);
+  t('发起球局页不放有空时间入口（功能独立，不耦合）', !(await pg.$('.av-sheet,[data-av="pick"]')) && !/选择有空时间/.test(await pg.evaluate(() => document.body.innerText)));
+  await pg.evaluate(() => { avClose(); typeof closeSheet === 'function' && closeSheet() }); await pg.settle(400);
 
   // —— 满员局 ——
   const full = await pg.evaluate(() => { const c = GAMES.map(V).find(c => stateOf(c) === 'full' && avOff(avIso(c.start)) >= 0 && nbqAvailPartOf(avHour(c.start)) !== null && avSlotOpen(avOff(avIso(c.start)), nbqAvailPartOf(avHour(c.start))) && !c.isHost && !c.mine && !blockedPair(ME.id, c.host_id)); return c ? c.id : null });

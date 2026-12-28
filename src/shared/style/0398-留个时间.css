@@ -47,8 +47,6 @@
 .av-full>div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-bottom:4px}
 .av-megroup{margin-bottom:12px}
 .av-megroup .me2-ico .av-ic{width:21px;height:21px}
-.av-create{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:0 0 12px;padding:10px 14px;border:0;border-radius:14px;background:var(--gs,#e6f2eb);color:var(--g);font:600 13px/1.4 inherit;text-align:left;cursor:pointer}
-.av-create em{font-style:normal;font-size:18px}
 
 /* 弹层里 */
 .av-grid{display:grid;grid-template-columns:40px repeat(7,minmax(0,1fr));gap:4px;margin:14px -4px 10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -107,4 +105,3 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-facts{margin:16px 0;border-top:1px solid var(--line);text-align:left}
 .av-facts div{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
 .av-facts .av-ic{color:var(--mut,#667085)}
-.modal>.av-create{width:calc(100% - 88px);margin:14px 0 0 24px}

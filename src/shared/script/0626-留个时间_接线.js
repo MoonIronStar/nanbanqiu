@@ -115,10 +115,6 @@ if(NBQ_AVAIL_ON){
   after('renderDetail',avPaintDetail);after('renderRight',avPaintDetail);
   after('openDetail',()=>{AV.opened=true});after('select',()=>{AV.opened=true});
   after('cxDraw',avPaintChat);after('cxPatch',t=>avPaintChat(t&&t.id));
-  // 发起球局页顶部固定一个入口（不受提示条静默影响）
-  after('drawCreate',()=>{if(AV.st&&AV.st.off)return;const box=document.querySelector(avWebShell()?'#mbg.show .m-b,#mbg.show .modal':'#sheet');if(!box||box.querySelector('.av-create'))return;
-    // 放在标题行下面、表单上面：先看到「发起球局」是什么页，再看到另一条路
-    const form=box.querySelector('.ngf'),at=form||box.querySelector('.grab');(at||box).insertAdjacentHTML(form?'beforebegin':at?'afterend':'afterbegin','<button type="button" class="av-create" data-av="pick" data-from="create"><span>选择有空时间，为你匹配球友</span><em>›</em></button>')});
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
     const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';
     if(n.kind==='avail_intro'){const same=i&&i.other.id===n.from;return[same?`匹配到一位球友 · ${avWhen(i)}`:'匹配到一位球友',same?`${who}这个时间有空 · ${avLv(i.other)}`:'查看详情']}
