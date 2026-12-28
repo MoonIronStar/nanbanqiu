@@ -155,6 +155,11 @@ try {
         const tap = (q, sel) => q.waitForFunction(s => { const b = document.querySelector(s); if (b) b.click(); return !!b }, sel, { timeout: 15000 })
         const yes = async q => { await q.evaluate(async () => { avClose(); await avLoad(true); avOpenIntro() }); /* 保存时就配上的话揭晓已经弹过，再打开直接是认识页 */ await q.waitForFunction(() => { const s = document.querySelector('.av-sheet [data-av="see"]'); if (s) s.click(); return !!(s || document.querySelector('.av-sheet [data-av="yes"]')) }, null, { timeout: 15000 }); await tap(q, '.av-sheet [data-av="yes"]') }
         await admin.query(`update users set invite_from = 'all' where id = $1`, [x.H])   // 前面的场景把我改成「只限打过球的」并确认对方没来：按规则不该配上，这里改回默认
+        // #1676：反馈过对方爽约 / 举报过的两人永久不配——撮合期间先挪开，做完原样放回（前面场景的「换设备还在」要查它们）
+        const held = {}; for (const t of ['reports', 'noshow_reports']) { held[t] = (await admin.query(`select coalesce(json_agg(r), '[]') j from ${t} r`)).rows[0].j; await admin.query(`delete from ${t}`) }
+        const came = (await admin.query('select game_id, user_id, attendance from game_participants where attendance is not null')).rows
+        await admin.query('update game_participants set attendance = null')
+        await admin.query(`update users set main_club_id = (select id from venues where status = 'active' and city = 'melb' order by name limit 1)`)   // 无头浏览器没有定位：两人用同一个主 Club 判距离（#1676 过滤③）
         await save(pg)
         const p = await x.partner(); try {
           await save(p.pg); await yes(p.pg)
@@ -167,7 +172,7 @@ try {
           T('开场白点一下就发出去了', await until(async () => (await admin.query(`select 1 from messages where sender_id = $1 and body like '嗨，%'`, [x.H])).rows.length === 1), (await admin.query('select column_name from information_schema.columns where table_name = $1', ['messages'])).rows.map(r => r.column_name))
           await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); typeof closeModal === 'function' && closeModal(); typeof closeDetail === 'function' && UI.detail && closeDetail() })
           T('对方刷新后也看到约好的这一局', await until(() => p.pg.evaluate(async () => { await avLoad(true); return !!(AV.st.intro && AV.st.intro.game_id) })))
-          T('对方页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close(); await admin.query(`update users set invite_from = 'played' where id = $1`, [x.H]) } },
+          T('对方页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close(); for (const t of ['reports', 'noshow_reports']) await admin.query(`insert into ${t} select * from json_populate_recordset(null::${t}, $1)`, [JSON.stringify(held[t])]); for (const c of came) await admin.query('update game_participants set attendance = $3 where game_id = $1 and user_id = $2', [c.game_id, c.user_id, c.attendance]); await admin.query(`update users set invite_from = 'played' where id = $1`, [x.H]) } },
       check: (pg, x) => pg.evaluate(async () => { await avLoad(true); const i = AV.st && AV.st.intro; return !!(i && i.game_id) }) },
     // 接上一条：发起人（先点想打的对方）订到原场 → 参加的人看到真实场名 → 参加的人退出 → 发起人那边引荐消失
     { name: '留个时间：定场地后一人退出', act: async (pg, x) => {
@@ -234,6 +239,11 @@ try {
     // 自检：只改内存的动作，刷新后必须「丢」——证明这套检查真能发现「没写服务器」
     // 11-05：标记放在 window 上（同样只在内存、刷新就丢）。原来放在 ME 上：后台读入把 ME 整个换掉时标记跟着丢，「做完立刻成立」偶发红（PR #42 CI）
     { name: '（自检）只改内存的动作', lost: true, act: pg => pg.evaluate(() => { window.__e2eMem = 1; localStorage.removeItem('e2e_mem') }), check: pg => pg.evaluate(() => window.__e2eMem === 1) },
+    // 只和女生匹配开关：只存服务器，换设备读同一接口
+    { name: '留个时间：只和女生匹配', act: async (pg, x) => {
+        await admin.query(`update users set gender = 'f', gender_review = false where id = $1`, [x.H])
+        await pg.evaluate(() => AV.net.put('/api/avail/women', { on: true })) },
+      check: pg => pg.evaluate(async () => { const r = await AV.net.get('/api/avail', { city: CITY.key }); return !!(r.ok && r.data.women_only) }) },
   ];
 
   if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (/^(我的球拍|留个时间)/.test(SCENARIOS[i].name)) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
@@ -241,7 +251,7 @@ try {
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     await admin.query('delete from blocks'); await admin.query('delete from user_clubs'); for (const t of ['impressions', 'noshow_reports', 'game_feel', 'player_prefs', 'player_pref_mutes', 'user_badges', 'reports']) await admin.query(`delete from ${t}`); await admin.query('delete from game_participants where user_id = $1 and game_id = $2', [H, G]);   // 两个文件各自从干净状态开始
-    await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
+    await admin.query('delete from user_rackets'); await admin.query('delete from invites'); await admin.query('delete from games where id <> all($1)', [[G, GF]]); await admin.query(`update users set avail_women_only = false, gender = null, invite_from = 'all', wechat_id = null, email = null where id = $1`, [H]); await admin.query(`delete from events where event like 'racket_%'`);
     await admin.query(`delete from sb_posts where scene = 'ao27'`); await admin.query(`update app_switches set is_on = false where key = 'off_ao_wall'`); await admin.query('delete from rate_hits'); await socialReset(); await admin.query('delete from avail_intros'); await admin.query('delete from avail_slots'); delete ctx0.av; delete ctx0.avGame;
     await admin.query('delete from watch_follow'); await admin.query('delete from watch_attend'); ctx0.MP = await aoMeetByQ();   // 看球：从没关注 / 没要去开始，Quinn 新发一个约看
     const W = f.includes('Web'), ctx = await br.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
