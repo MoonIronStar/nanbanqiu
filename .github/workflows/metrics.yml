@@ -280,11 +280,12 @@ jobs:
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env: { GH_TOKEN: '${{ github.token }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/verify.md' }
+    env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-      - run: |
+      - env: { NBQ_SOCIAL_REPORT: '${{ runner.temp }}/verify.md' }
+        run: |
           rc=0; node server/social/verify.mjs || rc=$?
           [ -s "$NBQ_SOCIAL_REPORT" ] || exit 1
           cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"
