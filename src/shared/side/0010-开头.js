@@ -979,6 +979,7 @@ svg.i{width:18px;height:18px;flex:none}
 @media (max-width:1100px){.tev8{grid-template-columns:repeat(2,1fr)}}
 /* ===== 嵌入正式 App（第八批）===== */
 .dev.embed{--st:calc(var(--sb,0px) + var(--wx,0px) + 3px);width:100%;height:100%;border-radius:0;box-shadow:none}
+.dev.embed .home{--st:calc(var(--sb,0px) + var(--wx,0px) + var(--wxt,0px) + 3px)}   /* 微信里顶部有「收不到通知」提示条时，场边主页整体让位（提示条在外层） */
 .dev.embed .tabsp{height:calc(var(--tabh,58px) + var(--hb,0px));flex:none;transition:height .2s}
 .dev.embed .hd{padding-right:54px}
 /* 右上角消息：和 App 其他页同一个位置（离顶 状态栏 + 7px，离右 8px）、同样大小，红点同一套样式 */

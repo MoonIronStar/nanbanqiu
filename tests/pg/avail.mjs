@@ -17,7 +17,7 @@ try {
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = async (s, p) => (await admin.query(s, p)).rows;
   await q(`create role nbq_api login in role nbq_user, nbq_service`);
-  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270208_avail_save_from', '20270209_avail_review', '20270210_avail_review2']) {
+  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270208_avail_save_from', '20270209_avail_review', '20270210_avail_review2', '20270211_avail_filter']) {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
@@ -239,6 +239,95 @@ try {
   const sf = await deps.db.asUser(who.A, async qq => qq(`select * from avail_stats(now(), now())`)).then(() => 'ok', e => e.code);
   T('统计函数前台调不了', sf === '42501', sf);
   await q(`delete from game_participants; delete from games`);
+
+  // —— 匹配过滤（#1676 方案 §2 P1–P4、§3 S2、§6）：每条规则 × 两个方向 × 每个出口 ——
+  const adm = (await q(`insert into admin_users(email,name,role,password_hash,totp_secret) values ('t@x.test','t','owner','h','s') returning id`))[0].id;
+  const clean = async () => { await wipe(); await q('delete from game_participants; delete from games'); await q('delete from reports'); await q('delete from messages; delete from threads where kind = \'dm\'');
+    await q('delete from noshow_appeals; delete from noshow_reports'); await q('delete from blocks'); await q('delete from player_prefs');
+    await q(`update users set status='active', status_since=null, status_until=null, invite_from='all'`) };
+  await clean();
+  const pastGame = async (host, other, code) => { const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,now() - interval '3 days',60,'singles',2,1,16.5,'private') returning id`, [code, host, V1]))[0].id;
+    await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player','approved','invite')`, [gm, other]); return gm };
+  const report = (x, type, target, status = 'open', via) => q(`insert into reports(reporter_id, target_type, target_id, reason, status, source, via, entered_by) values ($1,$2,$3,'harass',$4,$5,$6,$7)`,
+    [x, type, String(target), status, via ? 'in_app' : 'email', via || null, via ? null : adm]);
+  const msgFrom = async (from, to) => { const th = (await q(`insert into threads(kind, user_a, user_b) values ('dm', $1, $2) returning id`, [from < to ? from : to, from < to ? to : from]))[0].id;
+    return (await q(`insert into messages(thread_id, sender_id, body) values ($1,$2,'hi') returning id`, [th, from]))[0].id };
+  // 每条规则：x 对 y 做了什么
+  const pairRules = {
+    'P1 不再碰面': (x, y) => q('insert into blocks(blocker_id, blocked_id) values ($1,$2)', [x, y]),
+    'P2 少遇到（水平）': (x, y) => q(`insert into player_prefs(user_id, target_id, pref, reason) values ($1,$2,'less','level')`, [x, y]),
+    'P3 举报球员': (x, y) => report(x, 'user', y),
+    'P3 举报被驳回也算': (x, y) => report(x, 'user', y, 'dismissed'),
+    'P3 举报对方的消息（后台录入）': async (x, y) => report(x, 'message', await msgFrom(y, x)),
+    'P3 球局群聊里举报（记的是这场局）': async (x, y) => { const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('rg0001',$1,$2,now() - interval '3 days',60,'doubles',4,1,16.5,'private') returning id`, [who.H, V1]))[0].id;
+      for (const p of [x, y]) await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player','approved','invite')`, [gm, p]); await report(x, 'game', gm, 'open', 'chat') },
+    'P3 聊天里举报': (x, y) => report(x, 'user', y, 'open', 'chat'),
+    'P3 举报对方的场边帖子': async (x, y) => report(x, 'sb_post', (await q(`insert into sb_posts(user_id, city, body) values ($1,'melb','帖子') returning id`, [y]))[0].id, 'open', 'sideline'),
+    'P4 反馈对方爽约（未到确认）': async (x, y) => { const h = who.H, gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('ns0001',$1,$2,now() - interval '3 days',60,'doubles',4,1,16.5,'private') returning id`, [h, V1]))[0].id;
+      for (const p of [x, y]) await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player','approved','invite')`, [gm, p]);
+      await q('insert into noshow_reports(game_id, target_id, reporter_id) values ($1,$2,$3)', [gm, y, x]) },
+    'P4 发起人标记对方没来': async (x, y) => { const gm = await pastGame(x, y, 'ns0002'); await q(`update game_participants set attendance='no_show' where game_id=$1 and user_id=$2`, [gm, y]) },
+  };
+  const stale = async (x, y) => (await q('select nbq_avail_notif($1,$2) r', [x, y]))[0].r.stale;
+  const makeIntro = async () => { await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); return (await state('A')).intro };
+  const games = async () => (await q(`select count(*)::int n from games where note = '场地两人商量着定'`))[0].n;
+  const hitFor = async (host, extra) => { await wipe(); await q('delete from notifications'); await set('A', [S(d5, 2)]);
+    const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility, status) values ($1,$2,$3,($4::date + time '14:00') at time zone 'Australia/Melbourne',90,'doubles',4,4,6,'private','full') returning id`, [Math.random().toString(36).slice(2, 8), host, V1, d5]))[0].id;
+    if (extra) await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player',$3,'request')`, [gm, extra[0], extra[1]]);
+    await q(`update games set visibility='public', status='full' where id=$1`, [gm]); await q(`update games set status='open' where id=$1`, [gm]); return (await kinds('A')).includes('avail_hit') };
+  for (const [name, rule] of Object.entries(pairRules)) for (const [dir, x, y] of [['A→B', 'A', 'B'], ['B→A', 'B', 'A']]) {
+    const tag = `${name} ${dir}`;
+    await clean(); await rule(who[x], who[y]); await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]);
+    T(`${tag}：不引荐`, r.j.matched === 0, r);
+    T(`${tag}：首页浅绿看不到`, (await peers('B')).peers.length === 0 && (await peers('A')).peers.length === 0);
+    await clean(); let it = await makeIntro(); T(`${tag}：前提能配`, !!it, it); await rule(who[x], who[y]);
+    T(`${tag}：已发出的引荐两边都不显示`, !(await state('A')).intro && !(await state('B')).intro);
+    T(`${tag}：排队的提醒作废`, (await stale(who.A, who.B)) === true);
+    r = await answer(y, it.id, 'yes'); const r2 = await answer(x, it.id, 'yes');
+    T(`${tag}：点想打也不建局，只说 gone`, (r.j.gone === true || r.s >= 400) && (r2.j.gone === true || r2.s >= 400) && (await games()) === 0, [r.j, r2.j]);
+    T(`${tag}：回给前台的内容不带原因`, !/report|block|less|noshow|why|reason/i.test(JSON.stringify([r.j, await state('A'), await state('B')])), r.j);
+    await clean(); const h1 = x === 'A' ? 'B' : 'A';   // 现成局：发起人是另一位
+    await rule(who[x], who[y]); T(`${tag}：对方发的局不提醒`, !(await hitFor(who.B)));
+    for (const st of ['approved', 'pending']) { await clean(); await rule(who[x], who[y]); T(`${tag}：对方在局里（${st}）不提醒`, !(await hitFor(who.H, [who.B, st]))) }
+  }
+  await clean(); T('对照：没有任何规则时，对方发的局照提醒', await hitFor(who.B));
+  await clean(); T('对照：没有任何规则时，对方在局里照提醒', await hitFor(who.H, [who.B, 'approved']));
+  // 现成局提醒排队期间才出现排除情况：发出前复查，不推
+  const nightHit = async (rule) => { await clean(); await q('delete from user_devices'); await q('delete from notification_deliveries');
+    await q(`insert into user_devices(user_id, platform, push_endpoint, push_p256dh, push_auth) values ($1,'mobile','https://push.test/h','k','a')`, [who.A]);
+    await hitFor(who.B); if (rule) await rule();
+    const out = [], pool = { connect: async () => { const cl = new pg.Client({ host: c.host, port: c.port, user: 'nbq_api', database: 'nbq' }); await cl.connect(); cl.release = () => cl.end(); return cl } };
+    const at = (await q(`select (extract(epoch from (city_today('melb') + time '12:00') at time zone 'Australia/Melbourne') * 1000)::float8 t`))[0].t;
+    await q(`update notifications set created_at = to_timestamp($1::float8 / 1000), send_after = null`, [at]);
+    await dispatch(pool, { push: { send: async (sub, p) => { out.push(p); return { status: 201 } } }, now: at, maxAgeMs: 1e12 });
+    return out.length };
+  T('对照：现成局提醒照推', (await nightHit()) === 1);
+  T('排队后举报了发起人：不推', (await nightHit(() => report(who.A, 'user', who.B))) === 0);
+  T('排队后发起人账号受限：不推', (await nightHit(() => q(`update users set status='limited' where id=$1`, [who.B]))) === 0);
+  await q('delete from user_devices');
+  // 申诉成立则解除
+  await clean(); await pairRules['P4 发起人标记对方没来'](who.A, who.B);
+  const gNs = (await q('select game_id from game_participants where attendance=$1', ['no_show']))[0].game_id;
+  await q(`insert into noshow_appeals(game_id, user_id, reason, status) values ($1,$2,'came','pending')`, [gNs, who.B]);
+  await set('A', [S(d2, 2)]); T('P4 申诉审理中仍不配', (await set('B', [S(d2, 2)])).j.matched === 0);
+  await q(`update noshow_appeals set status='upheld'`); await set('A', [S(d2, 2)]); T('P4 申诉成立后解除', (await state('A')).intro?.other.id === who.B);
+  // 举报只影响这两个人
+  await clean(); await report(who.B, 'user', who.A); await add('E', 5.2); await set('A', [S(d2, 2)]); r = await set('E', [S(d2, 2)]); T('一次举报不让对方被全站排除', r.j.matched === 1, r);
+  // S2：审核中 / 受限不进池
+  for (const st of ['review', 'limited']) for (const k of ['A', 'B']) {
+    const other = k === 'A' ? 'B' : 'A';
+    await clean(); await q('update users set status=$2 where id=$1', [who[k], st]); await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]);
+    if (r.s === 200) T(`S2 ${st}（${k}）：不引荐`, r.j.matched === 0, r); else T(`S2 ${st}（${k}）：存时间本身被账号状态拦`, k === 'B', r);
+    T(`S2 ${st}（${k}）：别人看不到他的时段`, (await peers(other)).peers.length === 0);
+    await clean(); const it = await makeIntro(); await q('update users set status=$2 where id=$1', [who[k], st]);
+    T(`S2 ${st}（${k}）：引荐不再显示`, !(await state(other)).intro && !(await state(k)).intro);
+    r = await answer(other, it.id, 'yes'); T(`S2 ${st}（${k}）：对方点想打不建局`, (r.j.gone === true || r.s >= 400) && (await games()) === 0, r);
+  }
+  for (const st of ['review', 'limited']) {
+    await clean(); await q('update users set status=$2 where id=$1', [who.B, st]); T(`S2 ${st}：他发的局不提醒`, !(await hitFor(who.B)));
+    await clean(); await q('update users set status=$2 where id=$1', [who.A, st]); T(`S2 ${st}：接收人自己照常收现成局提醒`, await hitFor(who.B));
+  }
+  await clean();
 
   // —— 发送前作废与文字 ——
   await wipe(); await q('delete from games'); await set('A', [S(d2, 1)]); await set('B', [S(d2, 1)]);

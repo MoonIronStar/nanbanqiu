@@ -155,6 +155,10 @@ try {
         const tap = (q, sel) => q.waitForFunction(s => { const b = document.querySelector(s); if (b) b.click(); return !!b }, sel, { timeout: 15000 })
         const yes = async q => { await q.evaluate(async () => { avClose(); await avLoad(true); avOpenIntro() }); /* 保存时就配上的话揭晓已经弹过，再打开直接是认识页 */ await q.waitForFunction(() => { const s = document.querySelector('.av-sheet [data-av="see"]'); if (s) s.click(); return !!(s || document.querySelector('.av-sheet [data-av="yes"]')) }, null, { timeout: 15000 }); await tap(q, '.av-sheet [data-av="yes"]') }
         await admin.query(`update users set invite_from = 'all' where id = $1`, [x.H])   // 前面的场景把我改成「只限打过球的」并确认对方没来：按规则不该配上，这里改回默认
+        // #1676：反馈过对方爽约 / 举报过的两人永久不配——撮合期间先挪开，做完原样放回（前面场景的「换设备还在」要查它们）
+        const held = {}; for (const t of ['reports', 'noshow_reports']) { held[t] = (await admin.query(`select coalesce(json_agg(r), '[]') j from ${t} r`)).rows[0].j; await admin.query(`delete from ${t}`) }
+        const came = (await admin.query('select game_id, user_id, attendance from game_participants where attendance is not null')).rows
+        await admin.query('update game_participants set attendance = null')
         await save(pg)
         const p = await x.partner(); try {
           await save(p.pg); await yes(p.pg)
@@ -167,7 +171,7 @@ try {
           T('开场白点一下就发出去了', await until(async () => (await admin.query(`select 1 from messages where sender_id = $1 and body like '嗨，%'`, [x.H])).rows.length === 1), (await admin.query('select column_name from information_schema.columns where table_name = $1', ['messages'])).rows.map(r => r.column_name))
           await pg.evaluate(() => { typeof closeSheet === 'function' && closeSheet(); typeof closeModal === 'function' && closeModal(); typeof closeDetail === 'function' && UI.detail && closeDetail() })
           T('对方刷新后也看到约好的这一局', await until(() => p.pg.evaluate(async () => { await avLoad(true); return !!(AV.st.intro && AV.st.intro.game_id) })))
-          T('对方页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close(); await admin.query(`update users set invite_from = 'played' where id = $1`, [x.H]) } },
+          T('对方页面无脚本错误', !p.perr.length, p.perr) } finally { await p.close(); for (const t of ['reports', 'noshow_reports']) await admin.query(`insert into ${t} select * from json_populate_recordset(null::${t}, $1)`, [JSON.stringify(held[t])]); for (const c of came) await admin.query('update game_participants set attendance = $3 where game_id = $1 and user_id = $2', [c.game_id, c.user_id, c.attendance]); await admin.query(`update users set invite_from = 'played' where id = $1`, [x.H]) } },
       check: (pg, x) => pg.evaluate(async () => { await avLoad(true); const i = AV.st && AV.st.intro; return !!(i && i.game_id) }) },
     // 接上一条：发起人（先点想打的对方）订到原场 → 参加的人看到真实场名 → 参加的人退出 → 发起人那边引荐消失
     { name: '留个时间：定场地后一人退出', act: async (pg, x) => {
