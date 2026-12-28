@@ -23,14 +23,15 @@ function aoChatHTML(p){const m=p.meet,tid=m.thread||null,uid=aoUid();
   else if(AOC.seq!==AOV.seq){AOC.seq=AOV.seq;if(AOC.state==='fail')AOC.state='loading';if(tid)setTimeout(()=>{aoChatEnd();aoChatLoad()},0)}   // 重进：先显示缓存，马上重读
   const shut=m.cancelled?'这个约看取消了，聊天只读':aoChatOver(p.session_key)?'这场结束超过两天了，聊天只读':!tid?'有人加入后，就能在这里聊':'';
   return `<div class="ao-chat" id="aoChat">${tid?aoChatRows():''}</div>`
-    +(shut?`<div class="ao-dock ao-say"><p class="ao-none">${shut}</p></div>`:`<div class="ao-dock ao-say"><form data-ao-chat><label><input id="aoChatIn" maxlength="200" value="${esc(AOC.draft)}" placeholder="和搭子们说一句" aria-label="和搭子们说一句" autocomplete="off" enterkeyhint="send"></label><button${AOC.draft.trim()?'':' disabled'}>发送</button></form></div>`)}
+    +(shut?`<div class="ao-dock ao-say"><p class="ao-none">${shut}</p></div>`:`<div class="ao-dock ao-say"><form data-ao-chat><label><input id="aoChatIn" value="${esc(AOC.draft)}" placeholder="和搭子们说一句" aria-label="和搭子们说一句" autocomplete="off" enterkeyhint="send"></label><button${AOC.draft.trim()?'':' disabled'}>发送</button></form></div>`)}
 async function aoChatSend(){const tid=AOC.tid,body=AOC.draft.trim();if(!tid||!body||AOC.sending)return;AOC.sending=true;
   const k='ao-chat-'+tid,b={body},r=await aoApi('POST','/api/threads/'+tid+'/messages',b,NBQ_IDEM.key(k,b));NBQ_IDEM.done(k,r);AOC.sending=false;
   if(AOC.tid!==tid)return;
   if(!r.ok){toast(r.code==='login_required'?'登录已失效，请重新登录':apiErrText(r.code),{kind:'err'});return}   // 没发出去：字留着
   const i=document.getElementById('aoChatIn');if(AOC.draft.trim()===body){AOC.draft='';if(i){i.value='';i.parentNode.nextElementSibling.disabled=true}}aoChatLoad()}
-addEventListener('input',e=>{if(e.target.id!=='aoChatIn')return;AOC.draft=e.target.value;e.target.parentNode.nextElementSibling.disabled=!AOC.draft.trim()});
-addEventListener('submit',e=>{if(!e.target.closest||!e.target.closest('[data-ao-chat]'))return;e.preventDefault();aoChatSend()});
+/* 回车、禁用、字数（≤ 200，按码点）交给发送输入条（0159，ADR 0037） */
+nbqComposer.bind('[data-ao-chat]',{max:200,busy:()=>AOC.sending,send:()=>aoChatSend()});
+addEventListener('input',e=>{if(e.target.id==='aoChatIn')AOC.draft=e.target.value});
 setInterval(()=>{if(AOC.tid&&AOC.uid===aoUid()&&document.visibilityState==='visible'&&document.querySelector('#aoView:not([hidden]) #aoChat'))aoChatLoad()},15000);
 /* 通知点开 */
 function aoGoPost(id){nbqPushShut();try{if(typeof closeModal==='function')closeModal()}catch(_){}document.getElementById('pop')?.classList.remove('show');
