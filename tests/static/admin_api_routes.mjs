@@ -1,13 +1,14 @@
 // #27 第 1 步：后台接口的「结构」守卫（不连数据库，几十毫秒）。出问题的典型方式都在这里拦：
 //   路由没声明权限 / 声明了表里没有的权限 · 数据库新增了后台错误码却没给 HTTP 状态 · 部署入口漏了 /admin/api 或误用前台数据库连接 · 后台代码偷偷换回 nbq_service
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const API = await import(pathToFileURL(path.join(DIR, 'server/admin/api.mjs')));
 const SITE = await import(pathToFileURL(path.join(DIR, 'tools/site.mjs')));
 const ROUTE = await import(pathToFileURL(path.join(DIR, 'server/routes.mjs')));
-const sql = rd('schema.sql'), spec = rd('tests/spec/api_spec.md');
+const sql = readSchema(DIR), spec = rd('tests/spec/api_spec.md');
 
 // ---- 路由表 ----
 const R = Object.entries(API.ROUTES), PUBLIC = ['health', 'login', 'logout'];
