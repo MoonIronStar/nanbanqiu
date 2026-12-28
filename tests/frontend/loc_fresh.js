@@ -126,13 +126,18 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     const near = await pg.evaluate(() => [setLoc(-37.88, 145.16, 'Glen Waverley', 'gps', 150), LOC.label]);
     T(name + ' H 150 m（未超过 1 公里下限）照常覆盖', near[0] !== false && near[1] === 'Glen Waverley', near);
     await pg.evaluate(() => { LOC.t = Date.now() - 4 * 36e5; setLoc(-37.9, 145.2, 'Dandenong', 'gps', 8000) });
-    T(name + ' H 现有位置已旧：粗的也收，位置条标约 8 km', await pg.evaluate(() => LOC.label) === 'Dandenong' && (name !== 'pwa' || /约 8 km/.test(await note())), await note());
+    T(name + ' H 现有位置已旧：粗的也收，位置条标约 8 km', await pg.evaluate(() => LOC.label) === 'Dandenong' && (name !== 'pwa' || /误差约 8 km/.test(await note())), await note());
     await pg.evaluate(() => { GEO_LAST = ''; navigator.geolocation.getCurrentPosition = ok => ok({ coords: { latitude: -33.87, longitude: 151.21, accuracy: 30 } }); vpLocate(() => {}) });
     const far = await pg.evaluate(() => [LOC.label, GEO_LAST]);
     T(name + ' H 离城：保留原位置并记下原因', far[0] === 'Dandenong' && far[1] === 'far', far);
     if (name === 'pwa') {
       const w = await pg.evaluate(() => { render(); const f = document.querySelector('.locrow .fic').getBoundingClientRect(); return [(document.querySelector('.lage') || {}).textContent || '', Math.round(f.right), innerWidth] });
       T(name + ' H 位置条写「不在墨尔本附近」、筛选钮仍在屏内', /不在墨尔本附近/.test(w[0]) && w[1] > 0 && w[1] <= w[2], w);
+      // 窄屏（360）+ 旧且取不到 +「更新」钮：常见长度的区名不能被挤成省略号
+      await pg.setViewportSize({ width: 360, height: 740 });
+      const n = await pg.evaluate(() => { LOC = { ...LOC, label: 'Glen Waverley', source: 'gps', t: Date.now() - 5 * 36e5 }; GEO_LAST = 'unavailable'; render(); const lt = document.querySelector('.lt1'), f = document.querySelector('.locrow .fic').getBoundingClientRect(); return { txt: document.querySelector('.locrow .locb').textContent, cut: lt.scrollWidth > lt.clientWidth, h: Math.round(document.querySelector('.locrow').getBoundingClientRect().height), right: Math.round(f.right), up: !!document.querySelector('.locup') } });
+      T(name + ' H 窄屏旧且取不到：区名完整、不换行、筛选钮在屏内', !n.cut && n.up && /取不到/.test(n.txt) && n.h <= 40 && n.right <= 360, n);
+      await pg.setViewportSize({ width: 390, height: 844 });
     }
     T(name + ' H 无脚本错误', errs.length === 0, errs); await ctx.close();
   }

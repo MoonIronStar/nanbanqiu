@@ -7,7 +7,7 @@
  *      → 悄悄重取（不会弹系统窗）；否则不调定位（iPhone 桌面 App 会弹授权，11-03 的决定不变）。
  *   ③ 超过 LOC_OLD_MS 还没重取上：首页位置条标「N 天前」+「更新」，选球场 / 场边重新露出「使用当前位置」。点了才去定位。
  *   手选区 / 主 Club（manual / club）是用户自己定的，不过期、不提示。
- *   ⑤ 精度与失败（S3）：更粗的定位（差 5 倍以上且超过 1 公里）不覆盖 3 小时内更准的；位置条标「约 N km」，离城 / 取不到写明原因。
+ *   ⑤ 精度与失败（S3）：更粗的定位（差 5 倍以上且超过 1 公里）不覆盖 3 小时内更准的；位置条标「误差约 N km」，离城 / 取不到写明原因（有提示时不写半径，区名优先）。
  *   ④ 隐私（S2，#1563）：存本机只到 3 位小数（约 100 米）；定位来的位置超过 30 天，读回时只留区；退出登录清掉（不分开关）。 */
 const NBQ_LOCFRESH_ON=nbqFF('NBQ_LOCFRESH_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_locfresh');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 const LOC_FRESH_MS=30*6e4,LOC_OLD_MS=3*36e5;
@@ -39,5 +39,5 @@ let GEO_LAST='';   // 最近一次取位置失败的原因（0180 nbqGeoFix 记�
 const nbqLocWorse=acc=>!!(NBQ_LOCFRESH_ON&&LOC.source==='gps'&&LOC.acc!=null&&!nbqLocOld()&&acc>1000&&acc>5*LOC.acc);
 function nbqLocNote(){if(!NBQ_LOCFRESH_ON||LOC.source!=='gps')return '';   // 位置条「区 · N km」后面那一小段
   if(GEO_LAST==='far')return '不在'+CITY.zh+'附近';
-  if(nbqLocOld())return nbqLocAgeTxt()+(GEO_LAST==='unavailable'?' · 取不到':'');
-  return LOC.acc>GEO_COARSE?'约 '+Math.round(LOC.acc/1000)+' km':''}
+  if(nbqLocOld())return GEO_LAST==='unavailable'?'取不到':nbqLocAgeTxt();
+  return LOC.acc>GEO_COARSE?'误差约 '+Math.round(LOC.acc/1000)+' km':''}
