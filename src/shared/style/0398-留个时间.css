@@ -8,9 +8,6 @@
 .av-card small{display:block;font-size:12px;color:var(--mut,#667085)}
 .av-go{border:0;background:none;font:600 13px/1.4 inherit;color:var(--g);white-space:nowrap;cursor:pointer;padding:6px 0;min-height:44px}
 .av-row .av-go{min-height:0}
-.av-pill{position:relative;min-height:36px;border:0;border-radius:18px;background:var(--g);color:#fff;font:600 13px/1.4 inherit;padding:8px 14px;white-space:nowrap;cursor:pointer}
-.av-pill:after{content:"";position:absolute;inset:-4px}
-.av-pill.soft{background:var(--gs,#e6f2eb);color:var(--g)}
 .av-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
 /* 时间格灯：一口气 6 秒，缓缓亮起→停→更慢地暗下→静；灯体先亮，灯芯、光晕依次漫开 */
 .av-defs{position:absolute;overflow:hidden}
@@ -28,8 +25,6 @@
 @media(prefers-reduced-motion:reduce){.av-ic :is(.av-lamp,.av-heart,.av-near,.av-amb){animation:none}.av-ic .av-near{opacity:.5}.av-ic .av-amb{opacity:.3}}
 .av-glyph{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:color-mix(in srgb,var(--gs,#E6F2EB) 72%,#fff);overflow:hidden;color:var(--g)}
 .av-glyph .av-ic{width:30px;height:30px;overflow:visible}
-.av-full{padding:14px 16px 8px}
-.av-full>div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-bottom:4px}
 .av-megroup{margin-bottom:12px}
 .av-megroup .me2-ico .av-ic{width:21px;height:21px}
 
@@ -71,6 +66,14 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-game div{flex:1;min-width:0}
 .av-game b{display:block;font-size:14px}
 .av-game span,.av-game em{font-size:12px;font-style:normal;color:var(--mut,#667085)}
+/* 偶遇浮层：说明一屏、一点就存一屏 */
+.av-meet{text-align:center}
+.av-meet .av-glyph{width:52px;height:52px;border-radius:16px;margin:4px auto 12px}
+.av-meet .sh-s{margin-bottom:14px}
+.av-opt{display:block;width:100%;min-height:50px;margin-top:10px;border:1px solid var(--line);border-radius:16px;background:#fff;font:600 15px/1.4 inherit;color:inherit;cursor:pointer}
+.av-opt:disabled{opacity:.4;cursor:default}
+.av-booked{margin-top:8px}
+.av-fly{position:fixed;left:calc(50% - 22px);top:60%;z-index:200;pointer-events:none}
 /* 弹层里的补充说明 */
 .av-facts small{display:block;font-size:12px;color:var(--mut,#667085);margin-top:2px}
 .av-who small.av-why{color:var(--g);font-weight:600}

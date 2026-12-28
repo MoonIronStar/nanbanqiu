@@ -16,6 +16,15 @@ const avWhen=i=>{const d=new Date(i.starts_at);return `${avDayName(i.day)}${NBQ_
 const avDate=d=>`${WD[cwOf(d).getDay()]} ${cwOf(d).getMonth()+1}月${cwOf(d).getDate()}日`;
 
 /* ---------- 弹层 ---------- */
+const avPresetKeys=id=>nbqAvailPreset(id,Array.from({length:7},(_,o)=>{const day=avDay(o);return{day,dow:new Date(day+'T00:00:00Z').getUTCDay()}}),
+  k=>{const s=nbqAvailUnkey(k);return avSlotOpen(avOff(s.day),s.part)&&!avBusyAt(k)});
+function avMeetOpen(){avOpenSheet('meet')}
+// 设好就退场：小图标飞向「我的」，以后从那里改
+function avFly(){const t=document.querySelector('[data-tab="me"]');if(!t||!document.body.animate||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const e=document.createElement('div');e.className='av-fly';e.innerHTML=avGlyph();document.body.appendChild(e);
+  const r=t.getBoundingClientRect(),a=e.getBoundingClientRect(),dx=r.left+r.width/2-a.left-a.width/2,dy=r.top+r.height/2-a.top-a.height/2;
+  e.animate([{transform:'none',opacity:1},{transform:`translate(${dx}px,${dy}px) scale(.45)`,opacity:.2}],{duration:800,delay:250,easing:'cubic-bezier(.5,0,.3,1)',fill:'both'}).onfinish=()=>e.remove()}
+const avMeetHTML=(title,sub,body)=>`${avX()}<div class="av-meet">${avGlyph()}<div class="sh-t">${title}</div><p class="sh-s">${sub}</p>${body}</div>`;
 // 上一次留过的时间挪到下一个同一天同一段（只取还能选、没被球局占着的）
 const avNextWeek=()=>(AV.st&&AV.st.last||[]).map(s=>{const[y,m,d]=s.day.split('-').map(Number),day=new Date(Date.UTC(y,m-1,d+7)).toISOString().slice(0,10),o=avOff(day),k=nbqAvailKey(day,s.part);
   return o>=0&&avSlotOpen(o,s.part)&&!avBusyAt(k)?k:null}).filter(Boolean);
@@ -45,6 +54,8 @@ const avWhy=o=>typeof playedCount==='function'&&ME&&playedCount(ME.id,o.id)>0?'�
 const avX=()=>avWebShell()?'':'<button type="button" class="av-x av-close" data-av="close" aria-label="关闭">×</button>';
 function avSheetHTML(){
   const n=AV.sheet,i=avIntro();
+  if(n==='meet')return avMeetHTML('还有一种遇见方式','留下想打球的时间，<br>遇到合得来的球友，第一时间告诉你。','<button type="button" class="btn btn-p w100" data-av="meetGo">留下时间</button><button type="button" class="btn btn-link w100" data-av="meetNo">暂不需要</button>');
+  if(n==='meetPick')return avMeetHTML('哪些时间方便打球','有合适的球友时通知你',Object.entries(NBQ_AVAIL_PRESETS).map(([k,[name]])=>`<button type="button" class="av-opt" data-av="preset" data-p="${k}"${!AV.saving&&avPresetKeys(k).length?'':' disabled'}>${name}</button>`).join('')+`<button type="button" class="av-go" data-av="own">自己挑</button><p class="av-lock">${AV_FOOT}</p>`);
   if(n==='pick')return `<div class="sh-t">哪些时间有空？</div>${avAgainHTML()}${avGrid()}<p class="av-lock">${AV_FOOT}</p>${ME&&AV.st&&AV.st.notify!==undefined?`<button type="button" class="em-t av-switch${AV.st.notify?' on':''}" data-av="notify" role="switch" aria-checked="${!!AV.st.notify}"><span>有合适的球友或球局时提醒我</span><i></i></button>`:''}${AV.fail?'<p class="av-err">保存失败，所选时间已保留</p>':''}<button type="button" class="btn btn-p w100" data-av="save"${avCanSave()?'':' disabled'}>${AV.fail?'重试':avSaveLabel()}</button>${AV.sel.size?'<button type="button" class="btn btn-link w100" data-av="clear">停止匹配</button>':''}`;
   if(n==='found'){const g=GAMES.find(x=>x.id===AV.found);if(!g)return'';const c=V(g);
     return `<div class="sh-t">${avDayName(avIso(c.start))}${NBQ_AVAIL_PARTS[nbqAvailPartOf(avHour(c.start))||0][0]}有可加入的球局</div><div class="av-game"><b class="num">${hm(c.start)}</b><div><b>${esc(c.v.short)}</b><span>${TYPE[c.game_type]} · UTR ${lvl(c)}</span></div><em>缺${c.spots}</em></div><button type="button" class="btn btn-p w100" data-av="view" data-g="${esc(c.id)}">查看球局</button><button type="button" class="btn btn-link w100" data-av="close">暂不加入</button>`}
@@ -87,12 +98,3 @@ function avStatusHTML(){
   if(i)return avRow('intro',`匹配到一位球友 · ${avWhen(i)}`,`单打 · ${avLv(i.other)}`,'查看');
   return'';
 }
-// 点开满员的局：这个时间我有空（页面上主按钮是「看看附近其他球局」，这里只用次要样式）
-// 局取消了 / 没排上：人正停在这一页，当场记一下这个时间。已经留过、那段有局、时段过了都不出
-function avMissedHTML(c){const o=avOff(avIso(c.start)),p=nbqAvailPartOf(avHour(c.start));if(o<0||p===null||!avSlotOpen(o,p))return'';
-  const k=nbqAvailKey(avIso(c.start),p);if(AV.sel.has(k)||avBusyAt(k))return'';
-  return `<div class="av-card av-full"><b>${c.status==='cancelled'?'球局已取消':'未能加入球局'}</b><small>这个时间有空？为你匹配球友</small>${avTakeRow(k,'missed')}</div>`}
-const avTakeRow=(k,from)=>`<div><button type="button" class="av-pill soft" data-av="take" data-k="${k}" data-from="${from}">${avSlotName(k)}我有空</button><button type="button" class="av-go" data-av="pick" data-from="${from}" data-pre="${k}">选择其他时间</button></div>`;
-function avFullHTML(c){const o=avOff(avIso(c.start)),p=nbqAvailPartOf(avHour(c.start));if(o<0||p===null||!avSlotOpen(o,p))return'';
-  const k=nbqAvailKey(avIso(c.start),p),has=AV.sel.has(k);
-  return `<div class="av-card av-full"><b>本场已满</b><small>${has?'有空位或匹配到球友时提醒你':'这个时间有空？为你匹配球友'}</small>${has?'':avTakeRow(k,'full')}</div>`}
