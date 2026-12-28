@@ -27,7 +27,7 @@ const fake = () => {
       if (body.answer === 'yes') i.mine = 'yes'; else { FAKE.state.intro = null }
       return { ok: true, data: body.answer === 'yes' ? { game_id: null } : {} };
     },
-    put: async (p, body) => { FAKE.log.push(['put', p, body]); if (p === '/api/avail/notify') { if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.notify = body.on; return { ok: true, data: { notify: body.on } } } if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; if (FAKE.match) { FAKE.state.intro = FAKE.match; return { ok: true, data: { matched: 1 } } } return { ok: true, data: { matched: 0 } } },
+    put: async (p, body) => { FAKE.log.push(['put', p, body]); if (p === '/api/avail/women') { if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.women_only = body.on; return { ok: true, data: { women_only: body.on } } } if (p === '/api/avail/notify') { if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.notify = body.on; return { ok: true, data: { notify: body.on } } } if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; if (FAKE.match) { FAKE.state.intro = FAKE.match; return { ok: true, data: { matched: 1 } } } return { ok: true, data: { matched: 0 } } },
   };
 };
 
@@ -188,6 +188,18 @@ async function run(web) {
   await pg.evaluate(() => { FAKE.fail = false; avClose() }); await reset(); await load(); await pg.evaluate(() => avPick('status')); await pg.settle(400);
   t('服务器没给 notify（旧接口）：不显示开关', !!(await pg.$('.av-sheet .av-grid')) && !(await pg.$('.av-switch')));
   await pg.evaluate(() => avClose()); await pg.settle(300);
+
+  // —— 只和女生匹配、没地点提示 ——
+  await reset(); await pg.evaluate(() => { api.list = L; FAKE.state.slots = [{ day: avDay(2), part: 1 }]; FAKE.state.notify = true; delete FAKE.state.women_can; delete FAKE.state.women_only; delete FAKE.state.need_place }); await load(); await openPick();
+  t('不是女生 / 旧接口：没有女生开关，也没有地点提示', !(await pg.$('.av-switch[data-av="women"]')) && !(await pg.evaluate(() => /常去场地/.test(document.querySelector('.av-sheet').textContent))));
+  await pg.evaluate(() => avClose()); await reset(); await pg.evaluate(() => { api.list = L; FAKE.state.women_can = true; FAKE.state.women_only = false; FAKE.state.need_place = true }); await load(); await openPick();
+  const wm = () => pg.evaluate(() => document.querySelector('.av-switch[data-av="women"]')?.getAttribute('aria-checked'));
+  t('女生看得到开关，默认关', await wm() === 'false');
+  t('没位置也没常去场地：提示设置', await pg.evaluate(() => /设置常去场地/.test(document.querySelector('.av-sheet').textContent)));
+  await click('.av-switch[data-av="women"]'); t('点一下打开并写给服务器', await wm() === 'true' && await pg.evaluate(() => FAKE.state.women_only === true), await wm());
+  await pg.evaluate(() => { FAKE.fail = true }); await click('.av-switch[data-av="women"]');
+  t('没改成：弹回原样', await wm() === 'true', await wm());
+  await pg.evaluate(() => { FAKE.fail = false; delete FAKE.state.women_can; delete FAKE.state.women_only; delete FAKE.state.need_place; avClose() }); await pg.settle(300);
 
   // —— 开通知 / 放到桌面归全站引导模块：存完出底部条，和业务内容分开 ——
   for (const [st, label] of [['ask', '开启通知'], ['need_install', '放到'], ['wechat', '在浏览器打开'], ['denied', '开启通知'], ['subscribed', '']]) {
