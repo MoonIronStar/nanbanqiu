@@ -1,13 +1,7 @@
 /* 「留个时间」（Issue #1676，原型 v12）。只用现有的颜色变量；开关关着时页面上没有这些类 */
 .av-host{display:block}
 .av-ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.av-card{display:block;width:100%;margin:12px 0 0;border:1px solid var(--line);border-radius:18px;background:var(--card,#fff);text-align:left;font:inherit;color:inherit}
-.av-row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:62px;cursor:pointer}
-.av-row>div{flex:1;min-width:0}
-.av-card b{display:block;font-size:14px}
-.av-card small{display:block;font-size:12px;color:var(--mut,#667085)}
 .av-go{border:0;background:none;font:600 13px/1.4 inherit;color:var(--g);white-space:nowrap;cursor:pointer;padding:6px 0;min-height:44px}
-.av-row .av-go{min-height:0}
 .av-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
 /* 时间格灯：一口气 6 秒，缓缓亮起→停→更慢地暗下→静；灯体先亮，灯芯、光晕依次漫开 */
 .av-defs{position:absolute;overflow:hidden}
@@ -66,6 +60,33 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-game div{flex:1;min-width:0}
 .av-game b{display:block;font-size:14px}
 .av-game span,.av-game em{font-size:12px;font-style:normal;color:var(--mut,#667085)}
+/* 揭晓到约好：浅色底、两格亮起 */
+.av-stage{text-align:center;padding-top:6px}
+.av-duo{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:104px;margin:6px auto 14px}
+.av-duo i{height:30px;border-radius:9px;background:rgba(23,107,74,.11)}
+.av-duo .me{background:var(--g)}
+.av-duo .ta{background:#2BA878}
+.av-duo.breathe :is(.me,.ta){animation:av-breathe 3.8s ease-in-out infinite}
+.av-duo.breathe .ta{animation-delay:1.9s}
+.av-duo.hit :is(.me,.ta){animation:av-hit .9s .2s both}
+@keyframes av-breathe{0%,100%{opacity:.35;transform:scale(.86)}42%{opacity:1;transform:scale(1.06)}}
+@keyframes av-hit{45%{transform:scale(1.35);filter:drop-shadow(0 0 8px #2BA878)}}
+@media(prefers-reduced-motion:reduce){.av-duo i{animation:none!important}}
+.av-face .av{width:72px;height:72px;margin:0 auto 6px}
+.av-pair{display:flex;justify-content:center;gap:8px;margin:12px 0 4px}
+.av-pair .av{width:64px;height:64px}
+.av-tags{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.av-tags span{background:var(--gs,#e6f2eb);color:var(--g);border-radius:14px;padding:4px 11px;font-size:12px;font-weight:600}
+.av-info{margin:14px 0 8px;padding:2px 14px;border:1px solid var(--line);border-radius:18px;text-align:left}
+.av-info div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;font-size:14px}
+.av-info div+div{border-top:1px solid var(--line)}
+.av-info dt{color:var(--mut,#667085)}.av-info dd{margin:0;font-weight:600;text-align:right}
+.av-steps{list-style:none;margin:10px 0 14px;padding:0;text-align:left}
+.av-steps li{position:relative;padding:0 0 10px 22px;font-size:13px;color:var(--mut,#667085)}
+.av-steps li:before{content:"";position:absolute;left:3px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.av-steps li.now{color:var(--ink,#1b2620);font-weight:600}
+.av-steps li.now:before{background:var(--g);outline:4px solid var(--gs,#e6f2eb)}
+.av-news b{color:var(--g)}
 /* 偶遇浮层：说明一屏、一点就存一屏 */
 .av-meet{text-align:center}
 .av-meet .av-glyph{width:52px;height:52px;border-radius:16px;margin:4px auto 12px}
@@ -74,14 +95,6 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-opt:disabled{opacity:.4;cursor:default}
 .av-booked{margin-top:8px}
 .av-fly{position:fixed;left:calc(50% - 22px);top:60%;z-index:200;pointer-events:none}
-/* 弹层里的补充说明 */
-.av-facts small{display:block;font-size:12px;color:var(--mut,#667085);margin-top:2px}
-.av-who small.av-why{color:var(--g);font-weight:600}
+.av-more{display:block;margin:0 auto}
 .av-again{display:block;margin:12px 0 0;min-height:36px;border:1px solid var(--line);border-radius:18px;padding:6px 14px;background:#fff;color:var(--g);font:600 13px/1.4 inherit;cursor:pointer;text-align:left}
-.av-who{display:flex;gap:12px;align-items:center;margin-top:16px;text-align:left}
-.av-who>div{flex:1;min-width:0}
-.av-who b{display:block}
-.av-who small{display:block;font-size:12px;color:var(--mut,#667085)}
-.av-facts{margin:16px 0;border-top:1px solid var(--line);text-align:left}
-.av-facts div{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
-.av-facts .av-ic{color:var(--mut,#667085)}
+

@@ -19,7 +19,7 @@ T('现成局取消了不发', why('avail_hit', { game: game({ status: 'cancelled
 T('现成局开打了不发', why('avail_hit', { game: game({ starts_at: new Date(now - 6e4).toISOString() }), spotsLeft: 1 }), 'started');
 T('时段叫法和前台一致', [0, 1, 2, 3, 4].map(p => R.availWhen('2026-12-26', p)), ['周六清早', '周六上午', '周六下午', '周六傍晚', '周六晚上']);
 const txt = (kind, ctx) => R.pushText(n(kind), { actorName: '阿明', ...ctx });
-T('引荐文字：时间与水平', (({ title, body }) => [title, body])(txt('avail_intro', { avail: { when: '周六上午', utr: 5.5 } })), ['匹配到一位球友 · 周六上午', '阿明这个时间有空 · UTR 5.5']);
+T('引荐文字：只说有惊喜，锁屏上不露是谁、几点', (({ title, body }) => [title, body])(txt('avail_intro', { avail: { when: '周六上午', utr: 5.5 } })), ['有个小惊喜', '点击查看']);
 T('引荐文字里没有距离', /km|公里/.test(JSON.stringify(txt('avail_intro', { avail: { when: '周六上午' } }))), false);
 for (const k of ['avail_intro', 'avail_hit']) T(`${k} 熄灭 / 关了提醒：排着队的不推`, why(k, { avail: { muted: true, stale: false }, ...(k === 'avail_hit' ? { game: game(), spotsLeft: 1 } : {}) }), 'avail_off');
 const mailUser = { email: 'a@x.test', email_status: 'ok', email_prefs: { result: true } };

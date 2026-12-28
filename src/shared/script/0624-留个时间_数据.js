@@ -37,7 +37,8 @@ async function avLoad(force){
   if(AV.key!==key||avUserKey()!==key||seq!==AV.seq)return false;   // 期间换了人、或又发起了更新的读：这次的结果不要
   if(!r.ok){AV.at=0;return false}
   avTake(r.data);
-  if((AV.sheet==='intro'||AV.sheet==='wait')&&!avIntro())avClose();   // 打开着的引荐没了：关掉，首页回到匹配中，不另说
+  if(['reveal','intro','wait','done'].includes(AV.sheet)&&!avIntro())avClose();   // 打开着的引荐没了：关掉，不另说
+  else if(AV.sheet==='wait'&&avIntro().game_id)avOpenSheet('done');
   avPaint();if(typeof avMeetWatch==='function')avMeetWatch();return true}
 function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);avIntro()}
 // 取引荐时顺手把对方资料放回 USERS：整页刷新数据会把 USERS 换成服务器那一批人，还没打过球的引荐对象不在里面
@@ -61,7 +62,7 @@ function avSaved(set,matched,before,from){
   if(!set.size){avClose();toast('已停止匹配');avPaint();return}
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
   const i=matched&&avIntro();
-  if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avEv('avail_intro',{});avOpenSheet('intro')}
+  if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avOpenIntro()}
   else{avClose();toast('已记下，有消息通知你');if(String(from).startsWith('meet'))avFly();if(typeof pnBar==='function')pnBar('avail')}
   avPaint()}
 // 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
@@ -69,13 +70,19 @@ async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)re
   const r=await AV.net.put('/api/avail/notify',{on});AV.noting=false;
   if(!r.ok){if(AV.st)AV.st.notify=!on;avRedraw();toast(apiErrText(r.code));return}
   avEv('avail_notify',{on:on?1:0})}
+// 只和女生匹配（默认关，只有已确认的女生看得到）：先改画面，没存上改回来；改完服务器当场重配，重读一次
+async function avWomen(){if(!ME||!AV.st||AV.noting)return;const on=!AV.st.women_only;AV.noting=true;AV.st.women_only=on;avRedraw();
+  const r=await AV.net.put('/api/avail/women',{on});AV.noting=false;
+  if(!r.ok){if(AV.st)AV.st.women_only=!on;avRedraw();toast(apiErrText(r.code));return}
+  await avLoad(true);avRedraw()}
 async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
   const send=async()=>{if(AV.saving)return;AV.saving=true;const r=await AV.net.post('/api/avail/intros/'+i.id,{answer:a});AV.saving=false;
     if(!r.ok){toast(apiErrText(r.code));return}
     avEv('avail_answer',{a,made:r.data.game_id?1:0});AV.at=0;
     if(r.data.gone){avClose();await avLoad(true);toast('继续匹配中');return}
-    avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);avOpenChat(r.data.game_id);return}
+    avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);
+      const j=avIntro();j&&j.game_id===r.data.game_id?avOpenSheet('done'):avOpenChat(r.data.game_id);return}
     await avLoad(true);
-    toast(a==='yes'?'已回复':a==='no'?'已略过':'已撤回');
-    if(a==='yes'&&typeof pnBar==='function')pnBar('avail')};
+    if(a!=='yes'){toast(a==='no'?'已略过':'已撤回');return}
+    avOpenSheet('wait');if(typeof pnBar==='function')pnBar('avail')};
   a==='yes'?pactGate(send):send()}
