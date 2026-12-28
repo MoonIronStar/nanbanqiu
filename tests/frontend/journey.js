@@ -4,22 +4,21 @@
 //   ⑨ 本机存储读不出：不报错、不比开关关时打扰得多
 //   查不到什么：真机上的系统权限框、iOS 实际样子（真机清单）。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const J = require('../lib/journey_mock.js');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
 const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mobile/15E148 MicroMessenger/8.0', android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const html = fs.readFileSync(path.join(DIR, '南伴球_PWA.html'));
-  // o: ua, flag, ls(预置本机键), app(桌面图标), url
+  // o: ua, flag, ls(预置本机键), app(桌面图标), url, login(预置登录态)
   const mk = async o => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: o.ua || UA.ios, hasTouch: true, isMobile: true });
     await ctx.addInitScript(([flag, ls, app]) => { try { if (!sessionStorage.getItem('t_init')) { sessionStorage.setItem('t_init', '1'); localStorage.setItem('nbq_ff_journey', flag); localStorage.setItem('nbq_intro', JSON.stringify({ off: 1 })); localStorage.setItem('nbq_ff_intro', '0'); Object.entries(ls).forEach(([k, v]) => localStorage.setItem(k, v)) } } catch (_) { }
       if (app) { Object.defineProperty(navigator, 'standalone', { get: () => true }); window.PushManager = window.PushManager || function () { }; window.Notification = { permission: 'default', requestPermission: async () => 'default' } } }, [o.flag === false ? '0' : '1', o.ls || {}, !!o.app]);
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-    await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
-    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-    await pg.goto('https://nanbanqiu.test/' + (o.url || '')); await pg.settle(700);
+    await J.install(pg, DIR, o.login);
+    await pg.goto('https://nanbanqiu.app/' + (o.url || '')); if (o.login) await J.ready(pg); await pg.settle(700);
     const sheet = () => pg.evaluate(() => { const e = document.querySelector('#sheet.show'); return e ? e.innerText.replace(/\s+/g, ' ') : '' });
     const later = async () => { await pg.waitForTimeout(5600); await pg.settle(300) };
     return { ctx, pg, errs, sheet, later, done: async () => { T((o.name || '') + ' 页面没有脚本错误', errs.length === 0, errs); await ctx.close() } } };
@@ -53,14 +52,14 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   s = await mk({ name: '⑤安卓', ua: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 MicroMessenger/8.0' }); await s.pg.waitForTimeout(300);
   T('⑤ 安卓微信黄条不说 Safari', await s.pg.evaluate(() => { const t = document.querySelector('.wxtip').textContent; return /用浏览器打开/.test(t) && !/Safari/.test(t) })); await s.done();
 
-  s = await mk({ name: '⑥', url: '#/g/nope', ls: { nbq_jn_opens: '3' } }); await s.later();
+  s = await mk({ name: '⑥', url: '#/g/Ab1k', ls: { nbq_jn_opens: '3' } }); await s.later();   // 公开球局的链接：打不开的链接会走登录引导，那是用户要做的事，不算自动弹
   T('⑥ 深链进来：不弹放到桌面 / 定位', !/放到桌面|发现附近/.test(await s.sheet()), await s.sheet()); await s.done();
 
   s = await mk({ name: '⑦', ua: UA.android, ls: { nbq_jn_opens: '3' } }); await s.later();
   T('⑦ 安卓没有安装事件：不主动弹', await s.sheet() === '', await s.sheet()); await s.done();
 
-  s = await mk({ name: '⑧', app: true, ls: { nbq_jn_opens: '3' } });
-  await s.pg.evaluate(() => setWho('jason', true)); await s.later();
+  s = await mk({ name: '⑧', app: true, login: true, ls: { nbq_jn_opens: '3' } });
+  await s.later();
   const t8 = await s.sheet();
   T('⑧ 图标打开 + 已登录 + 通知没开：出通知软提示（不是系统框）', /球友回复，马上知道/.test(t8) && /开启通知/.test(t8) && /暂不/.test(t8), t8);
   T('⑧ 记了账号级 shown', await s.pg.evaluate(() => (ME.prompts && ME.prompts.push.shown_count === 1) && JSON.parse(localStorage.getItem('nbq_jn_prompts')).push.shown_count === 1));
@@ -69,13 +68,13 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   await s.pg.evaluate(() => nbqJnOpen()); await s.pg.settle(300);
   T('⑧ 同一次打开不再弹第二个', await s.sheet() === '', await s.sheet()); await s.done();
 
-  s = await mk({ name: '⑭', app: true, ls: { nbq_jn_opens: '3' } });
-  await s.pg.evaluate(() => setWho('jason', true)); await s.later();
+  s = await mk({ name: '⑭', app: true, login: true, ls: { nbq_jn_opens: '3' } });
+  await s.later();
   await s.pg.evaluate(() => document.querySelector('#sheet [data-a="enablePush"]').click()); await s.pg.settle(500);
   T('⑭ 通知软提示点「开启通知」：不记「暂不」', await s.pg.evaluate(() => !ME.prompts.push.dismiss_count), await s.pg.evaluate(() => ME.prompts.push)); await s.done();
 
-  s = await mk({ name: '⑮', app: true, ls: { nbq_jn_opens: '3', nbq_push_ask: JSON.stringify({ n: 3, at: Date.now() - 864e5 }) } });
-  await s.pg.evaluate(() => setWho('jason', true)); await s.later();
+  s = await mk({ name: '⑮', app: true, login: true, ls: { nbq_jn_opens: '3', nbq_push_ask: JSON.stringify({ n: 3, at: Date.now() - 864e5 }) } });
+  await s.later();
   T('⑮ 开关打开前本机已问满 3 次：不再弹', await s.sheet() === '', await s.sheet()); await s.done();
 
   for (const [n, how] of [['⑯按钮', 'later'], ['⑯接受安装', 'accept']]) {
@@ -90,13 +89,13 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   s = await mk({ name: '⑨', ls: { nbq_jn_prompts: '{坏的', nbq_a2hs_v2: '{坏的', nbq_jn_opens: 'x' } }); await s.later();
   T('⑨ 本机记录读坏了：按首访处理（不弹、不报错）', await s.sheet() === '', await s.sheet()); await s.done();
 
-  s = await mk({ name: '⑩', app: true, ls: { nbq_jn_opens: '3' } });
-  await s.pg.evaluate(() => setWho('jason', true)); await s.ctx.setOffline(true); await s.later();
+  s = await mk({ name: '⑩', app: true, login: true, ls: { nbq_jn_opens: '3' } });
+  await s.ctx.setOffline(true); await s.later();
   T('⑩ 离线：不弹通知软提示、不记次数', await s.sheet() === '' && await s.pg.evaluate(() => !localStorage.getItem('nbq_jn_prompts')), await s.sheet());
   await s.ctx.setOffline(false); await s.done();
 
-  s = await mk({ name: '⑪', app: true, ls: { nbq_jn_opens: '3' } });
-  await s.pg.evaluate(() => { setWho('jason', true); NBQ_STALE = true }); await s.pg.waitForTimeout(15500); await s.pg.settle(300);
+  s = await mk({ name: '⑪', app: true, login: true, ls: { nbq_jn_opens: '3' } });
+  await s.pg.evaluate(() => { NBQ_STALE = true }); await s.pg.waitForTimeout(15500); await s.pg.settle(300);
   T('⑪ 服务器数据一直读不回来（还是旧快照）：重试几次后放弃，不弹', await s.sheet() === '' && await s.pg.evaluate(() => !localStorage.getItem('nbq_jn_prompts') && JN.tries >= 3), await s.pg.evaluate(() => [JN.tries, NBQ_STALE, localStorage.getItem('nbq_jn_prompts')]));
   await s.done();
 
@@ -109,7 +108,7 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
     T(n + ' 「知道了」能关', await s.pg.evaluate(() => document.querySelector('#wxg').hidden)); await s.done();
   }
 
-  s = await mk({ name: '⑬' });
+  s = await mk({ name: '⑬', login: true });
   const eq = await s.pg.evaluate(() => { const all = () => JSON.stringify(Object.keys(USERS).map(u => { const x = stats(u); return [u, x.played, x.hosted, x.partner, x.streak, x.topClub] }));
     const plain = all(), parts = new Map(); PARTS.forEach(p => { if (p.status === 'approved') parts.set(p.game_id, [...(parts.get(p.game_id) || []), p]) });
     GR_PASS = { parts, played: new Map() }; const cached = all(), again = all(); GR_PASS = null; return { same: plain === cached && plain === again, n: Object.keys(USERS).length, played: /,[1-9]/.test(plain) } });
@@ -127,12 +126,12 @@ const UA = { ios: IOS + 'Version/18.0 Mobile/15E148 Safari/604.1', wx: IOS + 'Mo
   await s.pg.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => ok({ coords: { latitude: -37.8, longitude: 145, accuracy: 20 } }); document.querySelector('[data-a="jnGeo"]').click() }); await s.pg.settle(600);
   T('⑱ 点了才问、定位成功：漏斗记到 done', await s.pg.evaluate(() => window.__t.filter(x => x === 'geo:done').length === 1), await s.pg.evaluate(() => window.__t)); await s.done();
 
-  s = await mk({ name: '⑲', app: true });
-  await s.pg.evaluate(() => { JN.geo = 'granted'; setWho('jason', true); nbqJnOpen() }); await s.pg.settle(300);
+  s = await mk({ name: '⑲', app: true, login: true });
+  await s.pg.evaluate(() => { JN.geo = 'granted'; nbqJnOpen() }); await s.pg.settle(300);
   T('⑲ 启动时账号还没读到的「已授权」：读到账号后补记', await s.pg.evaluate(() => !!(ME.prompts && ME.prompts.geo && ME.prompts.geo.done_at)), await s.pg.evaluate(() => ME.prompts)); await s.done();
 
-  s = await mk({ name: '⑳' });
-  const sw = await s.pg.evaluate(() => { nbqJnEvent('push', 'dismiss'); setWho('jason', true); const carried = nbqJnHist('push').dismiss_count; nbqJnEvent('push', 'shown'); setWho('han', true); ME.prompts = {}; const other = nbqJnHist('push').shown_count || 0; nbqJnEvent('geo', 'shown'); const l = JSON.parse(localStorage.getItem('nbq_jn_prompts')); setWho(null, true); return { carried, other, leak: !!l.push } });
+  s = await mk({ name: '⑳', login: true });
+  const sw = await s.pg.evaluate(([mine, his]) => { setWho(null, true); nbqJnEvent('push', 'dismiss'); setWho(mine, true); const carried = nbqJnHist('push').dismiss_count; nbqJnEvent('push', 'shown'); setWho(his, true); ME.prompts = {}; const other = nbqJnHist('push').shown_count || 0; nbqJnEvent('geo', 'shown'); const l = JSON.parse(localStorage.getItem('nbq_jn_prompts')); setWho(null, true); return { carried, other, leak: !!l.push } }, [J.MY_ID, J.OTHER_ID]);
   T('⑳ 本机次数分账号：匿名的带给首个登录账号，换账号不沿用', sw.carried === 1 && sw.other === 0 && !sw.leak, sw); await s.done();
 
   for (const [n, how] of [['㉑下滑', 'swipe'], ['㉑按钮', 'later']]) {

@@ -2,6 +2,7 @@
 //   NBQ_DIR=<main 检出目录> NBQ_WRITE=1 node tests/run_all.mjs --only=frontend --grep=journey_off
 // 故意改这些界面的文字时同样重生成；开关正式打开、旧界面删掉时本测试连同基准一起删。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const J = require('../lib/journey_mock.js');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..'), FIX = path.join(__dirname, '..', 'fixtures', 'journey_off.json'), WRITE = !!process.env.NBQ_WRITE;
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
@@ -12,20 +13,20 @@ const SURFACES = {
   wxbar: `document.querySelector('.wxtip')`, loc: `(openLocSheet(), '#sheet')`, geoDenied: `(openGeoDenied(), '#sheet')`, pushDenied: `(openPushDenied(), '#sheet')`,
   a2hs: `(openA2HS(), document.querySelector('#wxg').hidden ? '#sheet' : '#wxg')`, a2hsEv: `(A2HS_EV = { prompt() { }, userChoice: new Promise(() => { }) }, openA2HS(), '#sheet')`, go: `(a2hsScreen('go'), '#sheet')`,
   bookmark: `(a2hsBookmark(), '#sheet')`, wxGuide: `(openWxGuide(), '#wxg')`, wxShare: `(openWxShareGuide(), '#wxg')`,
-  nudge: `(setWho('jason', true), pushNudgeHTML('game') + pushNudgeHTML('invite'))`, pushCard: `(setWho('jason', true), pushCardHTML())`,
-  applied: `(setWho('jason', true), openApplied(GAMES.find(g => g.host_id !== ME.id).id), '#sheet')`,
+  nudge: `(pushNudgeHTML('game') + pushNudgeHTML('invite'))`, nudgeCard: `(pushNudgeHTML('game') + pushNudgeHTML('invite'))`,   // nudge = 默认（底部提示条，这里只有占位）；nudgeCard = 提示条关掉时嵌在页面里的卡
+  pushCard: `(pushCardHTML())`,
+  applied: `(openApplied(GAMES.find(g => g.host_id !== ME.id).id), '#sheet')`,
   table: `JSON.stringify(NBQ_NOTIF_UI)`, linkToast: `(openA2HS(), document.querySelector('[data-a="a2hsLink"]') ? (document.querySelector('[data-a="a2hsLink"]').click(), document.querySelector('.toast')) : '')` };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const html = fs.readFileSync(path.join(DIR, '南伴球_PWA.html')); const got = {};
+  const got = {}, NEED_ME = new Set(['nudge', 'nudgeCard', 'pushCard', 'applied']);
   for (const [env, ua] of Object.entries(UA)) for (const v2 of ['1', '0']) {
     if (v2 === '0' && !['ios', 'wx', 'and'].includes(env)) continue;
     for (const [name, code] of Object.entries(SURFACES)) {
       const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: ua, hasTouch: true, isMobile: true });
-      await ctx.addInitScript(a => { localStorage.setItem('nbq_ff_journey', '0'); localStorage.setItem('nbq_ff_a2hs2', a); localStorage.setItem('nbq_ff_intro', '0'); localStorage.setItem('nbq_intro', JSON.stringify({ off: 1 })); localStorage.setItem('nbq_loc', JSON.stringify({ city: 'melbourne', lat: -37.81, lng: 144.96, label: 'CBD', source: 'manual', t: Date.now() })) }, v2);
+      await ctx.addInitScript(([a, noBar]) => { if (noBar) localStorage.setItem('nbq_ff_pn_bar', '0'); localStorage.setItem('nbq_ff_journey', '0'); localStorage.setItem('nbq_ff_a2hs2', a); localStorage.setItem('nbq_ff_intro', '0'); localStorage.setItem('nbq_intro', JSON.stringify({ off: 1 })); localStorage.setItem('nbq_loc', JSON.stringify({ city: 'melbourne', lat: -37.81, lng: 144.96, label: 'CBD', source: 'manual', t: Date.now() })) }, [v2, name === 'nudgeCard']);
       const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
-      await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html })); await pg.route(u => !u.href.startsWith('https://nanbanqiu.test'), r => r.abort());
-      await pg.goto('https://nanbanqiu.test/'); await pg.settle(500);
+      await J.install(pg, DIR, NEED_ME.has(name)); await pg.goto('https://nanbanqiu.app/'); if (NEED_ME.has(name)) await J.ready(pg); await pg.settle(500);
       const out = await pg.evaluate(async code => { if (typeof closeSheet === 'function') closeSheet(); let r = eval(code); await new Promise(s => setTimeout(s, 60));
         if (typeof r === 'string' && /^#(sheet|wxg)$/.test(r)) r = document.querySelector(r);
         if (typeof r === 'string') { if (r[0] !== '<') return r; const d = document.createElement('div'); d.innerHTML = r; r = d }
