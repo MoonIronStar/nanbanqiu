@@ -163,6 +163,7 @@ shared/script/0430-点通知去哪.js
 web/script/0210-点通知去哪.js
 shared/script/0440-点通知去哪.js
 shared/script/0450-点通知去哪.js
+shared/script/0455-按需加载库.js
 shared/script/0460-球员身份.js
 web/script/0220-球员身份.js
 web/script/0230-落地页.js

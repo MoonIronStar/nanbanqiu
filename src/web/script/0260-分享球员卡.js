@@ -1,8 +1,7 @@
 function doSaveCard(uid){const src=$('#modal').querySelector('.shot');if(!src)return;
   const tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-9999px;top:0';tmp.innerHTML=shareShot(uid);document.body.appendChild(tmp);
   const el=tmp.firstElementChild;
-  if(window.html2canvas)nbqShot(el,3).then(bl=>{tmp.remove();if(bl){imgSave(bl,`nanbanqiu-${fmtNo(U(uid).no)}.png`)}else toast('保存失败'+(window.SC_ERR?'（'+SC_ERR+'）':'')+'，请截图保存')});
-  else{tmp.remove();toast('需要联网加载保存组件，也可以直接截图')}}
+  nbqShot(el,3).then(bl=>{tmp.remove();if(bl){imgSave(bl,`nanbanqiu-${fmtNo(U(uid).no)}.png`)}else toast('保存失败'+(window.SC_ERR?'（'+SC_ERR+'）':'')+'，请截图保存')})}
 function openBlock(uid){const u=U(uid);openModal(`<div class="m-b"><div class="m-t">屏蔽 ${esc(u.name)}？</div><p class="m-s" style="margin-bottom:12px">屏蔽后：</p>
   <ul class="tips"><li><i>🙈</i><div>TA 看不到你发起的球局<small>包括通过分享链接打开</small></div></li><li><i>✋</i><div>TA 无法申请加入你的球局<small>TA 当前的待确认申请会自动婉拒</small></div></li><li><i>👀</i><div>你也不会再看到 TA 发起的球局</div></li><li><i>🔕</i><div>对方不会收到任何通知</div></li></ul>
   <div class="row2"><button class="btn btn-s" data-a="closeModal">取消</button><button class="btn btn-d" data-a="doBlock" data-u="${uid}">屏蔽</button></div><p class="fine">可以在「屏蔽名单」中随时解除</p></div>`,'sm')}
@@ -88,7 +87,7 @@ function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanban
     <section><div class="shr-h"><span class="si xhs">书</span><b>小红书</b></div>
       <div class="shr-pv">${ogAHTML(c)}</div>
             <div class="shr-a"><button class="btn btn-o btn-sm" data-sx="dlPoster" data-g="${id}">保存图片</button><button class="btn btn-o btn-sm" data-sx="xhsCopy" data-g="${id}">复制文案</button></div></section>
-    </div></div>`,'lg');qr($('#sqr1'),url)}
+    </div></div>`,'lg');qr($('#sqr1'),url);nbqShotLibs()}
 let NG={type:'singles',dur:90};
 function openCreate(day){if(!ME){openAuth(()=>openCreate(day),'登录后即可发起球局');return}ngInit(day);drawCreate()}
 

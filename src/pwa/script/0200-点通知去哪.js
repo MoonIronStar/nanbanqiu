@@ -68,7 +68,7 @@ function renderMap(items){
   const pinHTML=l=>{const sel=l.some(c=>c.id===UI.sel);if(l.length>1)return `<div class="pin ${pk(l)}${sel?' sel':''}" data-pin="${l[0].id}" data-vc="${l[0].v.id}"><i></i>${esc(l[0].v.short)}<span>${l.length} 局</span></div>`;
     const c=l[0];return `<div class="pin ${pk(l)}${sel?' sel':''}" data-pin="${c.id}"><i></i>${hm(c.start)}<span>${lvl(c)}</span></div>`};
   if(window.L){
-    if(!MAP.lf){MAP.lf=L.map(el,{zoomControl:false,attributionControl:false}).setView([LOC.lat,LOC.lng],12);
+    if(!MAP.lf){MAP.lf=L.map(nbqMapEl(el),{zoomControl:false,attributionControl:false}).setView([LOC.lat,LOC.lng],12);
       (()=>{const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19,attribution:'© OpenStreetMap © CARTO'});tileRetry(tl);tl.addTo(MAP.lf)})();
       L.control.attribution({position:'topleft',prefix:false}).addAttribution('© OpenStreetMap © CARTO').addTo(MAP.lf);MAP.layer=L.layerGroup().addTo(MAP.lf)}
     MAP.layer.clearLayers();MAP.mk={};
@@ -86,6 +86,7 @@ function renderMap(items){
     let h=`<svg class="deco" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><rect width="${W}" height="${Hh}" fill="#EEF1EC"/><path d="M-20 ${Hh*.62} C ${W*.3} ${Hh*.5}, ${W*.5} ${Hh*.72}, ${W+20} ${Hh*.55}" stroke="#CFE0EE" stroke-width="16" fill="none"/><g stroke="#fff" stroke-width="7" fill="none"><path d="M0 ${Hh*.3}L${W} ${Hh*.22}"/><path d="M${W*.35} 0L${W*.45} ${Hh}"/><path d="M${W*.75} 0L${W*.7} ${Hh}"/></g><g fill="#DCEBD6"><rect x="${W*.08}" y="${Hh*.36}" width="${W*.2}" height="${Hh*.1}" rx="10"/><rect x="${W*.55}" y="${Hh*.08}" width="${W*.14}" height="${Hh*.1}" rx="10"/></g></svg>`;
     const me=P(LOC);h+=`<div class="medot" style="left:${me.x}px;top:${me.y}px"></div>`;
     groups.forEach(l=>{const p=P(l[0].v);h+=`<div style="position:absolute;left:${p.x}px;top:${p.y}px;z-index:${l.some(c=>c.id===UI.sel)?9:1}">${pinHTML(l)}</div>`});el.innerHTML=h;
+    nbqMapLib(el,()=>{const x=$('#car').scrollLeft;renderMap(items);$('#car').scrollLeft=x});   // 重画会重建卡片：横滑停在原处
   }
   const car=$('#car');car.onscroll=()=>{clearTimeout(car._t);car._t=setTimeout(()=>{const mid=car.scrollLeft+car.clientWidth/2;let best=null,bd=1e9;$$('.mcard',car).forEach(x=>{const d=Math.abs(x.offsetLeft+x.clientWidth/2-mid);if(d<bd){bd=d;best=x}});if(best&&best.dataset.sel&&best.dataset.sel!==UI.sel)selectGame(best.dataset.sel,false)},120)};
 }

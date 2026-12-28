@@ -75,12 +75,12 @@ var NbqShare=(function(){
       if(!alive(s)){a.st='idle';a.p=null;return}           // 浮层已经关了 / 换了：不开始
       const t0=performance.now();let blob=null,why='';
       const slow=setTimeout(()=>{if(a.st==='busy'){a.st='slow';if(alive(s)){paintMedia(s,k);if(k===s.ch)sync(s)}emit(s,'error',{ch:k,reason:'timeout'})}},SLOW_MS);
-      try{blob=await s.cfg.make(k)}catch(e){blob=null;why='render'}
+      try{if(await nbqShotLibs())blob=await s.cfg.make(k);else why='no_renderer'}catch(e){blob=null;why='render'}
       clearTimeout(slow);
       const ms=Math.round(performance.now()-t0);
       if(blob&&alive(s)){a.blob=blob;a.url=URL.createObjectURL(blob);a.st='ok'}
       else if(blob){a.blob=blob;a.st='ok'}                 // 浮层已关：不建地址，也就不用回收
-      else{a.st='fail';why=why||(window.html2canvas?'render':'no_renderer')}
+      else{a.st='fail';why=why||'render'}
       emit(s,'render',{ch:k,ms,ok:!!blob});if(!blob)emit(s,'error',{ch:k,reason:why});
       if(alive(s)){paintMedia(s,k);if(k===s.ch)sync(s);if(a.st==='ok')warm(s)}else{dispose(s);if(S===s)S=null}});   // 浮层已经关了：图和地址都不留
     return a.p}
@@ -129,6 +129,7 @@ var NbqShare=(function(){
     cfg.subs=cfg.subs||[];
     const s={cfg,ch:cfg.ch&&cfg.channels.some(c=>c.k===cfg.ch)?cfg.ch:cfg.channels[0].k,a:{},root:null};
     cfg.channels.forEach(c=>{s.a[c.k]=fresh()});
+    nbqShotLibs();   // 截图、二维码库先取着：图在点「分享」之前备好，点的那一下手势还在（iOS）
     S=s;(cfg.open||SHARE_OPEN)(shell(s));
     s.root=document.getElementById('nbqs');
     if(!s.root){S=null;return null}

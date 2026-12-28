@@ -13,6 +13,7 @@
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
+const fakeQR = () => { window.QRCode = Object.assign(function () { this._oQRCode = { getModuleCount: () => 25, isDark: (y, x) => (x + y) % 2 === 0 } }, { CorrectLevel: { M: 0 } }) };   // 假二维码库：少一个库就不出图（0455，见 lib_lazy）
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
@@ -21,7 +22,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-    await pg.goto('https://nanbanqiu.test/'); await pg.settle(600);
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(600); await pg.evaluate(fakeQR);
     // 假 html2canvas：记录调用（时间、目标里二维码的链接）、同时在跑的个数；耗时 window.__ms，失败次数 window.__failN
     await pg.evaluate(() => {
       window.__h2c = { calls: [], inflight: 0, max: 0 }; window.__ms = 250; window.__failN = 0;
@@ -155,7 +156,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, '南伴球_PWA.html')) }));
     await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
-    await pg.goto('https://nanbanqiu.test/'); await pg.settle(600);
+    await pg.goto('https://nanbanqiu.test/'); await pg.settle(600); await pg.evaluate(fakeQR);
     await pg.evaluate(() => { ME = USERS.han; navigator.canShare = () => false; window.__ev = []; document.addEventListener('nbqshare', e => window.__ev.push(e.detail.type + ':' + (e.detail.reason || '')));
       window.html2canvas = () => new Promise(ok => setTimeout(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 52; c.getContext('2d').fillRect(0, 0, 64, 52); ok(c) }, 9000)); saveCard('han') });
     if (!(await pg.until(() => pg.evaluate(() => NbqShare.current().a.moments.st === 'slow'), 10500))) throw new Error('等朋友圈图进入慢状态超时（R003）');
