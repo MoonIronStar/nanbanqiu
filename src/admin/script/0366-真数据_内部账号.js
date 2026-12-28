@@ -20,7 +20,7 @@ async function rinFind(){const i=document.getElementById('rinQ'),q=((i&&i.value)
   if(r.status===401){toLogin('登录已过期，请重新登录');return}
   if(!r.ok){admToast(realErr(r));render();return}
   RIN.found=r.body.users||[];render()}
-if(NBQ_MODE==='real'){REAL_PAGES.internal=()=>realInternalPage();REAL_RESET.push(()=>Object.assign(RIN,{d:null,err:null,loading:false,busy:false,q:'',found:null,finding:false}));
+if(NBQ_MODE==='real'){REAL_REREAD.internal=()=>rinLoad();REAL_PAGES.internal=()=>realInternalPage();REAL_RESET.push(()=>Object.assign(RIN,{d:null,err:null,loading:false,busy:false,q:'',found:null,finding:false}));
   document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='rinQ')rinFind()});
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-rin]');if(!t||t.disabled)return;const k=t.dataset.rin;
     if(k==='reload'){RIN.err=null;render();return rinLoad()}

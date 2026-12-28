@@ -318,6 +318,27 @@ try {
     T('10.9 没有页面错误', !pe.length, pe); await ctx.close();
   }
 
+  // ================= 15. 写操作没等到回应：说「不确定」并自动重读（后台诊断 A2） =================
+  {
+    const { p, pe, ctx } = await session('han@x.com'); await goPage(p, 'switches');
+    await until(() => p.evaluate(() => !!document.querySelector('[data-rsw="set"][data-k="photos_paused"]')));
+    await p.evaluate(() => { const o = window.setTimeout; window.setTimeout = (f, ms, ...a) => o(f, ms === 15000 ? 1500 : ms, ...a); const t = window.admToast; window.TOASTS = []; window.admToast = m => { TOASTS.push(m); return t(m) } });
+    const toast = () => p.evaluate(() => TOASTS.at(-1) || '');
+    // 服务器真的写完了，但回应一直没到浏览器
+    await p.route('**/admin/api/switches/set', async r => { await r.fetch().catch(() => { }) });
+    await p.click('[data-rsw="set"][data-k="photos_paused"]'); await p.fill('#admRin', '超时测试'); await p.click('[data-admrok]');
+    T('15.1 超时：说「不确定有没有成功」，不说「网络不通」', await until(async () => /不确定有没有成功/.test(await toast())) && !/网络不通/.test(await toast()), await toast());
+    T('15.2 自动重读：页面上已是库里的状态（开启），不用手动刷新', await until(() => p.evaluate(() => document.querySelector('[data-rsw="set"][data-k="photos_paused"]')?.innerText === '关闭')));
+    await p.unroute('**/admin/api/switches/set'); await p.route('**/admin/api/switches/set', r => r.abort('connectionreset'));
+    await p.evaluate(() => { TOASTS.length = 0 }); await p.click('[data-rsw="set"][data-k="photos_paused"]'); await p.fill('#admRin', '断线测试'); await p.click('[data-admrok]');
+    T('15.3 发出去以后断线：同样说「不确定」', await until(async () => /不确定有没有成功/.test(await toast())), await toast());
+    await p.unroute('**/admin/api/switches/set'); await p.route('**/admin/api/switches/set', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"db_timeout"}' }));
+    await p.evaluate(() => { TOASTS.length = 0 }); await p.click('[data-rsw="set"][data-k="photos_paused"]'); await p.fill('#admRin', '库超时测试'); await p.click('[data-admrok]');
+    T('15.4 服务器自己超时取消：明说没有改动', await until(async () => /没有改动/.test(await toast())), await toast());
+    T('15.5 失败后自己不重读的写操作页都登记了重读', await p.evaluate(() => ['games', 'cities', 'admin', 'users', 'safety', 'switches', 'internal'].every(k => typeof REAL_REREAD[k] === 'function')));
+    T('15.6 没有页面错误', !pe.length, pe); await ctx.close(); await q(`update app_switches set is_on=false where key='photos_paused'`).catch(() => { });
+  }
+
   // ================= 4. 管理员与操作日志（放最后：会改管理员角色） =================
   {
     const op = await session('ops@x.com'); await goPage(op.p, 'admin');

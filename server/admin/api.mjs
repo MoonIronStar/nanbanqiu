@@ -31,7 +31,7 @@ export const ADMIN_STATUS = {
   state_changed: 409, admin_last_owner: 409, admin_city_not_ready: 409, admin_config_stale: 409, venue_stale: 409,
 };
 const DB_DOWN = new Set(['db_not_configured', '28P01', '28000', '3D000', '57P03', '53300']);
-const isDbDown = e => DB_DOWN.has(String(e && e.code || '')) || /^(ECONN|ENOTFOUND|ETIMEDOUT|EAI_|EHOSTUNREACH)/.test(String(e && e.code || '')) || /connection (terminated|timeout)|tenant or user not found/i.test(String(e && e.message || ''));
+const isDbDown = e => DB_DOWN.has(String(e && e.code || '')) || /^(ECONN|ENOTFOUND|ETIMEDOUT|EAI_|EHOSTUNREACH)/.test(String(e && e.code || '')) || /connection (terminated|timeout)|timeout expired|tenant or user not found/i.test(String(e && e.message || ''));
 
 // 连不上数据库时只给粗略类别（排查用；不含地址、用户名、密码、报错原文）。和前台 /api/health 的 why 同一套
 export const dbWhy = e => { const c = String(e && e.code || ''), m = String(e && e.message || '');
@@ -39,7 +39,7 @@ export const dbWhy = e => { const c = String(e && e.code || ''), m = String(e &&
   if (c === '28000') return 'login_not_allowed';                                      // 角色没开 login，或连接池不认
   if (/tenant or user not found/i.test(m)) return 'user_not_found';                   // 用户名要写成 nbq_admin_api.<项目编号>
   if (c === '3D000') return 'bad_database';
-  if (/^(ECONN|ENOTFOUND|ETIMEDOUT|EAI_|EHOSTUNREACH)/.test(c) || /connection (terminated|timeout)/i.test(m)) return 'network';
+  if (/^(ECONN|ENOTFOUND|ETIMEDOUT|EAI_|EHOSTUNREACH)/.test(c) || /connection (terminated|timeout)|timeout expired/i.test(m)) return 'network';
   if (/invalid|parse|url/i.test(m) && !c) return 'bad_url';
   return 'other:' + (/^[0-9A-Z]{5}$/.test(c) ? c : 'x') };
 const cookieToken = req => {
@@ -58,6 +58,7 @@ const ipOf = req => { const h = (req.headers.get('CF-Connecting-IP') || '').trim
 function fail(e, route) {
   const code = String(e && e.code || '');
   if (isDbDown(e)) { console.error('admin_api', route, 'db_down', code); return send(503, { error: 'db_unavailable' }) }
+  if (/statement timeout/i.test(String(e && e.message || ''))) { console.error('admin_api', route, 'db_timeout'); return send(503, { error: 'db_timeout' }) }   // 事务已回滚，没有改动
   if (Object.prototype.hasOwnProperty.call(ADMIN_STATUS, code)) {
     const st = ADMIN_STATUS[code], body = { error: code }, extra = {}, det = String(e.detail || '');
     if (st === 429 && /^\d{1,6}$/.test(det)) { body.retry_after = +det; extra['Retry-After'] = det }

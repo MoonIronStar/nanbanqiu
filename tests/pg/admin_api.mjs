@@ -2,7 +2,7 @@
 // 用「真实的非超级用户连接」（nbq_admin_api，和线上同一个角色）+ 真 PostgreSQL 跑；夹具用超级用户建。
 // 覆盖：跨站防护（CSRF）· 请求格式 · 登录 / 防枚举 / 锁定 / 按 IP 限流 · 会话（过期、闲置、撤销、停用）· 路由权限 · 数据库最小权限 ·
 //       写操作与审计同事务 · 并发处理同一举报 · 错误码映射与不泄露 · 两种连接方式（Pool / connect 函数）。
-import { createRequire } from 'module'; import { spawnSync } from 'child_process'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import { createRequire } from 'module'; import net from 'net'; import { spawnSync } from 'child_process'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
@@ -59,6 +59,23 @@ try {
   const login = async (email, o = {}) => { clock += 30e3; return call('POST', '/admin/api/login', { body: { email, password: PW, code: AU.totp(SEC, clock), ...(o.body || {}) }, ip: o.ip, d: o.d }) };
   const tokOf = r => (r.cookie.match(/nbq_admin=([^;]+)/) || [])[1];
   const ck = r => 'nbq_admin=' + tokOf(r);
+
+  // ---------- 超时（后台诊断 A2）：比浏览器的 15 秒短，库里要么写完、要么没写，不留「浏览器放弃了服务端还在写」 ----------
+  { const s = await login('o3@x.com'), tok = tokOf(s), log = [], unq = quiet();
+    try {
+      const spy = async () => { const cl = await connect(), q0 = cl.query.bind(cl); cl.query = (...x) => { log.push(String(x[0])); return q0(...x) }; return cl };
+      const got = await AU.adminRequest(spy, tok, async db => (await db.query('show statement_timeout')).rows[0].statement_timeout);
+      T('每个后台请求的事务里语句最多跑 10 秒', got === '10s', got);
+      T('校验会话的事务也限时', /statement_timeout/.test(log.slice(0, log.findIndex(x => /admin_session_check/.test(x))).join()), log);
+      const req = new Request(ORIGIN + '/x', { headers: { Cookie: 'nbq_admin=' + tok } });
+      const slow = await API.authed(req, { connect }, { name: 'slow' }, async db => { await db.query(`select admin_set_switch('photos_paused', true, '改到一半')`); await db.query('set local statement_timeout = 50'); await db.query('select pg_sleep(2)') });
+      T('语句超时 → 503 db_timeout（不是 500）', slow.status === 503 && (await slow.json()).error === 'db_timeout', slow.status);
+      T('超时后整个事务回滚', (await one(`select is_on from app_switches where key='photos_paused'`)).is_on === false);
+      const dead = net.createServer(() => { }); await new Promise(f => dead.listen(0, '127.0.0.1', f));
+      const cfg = CON.adminPgConfig(`postgres://u@127.0.0.1:${dead.address().port}/x`), t0 = Date.now();
+      const r = await call('GET', '/admin/api/health?db=1', { csrf: false, d: { connect: async () => { const cl = new pg.Client(cfg); await cl.connect(); return cl } } });
+      T('数据库不应答：5 秒内放弃 → 503，why=network', r.s === 503 && r.j.why === 'network' && Date.now() - t0 < 5500, [r.s, r.j, Date.now() - t0]); dead.close();
+    } finally { unq() } }
 
   // ---------- 基本形状 ----------
   let r = await call('GET', '/admin/api/health', { csrf: false });
