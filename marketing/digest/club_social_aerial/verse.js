@@ -76,6 +76,7 @@ rad(810,H*.55,1700,[[0,'rgba(0,0,0,0)'],[.62,'rgba(0,0,0,0)'],[1,'rgba(2,5,16,.6
 g.save();g.translate(810,H-200);g.scale(1.5,1.5);g.fillStyle='#C6EA3D';g.beginPath();g.arc(-14,-4,11,0,7);g.fill();g.beginPath();g.arc(6,8,7,0,7);g.fill();g.strokeStyle='#0B3B2A';g.lineWidth=2.5;g.stroke();g.restore();
 g.font='700 58px "PingFang SC"';g.letterSpacing='20px';g.fillStyle=cream(.96);g.textAlign='left';g.fillText('南伴球',810-(g.measureText('南伴球').width-20)/2,H-128);
 g.font='300 21px "PingFang SC"';g.letterSpacing='9px';const t='CLUB SOCIAL NIGHTS · MELBOURNE',w2=g.measureText(t).width-9;g.fillStyle=cream(.5);g.fillText(t,810-w2/2,H-72);
+g.font='300 19px "PingFang SC"';g.letterSpacing='3px';{const t2='W  W  W  .  NANBANQIU  .  A  P  P',w3=g.measureText(t2).width-3;g.fillStyle=cream(.32);g.fillText(t2,810-w3/2,H-32);}
 const n=g.getImageData(0,0,W,H),d=n.data;for(let i=0;i<d.length;i+=4){const e=(r()-.5)*9;d[i]+=e;d[i+1]+=e;d[i+2]+=e}g.putImageData(n,0,0);
 return c.toDataURL('image/jpeg',.94)},[A,v]);fs.writeFileSync(`${O}/verse-${v}.jpg`,Buffer.from(url.split(',')[1],'base64'))}
 await p.setViewportSize({width:1600,height:530});await p.setContent('<body style="margin:0;display:flex;background:#888;gap:4px">'+vs.map(v=>`<img style="width:397px;height:529px" src="${u(O+'/verse-'+v+'.jpg','image/jpeg')}">`).join(''));await p.screenshot({path:S+'/q-看.jpg',type:'jpeg',quality:70});await b.close()})();
