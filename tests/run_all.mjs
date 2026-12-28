@@ -25,7 +25,7 @@
  * 报告：tests/reports/<时间>/summary.md、results.json、logs/<测试>.log
  * ===================================================================== */
 import { spawn, execSync, execFileSync } from 'child_process';
-import { readSchema } from './lib/schema.mjs';
+import { readSchema, schemaParts } from './lib/schema.mjs';
 import { cleanGitEnv } from './lib/git_env.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -436,7 +436,7 @@ if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirn
 
 // ---------- 报告 ----------
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f))).digest('hex').slice(0, 16);
-const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f)));
+const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f))).concat(schemaParts(DIR).map(f => path.relative(DIR, f)));
 const nFail = results.filter(r => !r.ok).length;
 const md = [`# 南伴球测试报告 · ${STAMP}`, '', `模式：${QUICK ? '快速' : '完整'}${NODB.skipped.length ? `　跳过（本机无数据库，CI 跑）：${NODB.skipped.join('、')}` : ''}　结果：**${nFail ? nFail + ' 项失败' : '全部通过'}**（${results.length} 项）`, '',
   '## 被测文件', '', '| 文件 | sha256（前 16 位） |', '|---|---|', ...files.map(f => `| ${f} | \`${sha(f)}\` |`), '',
