@@ -61,6 +61,8 @@ try {
   await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{2}', '18:00')`, [TA.id]);
   T('TA 页面来源：不带 seen → 422', (await call('POST', SV, { body: { no: TA.no, status: 'active' }, cookie: as.operator })).s === 422);
   T('TA 页面来源：带 seen → 放行', (r = await call('POST', SV, { body: { no: TA.no, status: 'active', seen: true }, cookie: as.operator })).s === 200, r);
+  await q(`update venue_sessions set status = 'draft' where id = $1`, [TA.id]);
+  T('TA 页面来源：带 read（程序读原页）→ 放行', (r = await call('POST', SV, { body: { no: TA.no, status: 'active', read: true }, cookie: as.operator })).s === 200, r);
   await q(`delete from venue_sessions where id = $1`, [TA.id]);
   const SR = '/admin/api/social/source';
   await K.guards('POST', SR, { no: 1, kind: 'phone' });

@@ -5,7 +5,7 @@ import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db', '20270182_social_verify_rev', '20270217_social_source_no_ta'];
+const MIGS = ['20261229_venue_social', '20261230_venue_suggestions_v2', '20261231_venue_social_api', '20270141_venue_social_brief_court', '20270171_venue_social_gate', '20270174_venue_social_gate_db', '20270182_social_verify_rev', '20270217_social_source_no_ta', '20270218_social_program_read'];
 const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
@@ -142,6 +142,13 @@ try {
   T('声明看过原页：放行', (await seen(op, 'active', true)).ok && (await one(`select status from venue_sessions where id=$1`, [SOC.id])).status === 'active');
   T('声明记进操作记录（带网址）', +(await one(`select count(*) n from admin_audit_log where detail->>'action'='social_seen_source' and detail->>'url'='https://play.tennis.com.au/eastburwood/social'`)).n === 1);
   T('下次核对不带声明仍拒', err(await verify(op, SOC.no, 'active'), 'invalid', 'source'));
+  // 程序读过原页（20270218）：另一种声明，操作记录写明是程序读的
+  const readV = f => f(`select admin_social_verify_read($1, 'active', null, null, false) as r`, [SOC.no]);
+  await q(`update venue_sessions set status='draft' where id=$1`, [SOC.id]);
+  T('只读管理员用程序读原页也不行', !(await readV(vw)).ok);
+  T('程序读原页：放行', (await readV(op)).ok && (await one(`select status from venue_sessions where id=$1`, [SOC.id])).status === 'active');
+  T('记成程序读的、不记成人打开过', await one(`select count(*) filter (where detail->>'action'='social_read_source' and detail->>'read_by'='program' and detail->>'terms_risk'='accepted') r, count(*) filter (where detail->>'action'='social_seen_source') s from admin_audit_log`).then(x => +x.r === 1 && +x.s === 1));
+  T('程序读原页的放行也不留到下一次', err(await verify(op, SOC.no, 'active'), 'invalid', 'source'));
   await SRC(op, SOC.no, 'club_site', 'https://www.tennis.com.au/');
   await q(`update venue_sessions set status='draft' where id=$1`, [SOC.id]);
   await q(`update venue_sessions set source_id = (select id from venue_sources where venue_id=$1 and url like 'https://play.tennis%' limit 1) where id=$2`, [V1, SOC.id]);
@@ -297,6 +304,7 @@ try {
   T('版本对得上直接改', (await vr(SOC.no, 'paused', rv + 1)).ok);
   T('版本对得上也照样过发布闸门（没来源不能上线）', await (async () => { const { rev } = await one(`select rev from venue_sessions where id=$1`, [SOC.id]); const sid = (await one(`select source_id from venue_sessions where id=$1`, [SOC.id])).source_id;
     await q(`update venue_sessions set source_id = null where id=$1`, [SOC.id]); const r = await vr(SOC.no, 'active', rev); await q(`update venue_sessions set source_id = $2 where id=$1`, [SOC.id, sid]); return err(r, 'invalid', 'source') })());
+  T('程序读原页函数只给 nbq_admin', await one(`select has_function_privilege('nbq_admin', 'admin_social_verify_read(bigint,text,date,int,boolean)', 'execute') a, has_function_privilege('nbq_user', 'admin_social_verify_read(bigint,text,date,int,boolean)', 'execute') u, has_function_privilege('nbq_viewer', 'admin_social_verify_read(bigint,text,date,int,boolean)', 'execute') v`).then(x => x.a && !x.u && !x.v));
   T('旧三参还在、五参六参另立（先加后删）', +(await one(`select count(*) n from pg_proc where proname='admin_social_verify'`)).n === 3);
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { if (pool) await pool.end(); c.stop() }
