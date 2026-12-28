@@ -3,7 +3,7 @@
  * 默认开（所有者 12-27 决定）；本机 nbq_ff_avail=1|0 强制；后台 off_avail 远程熄灭（库里同时停撮合和推送）。 */
 const NBQ_AVAIL_ON=nbqFF('NBQ_AVAIL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avail');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 const AV={net:typeof NBQ_NET!=='undefined'?NBQ_NET:null,key:'',at:0,st:null,sel:new Set(),draft:new Set(),sheet:null,seq:0,hl:new Set(),saving:false,fail:false,
-  from:'',found:null};
+  from:'',found:null,picked:null,spot:'',timer:0,empties:new Set()};
 const avOn=()=>NBQ_AVAIL_ON&&!!AV.net;
 const avP2=n=>String(n).padStart(2,'0');
 const avIso=d=>`${cwOf(d).getFullYear()}-${avP2(cwOf(d).getMonth()+1)}-${avP2(cwOf(d).getDate())}`;
@@ -17,11 +17,14 @@ const avToday=()=>Math.round(cwDayStart(NOW)/864e5);
 const avLoc=()=>typeof LOC!=='undefined'&&LOC.source&&LOC.source!=='default'&&LOC.lat!=null?{lat:Math.round(LOC.lat*100)/100,lng:Math.round(LOC.lng*100)/100}:{};
 const avKeys=list=>new Set((list||[]).map(s=>nbqAvailKey(s.day,s.part)));
 const avEv=(ev,p)=>{if(typeof track==='function')try{track(ev,p)}catch(_){}};
-// 本机记忆：进过哪个聊天。只有一个键
+// 本机记忆：进过哪个聊天、偶遇浮层出过没有。只有一个键
 const AV_KEY='nbq_avail';
 function avMem(){let m=null;try{m=JSON.parse(localStorage.getItem(AV_KEY)||'null')}catch(_){}
   m=m&&typeof m==='object'?m:{};return{...m,done:Array.isArray(m.done)?m.done:[]}}
 function avMemSave(m){m.done=m.done.slice(-40);try{localStorage.setItem(AV_KEY,JSON.stringify(m));return true}catch(_){return false}}
+const avStorage=()=>{try{localStorage.setItem(AV_KEY+'_t','1');localStorage.removeItem(AV_KEY+'_t');return true}catch(_){return false}};
+// 出过一次就不再出；旧提示条手动关过的人也算问过
+const avAsked=()=>{const m=avMem();return m.meet!==undefined||!!(m.nudge&&m.nudge.dismissed)};
 const avUserKey=()=>CITY.key+'|'+(ME?ME.id:'');
 function avReset(){AV.st=null;AV.sel=new Set();AV.at=0}
 // 读：我的时间、引荐。换了人 / 城市先清空；60 秒内不重读。读失败 = 保持「不知道」，页面安静
@@ -34,8 +37,9 @@ async function avLoad(force){
   if(AV.key!==key||avUserKey()!==key||seq!==AV.seq)return false;   // 期间换了人、或又发起了更新的读：这次的结果不要
   if(!r.ok){AV.at=0;return false}
   avTake(r.data);
-  if((AV.sheet==='intro'||AV.sheet==='wait')&&!avIntro())avClose();   // 打开着的引荐没了：关掉，首页回到匹配中，不另说
-  avPaint();return true}
+  if(['reveal','intro','wait','done'].includes(AV.sheet)&&!avIntro())avClose();   // 打开着的引荐没了：关掉，不另说
+  else if(AV.sheet==='wait'&&avIntro().game_id)avOpenSheet('done');
+  avPaint();if(typeof avMeetWatch==='function')avMeetWatch();return true}
 function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);avIntro()}
 // 取引荐时顺手把对方资料放回 USERS：整页刷新数据会把 USERS 换成服务器那一批人，还没打过球的引荐对象不在里面
 function avIntro(){const i=AV.st&&AV.st.intro||null,o=i&&i.other;
@@ -51,30 +55,29 @@ async function avPut(set,from){
     AV.saving=false;if(end)end(r.ok);
     if(!r.ok){AV.fail=true;avRedraw();if(AV.sheet!=='pick')toast(apiErrText(r.code));return done(false)}
     AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0,from:from||''});
-    AV.at=0;await avLoad(true);done(true);avSaved(set,!!r.data.matched,before)};
+    AV.at=0;await avLoad(true);done(true);avSaved(set,!!r.data.matched,before,from)};
     set.size?pactGate(run):run()})}
 // 存完给什么：现成局优先 → 当场配上了直接给引荐 → 其余不弹层，轻提示一句，状态落在首页卡
-function avSaved(set,matched,before){
+function avSaved(set,matched,before,from){
   if(!set.size){avClose();toast('已停止匹配');avPaint();return}
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
   const i=matched&&avIntro();
-  if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avEv('avail_intro',{});avOpenSheet('intro')}
-  else{avClose();toast('已记下，有消息通知你');if(typeof pnBar==='function')pnBar('avail')}
+  if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avOpenIntro()}
+  else{avClose();toast('已记下，有消息通知你');if(String(from).startsWith('meet'))avFly();if(typeof pnBar==='function')pnBar('avail')}
   avPaint()}
 // 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
 async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)return;const on=!AV.st.notify;AV.noting=true;AV.st.notify=on;avRedraw();
   const r=await AV.net.put('/api/avail/notify',{on});AV.noting=false;
   if(!r.ok){if(AV.st)AV.st.notify=!on;avRedraw();toast(apiErrText(r.code));return}
   avEv('avail_notify',{on:on?1:0})}
-// 在现有时间上加一个（满员局）
-const avTakeSlot=(k,from)=>avPut(new Set([...AV.sel,k]),from);
 async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
   const send=async()=>{if(AV.saving)return;AV.saving=true;const r=await AV.net.post('/api/avail/intros/'+i.id,{answer:a});AV.saving=false;
     if(!r.ok){toast(apiErrText(r.code));return}
     avEv('avail_answer',{a,made:r.data.game_id?1:0});AV.at=0;
     if(r.data.gone){avClose();await avLoad(true);toast('继续匹配中');return}
-    avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);avOpenChat(r.data.game_id);return}
+    avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);
+      const j=avIntro();j&&j.game_id===r.data.game_id?avOpenSheet('done'):avOpenChat(r.data.game_id);return}
     await avLoad(true);
-    toast(a==='yes'?'已回复':a==='no'?'已略过':'已撤回');
-    if(a==='yes'&&typeof pnBar==='function')pnBar('avail')};
+    if(a!=='yes'){toast(a==='no'?'已略过':'已撤回');return}
+    avOpenSheet('wait');if(typeof pnBar==='function')pnBar('avail')};
   a==='yes'?pactGate(send):send()}

@@ -102,6 +102,32 @@ export async function fetchAll(items, one, { n = 6, retry, onProgress, maxMissin
 export const dedupeJobs = jobs => [...new Map(jobs.map(j => [`${j.name}|${j.started_at}|${j.completed_at}`, j])).values()];
 export const MAX_GAP = 0.01;
 const LIST_CAP = 1000;   // 运行列表接口单次查询最多给这么多条
+
+// 按天取运行（超过上限的那天按小时重取，按 id 去重）。一次查整段日期会被悄悄截到前 1000 条：
+//   12-29 复盘实查，周报两周只数到 1321 分钟，账单是 94406 分钟——weekly_metrics 也走这里。
+//   pages(path) → 各页返回体的数组；返回 { runs: 接口原样对象, short: 仍取不全的时段说明 }
+export async function listRuns(pages, days, { base, onDay, n = 1 } = {}) {
+  const byId = new Map(), short = [];
+  const one = async created => {
+    const ps = await pages(`${base}?created=${created}&per_page=100`), list = ps.flatMap(p => p.workflow_runs || []);
+    for (const r of list) byId.set(r.id, r);
+    return { got: list.length, all: ps[0]?.total_count || 0 };
+  };
+  const queue = [...days], work = async () => { for (let d; (d = queue.shift());) {
+    const day = await one(d);
+    if (day.got < day.all) {
+      if (day.all <= LIST_CAP) short.push(`${d} 只取到 ${day.got}/${day.all}`);
+      else for (let h = 0; h < 24; h++) {
+        const hh = String(h).padStart(2, '0'), x = await one(`${d}T${hh}:00:00Z..${d}T${hh}:59:59Z`);
+        if (x.got < x.all) short.push(`${d} ${hh} 时只取到 ${x.got}/${x.all}`);
+      }
+    }
+    onDay?.(d, byId.size);
+  } };
+  await Promise.all(Array.from({ length: n }, work));
+  return { runs: [...byId.values()], short: short.sort() };
+}
+export const utcDays = (since, until) => { const a = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) a.push(new Date(t).toISOString().slice(0, 10)); return a };
 // empty = 一次明细都没取到的 workflow（该行会显示 0 分钟）；open = 还没结束、按 0 计的 job 数（只标不完整，不算失败）
 export const gapLevel = (missing, asked, short = [], empty = [], open = 0) => ({ incomplete: missing > 0 || short.length > 0 || open > 0, fail: short.length > 0 || empty.length > 0 || (asked > 0 && missing / asked > MAX_GAP) });
 export const validArgs = ({ since, until, sample, budget, reserve }) => [since, until].every(d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d)) && since <= until && [sample, budget, reserve].every(n => Number.isFinite(n) && n >= 0);
@@ -126,26 +152,9 @@ async function cli() {
   const pages = p => withRetry(() => gh('--paginate', '--slurp', p), retry);
   const say = m => process.stderr.write(m + '\n');
 
-  const days = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
-  const byId = new Map(), short = [];
-  const listRuns = async created => {
-    const ps = await pages(`repos/${REPO}/actions/${bd ? `workflows/${bd}/` : ''}runs?created=${created}&per_page=100`);
-    const list = ps.flatMap(p => p.workflow_runs || []), all = ps[0]?.total_count || 0;
-    for (const r of list) byId.set(r.id, { id: r.id, path: r.path, name: r.name, event: r.event, conclusion: r.conclusion, head_sha: r.head_sha, run_attempt: r.run_attempt, created_at: r.created_at, title: r.display_title || '' });
-    return { got: list.length, all };
-  };
-  for (const d of days) {
-    const day = await listRuns(d);
-    if (day.got < day.all) {
-      if (day.all <= LIST_CAP) short.push(`${d} 只取到 ${day.got}/${day.all}`);
-      else for (let h = 0; h < 24; h++) {   // 超过接口上限的那天按小时重取（按 id 去重）；某小时仍超限照旧记缺口
-        const hh = String(h).padStart(2, '0'), x = await listRuns(`${d}T${hh}:00:00Z..${d}T${hh}:59:59Z`);
-        if (x.got < x.all) short.push(`${d} ${hh} 时只取到 ${x.got}/${x.all}`);
-      }
-    }
-    say(`列运行 ${d}：累计 ${byId.size}`);
-  }
-  const runs = [...byId.values()];
+  const days = utcDays(since, until);
+  const { runs: raw, short } = await listRuns(pages, days, { base: `repos/${REPO}/actions/${bd ? `workflows/${bd}/` : ''}runs`, onDay: (d, n) => say(`列运行 ${d}：累计 ${n}`) });
+  const runs = raw.map(r => ({ id: r.id, path: r.path, name: r.name, event: r.event, conclusion: r.conclusion, head_sha: r.head_sha, run_attempt: r.run_attempt, created_at: r.created_at, title: r.display_title || '' }));
 
   // 抽样：tests / tests-fast 全量（占大头），其余每个 workflow 取均匀间隔的 N 个；--breakdown 全量
   const full = new Set(['tests.yml', 'tests-fast.yml']), groups = new Map();
