@@ -8,6 +8,7 @@
 
 # ① 正式库：迁移执行、数据、结构
 /schema.sql                @SMG562 @MDD1102
+/schema.d/                 @SMG562 @MDD1102
 /server/migrations/        @SMG562 @MDD1102
 /tests/spec/migration_baseline.json  @SMG562 @MDD1102
 

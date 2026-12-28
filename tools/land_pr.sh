@@ -28,7 +28,7 @@ if [ "$STACK" = 1 ]; then
   echo "🚆 合并列车：$(printf '#%s ' $chain)（从底层往上）"
   # 12-25（§11.7 子任务建议）：原来链上任一层改迁移就整条不开——两条长链（13、12 层）都有迁移层，列车一层也合不了。
   #   改成走到第一个改库结构 / 迁移的层前停下：下面的照常合；迁移层单独 land_pr（自动走测试库 → 正式库 → db-parity，一次只走一个），合了再从它上一层接着 --stack
-  keep="" mig=""; for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|server/migrations/)'; then mig="$n"; break; fi; keep="$keep $n"; done
+  keep="" mig=""; for n in $chain; do if gh api "repos/$R/pulls/$n/files?per_page=100" --jq '.[].filename' 2>/dev/null | grep -qE '^(schema\.sql|schema\.d/|server/migrations/)'; then mig="$n"; break; fi; keep="$keep $n"; done
   gh_stop; keep="${keep# }"; after=""; [ -z "$mig" ] || after=$(printf '%s\n' $chain | awk -v m="$mig" 'f{print; exit} $0==m{f=1}')
   if [ -n "$mig" ] && [ -z "$keep" ]; then echo "❌ 底层 #${mig} 改了库结构 / 迁移：先单独 bash tools/land_pr.sh ${mig}${after:+，合了再 bash tools/land_pr.sh $after --stack}"; exit 1; fi
   if [ -n "$mig" ]; then echo "ℹ️ #${mig} 改了库结构 / 迁移：列车只合它下面的 $(printf '#%s ' $keep)；之后单独 bash tools/land_pr.sh ${mig}${after:+，再 bash tools/land_pr.sh $after --stack}"; chain="$keep"; fi
