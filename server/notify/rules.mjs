@@ -70,6 +70,7 @@ export function staleReason(n, ctx, now) {
   if (ctx.sb && ctx.sb.stale) return ctx.sb.stale;   // 场边：发布 / 回复被删或被隐藏（数据库 sb_notif_stale）
   if (ctx.avail && ctx.avail.muted) return 'avail_off';   // 熄灭了 / 本人关了推荐提醒：排着队的也不推
   if (n.kind === 'avail_intro' && ctx.avail && ctx.avail.stale) return 'intro_ended';
+  if (n.kind === 'avail_hit' && ctx.avail && ctx.avail.barred) return 'avail_barred';
   const g = ctx.game;
   if (g) {
     if (g.status === 'cancelled' && n.kind !== 'game_cancelled') return 'cancelled';
