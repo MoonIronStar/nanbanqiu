@@ -713,6 +713,7 @@ insert into event_definitions (event,category,description,props,source,status,re
  ('session_start','访问','新会话开始（身份恢复之后再发）','entry(share/external/direct/push), ref, landing(路径+hash), utm_source, utm_medium, utm_campaign, s, f, source(manifest ?source=), standalone, lang, vw','client','active',null),
  ('page_view','访问','切换页面（含首屏、分享落地页）','screen, entry','client','active',null),
  ('page_time','访问','离开页面时停留时长','screen, ms','client','active',null),
+ ('perf_timing','访问','页面切换 / 打开会话用了多久（只记毫秒）','kind(tab/chat/push_warm/push_cold), ms, tab','client','active',null),
  ('app_hide','访问','页面转到后台','','client','active',null),
  ('app_show','访问','页面回到前台','','client','active',null),
  ('pwa_install_prompt','安装','浏览器给出安装提示','','client','active',null),
@@ -895,7 +896,7 @@ on conflict (event) do update set status='deprecated', replaced_by=excluded.repl
 -- 其余不在 spec 里的旧名：标记废弃（新库里不会有这些行；老库迁移时生效）
 update event_definitions set status='deprecated'
  where status='active' and event <> all (array[
-   'session_start', 'page_view', 'page_time', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite', 'ao_wall_ball',
+   'session_start', 'page_view', 'page_time', 'perf_timing', 'app_hide', 'app_show', 'pwa_install_prompt', 'pwa_installed', 'pwa_first_launch', 'a2hs_open', 'a2hs_go', 'a2hs_back', 'a2hs_suppressed', 'a2hs_ask', 'prompt_shown', 'prompt_suppressed', 'ao_open', 'ao_view', 'ao_follow', 'ao_attend', 'ao_vote', 'ao_post_submit', 'ao_group', 'ao_chat_send', 'ao_reply_submit', 'ao_invite', 'ao_wall_ball',
    'analytics_off', 'analytics_on', 'login_open', 'login_send_code', 'login_resend', 'login_verify', 'login_abandon', 'login_lost', 'login_success', 'signup_complete', 'logout', 'account_blocked', 'account_delete', 'account_restore', 'filter_open',
    'filter_reset', 'filter_utr_band', 'filter_type', 'filter_tag', 'filter_radius', 'day_select', 'view_mode', 'loc_suburb_pick', 'location_allow',
    'map_day', 'map_cluster_open', 'social_list', 'social_open', 'social_act', 'social_feedback', 'map_open', 'map_pin_open', 'map_place_start', 'map_place_submit', 'map_feel_submit', 'map_share', 'game_select', 'game_view', 'women_lock_view', 'game_create_start', 'game_create_submit', 'game_edit',
@@ -12478,6 +12479,7 @@ end $$;
 insert into schema_migrations(version) values ('20270106_map_import') on conflict do nothing;
 insert into schema_migrations(version) values ('20270107_courts_osm_20261221') on conflict do nothing;   -- 免费公共网球场第一批导入（数据迁移，正文见 server/migrations/20270107_courts_osm_20261221.sql）
 insert into schema_migrations(version) values ('20270108_map_events') on conflict do nothing;
+insert into schema_migrations(version) values ('20270108_perf_timing_event') on conflict do nothing;
 insert into schema_migrations(version) values ('20270108_export_msg_visible') on conflict do nothing;
 insert into schema_migrations(version) values ('20270109_courts_council_20261221') on conflict do nothing;   -- 免费公共网球场：撤回只靠 OSM 的那批、改导入区政府确认的 16 处（数据迁移，正文见 server/migrations/20270109_courts_council_20261221.sql）
 insert into schema_migrations(version) values ('20270110_courts_carlson_dup') on conflict do nothing;   -- 公共球场：导入的 Carlson 和球友提交的重复，导入那个标为已合并（数据迁移，正文见 server/migrations/20270110_courts_carlson_dup.sql）
@@ -16386,3 +16388,42 @@ grant execute on function admin_social_info_due() to nbq_admin, nbq_viewer;
 grant execute on function admin_social_info_check(uuid, text) to nbq_admin;
 
 insert into schema_migrations(version) values ('20270195_venue_social_info_due') on conflict do nothing;
+
+-- ============ 越权请求进审计（迁移 20270119_admin_denied，内容与迁移文件一致） ============
+-- 越权请求进审计（#45，迁移 20270119_admin_denied）：admin_forbidden 时事务会回滚，记在原事务里会丢，
+--   所以接口层在回滚之后另开一个事务调 admin_denied_note。同一管理员同一路由同一权限 1 分钟内只记一条（审计只追加、删不掉，挡刷屏）。
+--   纯新增、可重复运行；不改表、不改数据。
+
+create or replace function admin_denied_note(p_admin uuid, p_perm text, p_route text, p_ip inet default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare d jsonb := jsonb_build_object('perm', left(coalesce(p_perm, ''), 60), 'route', left(coalesce(p_route, ''), 60));
+begin
+  if not exists (select 1 from admin_users where id = p_admin) then return; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_admin::text || d::text, 0));   -- 查重和插入之间不让并发请求插队
+  if exists (select 1 from admin_audit_log where admin_id = p_admin and action = 'denied' and detail = d and at > now() - interval '1 minute') then return; end if;
+  insert into admin_audit_log(admin_id, action, detail, ip) values (p_admin, 'denied', d, p_ip);
+end $$;
+
+revoke execute on function admin_denied_note(uuid, text, text, inet) from public, anon, authenticated, nbq_user, nbq_service, nbq_admin, nbq_viewer;
+grant execute on function admin_denied_note(uuid, text, text, inet) to nbq_admin_api;
+
+insert into schema_migrations(version) values ('20270119_admin_denied') on conflict do nothing;
+
+-- ============ 爽约申诉结果通知本人（迁移 20270121_noshow_result，内容与迁移文件一致） ============
+-- 爽约申诉结果通知本人（#195，迁移 20270121_noshow_result）：通知类型加 noshow_result，admin_noshow_appeal 处理成功后发一条。
+--   纯新增类型 + 替换一个函数，不改表、不改数据，可重复运行。
+alter type notif_kind add value if not exists 'noshow_result';
+
+create or replace function admin_noshow_appeal(p_game uuid, p_user uuid, p_status text, p_note text default null) returns void language plpgsql security definer set search_path = public as $$
+declare adm uuid;
+begin
+  if p_status not in ('upheld','rejected') then perform nbq_err('invalid', 'status'); end if;
+  if not exists (select 1 from noshow_appeals where game_id = p_game and user_id = p_user) then perform nbq_err('not_found'); end if;
+  adm := nbq_admin_act('report.handle', 'noshow:' || p_game || ':' || p_user, p_note, jsonb_build_object('status', p_status));
+  update noshow_appeals set status = p_status, decided_by = adm, decided_at = now(), admin_note = nullif(btrim(coalesce(p_note, '')), '')
+   where game_id = p_game and user_id = p_user and status = 'pending';
+  if not found then perform nbq_err('state_changed'); end if;
+  perform nbq_notify(p_user, 'noshow_result', p_game, null);   -- 结果通知本人（#195）
+end $$;
+
+insert into schema_migrations(version) values ('20270121_noshow_result') on conflict do nothing;
