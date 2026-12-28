@@ -3,7 +3,8 @@
 .csn-det{position:absolute;inset:0;padding-top:var(--sb);z-index:1}
 /* 俱乐部行不填白，和球友局拉开 */
 .glist .gr.row-csn{border:0;background:#F6F8F6}
-.glist.csn-box{margin-top:14px}
-.glist .csn-hd,.glist .csn-holline{padding:0 18px}
+.csn-sec{margin:20px 16px 8px}
+.csn-tier{margin-top:6px}.csn-tier>.csn-more{width:100%;min-height:44px}
+.glist .gr.row-csn .gr-m span{white-space:normal}
 .device.kba.kb .csn-form{padding-bottom:calc(var(--kbest,360px) + 24px)}   /* aria 键盘开着：表单底部留出键盘高，补充框才滚得到键盘上方（同 0030） */
-.glist .csn-hd+.csn-more{background:none}
+.glist.csn-box>.csn-more:only-child{background:none;min-height:48px;padding-top:12px;padding-bottom:12px;font-size:14px}
