@@ -49,7 +49,7 @@ const fetchPr = n => { if (!fetched.has(n)) { try { execFileSync('git', ['fetch'
 export const gitCarry = (n, sha) => old => fetchPr(n) && carries(old, sha, 'origin/main').carry;
 // 11-16（#310）：含数据库改动的 PR，db-parity 在「库结构最后一次改动」之后有没有通过——和 pr_merge.sh ④ / merge_gate.mjs 同一份实现（tools/merge_drift.sh --db-parity），这里只取结果。
 //   取不到（没拉到提交 / 读不到运行记录）= null（不确定）：看板不替所有者「认定在等」，宁可不提醒也不乱提醒
-export const dbFiles = files => files.filter(f => /^(schema\.sql|server\/migrations\/)/.test(f) && f !== 'server/migrations/_bundle.sql');   // _bundle.sql 是生成文件（ADR 0011），不算
+export const dbFiles = files => files.filter(f => /^(schema\.sql|schema\.d\/|server\/migrations\/)/.test(f) && f !== 'server/migrations/_bundle.sql');   // _bundle.sql 是生成文件（ADR 0011），不算
 // 取 db-parity 结果：运行的是 **origin/main 上的** merge_drift.sh（不依赖检出：协作看板 job 是稀疏检出，只有几个脚本；也不运行 PR 里的代码）。
 //   `bash -c <脚本内容> tools/merge_drift.sh ...`：$0 仍是 tools/merge_drift.sh，脚本里的 cd "$(dirname "$0")/.." 才回到仓库根。
 //   11-16 教训：第一版直接 `bash tools/merge_drift.sh`，在 Actions 里「找不到文件」（退出码 127），被当成「不确定」悄悄放过，功能在线上整个失效而没人知道——

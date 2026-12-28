@@ -19,8 +19,11 @@ T('只给会员 / 能不能去没写 / 没写开始时间的不列；要报名�
 const O = x => ({ x, dist: x.km }), nos = l => l.map(o => o.x.no).join();
 const BIG = [O(it(1, { km: 9 })), O(it(2, { km: 1, start: '20:00' })), O(it(3, { km: 2, access: 'booking', start: '18:00' })), O(it(4, { km: 3 })), O(it(5, { km: 4 })), O(it(6, { km: 30 }))];
 const at = now => BIG.map(o => ({ ...o, c: { today: D, now: H(now) } }));
-T('默认露出 2 场，按时间排', (() => { const p = R.snPickRows(at('12:00')); return p.rows.length === 6 && nos(p.peek) === '3,4' })(), nos(R.snPickRows(at('12:00')).peek));
-T('露出的优先没开始的，不够再补已开始的（仍按时间排）', nos(R.snPickRows(at('18:30')).peek) === '4,5' && nos(R.snPickRows(at('19:45')).peek) === '3,2', [nos(R.snPickRows(at('18:30')).peek), nos(R.snPickRows(at('19:45')).peek)]);
+T('默认露出 2 场：最近的两场，画出来按时间排', (() => { const p = R.snPickRows(at('12:00')); return p.rows.length === 6 && nos(p.peek) === '3,2' })(), nos(R.snPickRows(at('12:00')).peek));
+T('露出的优先没开始的，不够再补已开始的（仍按时间排）', nos(R.snPickRows(at('18:30')).peek) === '4,2' && nos(R.snPickRows(at('19:45')).peek) === '3,2', [nos(R.snPickRows(at('18:30')).peek), nos(R.snPickRows(at('19:45')).peek)]);
+T('场次多时默认露最近的 2 场、下一步最近的 6 场，画出来仍按时间排（所有者 12-28：附近场次多像被淹没）', (() => { const big = [9, 1, 8, 7, 6, 5, 4, 3, 2].map((km, i) => O(it(i + 1, { km, start: (10 + i) + ':00', end: null }))), p = R.snPickRows(big);
+  return nos(p.peek) === '2,9' && nos(p.near) === '2,5,6,7,8,9' && p.rows.length === 9 })(), R.snPickRows(BIG).peek);
+T('只比一步多 1 场时直接露完（不出现「再看 1 场」）', R.snPickRows(BIG).near.length === 6 && R.snPickRows(BIG.concat(O(it(7, { km: 5 })))).near.length === 7);
 T('总共不超过 3 场：全露，没有「另外」', R.snPickRows(BIG.slice(0, 3)).peek.length === 3);
 T('组里全部按开始时间排；同一家两场各算一场', (() => { const p = R.snPickRows([O(it(7, { venue: { id: 'v1' }, start: '21:00' })), O(M)]); return p.rows.length === 2 && p.rows[1].x.no === 7 })());
 T('有下午 5 点前开始的说「今天」，都在晚上说「今晚」', R.snWord([it(9, { start: '09:00' })]) === '今天' && R.snWord([M, P]) === '今晚');

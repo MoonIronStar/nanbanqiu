@@ -39,7 +39,7 @@ async function build(prefix, stubs, feat) {   // main 一个提交 + feat 一个
   fs.mkdirSync(s.fake); fs.mkdirSync(s.w); await sh('git', ['init', '-q', '--bare', '--template=', '-b', 'main', path.join(s.d, 'o.git')], { env: s.env });
   fs.writeFileSync(path.join(s.fake, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
   await s.git('init', '-q', '--template=', '-b', 'main'); await s.git('remote', 'add', 'origin', path.join(s.d, 'o.git'));
-  for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs', 'tools/lib/gh_read.sh']) s.put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs', 'tools/lib/gh_read.sh']) s.put(f, fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0'));
   for (const [f, t] of Object.entries(stubs)) s.put(f, t);
   await s.git('add', '-A'); await s.git('commit', '-qm', 'base'); await s.git('push', '-q', 'origin', 'main');
   await s.git('checkout', '-q', '-b', 'feat'); s.put(...feat); await s.git('add', '-A'); await s.git('commit', '-qm', 'feat'); await s.git('push', '-q', 'origin', 'feat');
@@ -94,7 +94,7 @@ async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat'
     'tools/pr_merge.sh': `echo "pr_merge $*" >> "$LOG"\n[ "$(grep -c -- '--check$' "$LOG")" -gt "$PENDING" ] || { echo "❌ tests：in_progress"; exit 1; }\necho "✅ ok"\n`,
     'tools/pr_say.sh': 'true\n', 'tools/ci_wait.sh': 'echo "ci_wait $*" >> "$LOG"\ncase "$*" in *--local*) git rev-parse HEAD^{tree} > .git/nbq_changed_ok;; esac\n',   // 假云端代跑：--local 绿了 = 盖上戳
     'tools/pr_state.sh': `echo "ready untested=\${NBQ_UNTESTED:-}" >> "$LOG"\n[ "$(cat .git/nbq_changed_ok 2>/dev/null)" = "$(git rev-parse HEAD^{tree})" ] || exit "$READY_EXIT"\n`,
-    'tests/run_all.mjs': `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\nif (process.argv.includes('--list') && +process.env.LISTN) console.log((process.env.LISTU ? 'unit/x\\n' : 'frontend/x\\n').repeat(process.argv.includes('--smoke') ? +process.env.SMOKEN : +process.env.LISTN).trim());\nif (process.env.WRITES) fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));\nprocess.exit(+process.env.TEXIT);\n` }, ['src/a.txt', 'a\n']);
+    'tests/run_all.mjs': `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\nif (process.argv.includes('--list') && +process.env.LISTN) console.log((process.env.LISTU ? 'unit/x\\n' : 'frontend/x\\n').repeat(process.argv.includes('--smoke') ? +process.env.SMOKEN : +process.env.LISTN).trim());\nif (!process.argv.includes('--list') && (process.env.NBQ_GH_FAIL || process.env['BASH_FUNC_gh%%'])) fs.appendFileSync(process.env.LOG, 'leak\\n');\nif (process.env.WRITES) fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));\nprocess.exit(+process.env.TEXIT);\n` }, ['src/a.txt', 'a\n']);
   delete env.NBQ_UNTESTED; delete env.NBQ_LAND_JOBS; delete env.NBQ_SMOKE; delete env.CI;
   if (listU) env.LISTU = '1'; Object.assign(env, { LISTN: String(listN), SMOKEN: String(smokeN), PENDING: String(pending), READY_EXIT: String(readyExit), TEXIT: String(testExit), WRITES: writes ? '1' : '' });
   if (smoke) env.NBQ_SMOKE = smoke; if (cloud) env.CLAUDE_CODE_REMOTE = cloud; if (via) env.NBQ_LOCAL_VIA_CI = via; if (ci) env.CI = ci;
@@ -105,10 +105,11 @@ async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat'
   fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *files*) echo src/a.txt;; *) echo "open false true feat ${sha}";; esac\n`, { mode: 0o755 });
   const r = await sh('bash', ['tools/land_pr.sh', '9'], { cwd: w, env });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9( --smoke)?$/mg) || []).length, smokeCloud: (calls.match(/^ci_wait --local 9 --smoke$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), synced: (await git('ls-remote', 'origin', 'refs/heads/feat')).split('\t')[0] !== sha, out: r.stdout + r.stderr };
+  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9( --smoke)?$/mg) || []).length, smokeCloud: (calls.match(/^ci_wait --local 9 --smoke$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], leak: /^leak$/m.test(calls), readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), synced: (await git('ls-remote', 'origin', 'refs/heads/feat')).split('\t')[0] !== sha, out: r.stdout + r.stderr };
   fs.rmSync(d, { recursive: true, force: true }); return o;
 }
 later(() => draft(), r => T('缺戳 → 补跑一次、重试转 Ready、合并', r.status === 0 && r.runs === 1 && r.readies === 2 && r.merged && !r.untested, r));
+later(() => draft(), r => T('补跑的测试不继承读接口失败记录（单测假仓库会污染它 → 误报退出 7）', r.runs === 1 && !r.leak, r));
 later(() => draft({ moved: true }), r => T('缺戳且落后 main → 先合 main 推上去，再补测、合并', r.status === 0 && r.synced && r.runs === 1 && r.merged && r.out.indexOf('先合最新 main') >= 0 && r.out.indexOf('先合最新 main') < r.out.indexOf('补跑相关测试'), r));
 later(() => draft({ moved: true, stamped: true }), r => T('已有戳 → 不提前合 main', !/先合最新 main/.test(r.out) && r.runs === 0, r));
 // 12-09（#1155）：本机补测限 2 路并发（Mac 上默认 4 路超时）；CI 上不带 --jobs，行为不变

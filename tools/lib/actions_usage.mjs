@@ -101,6 +101,7 @@ export async function fetchAll(items, one, { n = 6, retry, onProgress, maxMissin
 // filter=all 带回每一次重跑的 job（都计费）；「只重跑失败项」时沿用的成功 job 会以同样的起止时间再列一次，去掉
 export const dedupeJobs = jobs => [...new Map(jobs.map(j => [`${j.name}|${j.started_at}|${j.completed_at}`, j])).values()];
 export const MAX_GAP = 0.01;
+const LIST_CAP = 1000;   // 运行列表接口单次查询最多给这么多条
 // empty = 一次明细都没取到的 workflow（该行会显示 0 分钟）；open = 还没结束、按 0 计的 job 数（只标不完整，不算失败）
 export const gapLevel = (missing, asked, short = [], empty = [], open = 0) => ({ incomplete: missing > 0 || short.length > 0 || open > 0, fail: short.length > 0 || empty.length > 0 || (asked > 0 && missing / asked > MAX_GAP) });
 export const validArgs = ({ since, until, sample, budget, reserve }) => [since, until].every(d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d)) && since <= until && [sample, budget, reserve].every(n => Number.isFinite(n) && n >= 0);
@@ -109,8 +110,8 @@ export const validArgs = ({ since, until, sample, budget, reserve }) => [since, 
 //   --sample=N：除 tests / tests-fast 外，每个 workflow 最多取 N 次运行的 job 明细再外推（默认 250；0 = 全量，慢）
 //   --budget=M：月预算（分钟），按已过天数外推整月并给出 ok / warn / over（over 时退出码 2）
 //   --breakdown=tests.yml：只拉这一个 workflow，按「重复类型」（PR 第一次 / 同提交号再跑 / main push 复用与否 / 取消 / 草稿…）汇总次数和分钟（全量取 job，天数多会慢，建议 ≤ 7 天）
-//   接口单次只给前 1000 条运行，所以按天取（created=YYYY-MM-DD）。需要 gh 已登录。放在 lib 里是因为 tools/ 脚本数有上限（doc_budget，只降不升）。
-//   日期按 UTC。退出码：0 正常；1 出错（含 401 / 404）；2 超预算；3 数据不完整（取不到 > 1%、某天运行超过接口上限、或额度不够没开跑），首行标「不完整」。
+//   接口单次只给前 1000 条运行，所以按天取（created=YYYY-MM-DD），超过的那天再按小时取。需要 gh 已登录。放在 lib 里是因为 tools/ 脚本数有上限（doc_budget，只降不升）。
+//   日期按 UTC。退出码：0 正常；1 出错（含 401 / 404）；2 超预算；3 数据不完整（取不到 > 1%、某小时运行超过接口上限、或额度不够没开跑），首行标「不完整」。
 //   取 job 前先查接口余额（和其他会话共用），要留 --reserve=300 次，不够就停。进度走 stderr。
 
 import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
@@ -127,11 +128,21 @@ async function cli() {
 
   const days = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
   const byId = new Map(), short = [];
-  for (const d of days) {
-    const ps = await pages(`repos/${REPO}/actions/${bd ? `workflows/${bd}/` : ''}runs?created=${d}&per_page=100`);
+  const listRuns = async created => {
+    const ps = await pages(`repos/${REPO}/actions/${bd ? `workflows/${bd}/` : ''}runs?created=${created}&per_page=100`);
     const list = ps.flatMap(p => p.workflow_runs || []), all = ps[0]?.total_count || 0;
-    if (list.length < all) short.push(`${d} 只取到 ${list.length}/${all}`);
     for (const r of list) byId.set(r.id, { id: r.id, path: r.path, name: r.name, event: r.event, conclusion: r.conclusion, head_sha: r.head_sha, run_attempt: r.run_attempt, created_at: r.created_at, title: r.display_title || '' });
+    return { got: list.length, all };
+  };
+  for (const d of days) {
+    const day = await listRuns(d);
+    if (day.got < day.all) {
+      if (day.all <= LIST_CAP) short.push(`${d} 只取到 ${day.got}/${day.all}`);
+      else for (let h = 0; h < 24; h++) {   // 超过接口上限的那天按小时重取（按 id 去重）；某小时仍超限照旧记缺口
+        const hh = String(h).padStart(2, '0'), x = await listRuns(`${d}T${hh}:00:00Z..${d}T${hh}:59:59Z`);
+        if (x.got < x.all) short.push(`${d} ${hh} 时只取到 ${x.got}/${x.all}`);
+      }
+    }
     say(`列运行 ${d}：累计 ${byId.size}`);
   }
   const runs = [...byId.values()];

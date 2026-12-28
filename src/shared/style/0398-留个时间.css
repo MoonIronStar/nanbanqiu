@@ -79,7 +79,6 @@
 .pnbar{position:absolute;left:12px;right:12px;bottom:calc(80px + var(--hb,0px));z-index:200;display:flex;align-items:center;gap:10px;padding:10px 8px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .pnbar>div{margin-left:6px;flex:1;min-width:0;font-size:13px;line-height:1.45}
 .pnbar b{display:block;font-size:14px}
-.pnbar span{color:var(--mut,#667085)}
 .pnbar .pc-go{flex:none;min-height:36px;border:0;border-radius:18px;background:var(--gs,#e6f2eb);color:var(--g);font:600 13px/1.4 inherit;padding:8px 14px;cursor:pointer}
 .pnbar-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
 body:has(#pnbar) .toast{bottom:calc(160px + var(--hb,0px))}

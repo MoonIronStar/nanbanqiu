@@ -34,7 +34,7 @@
 
 出图：`python3 marketing/digest/render.py [angle anime cinema chalk4:roll chalk4:notes chalk4:seats chalk3 chalk chalk2:quiz chalk2:roll chalk2:count chalk2:tactic invite:spring invite:dusk rally editorial:noir editorial:atelier dayline timetable:dark timetable:light treasure join]`（输出到 `$DIGEST_OUT`，默认 `/tmp/digest_out`）
 
-**自动检查**：① 文字出界 / 互相压住（按真实笔画上下沿算，HTML 和 SVG 都查）/ 被省略号截断 / 内容溢出有边框的框（如点名册）/ 被插画压住（标 `class="art"` 的图形；HTML 和 SVG 文字都查，按真实墨迹算；`data-fx` 是有意叠在正文上的光晕 / 影子层，不查） ② 二维码解码后是 nanbanqiu.app 的网址 ③ 数字核对两层：页面上排出的文字里逐字有「13 个空位」「8 局在找人」等；标题里的空位数按它在页面上的位置截出来做 OCR，读出来必须**完全等于**数据（已验证：把期望改成 31 会报错）。
+**自动检查**：① 文字出界 / 互相压住（按真实笔画上下沿算，HTML 和 SVG 都查）/ 被省略号截断 / 内容溢出有边框的框（如点名册）/ 被插画压住（标 `class="art"` 的图形；HTML 和 SVG 文字都查，按真实墨迹算；`data-fx` 是有意叠在正文上的光晕 / 影子层，不查） ② 自动出图的版式（发小红书）不许有二维码、球局码、网址、搜索引导（所有者 12-28） ③ 数字核对两层：页面上排出的文字里逐字有「13 个空位」「8 局在找人」等；标题里的空位数按它在页面上的位置截出来做 OCR，读出来必须**完全等于**数据（已验证：把期望改成 31 会报错）。
 
 **依赖**（新增的要随 ADR 0018 一起批）：Playwright（Python）+ Noto CJK（同 `build.py`）；新：`segno`（画二维码）、`zxing-cpp`（解码校验）、Tesseract + chi_sim（OCR）、Inter 字体（数字，OFL 开源）、霞鹜文楷（黑板版手写字，OFL 开源，npm `lxgw-wenkai-webfont`）。
 
