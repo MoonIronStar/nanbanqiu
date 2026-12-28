@@ -53,7 +53,7 @@ async function avPut(set,from){
     const end=typeof nbqPend!=='undefined'?nbqPend.begin('avail',{verb:NBQ_PEND_V.save,done:null}):null;
     const before=new Set(AV.sel),r=await AV.net.put('/api/avail',{city:CITY.key,slots:avSlots(set),...avLoc()});
     AV.saving=false;if(end)end(r.ok);
-    if(!r.ok){AV.fail=true;avRedraw();if(AV.sheet!=='pick')toast(apiErrText(r.code));return done(false)}
+    if(!r.ok){AV.fail=true;avRedraw();if(AV.sheet!=='pick')r.code==='network'?toast('刚才没存上',{kind:'err',sub:'选的内容还在，再点一下就好',act:{label:'重试',run:()=>avPut(set,from)}}):toast(apiErrText(r.code));return done(false)}
     AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0,from:from||''});
     AV.at=0;await avLoad(true);done(true);avSaved(set,!!r.data.matched,before,from)};
     set.size?pactGate(run):run()})}
@@ -67,7 +67,7 @@ function avSaved(set,matched,before,from){
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
   const i=matched&&avIntro();
   if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avOpenIntro()}
-  else{avClose();toast('时间记下了',{ok:true,sub:'有合适的球友就告诉你',act:{label:'修改',run:()=>avPick('toast')}});if(String(from).startsWith('meet'))avFly();if(typeof pnBar==='function')pnBar('avail')}
+  else{avClose();toast('时间记下了',{ok:true,sub:'有合适的球友，马上告诉你',act:{label:'修改',run:()=>avPick('toast')}});if(String(from).startsWith('meet'))avFly();if(typeof pnBar==='function')pnBar('avail')}
   avPaint()}
 // 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
 async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)return;const on=!AV.st.notify;AV.noting=true;AV.st.notify=on;avRedraw();
@@ -83,5 +83,5 @@ async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
       const j=avIntro();j&&j.game_id===r.data.game_id?avOpenSheet('done'):avOpenChat(r.data.game_id);return}
     await avLoad(true);
     if(a!=='yes'){a==='no'?toast('这次先跳过',{ok:true,sub:'对方不会知道'}):toast('已撤回',{ok:true});return}
-    avOpenSheet('wait');if(typeof pnBar==='function')pnBar('avail')};
+    avOpenSheet('wait');toast('已告诉对方',{ok:true,sub:'对方也同意，就约好了'});if(typeof pnBar==='function')pnBar('avail')};
   a==='yes'?pactGate(send):send()}

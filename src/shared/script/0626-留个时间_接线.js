@@ -9,7 +9,7 @@ const avHasGame=()=>!!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&
 const avBusyAt=k=>{const s=nbqAvailUnkey(k);return !!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&(c.isHost||c.mine==='approved')&&avIso(c.start)===s.day&&nbqAvailPartOf(avHour(c.start))===s.part)};
 const avReady=()=>!!(AV.st&&!AV.st.off&&AV.key===avUserKey());
 // 本次打开出过别的提示 / 引导条正开着：偶遇让路
-const avOtherPrompt=()=>!!((typeof nbqIntroShowing==='function'&&nbqIntroShowing())||(typeof NBQ_PROMPT!=='undefined'&&(NBQ_PROMPT.held||NBQ_PROMPT.any)));
+const avOtherPrompt=()=>!!((typeof nbqIntroShowing==='function'&&nbqIntroShowing())||(typeof NBQ_PROMPT!=='undefined'&&(NBQ_PROMPT.held||NBQ_PROMPT.any))||(typeof NBQ_SYS_ASKED!=='undefined'&&NBQ_SYS_ASKED)||(typeof NBQ_PROMPT_SEEN!=='undefined'&&NBQ_PROMPT_SEEN));
 /* ---------- 失望后的偶遇（只一次） ---------- */
 const AV_WAIT={empty:3000,again:600,full:1200,back:600};   // 毫秒：空日停一会；第二个空日快一些；进不去的局：电脑端 full，手机端返回列表后 back
 const avMissed=c=>!c.isHost&&(stateOf(c)==='full'||stateOf(c)==='rejected'||stateOf(c)==='cancelled'&&(c.mine==='approved'||c.mine==='pending'))&&!(ME&&blockedPair(ME.id,c.host_id));
@@ -46,10 +46,10 @@ const AV_LIT={on:false,day:'',timer:0,days:new Set()};
 const avInviteOk=()=>avReady()&&!AV.sel.size&&!avIntro()&&!avHasGame()&&Object.keys(NBQ_AVAIL_PRESETS).some(k=>avPresetKeys(k).length);
 function avPaintEmpty(){
   if(avWebShell())return;const box=avHomeHost();box&&box.querySelector('.av-hidden')?.classList.remove('av-hidden');
-  const none=box&&box.querySelector('.none');
+  const none=box&&box.querySelector('.none, .csn-nogame');   // 有俱乐部场次、没有球友局的那天也给卡片
   if(!none||avFiltered()||AV.st&&AV.st.off||(typeof nbqListDown==='function'&&nbqListDown())||avDayGames(UI.day).length){clearTimeout(AV_LIT.timer);AV_LIT.day='';return}
   const day=avDay(UI.day),ok=avInviteOk(),over=none.textContent.includes('已结束'),o=UI.day;
-  const title=over?'今天的球局已结束':`${o===0?'今天':o===1?'明天':avDayName(day)}暂无球局`;
+  const title=over?'今天的球局已结束':`${o===0?'今天':o===1?'明天':avDayName(day)}暂无${none.classList.contains('csn-nogame')?'球友局':'球局'}`;
   none.classList.add('av-hidden');none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
   if(AV_LIT.on||!ok||AV_LIT.day===day)return;
   clearTimeout(AV_LIT.timer);AV_LIT.day=day;AV_LIT.days.add(day);

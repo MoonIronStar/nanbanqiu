@@ -74,7 +74,7 @@ function snOn(off){if(!NBQ_SOCIAL_ON)return[];if(!SN.busy&&snStale())setTimeout(
 function snGroupHTML(off,list,draw,web){const p=snPickRows(list),key=snDateAt(snClock(),off),set=SN.fold.get(key),n=p.rows.length;
   const busy=!web&&api.list().some(c=>dOff(c.start)===off&&!c.past),shown=set==='all'?p.rows:set===true?p.near:set===false||busy?[]:p.peek,all=shown.length===n;
   const next=all?'off':set===true?'all':'more',label=all?'收起':!shown.length?(web?'展开 '+n+' 场':'展开'):set===true?'全部 '+n+' 场':p.near.length<n?'再看 '+(p.near.length-shown.length)+' 场':'另外 '+(n-shown.length)+' 场';
-  return shown.map(draw).join('')+(web&&all&&!set&&n<=SN_PEEK+1?'':`<button class="morebtn csn-more" data-csn-fold="${key}" data-v="${next}" aria-expanded="${all}">${label}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`)}
+  return shown.map(draw).join('')+(all&&!set&&n<=SN_PEEK+1?'':`<button class="morebtn csn-more" data-csn-fold="${key}" data-v="${next}" aria-expanded="${all}">${label}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`)}
 // 标题和假期提示写在卡片外面，只说一次、只占一行；具体哪天是公共假期由日期那里标
 const SN_INFO='<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v5m0-8.5v.01"/></svg>';
 function snSecHTML(note,pub,school){const d=school?school.slice(5).split('-').map(Number).join('/'):'',
@@ -84,6 +84,8 @@ function snSecHTML(note,pub,school){const d=school?school.slice(5).split('-').ma
 function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now):'';
   return{name:snName(v),now,fee:snGroup(x)!=='go'&&x.fee_visitor==null?'':snFee(x),
     sub:[x.kind&&x.kind!=='social'?SN_KIND[x.kind]:'',snKm(o.dist),...snTags(x),x.change==='moved'?'改时间':x.change==='extra'?'加场':''].filter(Boolean).join(' · ')}}
+// 场次读取失败：说一声并给重试，不当成「这天没有场次」（G5）
+const snFailHTML=()=>SN.state==='fail'?'<p class="csn-stale csn-fail">Club Social 场次暂时没取到 · <button type="button" class="csn-link" data-csn-retry>重试</button></p>':'';
 const snDemoNote=()=>snReal()?'':'<p class="csn-stale">Club Social 是演示数据</p>';
 // 地图上画俱乐部图钉（胶囊形，和球局的带尾巴方块分得开）。sel = 选中的那家，onPick 点图钉
 function snPinsDraw(map,layer,list,sel,onPick){const pins=snPins(list.map(o=>o.x)).filter(p=>p.venue.lat!=null&&isFinite(p.venue.lat)&&isFinite(p.venue.lng));
@@ -166,7 +168,8 @@ const snSig=()=>{const c=snClock();return SN.state!=='ok'?SN.state:[c.today,...s
 function snMinute(){if(document.hidden)return;const g=snSig();if(g===SN.sig)return;SN.sig=g;snKeepScroll(snRedraw)}
 function snTick(){if(!SN.tick)SN.tick=setInterval(snMinute,6e4)}
 function snVis(){if(document.hidden)return;SN.sig=null;snRedraw();if(snAt())snLoad()}
-function snClick(e){const o=e.target.closest('[data-csn-open]');if(o){e.preventDefault();return snOpen(+o.dataset.csnOpen||null)}
+function snClick(e){if(e.target.closest('[data-csn-retry]')){e.preventDefault();return snLoad(true)}
+  const o=e.target.closest('[data-csn-open]');if(o){e.preventDefault();return snOpen(+o.dataset.csnOpen||null)}
   const f=e.target.closest('[data-csn-fold]');if(f){const v=f.dataset.v;SN.fold.set(f.dataset.csnFold,v==='all'?'all':v?v==='more':f.getAttribute('aria-expanded')!=='true');return snRedraw()}
   const b=e.target.closest('[data-csn]');if(!b||!b.closest('#snPage'))return;const k=b.dataset.csn;
   if(k==='close')return snLeave();if(k==='reone')return snLoadOne(SN.d.no);

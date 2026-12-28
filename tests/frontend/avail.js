@@ -67,6 +67,15 @@ async function run(web) {
     t('球局读取失败：给重试，不出空日卡', /暂时没连上.*重试/.test(failed) && !(await pg.$('.av-empty')), failed);
     await pg.evaluate(() => { GAMES.push(...HELD); SERIES.push(...HELDS); NBQ_LIST = 'ok'; window.ONE = { ...V(HELD[0]), past: true, start: dayAt(0, '08:00') }; api.list = () => [ONE]; UI.day = 0; render() }); await pg.settle(300);
     t('今天的局都打完：说清楚，还能发起', /今天的球局已结束.*发起一局[\s\S]*已结束 1 局/.test(await txt('#calView')), await txt('#calView'));
+    // 有俱乐部场次、没有球友局的那天：空日卡替掉那一行，场次段照旧
+    await pg.evaluate(() => { window.DX = DISC_EXTRA; DISC_EXTRA = () => ({ foot: '<div class="csn-nogame"><span>这天还没有球友局</span></div>', box: () => '<div class="CLUB">场次</div>' }); api.list = () => []; UI.day = 1; render() }); await pg.settle(300);
+    t('俱乐部场次日没有球友局：出空日卡，场次照列', /明天暂无球友局/.test(await txt('.av-empty') || '') && !!(await pg.$('.csn-nogame.av-hidden')) && !!(await pg.$('.CLUB')), await txt('#calView'));
+    await pg.evaluate(() => { DISC_EXTRA = DX; api.list = L; UI.day = 0; NBQ_LIST = 'ok'; window.P0 = AV.net.put; AV.net.put = async () => ({ ok: false, status: 0, code: 'network' }); ME.pact_at = ME.pact_at || '2026-01-01' });
+    await pg.evaluate(() => avPut(new Set([nbqAvailKey(avDay(2), 3)]), 'meet_after')); await pg.settle(300);
+    t('网络没存上：写明选的内容还在，给「重试」', /刚才没存上选的内容还在/.test(await txt('#toast') || '') && /重试/.test(await txt('#toast .tst-act') || ''), await txt('#toast'));
+    await pg.evaluate(() => { AV.net.put = P0; FAKE.log.length = 0 }); await click('#toast .tst-act');
+    t('点「重试」：按原来选的存上', await pg.evaluate(() => FAKE.log.some(x => x[0] === 'put' && x[2].slots.length === 1 && x[2].slots[0].part === 3)));
+    await pg.evaluate(() => { AV.fail = false; avClose() }); await load();
     await pg.evaluate(() => { api.list = L; UI.day = 0; render(); FAKE.state.slots = [{ day: avDay(3), part: 1 }]; FAKE.log.length = 0 });
     await pg.evaluate(() => avPutAfterLogin(new Set([nbqAvailKey(avDay(1), 4)]), 'meet_after')); await pg.settle(500);
     t('访客登录后：和账号里原有时间合在一起存', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 2);
@@ -91,7 +100,7 @@ async function run(web) {
   await pg.evaluate(() => { FAKE.fail = true }); await click('[data-av="save"]');
   t('没保存上：选的还在、按钮变重试', /重试/.test(await txt('[data-av="save"]') || '') && await pg.evaluate(() => AV.draft.size) === 3);
   await pg.evaluate(() => { FAKE.fail = false }); await click('[data-av="save"]');
-  t('保存后不弹浮层，轻提示', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /时间记下了有合适的球友就告诉你/.test(await txt('#toast') || ''), await txt('#toast'));
+  t('保存后不弹浮层，轻提示', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /时间记下了有合适的球友，马上告诉你/.test(await txt('#toast') || ''), await txt('#toast'));
   t('请求里是 3 个时段', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 3);
   t('轻提示：对勾、第二行、「修改」', await pg.evaluate(() => !!document.querySelector('#toast.show .tst-ic') && document.querySelector('#toast .tst-act').textContent === '修改'));
   await click('#toast .tst-act'); t('点「修改」打开时间格', !!(await pg.$('.av-sheet .av-grid'))); await pg.evaluate(() => avClose()); await pg.settle(300);
@@ -289,7 +298,7 @@ async function run(web) {
   // —— 失望后的偶遇：空日停一会才浮上来，只一次 ——
   const shown = () => pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet');
   const fresh = async (waits = {}) => { await reset(); await pg.evaluate(w => { typeof closeSheet === 'function' && closeSheet(); typeof closeModal === 'function' && closeModal(); UI.detail && closeDetail(); if (avWebShell()) { UI.sel = null; UI.page = 0 } else UI.day = 0;
-    PN_BAR_SHOWN = true; pnBarClose(); clearTimeout(AV.timer); AV.spot = ''; AV.picked = null; AV.empties.clear(); NBQ_PROMPT.any = false; NBQ_PROMPT.held = null; UI.landing = null; if (typeof NBQ_INTRO !== 'undefined') NBQ_INTRO.deep = false;
+    PN_BAR_SHOWN = true; pnBarClose(); clearTimeout(AV.timer); AV.spot = ''; AV.picked = null; AV.empties.clear(); NBQ_PROMPT.any = false; NBQ_PROMPT.held = null; NBQ_SYS_ASKED = false; NBQ_PROMPT_SEEN = false; UI.landing = null; if (typeof NBQ_INTRO !== 'undefined') NBQ_INTRO.deep = false;
     Object.assign(AV_WAIT, { empty: 600, again: 150, full: 200 }, w) }, waits) };
   t('默认停留约 3 秒', await pg.evaluate(() => W0.empty === 3000));
   const EV = () => pg.evaluate(() => window.EVS.splice(0));
@@ -320,7 +329,7 @@ async function run(web) {
       await click(`.av-sheet [data-p="${preset}"]`);
       const slots = await pg.evaluate(() => (FAKE.log.filter(x => x[0] === 'put').pop()?.[2].slots || []).map(s => ({ part: s.part, dow: new Date(s.day + 'T00:00:00Z').getUTCDay() })));
       t(`${label}：一点就存上，时段都对`, slots.length > 0 && slots.every(ok), slots);
-      t(`${label}：浮层收起，轻提示`, !(await shown()) && /时间记下了有合适的球友就告诉你/.test(await txt('#toast') || ''), await txt('#toast'));
+      t(`${label}：浮层收起，轻提示`, !(await shown()) && /时间记下了有合适的球友，马上告诉你/.test(await txt('#toast') || ''), await txt('#toast'));
       t(`${label}：存完卡片回到第一步，不报进度`, /暂无球局/.test(await cardAt() || '') && !/留下时间|匹配/.test(await cardAt()), await cardAt());
       const ev = await EV(); t(`${label}：记下点开和保存`, ev.includes('avail_nudge:tap') && ev.includes('avail_save:meet_' + preset), ev);
       await pg.settle(1200); t(`${label}：飞向「我的」的小图标自己消失`, !(await pg.$('.av-fly')));
@@ -363,7 +372,7 @@ async function run(web) {
     await click(`.av-sheet [data-p="${preset}"]`);
     const slots = await pg.evaluate(() => (FAKE.log.filter(x => x[0] === 'put').pop()?.[2].slots || []).map(s => ({ part: s.part, dow: new Date(s.day + 'T00:00:00Z').getUTCDay() })));
     t(`${label}：一点就存上，时段都对`, slots.length > 0 && slots.every(ok), slots);
-    t(`${label}：浮层收起，轻提示`, !(await shown()) && /时间记下了有合适的球友就告诉你/.test(await txt('#toast') || ''), [await txt('#toast'), await txt('#sheet.show,#mbg.show'), await pg.evaluate(() => [AV.sheet, AV.saving])]);
+    t(`${label}：浮层收起，轻提示`, !(await shown()) && /时间记下了有合适的球友，马上告诉你/.test(await txt('#toast') || ''), [await txt('#toast'), await txt('#sheet.show,#mbg.show'), await pg.evaluate(() => [AV.sheet, AV.saving])]);
     const ev = await EV(); t(`${label}：记下点开和保存`, ev.includes('avail_nudge:tap') && ev.includes('avail_save:meet_' + preset), ev);
     await pg.settle(1200); t(`${label}：飞向「我的」的小图标自己消失`, !(await pg.$('.av-fly')));
   }
@@ -372,7 +381,7 @@ async function run(web) {
   t('自己选：整张时间格', await pg.evaluate(() => document.querySelectorAll('.av-sheet .av-cell').length) === 35);
 
   // 不该出的时候
-  for (const [why, set] of [['已经留过时间', () => { FAKE.state.slots = [{ day: avDay(3), part: 1 }] }], ['从链接 / 推送进来', () => { NBQ_INTRO.deep = true }], ['这次出过别的提示', () => { NBQ_PROMPT.any = true }],
+  for (const [why, set] of [['已经留过时间', () => { FAKE.state.slots = [{ day: avDay(3), part: 1 }] }], ['从链接 / 推送进来', () => { NBQ_INTRO.deep = true }], ['这次出过别的提示', () => { NBQ_PROMPT.any = true }], ['这次问过定位 / 通知', () => { NBQ_SYS_ASKED = true }], ['协调器关着时出过引导条', () => { nbqPromptTake({ id: 'intro_bar', level: 3 }) }],
     ['以前手动关过提示条', () => { localStorage.setItem('nbq_avail', JSON.stringify({ nudge: { dismissed: 1 } })) }], ['未来 7 天有球局', () => { const g = GAMES.find(x => x.status === 'open' && +new Date(x.starts_at) > +NOW && dOff(V(x).start) < 7); PARTS.push({ game_id: g.id, user_id: ME.id, status: 'approved', role: 'player' }) }]]) {
     await fresh(); await pg.evaluate(() => { window.PZ = PARTS.slice() }); await pg.evaluate(set); await empty(); await pg.settle(1000);
     t('不出：' + why, !(await shown()), await txt('.av-sheet'));

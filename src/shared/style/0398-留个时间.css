@@ -23,7 +23,7 @@
 .av-megroup .me2-ico .av-ic{width:21px;height:21px}
 
 /* 手机空日卡：第一步格子是暗的、不动；第二步两格亮起呼吸（减少动态效果时上面那条已让它静止） */
-.none.av-hidden{display:none}
+.none.av-hidden,.csn-nogame.av-hidden{display:none}
 .av-empty{display:flex;flex-direction:column;align-items:center;margin-top:12px;border:1px solid var(--line);border-radius:18px;background:var(--card,#fff);padding:24px 20px 12px;text-align:center}
 .av-empty .av-glyph{width:52px;height:52px;border-radius:16px;margin-bottom:12px}
 .av-empty b{font-size:17px}
