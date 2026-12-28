@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import vm from 'vm';
 const DIR=process.argv.slice(2).find(a=>!a.startsWith('--'))||process.cwd();
 const ctx=vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(DIR,'src/shared/script/0623-留个时间_规则.js'),'utf8')+';globalThis.X={nbqAvailFit,nbqAvailKey,nbqAvailPartOf,nbqAvailOpenAt,NBQ_AVAIL_PARTS,nbqAvailSummary}',ctx);
+vm.runInContext(fs.readFileSync(path.join(DIR,'src/shared/script/0623-留个时间_规则.js'),'utf8')+';globalThis.X={nbqAvailFit,nbqAvailKey,nbqAvailPartOf,nbqAvailOpenAt,NBQ_AVAIL_PARTS,nbqAvailSummary,nbqAvailMeet,nbqAvailPreset}',ctx);
 const {nbqAvailFit:FIT,nbqAvailKey:KEY,nbqAvailPartOf:PART,nbqAvailOpenAt:OPEN,NBQ_AVAIL_PARTS:PARTS}=ctx.X;
 let pass=0,fail=0;const T=(n,a,b)=>{const ok=a===b;ok?pass++:fail++;if(!ok)console.log('FAIL',n,a,'≠',b)};
 // 时段
@@ -17,6 +17,13 @@ T('现成局：合适的给出来',fit({}),'g');
 for(const [n,o] of [['私人局',{visibility:'private'}],['满了',{spots:0}],['已取消',{status:'cancelled'}],['我发起的',{isHost:true}],['我已在里面',{mine:'approved'}],['马上开打',{start:new Date(H/2)}],['水平不合',{ntrp_min:5,ntrp_max:6}],['女生局',{tags:['women']}]])T('现成局不给：'+n,fit(o),null);
 T('时间没选到不给',fit({},me,new Set([KEY('d',1)])),null);T('没登录不给',fit({},null),null);
 T('取最早的一局',FIT([G({id:'late',start:new Date(50*H)}),G({id:'soon'})],keys,me,now,day,hour).id,'soon');
+const meet={on:true,deep:false,ready:true,storage:true,asked:false,marked:false,hasGame:false,otherPrompt:false,openSlots:true},W=o=>ctx.X.nbqAvailMeet({...meet,...o});
+T('偶遇：基线出现',W({}),'show');T('偶遇：缺输入不出',ctx.X.nbqAvailMeet({}),'off');
+for(const [o,r] of [[{deep:true},'deep'],[{ready:false},'unknown'],[{storage:false},'no_storage'],[{asked:true},'asked'],[{marked:true},'marked'],[{hasGame:true},'has_game'],[{otherPrompt:true},'other_prompt'],[{openSlots:false},'no_slot']])T('偶遇：'+r,W(o),r);
+const week=Array.from({length:7},(_,i)=>({day:'d'+i,dow:i})),PRE=(id,can=()=>true)=>ctx.X.nbqAvailPreset(id,week,can);
+T('下班以后：周一至周五的傍晚和晚上',PRE('after').join(),[1,2,3,4,5].flatMap(i=>[KEY('d'+i,3),KEY('d'+i,4)]).join());
+T('周末白天：周六日清早到下午',PRE('weekend').join(),[0,6].flatMap(i=>[0,1,2].map(p=>KEY('d'+i,p))).join());
+T('过了的 / 有球局的时段不进',PRE('after',k=>k!==KEY('d1',3)).includes(KEY('d1',3)),false);
 const SUM=(ks,sep)=>ctx.X.nbqAvailSummary(ks,d=>'周'+'一二三四五六日'[+d.slice(-2)-1],sep),ks=(days,parts)=>days.flatMap(d=>parts.map(p=>KEY('2027-03-0'+d,p)));
 T('摘要：连续几天、同样时段收成一句',SUM(ks([2,3,4,5,6],[3,4])),'周二至周六傍晚后');
 T('摘要：不连续就逐个列',SUM(ks([2,4],[4]),' · '),'周二、周四 · 晚上');

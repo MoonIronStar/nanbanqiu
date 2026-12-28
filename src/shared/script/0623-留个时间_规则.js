@@ -17,6 +17,15 @@ function nbqAvailSummary(keys,name,sep=''){
   const s=sets[0],part=new Set(sets).size>1?'多个时段':s==='34'?'傍晚后':s==='01234'?'全天':[...s].map(i=>NBQ_AVAIL_PARTS[i][0]).join('、');
   return when+sep+part;
 }
+/* 失望之后的偶遇（空日 / 满员 / 没排上）：这台机器只出一次。返回原因码，只有 'show' 才出 */
+function nbqAvailMeet(c){
+  if(!c.on)return 'off';if(c.deep)return 'deep';if(!c.ready)return 'unknown';if(!c.storage)return 'no_storage';
+  if(c.asked)return 'asked';if(c.marked)return 'marked';if(c.hasGame)return 'has_game';if(c.otherPrompt)return 'other_prompt';
+  return c.openSlots?'show':'no_slot';
+}
+// 一点就存的两组时间：下班以后 = 周一至周五傍晚和晚上；周末白天 = 周六日清早、上午、下午。days = [{day,dow}]（dow 0 = 周日）
+const NBQ_AVAIL_PRESETS={after:['下班以后',d=>d>0&&d<6,[3,4]],weekend:['周末白天',d=>d===0||d===6,[0,1,2]]};
+function nbqAvailPreset(id,days,can){const[,isDay,parts]=NBQ_AVAIL_PRESETS[id];return days.filter(d=>isDay(d.dow)).flatMap(d=>parts.map(p=>nbqAvailKey(d.day,p))).filter(can)}
 /* 现成局优先：公开、有空位、水平合适、不是我的、开打时间落在我刚选的时段里。games = V() 过的球局；day(date) 给出当地日期串，hour(date) 给出当地钟点 */
 function nbqAvailFit(games,keys,me,now,day,hour){
   if(!me)return null;
