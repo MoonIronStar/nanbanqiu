@@ -1,7 +1,8 @@
-// 前端统一模块（ADR 0037，src/shared/script/0158、0159）：nbqLayer 两端分派、nbqConfirm / nbqActions 只结算一次、按端版式、焦点、关闭路径；
-//   nbqLen 按码点计数；nbqComposer 发送输入条（空 / 超长 / 发送中禁用、输入法回车不发、失败后恢复、字数提示、多行框回车换行）。
+// 前端统一模块（ADR 0037，src/shared/script/0158、0159、0161）：nbqLayer 两端分派、nbqConfirm / nbqActions 只结算一次、按端版式、焦点、关闭路径；
+//   nbqLen 按码点计数；nbqComposer 发送输入条（空 / 超长 / 发送中禁用、输入法回车不发、失败后恢复、字数提示、多行框回车换行）；
+//   nbqPick 选文件（一次性 input、max、取消、上一次没结算的兜底）。
 // 真实模式（net_mock，页面开在 nanbanqiu.app），手机端 PWA 与网页端 Web 各跑一遍。
-// 变异验证（12-27 手动做过）：去掉 0159 的「nbqImeEnter → preventDefault」→ Safari 顺序一条红；去掉发送后的再刷 → 失败后恢复一条红；去掉 MutationObserver → 「被别的弹层顶掉」一条超时红；按钮顺序两端互换 → 版式一条红；去掉 setTimeout 里的「节点还在才关」→ 「同步开了新弹层不关」一条红。
+// 变异验证（12-27 手动做过）：去掉 0159 的「nbqImeEnter → preventDefault」→ Safari 顺序一条红；去掉发送后的再刷 → 失败后恢复一条红；0161 去掉「上一次没结算就结算成 []」→ 兜底一条红；去掉超 max 截断 → max 一条红；去掉 MutationObserver → 「被别的弹层顶掉」一条超时红；按钮顺序两端互换 → 版式一条红；去掉 setTimeout 里的「节点还在才关」→ 「同步开了新弹层不关」一条红。
 const { chromium } = require('playwright'); const net = require('../lib/net_mock.js'); const path = require('path');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 const nbqLenOf = s => [...s].length;
@@ -74,7 +75,7 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
     await pg.click('.nbq-ac [data-nbqac=""]'); T(`${tag}：操作菜单点取消 → null`, (await res()) === null); await pg.settle(400);
 
     T(`${tag}：nbqLayer.open 的 back 接管用户关闭`, await pg.evaluate(async () => { let hit = 0; nbqLayer.open('<p>x</p>', { back: () => { hit++; nbqLayer.dismiss() } }); await new Promise(r => setTimeout(r, 50)); nbqLayer.close(); await new Promise(r => setTimeout(r, 50)); return hit === 1 && !nbqLayer.isOpen() }));
-    if (!web) {   // 发送输入条（0159）与外壳无关：手机端跑一遍
+    if (!web) {   // 发送输入条（0159）、选文件（0161）与外壳无关：手机端跑一遍
       T('nbqLen / nbqCut 按码点（表情算 1，和库 char_length 一致）', await pg.evaluate(() => nbqLen('a😀') === 2 && nbqLen('') === 0 && nbqLen(null) === 0 && nbqCut('😀😀😀', 2) === '😀😀' && nbqCut('ab', -1) === ''));
       await clean();
       await pg.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<form id="cf"><input id="cfi"><button>发送</button></form><form id="cft"><textarea id="cfa"></textarea><button>发送</button></form>'; document.body.appendChild(d);
@@ -102,6 +103,22 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       await pg.fill('#cfa', '第一行'); await pg.press('#cfa', 'Enter'); await pg.settle(100);
       T('输入条：多行框回车换行、不发', !(await pg.evaluate(() => __S.some(x => /^多行/.test(x)))) && /第一行\n/.test(await pg.inputValue('#cfa')));
       await pg.click('#cft button'); T('输入条：多行框点按钮发送', await pg.evaluate(() => __S.at(-1) === '多行:第一行'));
+      await clean();
+      const pick = o => pg.evaluate(o => { window.__pk = undefined; window.__over = 0; document.getElementById('pkb')?.remove(); document.body.insertAdjacentHTML('beforeend', '<button id="pkb" style="position:fixed;top:0;left:0;z-index:99999;width:60px;height:60px">选</button>');
+        document.getElementById('pkb').onclick = () => nbqPick({ ...o, onOver: m => { __over = m } }).then(fs => { __pk = fs.map(f => f.name) }) }, o);
+      const got = () => pg.until(() => pg.evaluate(() => window.__pk !== undefined), 3000).then(() => pg.evaluate(() => ({ pk: window.__pk, over: window.__over, left: document.querySelectorAll('input[data-nbqpick]').length })));
+      await pick({ accept: 'image/*', multiple: true, max: 2 }); let fc = pg.waitForEvent('filechooser', { timeout: 5000 }); await pg.click('#pkb'); let ch = await fc;
+      T('选文件：一次性隐藏 input，accept / multiple 照传；nbqPick.img 的 accept 是 image/*', ch.isMultiple() && await pg.evaluate(() => { const i = document.querySelector('input[data-nbqpick]'); return !!i && i.hidden && i.accept === 'image/*' && nbqPick.IMG === 'image/*' }));
+      const F = n => ({ name: n, mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) });
+      await ch.setFiles([F('1.jpg'), F('2.jpg'), F('3.jpg')]); let g = await got();
+      T('选文件：超过 max 只取前 max 个，调 onOver(max)，input 已摘掉', JSON.stringify(g) === JSON.stringify({ pk: ['1.jpg', '2.jpg'], over: 2, left: 0 }), g);
+      await pick({ accept: 'image/*' }); fc = pg.waitForEvent('filechooser', { timeout: 5000 }); await pg.click('#pkb'); await fc;
+      await pg.evaluate(() => document.querySelector('input[data-nbqpick]').dispatchEvent(new Event('cancel'))); g = await got();
+      T('选文件：取消（cancel 事件）→ []，input 已摘掉', JSON.stringify(g) === JSON.stringify({ pk: [], over: 0, left: 0 }), g);
+      T('选文件：上一次没结算（老浏览器取消没事件）→ 下一次开选时结算成 []，页面里只留一个 input', await pg.evaluate(async () => { const r = [], b = document.getElementById('pkb'), C = HTMLInputElement.prototype.click;
+        HTMLInputElement.prototype.click = function () {};   // 不真弹选择框 = 模拟「取消了却没有任何事件」的老浏览器
+        try { b.onclick = () => nbqPick({}).then(fs => r.push(fs.length)); b.click(); b.click(); await new Promise(z => setTimeout(z, 50)); return JSON.stringify(r) === '[0]' && document.querySelectorAll('input[data-nbqpick]').length === 1 }
+        finally { HTMLInputElement.prototype.click = C; document.querySelectorAll('input[data-nbqpick]').forEach(i => i.dispatchEvent(new Event('cancel'))) } }));
     }
     T(`${tag}：没有页面报错`, !errs.length, errs);
     await ctx.close();
