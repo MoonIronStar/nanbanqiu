@@ -1,7 +1,7 @@
 {
  "id": "scheduled-triggers-rebind",
- "title": "给两个停用中的定时任务挂仓库 MoonIronStar/nanbanqiu（claude.ai/code → Routines：「每周 Actions 分钟用量核对（新会话版）」「每周上线前预览巡检（新会话版）」），挂好后在对话里说一声，由 AI 启用、手动跑通、再停旧的；旧任务现在照常运行",
- "blocks": "两个周期任务仍绑长会话，每次触发整段重读",
+ "title": "停用两个旧的定时任务（停用不删）：claude.ai/code/routines/trig_016HcwJdUetZ6tZkxNNSy8Ex（每周 Actions 分钟用量核对）和 trig_013HfLz2jZ1NoMgZqriBBpDm（每周上线前预览巡检）。新版本 12-28 已手动跑通并启用；旧的属于项目聊天，会话里改不了",
+ "blocks": "新旧两套各跑一遍，旧的每次整段重读长会话",
  "who": "owner",
  "due": "2027-01-11"
 }
