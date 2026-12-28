@@ -4,7 +4,9 @@ const AV_HOL={'12-25':'圣诞','12-26':'节礼日','01-01':'元旦','01-26':'国
 const avIc=p=>`<svg class="av-ic" viewBox="0 0 24 24">${p}</svg>`;
 const AV_ICONS={check:'<path d="M5 13l4 4L19 7"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
   pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',ball:'<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5c3 3 3 8 0 11M17.5 6.5c-3 3-3 8 0 11"/>'};
-const avGlyph=on=>`<span class="av-glyph" aria-hidden="true">${Array.from({length:21},(_,i)=>`<i${on.includes(i)?' class="a"':''}></i>`).join('')}</span>`;
+// 入口图标：九宫时间格，两格亮着（简约版网格；所有入口同一个）
+AV_ICONS.grid=Array.from({length:9},(_,i)=>`<rect x="${3+i%3*6.5}" y="${3+(i/3|0)*6.5}" width="5" height="5" rx="1.6" fill="currentColor" stroke="none"${i===4||i===5?'':' opacity=".28"'}/>`).join('');
+const avGlyph=()=>`<span class="av-glyph" aria-hidden="true">${avIc(AV_ICONS.grid)}</span>`;
 const avPeerOf=day=>[...AV.peers].map(nbqAvailUnkey).filter(s=>s.day===day&&!AV.sel.has(nbqAvailKey(s.day,s.part))).sort((a,b)=>a.part-b.part)[0]||null;
 const avWhen=i=>{const d=new Date(i.starts_at);return `${avDayName(i.day)}${NBQ_AVAIL_PARTS[i.part][0]}`};
 const avDate=d=>`${WD[cwOf(d).getDay()]} ${cwOf(d).getMonth()+1}月${cwOf(d).getDate()}日`;
@@ -103,13 +105,13 @@ function avStatusHTML(){
   return'';
 }
 function avNudgeHTML(){const d=avDay(AV.nudgeDay),p=avPeerOf(d),k=p?nbqAvailKey(p.day,p.part):'';
-  return `<div class="av-card av-nudge"><button type="button" class="av-hit" data-av="pick" data-from="nudge"${k?` data-pre="${k}"`:''}>${avGlyph(p?[p.part*7+AV.nudgeDay%7]:[3,11,12])}<span><b>${p?avSlotName(k)+'有球友有空':'没有合适的球局？'}</b><small>${p?'水平相近':'选择有空时间，为你匹配球友'}</small></span></button><button type="button" class="av-x" data-av="dismiss" aria-label="不再提示">×</button></div>`}
+  return `<div class="av-card av-nudge"><button type="button" class="av-hit" data-av="pick" data-from="nudge"${k?` data-pre="${k}"`:''}>${avGlyph()}<span><b>${p?avSlotName(k)+'有球友有空':'没有合适的球局？'}</b><small>${p?'水平相近':'选择有空时间，为你匹配球友'}</small></span></button><button type="button" class="av-x" data-av="dismiss" aria-label="不再提示">×</button></div>`}
 // 这天一局都没有：人自己点来的，直接给办法
 function avEmptyHTML(o,keep){const d=avDay(o),mine=[...AV.sel].map(nbqAvailUnkey).filter(s=>s.day===d).map(s=>NBQ_AVAIL_PARTS[s.part][0]),p=mine.length?null:avPeerOf(d),
     title=p?avSlotName(nbqAvailKey(p.day,p.part))+'有球友有空':`${o===0?'今天':o===1?'明天':avDayName(d)}暂无球局`,
     sub=mine.length?`已保存${mine.join('、')}，匹配中`:p?'水平相近':'选择有空时间，为你匹配球友',
     go=mine.length?'改时间':p?'我也有空':AV.sel.size?'添加这天':'选择有空时间';
-  return `<div class="av-card av-empty">${avGlyph([o%7,o%7+14])}<b>${title}</b><p>${sub}</p><button type="button" class="btn ${mine.length?'btn-s':'btn-p'}" data-av="pickDay" data-day="${o}"${p?` data-pre="${nbqAvailKey(p.day,p.part)}"`:''}>${go}</button><button type="button" class="btn btn-link av-alt" data-a="create">发起球局</button>${keep||''}</div>`}
+  return `<div class="av-card av-empty">${avGlyph()}<b>${title}</b><p>${sub}</p><button type="button" class="btn ${mine.length?'btn-s':'btn-p'}" data-av="pickDay" data-day="${o}"${p?` data-pre="${nbqAvailKey(p.day,p.part)}"`:''}>${go}</button><button type="button" class="btn btn-link av-alt" data-a="create">发起球局</button>${keep||''}</div>`}
 // 点开满员的局：这个时间我有空（页面上主按钮是「看看附近其他球局」，这里只用次要样式）
 // 局取消了 / 没排上：人正停在这一页，当场记一下这个时间。已经留过、那段有局、时段过了都不出
 function avMissedHTML(c){const o=avOff(avIso(c.start)),p=nbqAvailPartOf(avHour(c.start));if(o<0||p===null||!avSlotOpen(o,p))return'';

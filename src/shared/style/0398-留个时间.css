@@ -31,11 +31,10 @@
 .av-float .av-card{box-shadow:0 8px 24px rgba(0,0,0,.12)}
 #colC .av-float{bottom:12px}
 .av-hit{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.av-glyph{display:grid;grid-template-columns:repeat(7,5px);gap:3px;flex:none}
-.av-glyph i{width:5px;height:5px;border-radius:50%;background:var(--line)}
-.av-glyph i.a{background:var(--g)}
+.av-glyph{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:var(--gs,#e6f2eb);color:var(--g)}
+.av-glyph .av-ic{width:26px;height:26px}
 .av-empty{text-align:center;padding:30px 20px 12px}
-.av-empty .av-glyph{justify-content:center;margin-bottom:16px}
+.av-empty .av-glyph{margin:0 auto 14px}
 .av-empty b{font-size:17px}
 .av-empty p{font-size:13px;line-height:1.6;color:var(--mut,#667085);margin:8px 0 20px}
 /* 空日的主按钮跟站里别处空状态（.none-go）一个样子：随字宽的圆角药丸，不撑满整卡 */

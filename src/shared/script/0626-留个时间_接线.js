@@ -49,7 +49,7 @@ function avPaint(){
 function avPaintMe(){
   const box=avWebShell()?(UI.tab==='me'?$('#colL'):null):$('#meBody');if(!box||!ME||!avReady()||box.querySelector('.av-megroup'))return;
   const list=box.querySelector('.me2'),sub=AV.sel.size?avSummary(' · '):'哪天想打一场？';
-  const row=`<div class="me2-g av-host av-megroup"><button type="button" class="me2-row" data-av="edit" data-from="me"><span class="me2-ico">${avIc(AV_ICONS.clock)}</span><span class="me2-v"><b>随缘约球</b><small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`;
+  const row=`<div class="me2-g av-host av-megroup"><button type="button" class="me2-row" data-av="edit" data-from="me"><span class="me2-ico">${avIc(AV_ICONS.grid)}</span><span class="me2-v"><b>随缘约球</b><small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`;
   if(list){const last=list.querySelector(':scope>.me2-g:last-of-type');last?last.insertAdjacentHTML('beforebegin',row):list.insertAdjacentHTML('beforeend',row);return}
   const g=box.querySelector('.group');if(g)g.insertAdjacentHTML('beforebegin',row)}   // 旧版「我的」（NBQ_ME2_ON 关）沿用同一行样式
 // 发起人订到的正好是建局时填的那个场：不用换场地，点一下就当订好了（清掉占位说明）
