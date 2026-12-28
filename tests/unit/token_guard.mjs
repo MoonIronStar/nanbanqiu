@@ -156,4 +156,24 @@ T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000,
   const d = G.preDecision({ tool_name: 'Bash', tool_input: { command: 'S=/nx && ' + hd('$S/b.md', 'hi') + 'gh api repos/a/b/pulls -X POST -F body=@$S/b.md' } });
   T('preDecision：漏口只注入 [nbq:prgap] 提示、不 deny', !d || (!d.hookSpecificOutput.permissionDecision && /\[nbq:prgap\]/.test(d.hookSpecificOutput.additionalContext)), JSON.stringify(d)); }
 T('settings.json 接了 UserPromptSubmit', JSON.stringify(st.hooks.UserPromptSubmit || '').includes('role_guard.mjs'));
+// 12-28 开场自动核对：第一条消息点名的 #编号 → 注入状态（#1865 有 3 个会话开工时已做完，白跑）。只提示不拦，查不到就静默
+{ const it = (state, merged, pr = merged !== undefined) => ({ state, ...(pr ? { pull_request: { merged_at: merged || null } } : {}) });
+  const DB = { 1865: it('closed'), 2054: it('closed', '2026-12-28T02:51:26Z'), 2077: it('open', null), 1700: it('closed', null) }, asked = [], look = ns => { asked.push(ns); return Object.fromEntries(ns.filter(n => DB[n]).map(n => [n, DB[n]])) };
+  const D = (p, l = look) => G.openNote ? G.openNote(p, l) : '(没有 openNote)';
+  T('issueRefs：去重、保序；颜色值 / 链接锚点 / 单词里的 # 不算', JSON.stringify(G.issueRefs?.('做 #1865、#2054，再看 #1865；色值 #123456 #12ab a#12 /pull/9#3 &#39;')) === '[1865,2054]', G.issueRefs?.('做 #1865'));
+  T('全部已完成 → 一行状态 + 先核对', (n => /^\[nbq:done\] #1865 已关闭 · #2054 已合并\n?/.test(n) && /先核对是否已做完/.test(n) && /不重跑测试/.test(n))(D('继续 #1865 和 #2054') || ''), D('继续 #1865 和 #2054'));
+  T('有一个还开着、或 PR 没合就关了 → 只报状态，不说已做完', /#2077 开着/.test(D('#1865 #2077')) && !/先核对/.test(D('#1865 #2077')) && /#1700 未合并就关闭/.test(D('#1700')) && !/先核对/.test(D('#1700')));
+  T('有一个查不到、或超过 5 个没查全 → 不说全部已做完', /#1865 已关闭/.test(D('#1865 #9999')) && !/先核对|9999/.test(D('#1865 #9999')) && !/先核对/.test(D('#1865 #2054 #1 #2 #3 #4')));
+  asked.length = 0; T('没有编号 → 零输出、不联网；超过 5 个只查前 5 个', D('修一下首页') === null && asked.length === 0 && (D('#1 #2 #3 #4 #5 #6'), asked[0].length === 5), asked);
+  T('全查不到 / 查询抛错 → 静默', D('#9999') === null && D('#1865', () => { throw new Error('x') }) === null);
+  // 真钩子：假 gh 放在 PATH 最前面，数它被叫了几次
+  const w = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-open-')), log = path.join(w, 'gh.log'); fs.writeFileSync(path.join(w, 'gh'), `#!/bin/bash\necho "$*" >> ${log}\n[ -n "$SLOW" ] && exec sleep 20\ncase "$*" in *issues/1865*) echo '{"number":1865,"state":"closed"}';; *) exit 1;; esac\n`, { mode: 0o755 });
+  const calls = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').length } catch { return 0 } };
+  const hook = (sid, prompt, tp, env = {}) => spawnSync('node', [path.join(DIR, 'tools/role_guard.mjs')], { input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: sid, prompt, transcript_path: tp }), encoding: 'utf8', env: { ...process.env, PATH: w + path.delimiter + process.env.PATH, NBQ_GUARD_DIR: w, ...env } });
+  const a = hook('o1', '继续 #1865'), b = hook('o1', '再看 #1865');
+  T('钩子：第一条消息出提示、退出 0、不拦；第二条消息不查', a.status === 0 && /^\[nbq:done\] #1865 已关闭/.test(a.stdout) && !/"block"/.test(a.stdout) && b.stdout === '' && calls() === 1, [a.stdout, b.stdout, calls()]);
+  const old = path.join(w, 'old.jsonl'); fs.writeFileSync(old, JSON.stringify({ type: 'assistant', message: { content: [] } }) + '\n');
+  T('钩子：标记丢了但记录里已有回复（续接的会话）→ 不算第一条；第一条没编号 → 第二条也不查', hook('o2', '#1865', old).stdout === '' && hook('o3', '你好').stdout === '' && hook('o3', '#1865').stdout === '' && calls() === 1, calls());
+  const t0 = Date.now(), s = hook('o4', '#1865', undefined, { SLOW: '1' }), ms = Date.now() - t0;
+  T('钩子：gh 卡住 → 约 5 秒内放弃、静默放行', s.status === 0 && s.stdout === '' && ms < 7000 && ms > 3000, [s.stdout, ms]); }
 console.log(`token_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
