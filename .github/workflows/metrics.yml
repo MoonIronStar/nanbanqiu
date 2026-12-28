@@ -26,7 +26,7 @@ on:
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
-      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-check], default: off }
+      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；social-verify = 独立来源比对（只读）；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-check, social-verify], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       courts: { description: '改为只跑「免费公共网球场收集」（handoff/public-courts-collector/方案.md）：new = 重拉 OSM；courts-raw/<日期>-<运行号> = 沿用那次原始结果（调规则用）；留空 = 不跑', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
@@ -272,6 +272,25 @@ jobs:
           body="$(for f in stg prod; do if [ -f "$RUNNER_TEMP/$f.md" ]; then printf '### %s\n%s\n' "$f" "$(cat "$RUNNER_TEMP/$f.md")"; fi; done)"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n处理办法见 docs/design/ClubSocial_数据流水线.md「运维手册」。@SMG562'
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           [ "$BAD" != true ]
+
+  # Club Social 独立来源比对（server/social/verify.mjs，ClubSocial_收尾方案.md §3）：读俱乐部官网 / 政府页和核对清单比对，报告贴到 #1988；不连库、不用密钥。每月 1 号也跑一次
+  social-verify:
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '17 20 1 * *') || (github.event_name == 'workflow_dispatch' && inputs.watch == 'social-verify')) }}
+    concurrency: { group: social-verify, cancel-in-progress: false }
+    permissions: { contents: read, issues: write }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: { GH_TOKEN: '${{ github.token }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/verify.md' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - run: |
+          rc=0; node server/social/verify.mjs || rc=$?
+          [ -s "$NBQ_SOCIAL_REPORT" ] || exit 1
+          cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n\n运行：%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$NBQ_SOCIAL_REPORT"
+          gh api "repos/$GITHUB_REPOSITORY/issues/1988/comments" -F "body=@$NBQ_SOCIAL_REPORT" >/dev/null
+          exit $rc
 
   # Club Social 每日检查（server/social/check.mjs）：数据不变量 + 抓取心跳 + 公开接口探测（库里今天该有、接口读不到就报），和抓取作业分开；正式库同样要设了 NBQ_SOCIAL_WATCH_PROD=1 才查
   social-check:
