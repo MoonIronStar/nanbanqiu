@@ -5,6 +5,8 @@ import { adminKit } from './admin_kit.mjs';
 const K = await adminKit('admin_admins'), { T, call, as, ids, one } = K;
 try {
   await K.guards('GET', '/admin/api/admins'); await K.guards('GET', '/admin/api/audit');
+  await K.guards('GET', '/admin/api/monitor');
+  { const m = await call('GET', '/admin/api/monitor', { cookie: as.owner }); T('系统状态：返回 16 项以上检查和报警列表', m.s === 200 && m.j.checks.length >= 16 && m.j.checks.every(x => x.code && x.level) && Array.isArray(m.j.alerts), m.j); }
   let r = await call('GET', '/admin/api/admins', { cookie: as.owner });
   T('名单：owner 能看，4 位，owner 排第一，带城市和健康状况', r.s === 200 && r.j.admins.length === 4 && r.j.admins[0].role === 'owner' && r.j.admins.find(x => x.id === ids.syd).cities[0] === 'syd' && r.j.health.owners === 1 && r.j.me === ids.owner && r.j.cities.some(c => c.key === 'melb'), r.j);
   T('名单：不含密码哈希、两步验证密钥、恢复码', !/password_hash|totp_secret|recovery_hashes|scrypt/i.test(r.text), r.text.slice(0, 200));

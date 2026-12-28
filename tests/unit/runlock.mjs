@@ -1,6 +1,7 @@
 // tests/lib/runlock.mjs（复盘 E1，#1346）：有活着的 run_all → 提示；进程已死 / 锁坏了 → 忽略并占锁；CI / --list / 嵌套不管
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { spawn, spawnSync } from 'child_process'; import { fileURLToPath, pathToFileURL } from 'url';
 import { acquire, release, waitTurn } from '../lib/runlock.mjs';
+import { alive } from '../lib/alive.mjs';
 import { syncBuiltinESMExports } from 'module'; import { writeStamp } from '../lib/stamp.mjs'; import { cleanGitEnv } from '../lib/git_env.mjs'; import { envIn } from '../lib/env_error.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x ? ' ' + JSON.stringify(x) : '')) };
 const d = fs.mkdtempSync(path.join(os.tmpdir(), 'runlock-')), f = path.join(d, 'l');
@@ -28,6 +29,18 @@ T('run_all 开跑前排队（注释掉不算）', /^[^\n\/]*\bawait waitTurn\(\{
 const gone = spawnSync(process.execPath, ['-e', '']).pid;   // 已退出的真进程：不给 isAlive，验默认判活
 fs.writeFileSync(f, JSON.stringify({ pid: gone, at: 'x' })); T('默认判活认得出死进程', acquire(f) === null);
 fs.rmSync(f);
+const holder = spawn('sh', ['-c', 'sleep 0.5 & echo $!; exec sleep 30']);   // 子进程要在父进程换成 sleep 之后才退出（sleep 0 会被 sh 提前回收，偶发造不出僵尸）→ 没人 wait → 僵尸
+const z = await new Promise(r => holder.stdout.once('data', x => r(Number(x))));
+for (let i = 0; i < 50 && !spawnSync('ps', ['-o', 'stat=', '-p', String(z)], { encoding: 'utf8' }).stdout.trim().startsWith('Z'); i++) await new Promise(r => setTimeout(r, 100));
+const stat = spawnSync('ps', ['-o', 'stat=', '-p', String(z)], { encoding: 'utf8' }).stdout.trim();
+T('子进程确实成了僵尸（状态 Z）', stat.startsWith('Z'), [z, stat]);
+fs.writeFileSync(f, JSON.stringify({ pid: z, at: 'x' })); T('持锁进程成了僵尸 → 作废', acquire(f) === null);
+// 判活的两条「宁可当活着」（tests/lib/alive.mjs）。拿僵尸验 ps：查得到时判已退出，查不到才会判活
+const PATH0 = process.env.PATH; process.env.PATH = path.join(d, 'no-bin');
+try { T('ps 起不来 → 按活着算', alive(z) === true) } finally { process.env.PATH = PATH0 }
+const kill0 = process.kill; process.kill = () => { throw Object.assign(new Error('eperm'), { code: 'EPERM' }) };
+try { T('kill 报 EPERM（别的用户的进程）→ 按活着算', alive(other.pid) === true) } finally { process.kill = kill0 }
+holder.kill(); fs.rmSync(f);
 const lib = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'runlock.mjs')).href;
 const child = spawnSync(process.execPath, ['--input-type=module', '-e', `import { waitTurn } from ${JSON.stringify(lib)}; import fs from 'fs'; await waitTurn({ args: {}, env: {}, file: ${JSON.stringify(f)} }); process.stdout.write(String(fs.existsSync(${JSON.stringify(f)})))`], { encoding: 'utf8' });
 T('进程退出时释放自己的锁', child.status === 0 && child.stdout === 'true' && !fs.existsSync(f), [child.status, child.stdout, child.stderr]);

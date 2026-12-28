@@ -45,9 +45,10 @@ export const RULES = [
   // 后台
   [/^src\/admin\/|^南伴球_后台/, ['admin/', 'e2e/sb', 'e2e_admin_login']],
   // 数据库
-  [/^schema\.sql$/, ['schema/', 'pg/', 'frontend/e2e_fullstack']],
+  [/^schema(\.sql$|\.d\/.*\.sql$)/, ['schema/', 'pg/', 'frontend/e2e_fullstack']],
   [/^server\/api\//, ['pg/api', 'frontend/e2e_fullstack']],
-  [/^schema\.sql$|^server\/migrations\/\d+_growth\w*\.sql$|^tests\/e2e\/growth\.mjs$/, ['frontend/e2e_growth', 'pg/growth']],   // #1287：手帐库函数的端到端
+  [/^server\/api\/handler\.mjs$|^schema(\.sql$|\.d\/.*\.sql$)|^tests\/lib\/xss_fields\.js$/, ['pg/xss_fields', 'frontend/xss']],   // #52：接口字段 ↔ 投毒清单
+  [/^schema(\.sql$|\.d\/.*\.sql$)|^server\/migrations\/\d+_growth\w*\.sql$|^tests\/e2e\/growth\.mjs$/, ['frontend/e2e_growth', 'pg/growth']],   // #1287：手帐库函数的端到端
   // 服务端
   [/^server\/seed\/|^tools\/venues_seed\.mjs$|^src\/shared\/script\/0080-数据\.js$/, ['pg/venues_seed', 'pg/venue_aliases']],
   [/^server\/migrations\/20261202_venue_aliases\.sql$/, ['pg/venue_aliases', 'pg/venues_seed']],   // ADR 0022 第 2 步：别名表 + 改名迁移

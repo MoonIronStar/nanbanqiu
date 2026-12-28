@@ -1,0 +1,1 @@
+{"id":"social-edit-merge","title":"决定合并 #1992（后台直接改场次：库 + 接口，迁移 20270190）。独立复核结论「可以合并」（提交 7d5a31d），AI 发复核留言并合并的命令被自动模式拦下；对话里回「合 #1992」或自己点合并。合后界面分支 claude/social-session-edit-ui 接着开 PR","blocks":"§12.5 第 1 项界面；#1988 上线门槛","verify":{"kind":"pr_merged","pr":1992}}

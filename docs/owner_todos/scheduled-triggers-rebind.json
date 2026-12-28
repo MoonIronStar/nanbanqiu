@@ -1,0 +1,7 @@
+{
+ "id": "scheduled-triggers-rebind",
+ "title": "停用两个旧的定时任务（停用不删）：claude.ai/code/routines/trig_016HcwJdUetZ6tZkxNNSy8Ex（每周 Actions 分钟用量核对）和 trig_013HfLz2jZ1NoMgZqriBBpDm（每周上线前预览巡检）。新版本 12-28 已手动跑通并启用；旧的属于项目聊天，会话里改不了",
+ "blocks": "新旧两套各跑一遍，旧的每次整段重读长会话",
+ "who": "owner",
+ "due": "2027-01-11"
+}

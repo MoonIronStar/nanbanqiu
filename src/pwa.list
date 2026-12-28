@@ -79,8 +79,10 @@ shared/style/0371-手帐_封面.css
 pwa/style/0372-手帐_书写页.css
 shared/style/0380-看球.css
 shared/style/0382-看球_墙.css
+shared/style/0383-看球_票根.css
 pwa/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0398-留个时间.css
 pwa/style/0391-地图_外壳.css
 shared/style/0392-社交夜.css
 pwa/style/0393-社交夜_外壳.css
@@ -221,10 +223,16 @@ shared/script/0618-看球_埋点.js
 shared/script/0618-看球_墙规则.js
 shared/script/0618-看球_墙.js
 shared/script/0618-看球_墙大图.js
+shared/script/0618-看球_墙发布.js
+shared/script/0619-看球_票根.js
 pwa/script/0602-看球_外壳.js
 shared/script/0620-地图_页面.js
 shared/script/0621-地图_标点.js
 shared/script/0629-地图_埋点.js
+shared/script/0623-留个时间_规则.js
+shared/script/0624-留个时间_数据.js
+shared/script/0625-留个时间_页面.js
+shared/script/0626-留个时间_接线.js
 shared/script/0646-打完编排.js
 pwa/script/0622-地图_外壳.js
 shared/script/0630-社交夜_规则.js
@@ -232,6 +240,7 @@ shared/script/0631-社交夜_页面.js
 shared/script/0633-社交夜_固定场.js
 shared/script/0634-社交夜_纠错.js
 shared/script/0635-社交夜_反馈.js
+shared/script/0636-社交夜_问清再去.js
 pwa/script/0632-社交夜_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js
@@ -243,6 +252,7 @@ pwa/script/0280-环境_演示.js
 pwa/script/0285-视口.js
 pwa/script/0286-键盘时间线.js
 pwa/script/0633-看澳网收行.js
+pwa/script/0634-看球_入口缩略图.js
 pwa/script/0290-启动.js
 pwa/page/0030-结尾.html
 shared/side/0010-开头.js

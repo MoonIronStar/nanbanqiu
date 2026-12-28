@@ -57,7 +57,7 @@ const NO_TEST = [
   [/^\.github\/zizmor\.yml$/, 'zizmor 例外清单：只被 workflow-lint 读取，改动由它自己在 PR 上跑出结果'],
   [/^\.claude\/(?!.*\.json$)/, '助手说明文档（.claude 里的 json 配置仍会触发）'],
   [/^server\/seed\/social\/[^/]+\.csv$/, '球场 social 采集数据（ADR 0034）：只给 server/seed/social_seed.mjs 生成导入迁移；改数据要重新生成迁移（.sql 会触发），pg/venue_social_seed 用 --check 核对数据和迁移一致'],
-  [/^docs\/design\/[^/]+\.csv$/, '给人工核对用的清单快照（Club Social 核对清单）：没有代码读它'],
+  [/^docs\/design\/[^/]+\.csv$/, '给人工核对用的清单快照（Club Social 核对清单）：只有只读比对脚本 server/social/verify.mjs 读'],
 ];
 const unclassified = FILES.filter(f => !triggers(FAST, f) && !NO_TEST.some(([r]) => r.test(f)));
 T('每个已跟踪文件要么触发测试、要么在不测名单里（新目录 / 新类型：加进 paths，或在本文件 NO_TEST 写明理由）', unclassified.length === 0, { 数量: unclassified.length, 例: unclassified.slice(0, 12) });
@@ -162,6 +162,12 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
   // 12-15：workflow_run 加 deploy-notify / staging-migrate 只给 feed 作业（一天几次）；看板作业仍只认 tests，不许退回「每个 CI 完成都开看板」
   T('collab-board.yml：workflow_run 只认 tests（另加只给 feed 用的 deploy-notify、staging-migrate），看板作业只在 tests 完成时跑', /workflow_run:\s*\n\s*workflows: \[tests, deploy-notify, staging-migrate\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb) && /  board:[\s\S]*?if: \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.name == 'tests'\)/.test(cb));
   T('collab-board.yml：不用 pull_request_target（公开仓库默认拦），合并靠 push main 触发', !/^  pull_request_target:/m.test(cb) && /^  push:\n    branches: \[main\]/m.test(cb)); }
+
+// 12-27（同类第二次：#522 collab-board、#1957 pr-checklist）：公开仓库默认拦 pull_request_target，配了也只会 startup_failure
+{ const bad = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f) && /^  pull_request_target:/m.test(fs.readFileSync(path.join(WF, f), 'utf8')));
+  T('任何工作流都不用 pull_request_target', bad.length === 0, bad);
+  const pc = fs.readFileSync(path.join(WF, 'pr-checklist.yml'), 'utf8');
+  T('pr-checklist：required 作业在本仓库 PR 的 pull_request 事件上跑；check 作业仍只在转 Ready 时跑', /github\.event_name == 'pull_request' && github\.event\.pull_request\.base\.ref == 'main' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository/.test(pc) && /  check:\n    if: github\.event_name == 'pull_request' && github\.event\.action == 'ready_for_review'/.test(pc) && /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft, edited\]/.test(pc)); }
 
 // 11-29：gate.sh 认不出提交号（合并后还没 git fetch）时三项全「不适用」、退出 0 = 假绿；合并提交的 diff-tree 默认没有输出，同样被当成「没改东西」。真跑一遍脚本（临时仓库 + 查不到任何运行记录的假 gh）
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-gate-')), repo = path.join(d, 'r'), bin = path.join(d, 'bin'); fs.mkdirSync(repo); fs.mkdirSync(bin);

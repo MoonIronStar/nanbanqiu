@@ -11,9 +11,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.
 
 // 历史遗留：写了类名但没有 CSS、也不是脚本钩子。逐个核实过的原因见右侧；补样式或删类名后要从这里删掉。
 export const BASELINE = {
-  'mt-sec': '', 'vp-map': '', 'cxbtn': '', 'm-b': '', 'pactsh': '', 'ibell': '', 'nrw': '', 'nrl': '', 'ch-h': '',
+  'mt-sec': '', 'vp-map': '', 'cxbtn': '', 'pactsh': '', 'ibell': '', 'nrw': '', 'nrl': '', 'ch-h': '',
   'rk-acts': '外层容器标记，样式挂在 .ut-opts / .ut-opt 上', 'rk-act': '同上，样式挂在 .ut-opt 上', 'bd-ls': '', 'bd-wait': '与 .invbtn.wait 并用的状态标记',
-  'pnudge': '', 'pc-ic': '', 'pc-go': '', 'sh-s': '', 'pdsteps': '', 'a2v': '', 'a2v-t': '', 'a2v-s': '', 'pn-ban': '手机端专有（样式在 pwa 的 0165），电脑端不走通知引导', 'pn-b1': '同上', 'pd2': '同上', 'pd-tg': '同上', 'group': '',
+  'pnudge': '', 'pc-ic': '', 'pdsteps': '', 'a2v': '', 'a2v-t': '', 'a2v-s': '', 'pn-ban': '手机端专有（样式在 pwa 的 0165），电脑端不走通知引导', 'pn-b1': '同上', 'pd2': '同上', 'pd-tg': '同上', 
   'sz-wh': '手机端专有（书写页样式在 pwa 的 0372；网页端没有 .device，书写页不会打开）', 'sz-wok': '同上', 'sz-wx': '同上',
   'role-sel': '后台演示身份下拉，沿用 select 默认样式', 'tbl': '',
 };
@@ -54,4 +54,15 @@ for (const t of Object.keys(TARGETS)) {
 }
 const stale = Object.keys(BASELINE).filter(c => !all.has(c));
 T('BASELINE 里没有已经补了样式 / 删掉的名字', stale.length === 0, { 请从名单删除: stale });
+
+// —— 右上角铃铛红点只有一份位置（12-28：场边手抄了一组早被盖掉的数值，切页时红点跳 1px）——
+//   .tbell .badge（发现 / 球局 / 我的）和 .bell b（场边 Shadow DOM）的位置、行高只能引用 --bdg-*，变量只在 :root 定一次。
+export const bellHard = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]*\.t?bell\s*>?\s*(?:\.(?:badge|nb-m)|b|\[data-bn\])(?![\w-])[^{}]*)\{([^}]*)\}/g)].flatMap(m => m[2].split(';').map(d => d.trim())
+  .filter(d => /^(top|right|bottom|left|inset|margin[\w-]*|transform|translate|line-height)\s*:/.test(d) ? !/:\s*(auto|var\(--bdg-\w+\))\s*(!important)?$/.test(d) : /^font\s*:.*\/\s*(?!\s|var\(--bdg-)/.test(d))
+  .map(d => m[1].trim().slice(-40) + '{' + d + '}'));
+T('反例：红点另写位置 / 行高 → 报出', bellHard('.tbell .badge{top:3px;right:1px}.hd .bell b{font:700 10px/13px a}').length === 3);
+T('正例：引用变量、其他属性不报', bellHard('.tbell .badge{top:var(--bdg-t);left:auto;line-height:var(--bdg-lh)!important;height:16px}.hd .bell b{font:700 10px/var(--bdg-lh) a}.tbell{margin-right:-8px}').length === 0);
+{ const { text } = assemble('pwa', DIR), hard = bellHard(text);
+  T('手机端：铃铛红点的位置和行高都引用 --bdg-*（要改就改 pwa/style/0010 里那一处）', hard.length === 0, hard);
+  T('--bdg-t / --bdg-r / --bdg-lh 各只定义一次，场边和其他页都在用', ['t', 'r', 'lh'].every(k => text.split(`--bdg-${k}:`).length === 2 && text.split(`var(--bdg-${k})`).length === 3)); }
 console.log(`class_css: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
