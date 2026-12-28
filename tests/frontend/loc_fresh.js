@@ -123,6 +123,8 @@ const toFront = pg => pg.evaluate(() => document.dispatchEvent(new Event('visibi
     const note = () => pg.evaluate(() => { render(); return (document.querySelector('.lage') || {}).textContent || '' });
     const coarse = await pg.evaluate(() => [setLoc(-37.9, 145.2, 'Dandenong', 'gps', 6000), LOC.label]);
     T(name + ' H 6 km 的粗定位不覆盖 20 m 的', coarse[0] === false && coarse[1] === 'Malvern', coarse);
+    const quiet = await pg.evaluate(() => { const t = document.getElementById('toast'); t.textContent = ''; const r = setLoc(-37.9, 145.2, 'Dandenong', 'gps', 6000, true); return [r, t.textContent] });
+    T(name + ' H 后台悄悄重取到粗定位：不覆盖、也不弹提示', quiet[0] === false && quiet[1] === '', quiet);
     const near = await pg.evaluate(() => [setLoc(-37.88, 145.16, 'Glen Waverley', 'gps', 150), LOC.label]);
     T(name + ' H 150 m（未超过 1 公里下限）照常覆盖', near[0] !== false && near[1] === 'Glen Waverley', near);
     await pg.evaluate(() => { LOC.t = Date.now() - 4 * 36e5; setLoc(-37.9, 145.2, 'Dandenong', 'gps', 8000) });

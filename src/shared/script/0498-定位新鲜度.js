@@ -21,7 +21,7 @@ function nbqLocPerm(){try{return navigator.permissions&&navigator.permissions.qu
 function nbqLocFresh(){if(!nbqLocStale()||!navigator.geolocation||Date.now()-LOC_BUSY<6e4)return;
   const hint=()=>{if(nbqLocOld()&&!LOC_HINTED){LOC_HINTED=true;render()}};
   const run=()=>{LOC_BUSY=Date.now();const was=LOC.label;
-    nbqGeoFix((lat,lng,b,acc)=>{LOC_BUSY=0;LOC_HINTED=false;if(setLoc(lat,lng,b.name,'gps',acc)!==false&&b.name!==was)toast('位置已更新到 '+b.name+geoCoarse(acc))},()=>{LOC_BUSY=0;hint()})};
+    nbqGeoFix((lat,lng,b,acc)=>{LOC_BUSY=0;LOC_HINTED=false;if(setLoc(lat,lng,b.name,'gps',acc,true)!==false&&b.name!==was)toast('位置已更新到 '+b.name+geoCoarse(acc))},()=>{LOC_BUSY=0;hint()})};
   if(GEO_RUN_OK)return run();
   nbqLocPerm().then(st=>{if(st==='granted')run();else hint()})}
 if(typeof document!=='undefined'){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')nbqLocFresh()});addEventListener('pageshow',e=>{if(e.persisted)nbqLocFresh()})}
