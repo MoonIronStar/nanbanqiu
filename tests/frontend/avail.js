@@ -80,9 +80,9 @@ async function run(web) {
   await pg.evaluate(() => { FAKE.fail = true }); await click('[data-av="save"]');
   t('没保存上：选的还在、按钮变重试', /重试/.test(await txt('[data-av="save"]') || '') && await pg.evaluate(() => AV.draft.size) === 3);
   await pg.evaluate(() => { FAKE.fail = false }); await click('[data-av="save"]');
-  t('保存后不弹浮层，轻提示', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /已保存/.test(await txt('#toast') || ''), await txt('#toast'));
+  t('保存后不弹浮层，轻提示', !(await pg.$('#sheet.show .av-sheet,#mbg.show .av-sheet')) && /记下了/.test(await txt('#toast') || ''), await txt('#toast'));
   t('请求里是 3 个时段', await pg.evaluate(() => FAKE.log.filter(x => x[0] === 'put').pop()[2].slots.length) === 3);
-  t('首页：匹配中', /匹配中/.test(await txt('.av-status') || ''), await txt('.av-host'));
+  t('首页：一行等待状态', /替你留意着/.test(await txt('.av-status') || ''), await txt('.av-host'));
   t('不再出现「帮你留意 / 找球友」', !/帮你留意着|找球友/.test(await txt('.av-host') || ''));
   await click('.av-status .av-hit');
   t('点开能改：主按钮「保存修改」，次按钮「停止匹配」', /保存修改/.test(await txt('[data-av="save"]')) && /停止匹配/.test(await txt('.av-sheet [data-av="clear"]') || ''), await txt('.av-sheet'));
@@ -151,12 +151,12 @@ async function run(web) {
 
   // —— 没约上不另说 / 临近 / 没碰上 / 事后 ——
   await reset(); await pg.evaluate(() => { FAKE.state.gone = { id: 'g9' }; FAKE.state.slots = [{ day: avDay(3), part: 1 }] }); await load();
-  t('没约上：只回到匹配中，不出卡不出层', /匹配中/.test(await txt('.av-status') || '') && !/没约上/.test(await txt('.av-host') || ''), await txt('.av-host'));
+  t('没约上：只回到等待行，不出卡不出层', /替你留意着/.test(await txt('.av-status') || '') && !/没约上/.test(await txt('.av-host') || ''), await txt('.av-host'));
   await reset(); await pg.evaluate(() => { FAKE.state.slots = [{ day: avDay(1), part: 3 }] }); await load();
-  t('临近还没碰上：仍是匹配中，只多一个发起球局', /匹配中.*时间临近.*发起球局/.test(await txt('.av-status') || '') && !/修改/.test(await txt('.av-status') || ''), await txt('.av-host'));
+  t('临近还没配上：仍是等待行，只多一个发起球局', /替你留意着.*发起球局/.test(await txt('.av-status') || '') && !/修改/.test(await txt('.av-status') || ''), await txt('.av-host'));
   t('临近的卡点时间仍能改', !!(await pg.$('.av-status .av-hit[data-av="edit"]')));
   await reset(); await pg.evaluate(() => { FAKE.state.slots = [{ day: avDay(4), part: 3 }] }); await load();
-  t('还早：说明 + 修改', /匹配成功后显示在这里.*修改/.test(await txt('.av-status') || '') && !/发起球局/.test(await txt('.av-status') || ''), await txt('.av-host'));
+  t('还早：只有一句话', /替你留意着/.test(await txt('.av-status') || '') && !/发起球局/.test(await txt('.av-status') || ''), await txt('.av-host'));
   await reset(); await pg.evaluate(() => { FAKE.state.last = [{ day: avDay(-1), part: 2 }] }); await load();
   t('这周没碰上', /下周继续匹配？.*沿用到下周.*发起球局.*暂不/.test(await txt('.av-lapse') || ''), await txt('.av-host'));
   await click('[data-av="notNext"]'); await load(); t('先不用 → 不再出', !(await pg.$('.av-lapse')));
@@ -330,9 +330,10 @@ async function run(web) {
   // —— 我的 / 发起球局 ——
   await reset(); await games('true'); await load();
   await pg.evaluate(() => { typeof go === 'function' ? go('me') : (UI.tab = 'me'); render() }); await pg.settle(600);
-  t('我的：有空时间入口', /有空时间/.test(await txt('.av-megroup') || ''), await txt('.av-megroup'));
+  t('我的：随缘约球入口', /随缘约球/.test(await txt('.av-megroup') || ''), await txt('.av-megroup'));
   t('入口只有一个', await pg.evaluate(() => document.querySelectorAll('.av-megroup').length) === 1);
   t('入口排在列表里面（不掉到别的栏）', await pg.evaluate(() => { const g = document.querySelector('.av-megroup'); return !document.querySelector('.me2') || !!g.closest('.me2') }));
+  t('入口不排第一', await pg.evaluate(() => { const g = document.querySelector('.me2 .av-megroup'); return !g || !!g.previousElementSibling }));
   await pg.evaluate(() => { typeof go === 'function' ? go('disc') : (UI.tab = 'disc'); render() }); await pg.settle(300);
   await pg.evaluate(() => { const b = document.querySelector('[data-a="create"]'); b && b.click() }); await pg.settle(700);
   t('发起球局页顶部有入口', !!(await pg.$('.av-create')));

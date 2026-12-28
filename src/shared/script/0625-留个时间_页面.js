@@ -5,8 +5,6 @@ const avIc=p=>`<svg class="av-ic" viewBox="0 0 24 24">${p}</svg>`;
 const AV_ICONS={check:'<path d="M5 13l4 4L19 7"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
   pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',ball:'<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5c3 3 3 8 0 11M17.5 6.5c-3 3-3 8 0 11"/>'};
 const avGlyph=on=>`<span class="av-glyph" aria-hidden="true">${Array.from({length:21},(_,i)=>`<i${on.includes(i)?' class="a"':''}></i>`).join('')}</span>`;
-const avChips=(set=AV.sel)=>{const m={};[...set].map(nbqAvailUnkey).sort((a,b)=>a.day.localeCompare(b.day)||a.part-b.part).forEach(s=>(m[s.day]=m[s.day]||[]).push(NBQ_AVAIL_PARTS[s.part][0]));
-  return `<span class="av-chips">${Object.entries(m).map(([d,a])=>`<i>${avDayName(d)} ${a.join(' ')}</i>`).join('')}</span>`};
 const avPeerOf=day=>[...AV.peers].map(nbqAvailUnkey).filter(s=>s.day===day&&!AV.sel.has(nbqAvailKey(s.day,s.part))).sort((a,b)=>a.part-b.part)[0]||null;
 const avWhen=i=>{const d=new Date(i.starts_at);return `${avDayName(i.day)}${NBQ_AVAIL_PARTS[i.part][0]}`};
 const avDate=d=>`${WD[cwOf(d).getDay()]} ${cwOf(d).getMonth()+1}月${cwOf(d).getDate()}日`;
@@ -86,9 +84,10 @@ const AV_MOMENT={declined:k=>[`${avDayName(nbqAvailUnkey(k).day)}未能加入球
 const avTalked=gid=>{if(avMem().done.includes('chat:'+gid))return true;const t=THREADS.find(x=>x.game_id===gid);return !!(t&&ME&&tMsgs(t).some(m=>m.from===ME.id))};
 // 临近还没碰上：最近一段在今天或明天、离开打超过 3 小时（再近也开不出局了）
 const avNear=()=>{const k=[...AV.sel].sort()[0];if(!k)return false;const s=nbqAvailUnkey(k),o=avOff(s.day);return o>=0&&o<2&&+dayAt(o,NBQ_AVAIL_PARTS[s.part][2])-NOW>3*36e5};
-// 在找的状态卡。没约上不另说：引荐结束后就是回到这张
+// 等待中只占一行（没约上不另说：引荐结束后就是回到这一行）。临近还没配上时多一个「发起球局」
+const avSummary=sep=>nbqAvailSummary([...AV.sel],avDayName,sep);
 function avLiveHTML(){const near=avNear();
-  return `<div class="av-card av-row av-status"><button type="button" class="av-hit" data-av="edit"><div><span class="av-live">匹配中</span>${avChips()}<small>${near?'时间临近，可以直接发起球局':'匹配成功后显示在这里'}</small></div></button>${near?'<button type="button" class="av-go" data-a="create">发起球局</button>':'<button type="button" class="av-go" data-av="edit">修改</button>'}</div>`}
+  return `<div class="av-status"><button type="button" class="av-hit" data-av="edit"><span class="av-ball" aria-hidden="true"></span><span><b>${avSummary()}</b>，替你留意着</span>${near?'':'<i aria-hidden="true">›</i>'}</button>${near?'<button type="button" class="av-go" data-a="create">发起球局</button>':''}</div>`}
 // 同一时刻只放一张：引荐 > 事后卡片 > 在找 > 这周没碰上
 function avStatusHTML(){
   const s=AV.st;if(!s||s.off)return'';const i=s.intro;

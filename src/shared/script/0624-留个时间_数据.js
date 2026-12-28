@@ -61,7 +61,7 @@ function avSaved(set,matched,before){
   const g=nbqAvailFit(GAMES.map(V),new Set([...set].filter(k=>!before.has(k))),ME,+NOW,avIso,avHour);
   const i=matched&&avIntro();
   if(g){AV.found=g.id;avEv('avail_found',{act:'shown'});avOpenSheet('found')}else if(i&&!i.game_id&&!i.mine){avEv('avail_intro',{});avOpenSheet('intro')}
-  else{avClose();toast('已保存');if(typeof pnBar==='function')pnBar('avail')}
+  else{avClose();toast('记下了，有合适的人就告诉你');if(typeof pnBar==='function')pnBar('avail')}
   avPaint()}
 // 推荐提醒单独开关（关了首页照样看得到，只是不发通知）：先改画面，没存上再改回来
 async function avNotify(){if(!ME||!AV.st||AV.st.notify===undefined||AV.noting)return;const on=!AV.st.notify;AV.noting=true;AV.st.notify=on;avRedraw();

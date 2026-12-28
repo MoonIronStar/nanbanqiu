@@ -45,12 +45,12 @@ function avPaint(){
   if(st){const before=avWebShell()?box.querySelector('.ctool'):null;before?before.insertAdjacentHTML('afterend',wrap(st)):box.insertAdjacentHTML('afterbegin',wrap(st))}
   if(!none&&!st&&!document.getElementById('pnbar')&&AV.nudgeDay===o&&!AV.sel.size&&!avIntro())box.insertAdjacentHTML('beforeend',`<div class="av-host av-float">${avNudgeHTML()}</div>`);
 }
-// 「我的」里的入口：新版列表（.me2）里自成一组排第一，和别的行同一个样子；旧版列表沿用 .group
+// 「我的」里的入口：不是主功能，新版列表（.me2）里排在最后一组（设置）前面；旧版列表沿用 .group
 function avPaintMe(){
   const box=avWebShell()?(UI.tab==='me'?$('#colL'):null):$('#meBody');if(!box||!ME||!avReady()||box.querySelector('.av-megroup'))return;
-  const list=box.querySelector('.me2'),sub=AV.sel.size?avChips():'未设置';
-  const row=`<div class="me2-g av-host av-megroup"><button type="button" class="me2-row" data-av="edit" data-from="me"><span class="me2-ico">${avIc(AV_ICONS.clock)}</span><span class="me2-v"><b>有空时间</b><small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`;
-  if(list){list.insertAdjacentHTML('afterbegin',row);return}
+  const list=box.querySelector('.me2'),sub=AV.sel.size?avSummary(' · '):'哪天想打一场？';
+  const row=`<div class="me2-g av-host av-megroup"><button type="button" class="me2-row" data-av="edit" data-from="me"><span class="me2-ico">${avIc(AV_ICONS.clock)}</span><span class="me2-v"><b>随缘约球</b><small>${sub}</small></span><svg class="ch"><use href="#i-ch"/></svg></button></div>`;
+  if(list){const last=list.querySelector(':scope>.me2-g:last-of-type');last?last.insertAdjacentHTML('beforebegin',row):list.insertAdjacentHTML('beforeend',row);return}
   const g=box.querySelector('.group');if(g)g.insertAdjacentHTML('beforebegin',row)}   // 旧版「我的」（NBQ_ME2_ON 关）沿用同一行样式
 // 发起人订到的正好是建局时填的那个场：不用换场地，点一下就当订好了（清掉占位说明）
 function avPaintBooked(c,web){

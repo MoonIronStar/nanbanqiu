@@ -8,6 +8,15 @@ const nbqAvailUnkey=k=>{const[day,part]=String(k).split('|');return{day,part:+pa
 const nbqAvailOpenAt=(endMs,nowMs)=>endMs-36e5>nowMs;
 // 钟点（0–23）落在哪一段；6 点前、22 点后没有
 const nbqAvailPartOf=h=>h<6||h>=22?null:h<9?0:h<12?1:h<17?2:h<19?3:4;
+/* 时间收成一句话。name(day) 给出「周二 / 今天」；各天时段不同时只说天数那一层，不逐个列 */
+function nbqAvailSummary(keys,name,sep=''){
+  const m={};keys.map(nbqAvailUnkey).forEach(s=>(m[s.day]=m[s.day]||[]).push(s.part));
+  const days=Object.keys(m).sort();if(!days.length)return'';
+  const sets=days.map(d=>m[d].sort((a,b)=>a-b).join('')),run=days.every((d,i)=>!i||Date.parse(d)-Date.parse(days[i-1])===864e5);
+  const when=run&&days.length>2?`${name(days[0])}至${name(days[days.length-1])}`:days.length<4?days.map(name).join('、'):`${days.length} 天`;
+  const s=sets[0],part=new Set(sets).size>1?'多个时段':s==='34'?'傍晚后':s==='01234'?'全天':[...s].map(i=>NBQ_AVAIL_PARTS[i][0]).join('、');
+  return when+sep+part;
+}
 /* 提示条出不出现。返回原因码，只有 'show' / 'show_peer' 才出现。天数 = 球局所在城市的自然日序号 */
 function nbqAvailNudge(c){
   if(!c.on)return 'off';if(c.deep)return 'deep';if(!c.ready)return 'unknown';if(!c.storage)return 'no_storage';

@@ -14,17 +14,17 @@
 .av-pill:after{content:"";position:absolute;inset:-4px}
 .av-pill.soft{background:var(--gs,#e6f2eb);color:var(--g)}
 .av-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
-.av-status{cursor:default}.av-status .av-hit{display:block;padding:0;min-height:0}.av-status .av-hit small{margin-top:6px}.av-status .av-go{min-height:44px}
+.av-status{display:flex;align-items:center;gap:8px;margin-top:10px;padding:0 4px}
+.av-status .av-hit{min-height:44px;padding:0;gap:10px;font-size:13px;color:var(--mut,#667085)}
+.av-status .av-hit b{color:var(--ink,#1b2620);font-weight:600}.av-status .av-hit i{margin-left:auto;font-style:normal;font-size:18px}
+.av-status .av-go{min-height:44px}
+.av-ball{flex:none;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at -35% 50%,transparent 9px,#fff 9.5px,#fff 10.5px,transparent 11px),radial-gradient(circle at 135% 50%,transparent 9px,#fff 9.5px,#fff 10.5px,transparent 11px),var(--lime,#c6ea3d);animation:av-bob 2.4s ease-in-out infinite}
+@keyframes av-bob{50%{transform:translateY(-3px) rotate(35deg)}}
+@media(prefers-reduced-motion:reduce){.av-ball{animation:none}}
 .av-lapse{padding:14px 16px 4px}
 .av-lapse>div{display:flex;gap:18px;margin-top:2px}
 .av-lapse>div button{border:0;background:none;font:600 13px/1.4 inherit;padding:6px 0;min-height:44px;cursor:pointer}
 .av-lapse>div [data-av="notNext"]{font-weight:400;color:var(--mut,#667085)}
-.av-live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut,#667085)}
-.av-live:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--g);animation:av-pulse 1.8s ease-in-out infinite}
-@keyframes av-pulse{50%{opacity:.25}}
-@media(prefers-reduced-motion:reduce){.av-live:before{animation:none}}
-.av-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.av-chips i{font-style:normal;font-size:12px;font-weight:600;background:var(--gs,#e6f2eb);color:var(--g);border-radius:9px;padding:4px 9px}
 .av-nudge{display:flex;align-items:center;gap:4px;padding:0 4px 0 16px}
 /* 提示条浮在首页底部：放在列表末尾、吸底，滚到哪都看得见；切走这一页自然跟着消失 */
 .av-float{position:sticky;bottom:calc(66px + var(--hb,0px));z-index:3;padding:0 2px}
