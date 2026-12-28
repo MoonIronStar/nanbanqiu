@@ -227,7 +227,7 @@ async function run(web) {
   await pg.evaluate(() => avClose()); await pg.settle(300);
 
   // —— 开通知 / 放到桌面归全站引导模块：存完出底部条，和业务内容分开 ——
-  for (const [st, label] of [['ask', '开启提醒'], ['need_install', '放到'], ['wechat', '怎么换'], ['denied', '怎么开'], ['subscribed', '']]) {
+  for (const [st, label] of [['ask', '开启通知'], ['need_install', '放到'], ['wechat', '在浏览器打开'], ['denied', '开启通知'], ['subscribed', '']]) {
     await reset(); await pg.evaluate(s => { window.PST = window.PST || pushState; pushState = () => s; PN_BAR_SHOWN = false; pnBarClose(); localStorage.removeItem('nbq_pnbar'); localStorage.removeItem('nbq_a2hs_v2'); localStorage.removeItem('nbq_a2hs_at'); if (typeof A2P !== 'undefined') { A2P.grant = {}; A2P.session = false; if (ME) ME.a2hs = null } NBQ_PROMPT.ctxUsed = false; NBQ_PROMPT_CTX = null }, st); await load();
     await pg.evaluate(async () => { await avPut(new Set([nbqAvailKey(avDay(2), 0)])) }); await pg.settle(500);
     const bar = await txt('#pnbar');

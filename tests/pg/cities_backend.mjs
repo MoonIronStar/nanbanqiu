@@ -3,6 +3,7 @@
 //   提醒里的开打时间按球局城市当地时间、时区不同标「当地」；手机号和验证码按国家；系统状态的业务指标按城市；每晚任务的时间对所有城市都安全。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath, pathToFileURL } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const { dispatch, flushEmail } = await import(pathToFileURL(path.join(DIR, 'server/notify/sender.mjs')));
@@ -152,7 +153,7 @@ try {
   T('报警邮件标题带城市', MON.alertMail([sa]).subject === '[南伴球] 严重：新注册骤降 · 悉尼');
 
   // ---------- 每晚任务的时间 ----------
-  const cron = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8').match(/cron\.schedule\('nbq_nightly', '(\d+) (\d+) \* \* \*'/);
+  const cron = readSchema(DIR).match(/cron\.schedule\('nbq_nightly', '(\d+) (\d+) \* \* \*'/);
   T('每晚任务登记在 16:10 UTC', cron && cron[1] === '10' && cron[2] === '16', cron && cron[0]);
   for (const day of ['2027-01-15', '2027-07-15']) {
     const at = `${day}T16:10:00Z`;
