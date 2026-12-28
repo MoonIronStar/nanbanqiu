@@ -7,3 +7,5 @@ body .toast .tst-body b{display:block;font-size:14px}
 body .toast .tst-body small{display:block;font-size:12px;color:var(--mut,#667085)}
 body .toast .tst-act{flex:none;min-height:36px;margin-left:8px;border:0;background:none;font-weight:600;color:var(--g);cursor:pointer}
 body .toast.show .tst-act{pointer-events:auto}
+
+body .toast:not(.show) .tst-act{visibility:hidden}

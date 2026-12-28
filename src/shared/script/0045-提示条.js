@@ -8,7 +8,7 @@ function toast(m,o){const t=$('#toast');if(!t)return;
   t.setAttribute('role',o&&o.kind==='err'?'alert':'status');
   t.textContent=m;
   if(o&&(o.ok||o.sub||o.act||o.kind==='err')){const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
-    const body=el('div','tst-body','');body.append(el('b','',m));if(o.sub)body.append(el('small','',o.sub));
-    t.textContent='';t.append(el('i',o.kind==='err'?'tst-ic warn':'tst-ic',o.kind==='err'?'!':'✓'),body);
+    const box=el('div','tst-body','');box.append(el('b','',m));if(o.sub)box.append(el('small','',o.sub));
+    t.textContent='';t.append(el('i',o.kind==='err'?'tst-ic warn':'tst-ic',o.kind==='err'?'!':'✓'),box);
     if(o.act){const b=el('button','tst-act',o.act.label);b.type='button';b.onclick=()=>{t.classList.remove('show');o.act.run()};t.append(b)}}
   t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),toastMs(m,o))}
