@@ -29,7 +29,7 @@
 #scr-disc .seg{border-radius:9px}
 #scr-disc .seg button{padding:5px 13px;border-radius:7px;font-size:13px;line-height:20px}
 .fb .fic{margin-right:-8px}.fb .fic svg{width:23px;height:23px}
-.tbell .badge{min-width:16px;height:16px;font-size:10px;padding:0 3px;border-width:1.5px;top:3px;right:1px}
+.tbell .badge{min-width:16px;height:16px;font-size:10px;padding:0 3px;border-width:1.5px}
 .fb .locrow{height:36px}.fb .locb{height:36px}
 .fb .fic.on{background:radial-gradient(circle,var(--gs) 0 17px,transparent 17.5px)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);padding:2px 0 10px}
