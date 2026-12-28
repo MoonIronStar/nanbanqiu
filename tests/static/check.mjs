@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import { execFileSync } from 'child_process';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { readSchema } from '../lib/schema.mjs';
+import { readSchema, schemaDirIssues } from '../lib/schema.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(here, '..', '..'));
 const SPEC = path.join(here, '..', 'spec', 'events_spec.md');
@@ -97,6 +97,7 @@ if (man) {
   }
 }
 const sw = read('sw.js');
+{ const bad = schemaDirIssues(DIR); T('schema.d/ 里的文件都是和某个迁移同名的 .sql（或 README.md）', !bad.length, bad) }
 // 数据库迁移记录（11-03）：每个迁移文件结尾记一行自己；schema.sql（新库一步到位）里有全部版本；拼接文件是最新的
 { const md = 'server/migrations'; if (fs.existsSync(path.join(DIR, md))) {
     const fl = fs.readdirSync(path.join(DIR, md)).filter(f => f.endsWith('.sql') && !f.startsWith('_')).sort(), stems = fl.map(f => f.replace(/\.sql$/, '')), sch = readSchema(DIR);

@@ -13,7 +13,7 @@ set -u
 #   取不到改动记录就退回头提交时间（原规则，更严）；_bundle.sql 是生成文件（ADR 0011）不算。放在这里而不是新脚本：tools 脚本数有上限（ADR 0012）
 if [ "${1:-}" = --db-parity ]; then
   SHA="${2:?用法：bash tools/merge_drift.sh --db-parity <PR 提交号>}"; R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
-  T=$(git log -1 --format=%cI "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql' 2>/dev/null); [ -n "$T" ] || T=$(git show -s --format=%cI "$SHA" 2>/dev/null)
+  T=$(git log -1 --format=%cI "$SHA" -- schema.sql schema.d server/migrations ':!server/migrations/_bundle.sql' 2>/dev/null); [ -n "$T" ] || T=$(git show -s --format=%cI "$SHA" 2>/dev/null)
   [ -n "$T" ] || { echo "no 取不到提交$SHA -"; exit 1; }
   # 新增的迁移在正式库执行过以后又改了内容（#1274）：版本号记过就不会再执行，db-parity 也看不出数据类改动 → changed <文件> <时间锚点>
   B=$(git merge-base origin/main "$SHA" 2>/dev/null || git merge-base main "$SHA" 2>/dev/null) || { echo "no 找不到和main的共同祖先 $T"; exit 1; }
@@ -38,7 +38,7 @@ git merge-base --is-ancestor "$MAIN" "$SHA" 2>/dev/null && { echo "main 已是�
 base=$(git merge-base "$MAIN" "$SHA" 2>/dev/null) || { echo "找不到和 main 的共同祖先"; exit 1; }
 theirs=$(git -c core.quotepath=off diff --name-only "$base" "$MAIN" | sort)
 mine=$(git -c core.quotepath=off diff --name-only "$base" "$SHA" | sort)
-HARD='^(schema\.sql|server/migrations/|tools/(gate|pr_merge|merge_drift)\.sh$|\.githooks/|\.github/(workflows|actions)/)'
+HARD='^(schema\.sql|schema\.d/|server/migrations/|tools/(gate|pr_merge|merge_drift)\.sh$|\.githooks/|\.github/(workflows|actions)/)'
 # 11-29（#522）：看板 / 部署 / 定时类工作流不决定 PR 上的测试结果，照常按重叠判断。只列放行的：新增、改名的工作流默认严格；给这里的工作流加 pull_request 触发要同时移出（单测盯着）
 RELAXABLE='^\.github/workflows/(collab-board|deploy-notify|icons-lint|metrics|proposals|smoke|staging-migrate|staging-sync)\.yml$'
 hit=$(echo "$theirs" | grep -E "$HARD" | grep -vE "$RELAXABLE" | head -3 | tr '\n' ' ')
