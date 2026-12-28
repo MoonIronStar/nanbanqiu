@@ -39,7 +39,7 @@ if(v==='tram'){ // 有朋自远方来：墨尔本老电车亮着窗进站
  for(let i=0;i<9;i++){const wx=x+48+i*111;rr(wx,y+44,86,140,[14,14,6,6],lg(0,y+44,0,y+184,[[0,'#FFF0C2'],[1,'#F2B66C']]));line([[wx+43,y+90],[wx+43,y+184]],'rgba(18,61,51,.8)',5)}
  for(const k of[180,290,790,900]){g.fillStyle=ink;g.beginPath();g.arc(x+k,y+h+26,36,0,7);g.fill()}
  rr(x+170,y-70,w-340,34,[14,14,0,0],'#0E2E28');
- rr(x+w-214,y-64,150,44,8,'#F6EBC8');T('球 场',x+w-139,y-32,30,'#14221D',6);
+ 
  line([[x+30,y+262],[x+w-30,y+262]],'#D9B25F',4);T('983',x+w/2,y+305,44,'#D9B25F',6);
  for(const x0 of[x-6,x+w-74])for(let k=0;k<=80;k+=16)line([[x0+k,y+h+16],[x0+k-5,y+h+50]],ink,4);
  lampGlow(x+w+4,y+250,130);for(const yy of[y+h+64,y+h+92])line([[0,yy],[W,yy]],cream(.3),4);
