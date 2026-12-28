@@ -9,7 +9,8 @@ gh() {
   o=$(mktemp); e=$(mktemp); command gh "$@" >"$o" 2>"$e"; rc=$?
   cat "$e" >&2
   if [ "$rc" = 0 ]; then cat "$o"
-  elif ! grep -q 'HTTP 404' "$e"; then printf '%s（%s）\n' "$2" "$(head -1 "$e" | cut -c1-120)" >>"$NBQ_GH_FAIL"; fi
+  # Actions 自带令牌读 /user 恒 403（不是故障）：记成读失败会让合并机器人对全绿 PR 一律 exit 7；限流照旧记
+  elif ! grep -q 'HTTP 404' "$e" && ! { [ "$2" = user ] && grep -q 'Resource not accessible by integration' "$e"; }; then printf '%s（%s）\n' "$2" "$(head -1 "$e" | cut -c1-120)" >>"$NBQ_GH_FAIL"; fi
   rm -f "$o" "$e"; return "$rc"
 }
 export -f gh
