@@ -172,7 +172,7 @@ function openPoster(id){const c=api.get(id);return NbqShare.open({key:'game',met
 
 /* 微信 / 主屏幕 / 推送 */
 function openWxGuide(){$('#wxg').hidden=false;$('#wxg').innerHTML=`<svg class="arrow" viewBox="0 0 100 100" fill="none" stroke="#C6EA3D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 92 C 30 52, 55 32, 84 14"/><path d="M67 11 L85 13 L80 30"/></svg>
-  <h3>用 Safari 打开</h3><p class="lead">${a2n('微信里收不到通知。换到 Safari，<em>不再弹提示</em>，有人申请时<em>第一时间</em>通知你','微信里收不到提醒。换到 Safari，把南伴球放到桌面，<em>所有球局</em>和<em>回复</em>都不错过')}</p>
+  <h3>在浏览器打开</h3><p class="lead">${a2n('微信里收不到通知。换到 Safari，<em>不再弹提示</em>，有人申请时<em>第一时间</em>通知你','微信里收不到提醒。换到 Safari，把南伴球放到桌面，<em>所有球局</em>和<em>回复</em>都不错过')}</p>
   <div class="ntf"><svg class="ic"><use href="#logo"/></svg><div><b>南伴球<small>现在</small></b><span>Grace 申请加入你周六 9:00 的球局</span></div></div>
   <ol><li><i>1</i><div>点击右上角 <span class="kbd">···</span></div></li><li><i>2</i><div>选择「在 Safari 中打开」<small>Android 选「在浏览器打开」</small></div></li></ol><p class="lead" style="margin-top:10px">${a2n('打开后按提示添加到主屏幕，在桌面图标里登录一次即可','打开后按提示放到桌面，从图标打开会自动登录')}</p>
   <button class="btn" data-a="wxclose">知道了</button>${a2pHaveBtn('a2v-l')}`}

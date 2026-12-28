@@ -21,6 +21,7 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
       T(name + '：浮层里没有引导按钮', await buttons() === 0);
       T(name + '：浮层开着时不出底部条', !(await pg.$('#pnbar')));
       await pg.evaluate(() => closeSheet()); await pg.settle(400);
+      T(name + '：底部条只有一行标题 + 动作按钮，没有副标题', await pg.evaluate(() => { const e = document.getElementById('pnbar'); return !!e && !e.querySelector('span') && e.querySelector('.pc-go').innerText === '开启通知' }));
       T(name + '：关掉浮层后出底部条', !!(await pg.$('#pnbar [data-a="enablePush"]')), await pg.evaluate(() => (document.getElementById('pnbar') || {}).textContent));
     }
     await reset(); await pg.evaluate(() => { openSheet('<div class="sh-t">别的浮层</div>'); closeSheet() }); await pg.settle(300);
