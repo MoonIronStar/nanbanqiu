@@ -18,7 +18,7 @@ function mpAct(k,b){
   if(k==='attrn'){const a=mpL().attrs.find(x=>x.k===b.dataset.k),cur=+MP_W.attrs[a.k]||0,n=cur+ +b.dataset.d;   // − 减到最小再按一下 = 不填
     if(n<a.n[0])delete MP_W.attrs[a.k];else MP_W.attrs[a.k]=String(Math.min(a.n[1],n));const o=b.parentNode.querySelector('output');if(o)o.textContent=MP_W.attrs[a.k]||'—';return}
   if(k==='tag'){const t=document.getElementById('mpBody');if(!t)return;const v=mpTagToggle(t.value,b.dataset.v);if(v.length>t.maxLength&&t.maxLength>0){toast('字数满了');return}t.value=v;return mpTagSync()}
-  if(k==='photo'){const f=document.querySelector('.mp-sheetbox [data-mpfile]');return f&&f.click()}
+  if(k==='photo')return void nbqPick.img().then(fs=>{if(fs[0])mpPhPick(fs[0])});   // 选文件走 0161（ADR 0037）：一次性 input，必须在这次点按里同步调用
   if(k==='phdel'){if(MP_W.q&&MP_W.ph)MP_W.q.cancel(MP_W.ph.name);MP_W.ph=null;return mpPhDraw()}
   if(k==='phretry'){if(MP_W.q&&MP_W.ph)MP_W.q.retry(MP_W.ph.name);return}
   if(k==='submit')return mpSubmit();
@@ -44,9 +44,8 @@ function mpCompose(mode,no){const L=mpL(),add=mode==='add';Object.assign(MP_W,{m
     ${add?`<label class="mp-lab">名字<small>可不填</small><input id="mpName" maxlength="60" enterkeyhint="done" autocomplete="off" placeholder="${esc(L.namePh)}"></label>${mpAttrsHTML(L)}`:''}
     <label class="mp-lab">${add?'你的感受':'感受'}<textarea id="mpBody" rows="3" maxlength="${mpBodyMax()}" placeholder="${esc(L.feelPh)}"></textarea></label>
     <div class="mp-tags" role="group" aria-label="常写的几点">${L.tags.map(s=>`<button type="button" class="mp-tag" data-mp="tag" data-v="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('')}</div>
-    <div class="mp-phbox" data-mpph></div><input type="file" accept="image/*" hidden data-mpfile>
+    <div class="mp-phbox" data-mpph></div>
     <button class="mp-btn p mp-go" data-mp="submit">${add?'提交审核':'发布'}</button></div>`,()=>mpSheetClose());
-  const f=document.querySelector('.mp-sheetbox [data-mpfile]');if(f)f.addEventListener('change',()=>{const x=f.files&&f.files[0];f.value='';if(x)mpPhPick(x)});
   const t=document.getElementById('mpBody');if(t)t.addEventListener('input',mpTagSync);
   document.querySelectorAll('.mp-sheetbox .mp-tags,.mp-sheetbox .mp-attrs').forEach(g=>g.addEventListener('mousedown',e=>e.preventDefault()));   // 正在打字时点标签 / 选项不抢焦点，键盘不收
   mpPhDraw()}

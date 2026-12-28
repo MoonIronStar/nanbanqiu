@@ -11,6 +11,7 @@
    | `long` ≥120K 提醒一次；**≥160K 硬线：收尾无「【新会话起手】」每回合退回**（`NBQ_HARD_K`，12-10） | 11-17 | 每人类回合 cache 读、台账 long 次数 |
    | `newtask` ≥150K 每条新消息提示；≥160K 升级为「默认当新任务、先 start_session」（UserPromptSubmit，`NBQ_NEWTASK_K`） | 12-08 | 超 150K 会话占比 |
    | `ghdirect` 直接 `gh api …/pulls/<号>`（整份 JSON / 只取状态）、读 `actions/runs`、`gh run list/view` → 拦下改用 `pr_state.sh` / `ci_wait.sh`（同会话同种只拦第一次，再调放行，`NBQ_GHDIRECT=0`；#1103，12-27 由提示升级成拦） | 12-09 | 同类调用次数 |
+   | `done` 会话第一条消息点名的 #编号，开工前报「已关闭 / 已合并」（UserPromptSubmit，只提示；没编号不联网，最多 5 秒） | 12-28 | 开工时已做完的会话数 |
    | `edits` 同文件反复改 | 11-17 | 每 PR 平均回合 |
    | `sync_main` 推 `@{upstream}` 的分支名（本地名不同时不再新建远端分支）· `land_pr` 本机补测 `--jobs=2`（`NBQ_LAND_JOBS`，CI 不变；#1155） | 12-09 | 误建远端分支数、补测超时次数 |
    | `poll` 手写轮询 / `gh pr list` 等云会话 403 写法拦截（11-19 补） | 11-17 | 通知占比 |
