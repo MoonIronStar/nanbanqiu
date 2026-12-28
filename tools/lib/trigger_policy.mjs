@@ -8,11 +8,12 @@ export function writeVerbs(prompt) {
   for (const c of S(prompt).split(/[。；;\n，,！!？?（）()]/)) for (const m of c.matchAll(WRITE)) if (!/只提案|只登记/.test(c) && !/不|别|禁|勿|\bnot?\b|\bnever\b|don't/i.test(c.slice(0, m.index))) out.add(m[0].toLowerCase());
   return [...out];
 }
-export const needsRepo = p => /nanbanqiu|仓库|\bPR\b|\bIssue\b/i.test(S(p)) && !/add_repo|git clone|\bclone\b|source_url/i.test(S(p));
+// 12-28 实跑：定时任务开的新会话没有 add_repo 工具，提示词里写接仓库步骤没用 → 只要提到仓库就提醒
+export const needsRepo = p => /nanbanqiu|仓库|\bPR\b|\bIssue\b/i.test(S(p));
 export const hasSecret = p => /gh[pousr]_[A-Za-z0-9]{20,}|\bsk-[\w-]{20,}|postgres(ql)?:\/\/[^\s:/]+:[^\s@]+@|\bAKIA[0-9A-Z]{16}\b|\beyJ[\w-]{15,}\.[\w-]{15,}\./.test(S(p)) || /[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(S(p).replace(/noreply@[\w.-]+/g, ''));
 export function promptNotes(prompt) {
   const n = [], w = writeVerbs(prompt);
-  if (needsRepo(prompt)) n.push('提示词提到仓库却没写怎么接上：新会话不一定带仓库，会静默失败。开头写明 add_repo + clone，接不上就在汇报里写报错原文');
+  if (needsRepo(prompt)) n.push('提示词提到仓库：定时任务开的新会话没有 add_repo 工具，提示词里写接仓库步骤没用。建好后到任务设置页挂上仓库，手动跑一次确认做成了，再停旧任务');
   if (w.length) n.push(`提示词可能会写（${w.join('、')}）：无人值守默认只读，写明「只读、只汇报」；确要写就逐项列出允许的动作`);
   if (hasSecret(prompt)) n.push('提示词里像是有密钥或个人信息：定时任务提示词长期保存，删掉');
   return n;
