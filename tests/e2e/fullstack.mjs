@@ -149,6 +149,7 @@ try {
         const tap = (q, sel) => q.waitForFunction(s => { const b = document.querySelector(s); if (b) b.click(); return !!b }, sel, { timeout: 15000 })
         const yes = async q => { await q.evaluate(() => { avClose(); return avLoad(true) }); await tap(q, '.av-host [data-av="intro"]'); await tap(q, '.av-sheet [data-av="yes"]') }
         await admin.query(`update users set invite_from = 'all' where id = $1`, [x.H])   // 前面的场景把我改成「只限打过球的」并确认对方没来：按规则不该配上，这里改回默认
+        await admin.query('delete from noshow_reports'); await admin.query('update game_participants set attendance = null'); await admin.query('delete from reports')   // #1676：反馈过对方爽约 / 举报过的两人永久不配，一并清掉
         await save(pg)
         const p = await x.partner(); try {
           await save(p.pg); await yes(p.pg)
