@@ -57,6 +57,19 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
   // 铃铛
   const bell = await pg.evaluate(() => { const o = {}, saved = NOTIFS, c = chatUnread(); for (const n of [5, 99, 100, 250]) { NOTIFS = Array.from({ length: n - c }, (_, i) => ({ id: 'zz' + i, user_id: ME.id, read: false })); renderBadge(); o[n] = [document.querySelector('#nBadge').hidden, document.querySelector('#nBadge').textContent] } NOTIFS = saved.slice(); NOTIFS.length = 0; renderBadge(); o.zero = [document.querySelector('#nBadge').hidden, c]; NOTIFS = saved; return o });
   T('铃铛：5 显示 5；99 显示 99；100 以上显示 99+', (bell.zero[1] > 0 || bell.zero[0] === true) && bell[5][1] === '5' && bell[99][1] === '99' && bell[100][1] === '99+' && bell[250][1] === '99+', bell);
+  // 空日子（12-28 定稿 A1·P1）：场地图 + 一句话 + 发起一局；不给别的日期的跳转；有筛选时保持原样
+  const emptyDay = () => pg.evaluate(() => { const list = api.list, day = UI.day; const read = () => { render(); const n = document.querySelector('#calView .none'), g = n.querySelector('.none-go'), s = n.closest('.scr');
+      return { txt: n.textContent.replace(/\s+/g, ''), svg: !!n.querySelector('svg'), alt: !!n.querySelector('[data-day],.none-alt'), reset: !!n.querySelector('[data-a="fReset"]'), ngday: g.dataset.ngday, btn: g.getBoundingClientRect().bottom, bar: document.querySelector('.tabbar').getBoundingClientRect().top, scroll: s.scrollHeight - s.clientHeight } };
+    UI.mode = 'cal'; UI.day = 2; F.levels.clear(); F.types.clear(); F.tags && F.tags.clear(); api.list = () => list.call(api).filter(c => dOff(c.start) !== 2);
+    const plain = read(); F.types.add('doubles'); const filtered = read(); F.types.clear(); api.list = list; UI.day = day; render(); return { plain, filtered } });
+  for (const [w, h] of [[390, 844], [375, 667]]) {
+    await pg.setViewportSize({ width: w, height: h }); await pg.settle(300);
+    const e = await emptyDay(), x = e.plain;
+    T(`${w}×${h} 空日子：场地图 +「这天还没有球局」+「发起一局」（带这天），没有跳别的日期`, x.svg && x.txt === '这天还没有球局发起一局' && x.ngday === '2' && !x.alt, x);
+    T(`${w}×${h} 空日子：按钮在首屏（底栏之上），空页不滚动`, x.btn < x.bar && x.scroll <= 1, x);
+    T(`${w}×${h} 有筛选的空日子保持原样（没有场地图，有「查看全部」或别的日期）`, !e.filtered.svg && e.filtered.txt.startsWith('当前条件下，这天没有球局') && (e.filtered.alt || e.filtered.reset), e.filtered);
+  }
+  await pg.setViewportSize({ width: 390, height: 844 });
   T('没有页面报错', errs.length === 0, errs);
   console.log(`disc_top: ${pass} 通过, ${fail} 失败`); await b.close(); process.exit(fail ? 1 : 0);
 })();
