@@ -103,7 +103,7 @@ function nbqLossCheck(){if(!nbqLossOn())return;try{
   if(localStorage.getItem(NBQ_HAD)!=='1')return;
   if(raw!=null)nbqLossTrack('parse');
   else if(Object.keys(localStorage).some(k=>/^nbq_/.test(k)&&k!==NBQ_HAD&&!/^nbq_ff_/.test(k)))nbqLossTrack('partial_clear')}catch(_){}}
-const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},onLost:r=>{nbqLossTrack(r);sbaLost()},
+const SBA=sbAuthMake(SB_CFG,{fetch:(u,o)=>fetch(u,o),now:()=>Date.now(),get lock(){return nbqLoginSafe()?nbqLoginLock:undefined},onLost:r=>{nbqLossTrack(r);if(!ME&&typeof nbqLocClear==='function')nbqLocClear();sbaLost()},
   store:{get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v),del:k=>localStorage.removeItem(k)}});
 let SBA_BUSY=false;
 const sbaMsg=c=>SB_TXT[c]||apiErrText(c);
