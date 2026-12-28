@@ -40,7 +40,7 @@ if(typeof document!=='undefined'){
   document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.ut-row'))e.preventDefault()})}
 
 /* ---- 弹层：正式 / 自评 ---- */
-const utSheet=()=>typeof openSheet==='function';
+const utSheet=()=>nbqLayer.shell()==='sheet';
 function utDraw(){const c=utSheet()?'sh-t':'m-t',off=UT.mode==='off';
   const html=`<div class="rk-pk ut-pk"><div class="${c}">我的 UTR</div>
     <div class="ut-seg" role="tablist"><button role="tab" data-a="utMode" data-m="off" aria-selected="${off}">正式</button><button role="tab" data-a="utMode" data-m="self" aria-selected="${!off}">自评</button></div>
@@ -49,7 +49,7 @@ function utDraw(){const c=utSheet()?'sh-t':'m-t',off=UT.mode==='off';
     <div class="rk-err ut-err" id="utErr" role="alert"></div>`
     :`<div class="rk-acts ut-opts" role="radiogroup" aria-label="自评">${UT_EST.map(([l,v],i)=>`<button class="rk-act ut-opt" role="radio" data-a="utEst" data-i="${i}" aria-checked="${i===UT.est}"><b>${l}</b><span>≈ ${v.toFixed(1)}</span></button>`).join('')}</div>`}
     <button class="btn btn-p ut-save" data-a="utSave">保存</button></div>`;
-  if(utSheet())openSheet(html);else openModal(`<div class="m-b">${html}</div>`,'sm');
+  nbqLayer.open(html);
   if(!off)return;
   const n=$('#utrNum'),l=$('#utrLink'),chk=()=>{const p=utProfile(l.value);l.parentNode.classList.toggle('good',!!p);$('#utErr').textContent='';n.classList.remove('bad');l.classList.remove('bad')};
   chk();[n,l].forEach(x=>{x.addEventListener('input',chk);x.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(!nbqImeEnter(e))utSave(document.querySelector('[data-a="utSave"]'))})})}
@@ -64,7 +64,7 @@ async function utSave(btn){let body;
     if(nbqOn()){const d=await nbqWrite('utr',net=>net.put('/api/me/utr',body));if(d===null)return;x=nbqFromUtr(d.utr)}
     else x={utr:body.utr,estimated:body.estimated,profile:'profile' in body?body.profile:UT.profile,at:Date.now()};
     utIn(x);track('utr_save',{mode:body.estimated?'self':'off',linked:!!(x&&x.profile),change:x&&x.utr>was?'up':x&&x.utr<was?'down':'same'});
-    utSheet()?closeSheet():closeModal();toast('已保存');render()}
+    nbqLayer.close();toast('已保存');render()}
   finally{if(btn)btn.disabled=false}}
 function utAct(a){const d=a.dataset;
   switch(d.a){
