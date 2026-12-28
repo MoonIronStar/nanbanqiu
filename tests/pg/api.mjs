@@ -3,6 +3,7 @@
 //   出错时数据库返回的 message 就是错误码；同时核对错误码都在 api_spec.md 的错误码表里。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const SPEC = fs.readFileSync(path.join(HERE, '..', 'spec', 'api_spec.md'), 'utf8');
@@ -199,7 +200,7 @@ try {
   // ---------- 错误码都在规格里 ----------
   const unknown = [...seen].filter(e => !CODES.has(e));
   T(`测试中出现的错误码都在 api_spec.md 里（${seen.size} 个）`, !unknown.length, unknown);
-  const fnCodes = [...fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8').matchAll(/nbq_err\('([a-z_]+)'/g)].map(m => m[1]);
+  const fnCodes = [...readSchema(DIR).matchAll(/nbq_err\('([a-z_]+)'/g)].map(m => m[1]);
   const missing = [...new Set(fnCodes)].filter(e => !e.endsWith('_') && !CODES.has(e));   // account_<状态> 是拼出来的
   T('数据库函数里用到的错误码都在 api_spec.md 里', !missing.length, missing);
 } catch (e) { T('运行', false, e.stack || String(e)) }

@@ -1,10 +1,11 @@
 // 枚举覆盖（11-03）：库里允许的每个取值，前台都要有对应的处理——印色、卡面主题、头像类型、性别、场地。
 // 起因：真实数据模式下库里存色名（paper），前台只认色值，默认纸白被画成黑色。以后库的约束加值 / 前台少值，这里会先红。
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
-const sch = rd('schema.sql');
+const sch = readSchema(DIR);
 const lineOf = (s, a) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf('\n', i)) };
 const sets = (re) => [...sch.matchAll(re)].map(m => [...m[1].matchAll(/'([^']*)'/g)].map(x => x[1]));
 const last = a => a[a.length - 1] || [];

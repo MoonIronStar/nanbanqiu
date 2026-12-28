@@ -459,12 +459,11 @@
   },
   {
    "council": "HOBSONS BAY",
-   "tier": "B",
    "verify": "manual",
-   "checked": "2026-12-23",
-   "url": "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
-   "quote": "(public access)",
-   "note": "区政府网球需求评估摘要：JK Grant Reserve / Bruce Comben Reserve / HD Graham Reserve / Homestead Run Reserve 各标「(public access)」；没写免费 → B 档、费用留空",
+   "checked": "2026-12-24",
+   "url": "https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf",
+   "quote": "free public access",
+   "note": "区政府网球需求评估终报（约 2017）：设施表把 JK Grant / Bruce Comben / HD Graham / Homestead Run 列为 Public Access（各 2 片）；附录 1 服务标准表「Public court hire / access … Free public access」（1–2 片的公共场一栏）。现行预约页只列 Altona Green、Donald McLean，没有这 4 处。12-23 先按摘要「(public access)」B 档导入；所有者 12-24「标成免费」→ 改 A 档",
    "courts": [
     {
      "name": "JK Grant Reserve",
@@ -618,12 +617,11 @@
   },
   {
    "council": "GREATER DANDENONG",
-   "tier": "B",
    "verify": "manual",
-   "checked": "2026-12-23",
+   "checked": "2026-12-24",
    "url": "https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075",
-   "quote": "public access tennis courts",
-   "note": "区政府 Tennis Plan 2015：「Council provides well for non-organised tennis with public access tennis courts being provided in three locations」——Fotheringham 2、George Andrews 2（在足球场围栏内）、Lois Twohig 4（现已在线付费，排除）",
+   "quote": "free to access",
+   "note": "区政府 Tennis Plan 2015：公共场三处 Fotheringham 2、George Andrews 2（在足球场围栏内）、Lois Twohig 4（现已在线付费，排除）；§3.7 公共场标牌应写明「free to access」。12-23 先按「public access tennis courts」B 档导入；所有者 12-24「标成免费」→ 改 A 档（文件是 2015 年的，Lois Twohig 后来改收费，审核时留意）",
    "courts": [
     {
      "name": "Fotheringham Reserve Tennis Courts",

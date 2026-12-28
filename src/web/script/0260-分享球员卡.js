@@ -14,7 +14,7 @@ function openSafety(){openModal(`<div class="m-b"><div class="bigic" style="back
     <li><i>🏟</i><div>在公开球场见面<small>第一次约球选白天或灯光充足的时段，不去私人住所</small></div></li>
     <li><i>📍</i><div>把球局链接发给朋友或家人<small>让他们知道你在哪、和谁打球</small></div></li>
     <li><i>🔒</i><div>保护个人信息<small>不需要提前转账，不透露住址、证件等信息</small></div></li>
-    <li><i>🚪</i><div>感觉不对，随时离开<small>取消参加不需要理由，也不会被记录</small></div></li>
+    <li><i>🚪</i><div>如感不适可随时离开<small>取消参加不需要理由，也不会被记录</small></div></li>
     <li><i>🚫</i><div>遇到骚扰或不当行为<small>点对方头像 → 屏蔽或举报，我们会在 24 小时内处理</small></div></li>
     <li><i>🆘</i><div>紧急情况请拨打 000<small>澳大利亚报警 / 救护 / 消防</small></div></li></ul>
   <a class="btn btn-o w100" href="${reportMail()}"><svg><use href="#i-mail"/></svg>举报邮箱 safety@nanbanqiu.app</a></div>`,'md')}
@@ -90,7 +90,7 @@ function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanban
             <div class="shr-a"><button class="btn btn-o btn-sm" data-sx="dlPoster" data-g="${id}">保存图片</button><button class="btn btn-o btn-sm" data-sx="xhsCopy" data-g="${id}">复制文案</button></div></section>
     </div></div>`,'lg');qr($('#sqr1'),url)}
 let NG={type:'singles',dur:90};
-function openCreate(){if(!ME){openAuth(openCreate,'登录后即可发起球局');return}ngInit();drawCreate()}
+function openCreate(day){if(!ME){openAuth(()=>openCreate(day),'登录后即可发起球局');return}ngInit(day);drawCreate()}
 
 /* 通知 / 用户菜单 */
 /* 右上角只有一个铃铛：弹层里分「消息 / 通知」两个标签（红点 = 两边未读之和）。默认进有未读的那个，两边都有未读先看通知 */

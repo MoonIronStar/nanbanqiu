@@ -1,0 +1,1 @@
+{"id":"social-pipeline-migration","title":"合并 Club Social 流水线前，正式库执行 20270151_venue_social_pipeline.sql（Actions → staging-migrate：target=production、ref=claude/stoic-cerf-05h226）","blocks":"Club Social 流水线合进 main（claude/stoic-cerf-05h226）","needs":["social-court-migration"],"verify":{"kind":"migration","file":"20270151_venue_social_pipeline.sql"}}

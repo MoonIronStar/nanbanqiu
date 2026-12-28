@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>约球时间匹配 · 原型 v12</title>
+<style>
+:root{--g:#176B4D;--gs:#E6F2EB;--bg:#F2F4F2;--ink:#1B2620;--ink2:#44504A;--mut:#5F6D66;--dim:#7F8882;--line:#E5E8E5;--card:#FAFBFA}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#E4E8E4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.page{height:100%;display:flex;justify-content:center;align-items:center;gap:36px}
+.ph{width:390px;height:min(800px,96vh);position:relative;overflow:hidden;background:var(--bg);border-radius:40px;box-shadow:0 24px 50px -28px #0007;user-select:none;-webkit-user-select:none}
+.side{width:260px;max-height:96vh;overflow:auto}.rules{font-size:12px;line-height:1.7;color:#44504A;margin-top:14px;padding:0 10px}.rules b{display:block;color:#1B2620}.rules b+span{display:block;margin-bottom:8px}.side h1{font-size:16px;margin-bottom:8px}.side button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:9px;font-size:13px}.side button.hot{background:#fff;color:var(--g);font-weight:600}
+.fab{display:none}
+@media(max-width:760px){
+ .page{display:block}.ph{width:100%;height:100%;border-radius:0;box-shadow:none}
+ .side{display:none;position:fixed;right:10px;bottom:calc(128px + env(safe-area-inset-bottom));z-index:30;background:#fff;border-radius:16px;padding:12px;max-height:65%;overflow:auto;box-shadow:0 14px 40px -10px #0006}.side.open{display:block}
+ .fab[hidden]{display:none!important}.fab{display:block;position:fixed;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:31;background:#1B2620cc;color:#fff;font-size:12px;border-radius:18px;padding:8px 13px}
+}
+.scr{position:absolute;inset:0;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 100px;scrollbar-width:none}
+.bar{display:flex;align-items:center;gap:10px}.logo{width:26px;height:26px;border-radius:7px;background:var(--g);position:relative}.logo:after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:#C6EA3D;left:7px;top:7px}
+.bar b{color:var(--g);font-size:17px;flex:1}.seg{display:flex;background:var(--line);border-radius:12px;padding:2px;font-size:12px}.seg span{padding:5px 12px;border-radius:10px}.seg span:first-child{background:#fff;font-weight:600}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.banner{margin-top:14px;border-radius:16px;background:linear-gradient(120deg,#2F6B50,#1F5139);color:#fff;padding:16px 14px;font-weight:600}.banner small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.loc{display:flex;align-items:center;gap:6px;margin:12px 0 8px;font-size:14px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.days button{font-size:11px;color:var(--mut);padding:4px 0}.days b{display:flex;margin:3px auto 2px;width:32px;height:32px;border-radius:50%;align-items:center;justify-content:center;color:var(--ink);font-size:14px}.days .sel b{background:var(--g);color:#fff}.days i{display:block;height:6px;font-style:normal;font-size:9px;line-height:6px;letter-spacing:1px;color:var(--g)}
+h2{font-size:18px;margin:16px 0 12px}.lbl{font-size:12px;color:var(--mut);margin:0 14px 6px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 16px;min-height:62px}.row+.row{border-top:1px solid var(--line)}
+.row time{width:44px;font-weight:600;font-size:14px}.row time small{display:block;font-weight:400;font-size:11px;color:var(--dim)}
+.row .m{flex:1;min-width:0}.row .m b{display:block;font-size:14px}.row .m small{display:block;font-size:12px;color:var(--mut)}
+.row em{font-style:normal;font-size:12px;color:var(--mut)}.more{justify-content:center;font-size:13px;color:var(--mut);min-height:46px}
+.go{color:var(--g);font-weight:600;font-size:13px;white-space:nowrap}
+.entry{margin-top:12px}.entry .dot{width:36px;height:36px;border-radius:12px;background:var(--gs);color:var(--g);display:flex;align-items:center;justify-content:center;flex:none}
+.status{margin:12px 0 0}
+.empty{text-align:center;padding:30px 22px 20px}.empty b{display:block;font-size:16px}.empty p{font-size:13px;color:var(--mut);margin:6px 0 18px}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line);padding:8px 0 calc(10px + env(safe-area-inset-bottom));font-size:10px;color:var(--dim);text-align:center;align-items:end}.tabs .cur{color:var(--g);font-weight:600}.tabs span{cursor:pointer}.tabs .plus{width:44px;height:44px;border-radius:16px;background:var(--g);color:#fff;font-size:24px;line-height:42px;margin:-18px auto 0}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:48px;border-radius:14px;background:var(--g);color:#fff;font-weight:600}.btn:active{opacity:.85}.btn:disabled{background:#CBD2CD}
+.btn.sec{background:var(--gs);color:var(--g)}.txt{width:100%;height:44px;font-size:14px;color:var(--mut)}
+.mask{position:absolute;inset:0;background:#0f1a1466;z-index:10}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:94%;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:10px 18px calc(14px + env(safe-area-inset-bottom));z-index:11;scrollbar-width:none}.sheet.in{animation:rise .3s cubic-bezier(.2,.9,.2,1)}
+@keyframes rise{from{transform:translateY(100%)}}
+.grab{width:36px;height:4px;border-radius:2px;background:#D5DAD6;margin:0 auto 14px}
+.sheet h3{font-size:18px}.sub{font-size:13px;color:var(--mut);margin-top:2px}
+.grid{display:grid;grid-template-columns:42px repeat(7,1fr);gap:4px;margin:14px -4px 10px;touch-action:none}
+.dh{text-align:center;font-size:11px;color:var(--mut);line-height:1.35}.dh b{display:block;font-size:14px;color:var(--ink)}.dh s{display:block;text-decoration:none;font-size:9px;height:13px}
+.th{font-size:12px;line-height:1.25;display:flex;flex-direction:column;justify-content:center}.th small{font-size:10px;color:var(--dim)}
+.cell{height:48px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--dim);text-align:center;line-height:1.2;transition:background .12s;cursor:pointer}
+.cell.hl{box-shadow:inset 0 0 0 1.5px var(--g)}.cell.on{background:var(--g);color:#fff;box-shadow:none}.cell.on:after{content:"✓"}.cell.off{background:none;cursor:default;color:#C3CAC5}.cell.busy{background:var(--gs);color:var(--g);font-size:10px;cursor:default}
+.fine{font-size:12px;color:var(--mut);margin:0 0 12px}
+.list{margin:14px 0;border-top:1px solid var(--line)}.list div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.list span{color:var(--mut);white-space:nowrap}.list b{font-weight:600;text-align:right}
+.who{display:flex;gap:12px;align-items:center;margin-top:16px}.who .m{flex:1}.who small{display:block;font-size:12px;color:var(--mut)}
+.av{width:46px;height:46px;border-radius:50%;background:var(--gs);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;flex:none}
+.ok{width:40px;height:40px;border-radius:50%;background:var(--gs);color:var(--g);display:flex;align-items:center;justify-content:center;margin:2px 0 10px}
+.chat{display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 0 0;overflow:hidden}
+.ch{display:flex;gap:6px;align-items:center;padding:0 14px 10px;border-bottom:1px solid var(--line)}.ch button{font-size:28px;width:36px;height:40px;color:var(--mut)}.ch b{display:block;font-size:15px}.ch small{display:block;font-size:12px;color:var(--mut)}
+.msgs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}.sys{align-self:center;text-align:center;font-size:12px;color:var(--mut)}
+.bub{align-self:flex-end;background:var(--g);color:#fff;border-radius:16px;padding:9px 13px;max-width:78%;font-size:14px}.bub.o{align-self:flex-start;background:#fff;color:var(--ink)}
+.quick{display:flex;gap:8px;padding:0 16px 10px;overflow:auto}.quick button{background:#fff;border:1px solid var(--line);border-radius:16px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.compose{display:flex;gap:8px;padding:0 14px calc(14px + env(safe-area-inset-bottom))}.compose input{flex:1;min-width:0;height:42px;border:1px solid var(--line);border-radius:21px;padding:0 16px;font:inherit;font-size:16px;user-select:text;-webkit-user-select:text}.compose button{background:var(--g);color:#fff;border-radius:21px;padding:0 18px}
+.lock{background:#22302A;color:#fff;text-align:center}.lock .t{font-size:66px;font-weight:200;margin-top:30px}.lock p{opacity:.65;font-size:13px}
+.push{display:block;width:100%;text-align:left;background:#fffffff2;color:var(--ink);border-radius:18px;padding:12px 14px;margin-top:30px;font-size:13px;line-height:1.55}.push small{display:flex;justify-content:space-between;color:var(--dim);font-size:11px}.push b{display:block;font-size:14px}
+.ban{position:absolute;z-index:12;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;width:auto;margin:0;box-shadow:0 14px 34px -14px #0008}
+.toast button{color:#C6EA3D;font-weight:600;font-size:13px;margin-left:12px}.nudge{position:relative;margin-top:12px;padding:14px 16px 16px}.nudge b{display:block;font-size:15px;padding-right:28px}.nudge p{font-size:13px;color:var(--mut);margin:4px 0 12px}.nudge .btn{height:42px;font-size:14px}.x{position:absolute;top:4px;right:6px;width:36px;height:36px;font-size:20px;color:var(--dim)}.acts{display:flex;gap:18px;margin-top:10px;font-size:13px}.status.nx{padding:14px 16px}.status.nx b{display:block;font-size:14px}.status.nx small{display:block;font-size:12px;color:var(--mut)}.toast{position:absolute;left:24px;right:24px;bottom:96px;z-index:13;background:#1B2620;color:#fff;border-radius:14px;padding:11px 14px;font-size:13px;text-align:center}
+.glyph{display:grid;grid-template-columns:repeat(7,5px);gap:3px;flex:none}.glyph i{width:5px;height:5px;border-radius:50%;background:#D3DCD6}.glyph i.a{background:var(--g)}
+.nudge{display:flex;align-items:center;gap:12px;margin-top:12px;padding:4px 4px 4px 16px}.nudge .hit{flex:1;display:flex;align-items:center;gap:14px;text-align:left;padding:10px 0;min-height:56px}.nudge .hit b{display:block;font-size:14px;padding:0}.nudge .hit small{display:block;font-size:12px;color:var(--mut)}.x{position:static;flex:none}
+.empty{padding:34px 22px 16px}.empty .glyph{justify-content:center;margin-bottom:16px}.empty p{margin:4px 0 20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips i{font-style:normal;font-size:12px;background:var(--gs);color:var(--g);border-radius:9px;padding:4px 9px;font-weight:600}
+.status{display:flex;align-items:center;gap:12px}.live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}.live:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--g);animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.live:before,.sheet.in{animation:none}}
+.lock1{display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--mut);margin:0 0 12px;text-align:center}.lock1 .ico{width:14px;height:14px}
+.facts{margin:16px 0;border-top:1px solid var(--line)}.facts div{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}.facts .ico{color:var(--mut);width:18px;height:18px}
+.pair{display:flex;justify-content:center;align-items:center;gap:14px;margin:8px 0 22px}.pair div{text-align:center;font-size:12px;color:var(--mut)}.pair .av{margin:0 auto 4px}.pair .av.wait{background:#fff;border:1.5px dashed #B9C4BD;color:var(--mut)}.pair u{width:44px;border-top:1.5px dashed #B9C4BD;margin-bottom:20px}
+.err{color:#A4432B;font-size:12px;text-align:center;margin-bottom:8px}
+.side button small{display:block;font-size:11px;font-weight:400;color:var(--dim);padding-left:22px}
+.moment{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 16px}.moment .m{flex:1;min-width:0}.moment b{display:block;font-size:14px}.moment small,.status.nx small{display:block;font-size:12px;color:var(--mut)}.pill{background:var(--g);color:#fff;border-radius:18px;padding:8px 14px;font-size:13px;font-weight:600;white-space:nowrap}
+.courts{padding:0 14px 10px}.courts small{display:block;font-size:12px;color:var(--mut);margin:0 2px 6px}.courts button{display:flex;align-items:center;gap:8px;width:100%;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 14px;font-size:14px;margin-top:6px;text-align:left}.courts .ico{width:18px;height:18px;color:var(--g)}
+.why{font-size:12px;background:#fff;border-radius:10px;padding:8px 10px;margin-top:10px;line-height:1.6}.why button{display:inline;width:auto;padding:0;color:var(--g);font-weight:600}
+</style></head><body>
+<div class="page"><div class="ph" id="ph"></div><div class="side" id="side"><h1>原型 v12 · 跳到某一步</h1><div class="why" id="why"></div><div id="steps"></div>
+<div class="rules"><b><a href="rules.html" style="color:var(--g)">完整展示规则与工程方案 ›</a></b><span>匹配、距离、提醒、对方回应是演示。</span></div></div></div>
+<button class="fab" id="fab">步骤</button>
+<script>
+const W=['今天','周四','周五','周六','周日','周一','周二'],N=[23,24,25,26,27,28,29],HOL={2:'圣诞',3:'节礼日'};
+const S=[['清早','6–9'],['上午','9–12'],['下午','12–17'],['傍晚','17–19'],['晚上','19–22']];
+const PAST=['0-0','0-1'],BUSY=['6-3'];
+/* 演示：水平相近、距离合适、且标了时间的人 */
+const PEER=['3-1'];
+const slotName=k=>{const[d,x]=k.split('-');return W[d]+S[x][0]};
+const peerOf=d=>PEER.find(k=>+k[0]===d);
+const joinable=d=>G[d].some(g=>g[5]!=='已满');
+const G={0:[['晚上','18:30','1小时','Hawthorn TC','单打 · UTR 6.0','缺1'],['晚上','19:00','1小时','NTC','拉球 · UTR 3.5–4.5','缺1'],['晚上','19:00','1.5小时','Fawkner Park TC','单打 · UTR 3.5–4.5','缺1']],
+1:[['晚上','19:30','1.5小时','Fawkner Park TC','双打 · UTR 3.0–4.0','缺2']],2:[['上午','10:00','1小时','Albert Reserve','拉球 · UTR 3.0–4.0','缺1']],3:[['上午','10:00','1小时','Albert Reserve','单打 · UTR 3.5','已满']],
+4:[['傍晚','17:30','1.5小时','Princes Park','双打 · UTR 3.0–4.0','缺1']],5:[],6:[['晚上','19:00','1小时','NTC','单打 · UTR 4.0','缺1']]};
+const MORE=[['晚上','19:30','1小时','Albert Reserve','拉球 · UTR 2.5–3.5','缺1'],['晚上','19:30','2小时','Princes Park','双打 · UTR 4.0–5.0','缺2'],['晚上','20:00','1小时','Fawkner Park TC','单打 · UTR 2.5','缺1'],['晚上','20:00','1.5小时','Hawthorn TC','双打 · UTR 5.0','缺1'],['晚上','20:30','1小时','NTC','拉球 · UTR 3.0','缺1']];
+const ic=p=>`<svg class="ico" viewBox="0 0 24 24">${p}</svg>`;
+const CHECK=ic('<path d="M5 13l4 4L19 7"/>'),BELL=ic('<path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4zM10 21h4"/>'),LOCK=ic('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),CLOCK=ic('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'),PIN=ic('<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),BALL=ic('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5c3 3 3 8 0 11M17.5 6.5c-3 3-3 8 0 11"/>');
+/*RULES*/
+/* 提示条出不出现：纯函数，不碰页面 / 存储 / 时钟。返回原因码，只有 'show' 才出现。天数 = 球局所在城市的自然日序号 */
+function nbqAvailNudge(c){
+ if(!c.on)return 'off';if(c.deep)return 'deep';if(!c.ready)return 'unknown';if(!c.storage)return 'no_storage';
+ if(c.marked)return 'marked';if(c.hasGame)return 'has_game';if(c.opened)return 'opened';if(c.otherPrompt)return 'other_prompt';
+ if(c.today<c.mem.quietUntil)return 'quiet';if(c.mem.shownDay!==null&&c.mem.shownDay>=c.today)return 'today';
+ if(!c.dayHasGames)return 'empty_day';if(c.peer&&!c.joinable)return 'show_peer';return c.seenDays>=3||c.listDone?'show':'not_enough';
+}
+/* 事情发生后要不要问：ev = declined（申请没排上）| cancelled（局取消）| played（打完） */
+function nbqAvailAfter(c){
+ if(!c.on)return 'off';if(!c.ready)return 'unknown';if(c.slotPassed!==false)return 'too_late';
+ if(c.ev==='played'&&!c.attended)return 'not_attended';if(c.marked)return 'marked';if(c.hasGame)return 'has_game';
+ if(c.otherPrompt)return 'other_prompt';return c.today<c.quietUntil?'quiet':'show';
+}
+const NBQ_AVAIL_MEM={shownDay:null,quietUntil:0,ignored:0,dismissed:0};
+/* 记忆怎么变：ev = shown | tap | dismiss */
+function nbqAvailNudgeNext(m,ev,today){
+ const n={...m};
+ if(ev==='shown'){n.shownDay=today;n.ignored++;if(n.ignored>=3){n.quietUntil=today+30;n.ignored=0}}
+ if(ev==='tap')n.ignored=0;
+ if(ev==='dismiss'){n.dismissed++;n.ignored=0;n.quietUntil=today+([7,30][n.dismissed-1]||36500)}
+ return n;
+}
+/*END*/
+let st,timers=[];
+/* 每次打开的状态（seen / opened / more / nudge）和跨天记忆（mem / today）分开 */
+const fresh=()=>({day:0,sel:[],draft:new Set(),sheet:null,view:'home',hl:[],phase:'none',msgs:[],ban:null,toast:'',undo:null,seen:new Set([0]),opened:false,more:false,nudge:null,moment:null,mem:{...NBQ_AVAIL_MEM},today:0,why:'not_enough',safari:false,fail:false,saving:false});
+const later=(f,t)=>timers.push(setTimeout(f,t)),stop=()=>{timers.forEach(clearTimeout);timers=[]};
+const date=d=>`12月${N[d]}日`;
+function byDay(set){const m={};[...set].sort().forEach(k=>{const[d,s]=k.split('-');(m[d]=m[d]||[]).push(S[s][0])});return Object.entries(m)}
+const chips=(set=st.sel)=>`<span class="chips">${byDay(set).map(([d,a])=>`<i>${W[d]} ${a.join(' ')}</i>`).join('')}</span>`;
+const glyph=on=>`<span class="glyph">${Array.from({length:21},(_,i)=>`<i class="${on.includes(i)?'a':''}"></i>`).join('')}</span>`;
+const game=(g,i)=>`<button class="row" data-a="game" data-i="${i}"><time>${g[1]}<small>${g[2]}</small></time><div class="m"><b>${g[3]}</b><small>${g[4]}</small></div><em>${g[5]}</em></button>`;
+const row=(a,title,sub,right)=>`<button class="box row status" data-a="${a}"><div class="m"><b>${title}</b><small>${sub}</small></div><span class="go">${right}</span></button>`;
+const MOMENT={
+ declined:{slot:'3-1',t:'周六这局没排上',s:'帮你再找找周六上午',go:'帮我找'},
+ cancelled:{slot:'4-3',t:'周日的局取消了',s:'帮你再找找周日傍晚',go:'帮我找'},
+ played:{slot:'6-4',t:'下周二晚上，还打吗？',s:'昨晚那场之后',go:'帮我留着'}};
+const card=(t,sub,go,extra)=>`<div class="box status moment"><div class="m"><b>${t}</b><small>${sub}</small></div>${go}${extra}</div>`;
+function status(){
+ if(st.phase==='intro')return row('intro','阿泽周六上午也能打','单打 · UTR 3.5','看看');
+ if(st.phase==='waiting')return row('wait','周六上午 · 记下了','对方也想打的话，会告诉你','›');
+ if(st.phase==='matched')return row('chat','周六 9:00 · 阿泽','差一个球场','定场地');
+ if(st.moment){const m=MOMENT[st.moment];return card(m.t,m.s,`<button class="pill" data-a="take">${m.go}</button>`,'<button class="x" data-a="notNow" aria-label="不用">×</button>')}
+ if(st.phase==='saved')return `<button class="box row status" data-a="edit"><div class="m"><span class="live">正在找球友 · 到周二</span>${chips()}</div><span class="go">改</span></button>`;
+ if(st.phase==='lapse')return `<div class="box status nx" style="display:block"><b>这周还没找到合适的</b><small>时间、水平、距离没对上</small><div class="acts"><button class="go" data-a="again">下周照旧</button><button class="go" data-a="create">自己开一局</button><button data-a="notNext" style="color:var(--mut)">先不用</button></div></div>`;
+ return '';
+}
+const nudgeBar=d=>{const p=peerOf(d),x=p?+p[2]:0;return `<div class="box nudge"><button class="hit" data-a="open" data-from="nudge"${p?` data-pre="${p}"`:''}>${glyph(p?[x*7+d]:[3,11,12])}<span><b>${p?slotName(p)+'，有人也想打':'没找到合适的局？'}</b><small>${p?'水平跟你差不多':'留个时间，帮你找合适的球友'}</small></span></button><button class="x" data-a="dismiss" aria-label="不再提示">×</button></div>`};
+function empty(d){
+ const mine=byDay(st.sel).find(([x])=>+x===d),make='<button class="txt" data-a="create">发起球局</button></div>',p=peerOf(d);
+ const head=`<div class="box empty">${glyph(mine?[d,d+14]:[d])}<b>${p&&!mine?slotName(p)+'，有人也想打':W[d]+'还没有局'}</b>`;
+ if(mine)return head+`<p>你${mine[1].join('、')}有空，正在帮你找球友</p><button class="btn sec" data-a="open" data-hl="day">改时间</button>`+make;
+ return head+`<p>${p?'水平跟你差不多':'留个时间，帮你找合适的球友'}</p><button class="btn" data-a="open" data-hl="day">${st.sel.length?'加上这天':'帮我找球友'}</button>`+make;
+}
+/* 接线：唯一一处问规则；出现即记账 */
+function checkNudge(){
+ if(st.nudge!==null)return;
+ st.why=nbqAvailNudge({on:true,deep:false,ready:true,storage:true,marked:!!st.sel.length,hasGame:false,opened:st.opened,otherPrompt:false,today:st.today,mem:st.mem,dayHasGames:!!G[st.day].length,peer:!!peerOf(st.day),joinable:joinable(st.day),seenDays:st.seen.size,listDone:st.more});
+ if(st.why==='show'||st.why==='show_peer'){st.nudge=st.day;st.mem=nbqAvailNudgeNext(st.mem,'shown',st.today)}
+}
+const tabs=cur=>`<div class="tabs"><span data-a="back" class="${cur?'':'cur'}">发现</span><span>我的球局</span><span><div class="plus">+</div></span><span>消息</span><span data-a="me" class="${cur?'cur':''}">我的</span></div>`;
+function home(){
+ const d=st.day,list=G[d];
+ let body;
+ if(!list.length)body=empty(d);
+ else{const all=d===0&&st.more?list.concat(MORE):list;
+  body=`<div class="lbl">${list[0][0]}</div><div class="box">${all.map(game).join('')}${d===0&&!st.more?'<button class="row more" data-a="more">另外 5 局 ⌄</button>':''}</div>`+(st.nudge===d&&!st.sel.length&&!st.moment?nudgeBar(d):'')}
+ return `<div class="scr" id="scr"><div class="bar"><span class="logo"></span><b>南伴球</b><div class="seg"><span>日程</span><span>地图</span></div>${BELL}</div>
+ <div class="banner">一起看澳网<small>AO 观赛，约个人一起去</small></div>
+ <div class="loc">${ic('<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}Melbourne CBD · 20 km ⌄</div>
+ <div class="days">${W.map((w,i)=>`<button data-a="day" data-d="${i}" class="${i===d?'sel':''}">${i?w[1]:w}<b>${N[i]}</b><i>${'•'.repeat(Math.min(3,i?G[i].length:3))}</i></button>`).join('')}</div>
+ ${status()}<h2>${W[d]} · ${date(d)}</h2>${body}</div>${tabs(0)}`;
+}
+const me=()=>`<div class="scr"><h2>我的</h2><button class="box row" data-a="${st.sel.length?'edit':'open'}"><div class="m"><b>有空时间</b>${st.sel.length?chips():'<small>还没标</small>'}</div><span class="go">›</span></button></div>${tabs(1)}`;
+function grid(){
+ let h=`<div class="grid"><span></span>${W.map((w,i)=>`<div class="dh">${w}<b>${N[i]}</b><s>${HOL[i]||''}</s></div>`).join('')}`;
+ S.forEach((s,r)=>{h+=`<div class="th">${s[0]}<small>${s[1]}</small></div>`;W.forEach((w,c)=>{const k=c+'-'+r,cls=PAST.includes(k)?'off':BUSY.includes(k)?'busy':st.draft.has(k)?'on':st.hl.includes(k)?'hl':'';h+=`<div class="cell ${cls}" data-k="${k}">${PAST.includes(k)?'–':BUSY.includes(k)?'你有<br>球局':''}</div>`})});
+ return h+'</div>';
+}
+/* 改时间时全部取消 = 允许保存，等于不再匹配 */
+const saveLabel=()=>st.saving?'保存中…':st.draft.size?`保存 · ${st.draft.size} 个时间`:st.sel.length?'保存（不再匹配）':'保存';
+const canSave=()=>!st.saving&&!!(st.draft.size||st.sel.length);
+function sheet(){
+ let h='';
+ const facts=`<div class="facts"><div>${CLOCK}周六 12月26日 9:00–10:00</div><div>${BALL}单打</div><div>${PIN}Glen Iris 一带，场地两人定</div></div>`;
+ const who=`<div class="who"><div class="av">泽</div><div class="m"><b>阿泽</b><small>UTR 3.5 · 距你约 3 km</small></div><button class="go" data-a="card">资料</button></div>`;
+ if(st.sheet==='pick')h=`<h3>哪些时间有空？</h3>${grid()}<div class="lock1">${LOCK}时间表仅自己可见，配对时对方看到昵称和水平</div>${st.fail?'<div class="err">没保存上，选的时间还在</div>':''}<button class="btn" id="ok" data-a="save" ${canSave()?'':'disabled'}>${st.fail?'重试':saveLabel()}</button>${st.sel.length?'<button class="txt" data-a="clear">全部清除</button>':''}`;
+ if(st.sheet==='saved')h=`<div class="ok">${CHECK}</div><h3>好的，记下了</h3>${chips()}<div class="sub" style="margin:14px 0 16px">${st.safari?'放到桌面，才收得到消息':'有合适的球友，马上告诉你'}</div><button class="btn" data-a="allow">${st.safari?'放到桌面':'打开通知'}</button><button class="txt" data-a="skip">暂时不用</button>`;
+ if(st.sheet==='found')h=`<h3>周日傍晚正好有一场</h3><div class="box" style="margin:14px 0">${game(G[4][0],0)}</div><button class="btn" data-a="view">看看</button><button class="txt" data-a="skip">不合适</button>`;
+ if(st.sheet==='full'){const has=st.sel.includes('3-1');h=`<h3>这场满了</h3><div class="sub">周六 10:00 · Albert Reserve · 单打</div><div class="sub" style="margin:16px 0">${has?'有空位或合适的球友，会告诉你':'帮你找这个时间的球友'}</div>${has?'<button class="btn sec" data-a="close">好</button>':'<button class="btn" data-a="take" data-slot="3-1">周六上午，帮我找</button><button class="txt" data-a="open" data-pre="3-1">改时间</button>'}`}
+ if(st.sheet==='intro')h=`<h3>阿泽周六上午也能打</h3>${who}${facts}<button class="btn" data-a="yes">想打</button><button class="txt" data-a="no">这次算了</button><div class="lock1" style="margin:2px 0 0">${LOCK}两个人都想打，才算约上</div>`;
+ if(st.sheet==='wait')h=`<h3>记下了</h3><div class="sub">对方也想打的话，会告诉你</div>${facts}<button class="btn sec" data-a="close">好</button><button class="txt" data-a="withdraw">撤回</button>`;
+ if(st.sheet==='gone')h=`<h3>这次没约上</h3><div class="sub" style="margin:6px 0 18px">时间还留着，接着帮你找</div><button class="btn sec" data-a="close">好</button>`;
+ return `<div class="mask" data-a="close"></div><div class="sheet" id="sheet"><div class="grab"></div>${h}</div>`;
+}
+const COURTS=['Fawkner Park TC','Albert Reserve'];
+function chat(){
+ return `<div class="scr chat"><div class="ch"><button data-a="back" aria-label="返回">‹</button><div><b>阿泽</b><small>12月26日 周六 9:00 · 单打</small></div></div>
+ <div class="msgs"><div class="sys">约好了 · 周六 9:00</div>${st.msgs.map(m=>`<div class="bub">${m.replace(/</g,'&lt;')}</div>`).join('')}</div>
+ ${st.msgs.length?'':`<div class="courts"><small>离你俩都近</small>${COURTS.map(c=>`<button data-a="court" data-c="${c}">${PIN}${c}</button>`).join('')}</div>`}
+ <form class="compose" id="f"><input id="in" placeholder="发消息" autocomplete="off"><button>发送</button></form></div>`;
+}
+const PUSH={intro:['周六上午，想打吗？','阿泽也能打 · UTR 3.5'],matched:['约好了：周六 9:00','和阿泽单打，还差一个球场']};
+const push=(k,cls='')=>`<button class="push ${cls}" data-a="${k==='intro'?'fromPush':'chat'}"><small><span>南伴球</span><span>现在</span></small><b>${PUSH[k][0]}</b>${PUSH[k][1]}</button>`;
+const lock=()=>`<div class="scr lock"><p>12月23日 星期三</p><div class="t">18:20</div>${push('intro')}</div>`;
+let shown=null;
+function draw(){
+ const ph=document.getElementById('ph'),y=(document.getElementById('scr')||{}).scrollTop||0;
+ ph.innerHTML=(st.view==='chat'?chat():st.view==='lock'?lock():st.view==='me'?me():home())+(st.sheet?sheet():'')+(st.ban?push(st.ban,'ban'):'')+(st.toast?`<div class="toast">${st.toast}${st.undo?'<button data-a="undo">撤销</button>':''}</div>`:'');
+ if(st.sheet&&shown!==st.sheet)document.getElementById('sheet').classList.add('in');
+ shown=st.sheet;
+ const WHY={show:'出现',show_peer:'出现（当天没可加入的局，且有人想打）',off:'开关关',deep:'从链接/推送进来',unknown:'数据没读回',no_storage:'存储不可用',marked:'已标过时间',has_game:'本周已有球局',opened:'点开过球局',other_prompt:'本次已弹过别的提示',quiet:'静默期内',today:'今天出过了',empty_day:'当天没球局（页面自带按钮）',not_enough:'还没看够（3 天或看完列表）'};
+ document.getElementById('why').innerHTML=`提示条判断：<b>${WHY[st.why]}</b><br>第 ${st.today+1} 天${st.mem.quietUntil>st.today?`，静默还剩 ${st.mem.quietUntil-st.today>999?'长期':st.mem.quietUntil-st.today+' 天'}`:''} · <button onclick="nextDay()">模拟过一天</button>`;
+ document.getElementById('fab').hidden=!!st.sheet||st.view==='chat';
+ const s=document.getElementById('scr');if(s)s.scrollTop=y;
+}
+let tt=0;
+function toast(t,undo){clearTimeout(tt);st.toast=t;st.undo=undo||null;draw();const me=st;tt=setTimeout(()=>{if(me===st){st.toast='';st.undo=null;draw()}},undo?5000:3000)}
+/* 演示：保存后几秒匹配到球友 */
+const soon=()=>later(()=>{if(st.sel.includes('3-1')&&st.phase==='saved'&&!st.sheet&&st.view==='home'){st.phase='intro';st.ban='intro';draw();later(()=>{st.ban=null;draw()},4000)}},4500);
+const openPick=(hl,pre)=>{st.hl=hl;st.draft=new Set(st.sel);if(pre)st.draft.add(pre);st.sheet='pick';draw()};
+const A={
+ day:b=>{st.day=+b.dataset.d;st.seen.add(st.day);checkNudge();draw()},
+ game:b=>{const g=(st.day===0?G[0].concat(MORE):G[st.day])[b.dataset.i];st.opened=true;st.why='opened';if(g&&g[5]==='已满'){st.sheet='full';draw()}else toast('进入现有的球局详情')},
+ more:()=>{st.more=true;checkNudge();draw()},
+ take:b=>{const k=b.dataset.slot||MOMENT[st.moment].slot,old={sel:st.sel,phase:st.phase,moment:st.moment},first=!st.sel.length;
+  st.sel=[...new Set([...st.sel,k])];st.phase='saved';st.moment=null;st.nudge=null;
+  if(first){st.sheet='saved';return draw()}st.sheet=null;soon();toast('记下了',old)},
+ notNow:()=>{st.moment=null;toast('好')},
+ court:b=>{const i=document.getElementById('in');i.value=`场地定 ${b.dataset.c}，可以吗？`;i.focus()},
+ dismiss:()=>{st.nudge=null;st.mem=nbqAvailNudgeNext(st.mem,'dismiss',st.today);st.why='quiet';toast('好的。入口在“我的”里')},
+ me:()=>{st.view='me';draw()},
+ create:()=>toast('进入现有的发起球局'),card:()=>toast('打开现有的球员卡'),
+ open:b=>{if(b.dataset.from==='nudge')st.mem=nbqAvailNudgeNext(st.mem,'tap',st.today);openPick(b.dataset.hl==='day'?S.map((_,r)=>st.day+'-'+r):[],b.dataset.pre)},
+ edit:()=>openPick([]),
+ save:()=>{if(!st.draft.size)return A.clear();st.fail=false;st.saving=false;const first=!st.sel.length;st.sel=[...st.draft];st.phase='saved';st.moment=null;st.hl=[];st.nudge=null;
+  if(st.sel.includes('4-3'))st.sheet='found';else if(first)st.sheet='saved';else{st.sheet=null;soon();return toast('已保存')}draw()},
+ clear:()=>{stop();const old={sel:st.sel,phase:st.phase};st.sel=[];st.phase='none';st.why='marked';st.sheet=null;toast('已清除',old)},
+ undo:()=>{Object.assign(st,st.undo);toast('已恢复')},
+ allow:()=>{st.sheet=null;toast(st.safari?'（打开现有的放到桌面引导）':'（系统通知授权）');soon()},
+ skip:()=>{st.sheet=null;toast('有消息放在首页');soon()},
+ view:()=>{st.sheet=null;st.opened=true;toast('进入现有的球局详情，确认后加入')},
+ close:()=>{st.sheet=null;draw()},
+ intro:()=>{st.sheet='intro';st.ban=null;draw()},
+ fromPush:()=>{st.view='home';st.ban=null;st.phase='intro';st.sheet='intro';draw()},
+ yes:()=>{st.sheet=null;st.phase='waiting';draw();later(()=>{if(st.phase==='waiting'){st.phase='matched';st.sheet=null;st.view='home';st.ban='matched';draw()}},6000)},
+ no:()=>{st.sheet=null;st.phase='saved';toast('好，对方不会知道')},
+ wait:()=>{st.sheet='wait';draw()},
+ withdraw:()=>{stop();st.sheet=null;st.phase='saved';toast('已撤回')},
+ chat:()=>{stop();st.view='chat';st.phase='matched';st.ban=null;st.sheet=null;draw()},
+ back:()=>{st.view='home';draw()},
+ again:()=>{st.phase='saved';toast('好的');soon()},
+ notNext:()=>{st.sel=[];st.phase='none';st.mem={...st.mem,quietUntil:st.today+30};toast('好的。入口在“我的”里')}
+};
+function send(t){if(!t.trim())return;st.msgs.push(t.trim());draw()}
+const ph=document.getElementById('ph');
+ph.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b)});
+ph.addEventListener('submit',e=>{e.preventDefault();send(document.getElementById('in').value)});
+let paint=null;
+function put(el){const k=el&&el.dataset&&el.dataset.k;if(!k||PAST.includes(k)||BUSY.includes(k))return;paint?st.draft.add(k):st.draft.delete(k);el.classList.toggle('on',paint);el.classList.toggle('hl',!paint&&st.hl.includes(k));const ok=document.getElementById('ok');ok.textContent=saveLabel();ok.disabled=!canSave()}
+ph.addEventListener('pointerdown',e=>{const k=e.target.dataset.k;if(!k||PAST.includes(k)||BUSY.includes(k))return;e.preventDefault();paint=!st.draft.has(k);put(e.target)});
+window.addEventListener('pointermove',e=>{if(paint!==null)put(document.elementFromPoint(e.clientX,e.clientY))});
+['pointerup','pointercancel'].forEach(n=>window.addEventListener(n,()=>paint=null));
+const some=['1-4','3-1','4-1'];
+const has=o=>Object.assign(st,{sel:[...some],phase:'saved'},o);
+const see=d=>{st.seen=new Set([0,d]);st.day=d;checkNudge()};
+const STEPS=[
+ ['首页：不打扰','刚打开，先让人看局',()=>{}],
+ ['周六只剩满员，有人想打','帮得上，马上说',()=>see(3)],
+ ['翻了几天没点开','在找、没找到',()=>{st.seen=new Set([0,1,2]);st.day=2;checkNudge()}],
+ ['没有球局的那天','人自己点来的',()=>st.day=5],
+ ['点开满员的局','想打这个时间，一下记好',()=>{st.day=3;st.sheet='full'}],
+ ['申请没排上','失落时接住，只问一次',()=>{st.moment='declined'}],
+ ['局被取消','时间空出来了',()=>{st.moment='cancelled'}],
+ ['打完第二天','刚打得开心',()=>{st.moment='played'}],
+ ['选时间','',()=>{st.sheet='pick';st.draft=new Set(some)}],
+ ['保存成功','此刻要通知才有理由',()=>has({sheet:'saved'})],
+ ['正好有现成的局','现成的优先',()=>has({sel:['4-3'],sheet:'found'})],
+ ['首页：在找','说清找到哪天',()=>has({})],
+ ['“我的”里的入口','任何时候自己来',()=>has({view:'me'})],
+ ['锁屏通知','有具体的人和时间才推',()=>has({view:'lock'})],
+ ['首页：有人能打','',()=>has({phase:'intro'})],
+ ['看球友','两人各自回答',()=>has({phase:'intro',sheet:'intro'})],
+ ['首页：我想打了','不显示在等谁',()=>has({phase:'waiting'})],
+ ['约好了','',()=>has({phase:'matched',ban:'matched'})],
+ ['定场地','约好不算完，打上才算',()=>has({phase:'matched',view:'chat'})],
+ ['没约上','不说是谁拒绝',()=>has({sheet:'gone'})],
+ ['这周没碰上','有交代，有下一步',()=>has({phase:'lapse'})],
+ ['保存失败','',()=>has({sheet:'pick',draft:new Set(some),fail:true})],
+ ['浏览器里（收不到推送）','',()=>has({sheet:'saved',safari:true})]];
+const side=document.getElementById('side');
+function go(i){stop();clearTimeout(tt);st=fresh();shown=null;STEPS[i][2]();draw();document.querySelectorAll('#steps button').forEach((b,j)=>b.classList.toggle('hot',i===j))}
+document.getElementById('steps').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}　${s[0]}${s[1]?`<small>${s[1]}</small>`:''}</button>`).join('');
+side.addEventListener('click',e=>{const b=e.target.closest('button');if(b){go(+b.dataset.i);side.classList.remove('open')}});
+document.getElementById('fab').onclick=()=>side.classList.toggle('open');
+function nextDay(){st.today++;st.day=0;st.seen=new Set([0]);st.opened=false;st.more=false;st.nudge=null;st.view='home';st.sheet=null;st.why='not_enough';checkNudge();draw()}
+go(0);
+</script></body></html>

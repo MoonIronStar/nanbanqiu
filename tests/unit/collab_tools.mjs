@@ -53,10 +53,32 @@ const sm = (scenario, o = {}) => { const bare = tmpd('nbq-bare-') + '/o.git'; fs
 let s = sm('gen'); T('只有生成文件冲突：自动删除、提交并推送', s.p.status === 0 && !s.has && s.after !== s.before && s.pushed === s.after && /跟着 main 删除/.test(s.p.stdout), { code: s.p.status, out: s.p.stdout + s.p.stderr, has: s.has });
 T('合并后分支仍带着自己的改动（y.js）', fs.existsSync(path.join(s.w, 'y.js')));
 s = sm('real'); T('真冲突（x.js）：照旧中止、分支不变', s.p.status === 3 && s.after === s.before && /x\.js/.test(s.p.stdout), { code: s.p.status, out: s.p.stdout });
+// 12-25（#1695）：两边都没冲突，但合出来的 run_all.mjs 引用了 main 已改名的导出 → 推之前拦下、撤回合并、不推
+{ const bare = tmpd('nbq-bare-') + '/o.git'; fs.mkdirSync(bare); git(bare, 'init', '-q', '--bare', '-b', 'main'); const w = tmpd('nbq-smu-') + '/w'; git(path.dirname(w), 'clone', '-q', bare, w);
+  git(w, 'checkout', '-q', '-b', 'main'); fs.mkdirSync(path.join(w, 'tools')); fs.copyFileSync(path.join(ROOT, 'tools/sync_main.sh'), path.join(w, 'tools/sync_main.sh'));
+  W(w, 'tests/lib/a.mjs', 'export const old = 1;\n'); W(w, 'tests/run_all.mjs', "import { old } from './lib/a.mjs';\n\n\n\nconsole.log(old);\n"); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'base'); git(w, 'push', '-q', 'origin', 'main');
+  git(w, 'checkout', '-qb', 'feat'); fs.appendFileSync(path.join(w, 'tests/run_all.mjs'), "import { old as again } from './lib/a.mjs';\n"); git(w, 'commit', '-qam', 'feat'); git(w, 'push', '-q', 'origin', 'feat');
+  git(w, 'checkout', '-q', 'main'); W(w, 'tests/lib/a.mjs', 'export const neu = 1;\n'); W(w, 'tests/run_all.mjs', "import { neu as old } from './lib/a.mjs';\n\n\n\nconsole.log(old);\n"); git(w, 'commit', '-qam', 'main renames'); git(w, 'push', '-q', 'origin', 'main'); git(w, 'checkout', '-q', 'feat');
+  const before = git(w, 'rev-parse', 'HEAD'), p = spawnSync('bash', ['tools/sync_main.sh'], { cwd: w, env: { ...env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }, encoding: 'utf8' });
+  T('合并后 run_all.mjs 加载不了：退出 3、撤回合并、不推', p.status === 3 && git(w, 'rev-parse', 'HEAD') === before && git(w, 'ls-remote', 'origin', 'refs/heads/feat').split('\t')[0] === before && /加载不了/.test(p.stdout) && git(w, 'status', '--porcelain') === '', { code: p.status, out: p.stdout + p.stderr }); }
 // 11-11：旧分支没有脚本时按文档用管道运行（$0 = bash）。仓库在另一个仓库里面时，旧写法 cd $(dirname $0)/.. 会跑到外层仓库去操作
 s = sm('gen', { pipe: true, nested: true }); T('管道运行 + 仓库嵌在另一个仓库里：仍在本仓库合并并推送，不碰外层', s.p.status === 0 && s.pushed === s.after && s.after !== s.before && fs.existsSync(path.join(s.w, 'y.js')), { code: s.p.status, out: s.p.stdout + s.p.stderr });
 // 12-09（#1155）：本地名（feat-wt）和上游（origin/feat）不同 → 推到上游分支，不新建远端分支 feat-wt
 s = sm('gen', { rename: true }); T('本地名≠上游名：合并后推到上游 feat，不新建远端 feat-wt', s.p.status === 0 && s.pushed === s.after && s.after !== s.before && s.stray === '' && /推送到 feat/.test(s.p.stdout), { code: s.p.status, out: s.p.stdout + s.p.stderr, stray: s.stray });
+// 12-27（基线：7 天 516 次并 main，约 1/5 本可不并、约 1/5 发生在草稿期）：merge_drift 判可放宽、或草稿期且能干净合并 → 不合不推；--always 照合
+{ const G = { ...env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const mk = (mainFile, o = {}) => { const bare = tmpd('nbq-bare-') + '/o.git'; fs.mkdirSync(bare); git(bare, 'init', '-q', '--bare', '-b', 'main'); const w = tmpd('nbq-smn-') + '/w'; git(path.dirname(w), 'clone', '-q', bare, w);
+    git(w, 'checkout', '-q', '-b', 'main'); fs.mkdirSync(path.join(w, 'tools/lib'), { recursive: true }); for (const f of ['sync_main.sh', 'merge_drift.sh']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(w, 'tools', f));
+    W(w, 'tools/lib/repo.mjs', "process.stdout.write('o/r');\n"); W(w, 'x.js', 'base\n'); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'base'); git(w, 'push', '-q', 'origin', 'main');
+    git(w, 'checkout', '-qb', 'feat'); W(w, 'y.js', 'feat\n'); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'feat'); git(w, 'push', '-q', 'origin', 'feat');
+    git(w, 'checkout', '-q', 'main'); W(w, mainFile, 'main\n'); git(w, 'add', '-A'); git(w, 'commit', '-qm', 'main'); git(w, 'push', '-q', 'origin', 'main'); git(w, 'checkout', '-q', 'feat');
+    const bin = tmpd('nbq-gh-'); W(bin, 'gh', `#!/bin/sh\necho ${o.draft ? 'true' : 'false'}\n`); fs.chmodSync(path.join(bin, 'gh'), 0o755);
+    const before = git(w, 'rev-parse', 'HEAD'), p = spawnSync('bash', ['tools/sync_main.sh', ...(o.args || [])], { cwd: w, env: { ...G, PATH: bin + ':' + G.PATH }, encoding: 'utf8' });
+    return { p, merged: git(w, 'rev-parse', 'HEAD') !== before, out: p.stdout + p.stderr }; };
+  let r = mk('z.js'); T('sync_main：main 改的文件不重叠（闸门会放行）→ 不合不推', r.p.status === 0 && !r.merged && /不用合/.test(r.out) && /--always/.test(r.out), r.out);
+  r = mk('z.js', { args: ['--always'] }); T('sync_main --always：照常合并并推送', r.p.status === 0 && r.merged, r.out);
+  r = mk('schema.sql'); T('sync_main：main 动了库结构且 PR 不是草稿 → 照常合并', r.p.status === 0 && r.merged, r.out);
+  r = mk('schema.sql', { draft: true }); T('sync_main：草稿 PR 能干净合并 → 不追 main', r.p.status === 0 && !r.merged && /草稿/.test(r.out), r.out); }
 { const d = tmpd('nbq-norepo-'), p = spawnSync('bash', [], { cwd: d, input: fs.readFileSync(path.join(ROOT, 'tools/sync_main.sh')), env, encoding: 'utf8' }); T('不在仓库里运行：直接报错退出，不往上找别的目录', p.status === 1 && /不在 git 仓库里/.test(p.stdout), { code: p.status, out: p.stdout + p.stderr }); }
 // 11-19（#410 试点 ③）：浅克隆（--depth 1）里不谎报「多 N 个提交」：先加深再数，数对、找得到共同祖先
 { const o = tmpd('nbq-sh-o-'); git(o, 'init', '-q', '-b', 'main'); fs.mkdirSync(path.join(o, 'tools')); fs.copyFileSync(path.join(ROOT, 'tools/sync_main.sh'), path.join(o, 'tools/sync_main.sh'));

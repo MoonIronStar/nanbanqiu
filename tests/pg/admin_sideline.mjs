@@ -41,7 +41,7 @@ try {
   r = await hide({ kind: 'reply', id: +RP, hide: true, reason: '回复骂人' }); T('隐藏回复 → 200', r.s === 200 && (await one(`select status from sb_replies where id=$1`, [RP])).status === 'hidden', r);
   r = await hide({ kind: 'post', id: PS, hide: true, reason: '越界处理' }, as.syd); T('限悉尼的运营能处理悉尼的（悉尼人举报的）', r.s === 200, r);
   r = await hide({ kind: 'post', id: PX, hide: true, reason: '跨城举报' }, as.syd);
-  T('悉尼的发布但举报人在墨尔本：库函数按举报人城市拦 → 403，且隐藏也一起回滚（不会半成功）', r.s === 403 && (await one(`select status from sb_posts where id=$1`, [PX])).status === 'visible', r);
+  T('悉尼的发布但举报人在墨尔本：按内容城市判断（#195）→ 限悉尼的能处理，举报一起关掉', r.s === 200 && (await one(`select status from sb_posts where id=$1`, [PX])).status === 'hidden' && !(await one(`select 1 from reports where target_id=$1 and status='open'`, [PX])), r);
   r = await hide({ kind: 'post', id: P2, hide: true, reason: '越界处理' }, as.syd); T('限悉尼的运营处理墨尔本的 → 404，没改库', r.s === 404 && (await one(`select status from sb_posts where id=$1`, [P2])).status === 'visible', r);
   r = await dis({ kind: 'post', id: P2 }, as.viewer); T('只读忽略 → 403', r.s === 403, r);
   r = await hide({ kind: 'post', id: '00000000-0000-0000-0000-000000000000', hide: true, reason: '不存在的发布' }); T('不存在 → 404', r.s === 404, r);

@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 5g-3 前台接入第 6 轮（6b）：聊天在真实模式（nanbanqiu.app）走接口（两端，假 Supabase + 有状态的假 /api）：
 //   会话列表读入（最后一句 / 未读）· 点开读消息并标已读 · 发消息（失败提示、输入框保留）· 新消息轮询（输入到一半的字保留）· 球局群聊首次点开才在服务器建。
 //   流程：先调接口 → 成功后重新读入 → 页面以服务器为准；点击走真实的 data-a 事件处理，不是直接调函数
@@ -123,6 +124,15 @@ const inputKit = pg => {
     await pg.evaluate(() => { try { CX_CLOSE() } catch (e) { } }); await pg.settle(500);
     S.log.length = 0; await pg.evaluate(g => openThread(gameThread(g, true).id), G1); await until(() => pg.evaluate(() => THREADS.length > 0 && !THREADS.some(t => t.tmp)));
     T(tag('球局群聊：POST /api/threads 带球局，建好后能打开'), S.log[0] === 'POST /api/threads' && S.bodies['POST /api/threads'].game_id === G1 && (await pg.evaluate(() => THREADS.some(t => t.type === 'game' && t.id !== undefined && !t.tmp && t.srv))), [S.log, await pg.evaluate(() => THREADS.map(t => [t.id, t.type, !!t.tmp]))]);
+    // 开着球局聊天时球局换了场地（对方定好场地，本机数据刷新后）：没有新消息，标题行的场名也要跟着换
+    { const hd = () => pg.evaluate(() => (document.querySelector('#sheet .cx-hd b, #mbg .cx-hd b') || {}).textContent || '');
+      await until(() => hd().then(t => /Test TC/.test(t))); await pg.settle(500);
+      const old = await pg.evaluate(g => { const x = GAMES.find(y => y.id === g), v = x.venue_id; VEN.moved = { ...VEN[v], id: 'moved', short: 'Moved Courts', name: 'Moved Courts' }; x.venue_id = 'moved'; return v }, G1);
+      await pg.evaluate(() => nbqChatLive()); await until(() => hd().then(t => /Moved Courts/.test(t)));
+      T(tag('开着球局聊天、没有新消息：换了场地，标题行跟着换'), /Moved Courts/.test(await hd()), await hd());
+      await pg.evaluate(([g, v]) => { GAMES.find(y => y.id === g).venue_id = v; delete VEN.moved }, [G1, old])
+      const err = await pg.evaluate(async g => { const i = GAMES.findIndex(y => y.id === g), [x] = GAMES.splice(i, 1); try { await nbqChatLive(); return '' } catch (e) { return String(e) } finally { GAMES.splice(i, 0, x) } }, G1);
+      T(tag('开着球局聊天、球局已不在本机列表：轮询不报错'), err === '', err) }
     // #1021：等网络时换了会话 / 关了聊天，晚到的返回只更新数据和列表，不切画面、不动输入框、不标已读
     { const th = () => pg.evaluate(() => { const e = document.querySelector('#mbg.show .cx-th') || (document.querySelector('#sbg.show') && document.querySelector('#sheet .cx-th')); return e ? e.dataset.t : null });
       const open = async t => { await pg.evaluate(t => openThread(t), t); await until(() => th().then(x => x === t)); await pg.settle(500) };
