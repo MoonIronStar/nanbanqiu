@@ -10,7 +10,9 @@
   "保存中…",
   "设置中…",
   "删除中…",
-  "添加中…"
+  "添加中…",
+  "注销中…",
+  "恢复中…"
  ],
  "modes": [
   "pending",
@@ -18,7 +20,7 @@
   "optimistic"
  ],
  "max": {
-  "writes": 31,
+  "writes": 33,
   "direct": 33,
   "texts": 10
  },
@@ -363,10 +365,37 @@
    "silent": false,
    "why": "手帐回访卡（#992 P1c）：记下 = POST /api/growth/insight（幂等键），跳过 / 下次再说 = POST /api/growth/ask-later；不打勾（done:null），问完卡里回一句再收起",
    "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0410-账号状态.js",
+   "ctx": "acctDeleteNet(){const box={};await nbqWrite(",
+   "name": "acctDeleteNet",
+   "key": "'acctDel'",
+   "verb": "注销中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "确认注销（#2051）：DELETE /api/me，成功后退出并另有提示条，不打勾",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0410-账号状态.js",
+   "ctx": "acctRestoreNet(){const box={};await nbqWrite(",
+   "name": "acctRestoreNet",
+   "key": "'acctRestore'",
+   "verb": "恢复中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "恢复账号（#2051）：POST /api/me/restore，成功后另有提示条，不打勾",
+   "wave": "done"
   }
  ],
  "direct": [
-    {"file": "src/shared/script/0634-社交夜_纠错.js", "ctx": "st k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post(", "kind": "own-state", "why": "Club Social 纠错表单：按错误码在表单里写明原因、内容保留（nbqWrite 只会弹通用提示）；进行中用公共胶囊 nbqPend"},
+  {
+   "file": "src/shared/script/0634-社交夜_纠错.js",
+   "ctx": "st k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post(",
+   "kind": "own-state",
+   "why": "Club Social 纠错表单：按错误码在表单里写明原因、内容保留（nbqWrite 只会弹通用提示）；进行中用公共胶囊 nbqPend"
+  },
   {
    "file": "src/shared/script/0507-手帐_起步.js",
    "ctx": "(async()=>{let r=null;try{r=await NBQ_NET.post(",
