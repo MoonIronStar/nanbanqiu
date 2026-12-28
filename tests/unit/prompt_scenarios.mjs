@@ -4,9 +4,9 @@
 //   ① 挂起项必须真的还没过（已经转绿就红：去掉挂起）② prompts.json 里那个提示已经 coord:true 还挂着就红 ③ 过了 NBQ_PROMPT_COORD_ON 的 review_by 就红。没有无限期跳过。
 //   用的是真代码：0495 协调器、0496 推送引导（pnAfterLogin 那一段）、0501 引导条规则、0262 添加到桌面规则、0263 nbqIsInstalled、0120 go() 里自动问定位那一句；
 //   页面只换成内存假件（弹层 = 记一笔），时钟是假时钟。两个提示同一刻到只出一个：见 prompt_coord ①②。
-import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
+import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url'; import { loadReleaseContract } from '../lib/release_contract.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
-const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8'), RC = JSON.parse(rd('tests/spec/release_contract.json')), PR = JSON.parse(rd('tests/spec/prompts.json')).prompts;
+const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8'), RC = loadReleaseContract(DIR), PR = JSON.parse(rd('tests/spec/prompts.json')).prompts;
 let pass = 0, fail = 0, pend = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
 const cut = (src, a, b, f) => { const i = src.indexOf(a), j = b ? src.indexOf(b, i) : src.length; if (i < 0 || j < 0) { T('找到要测的代码：' + f + ' 「' + a + '」', false); process.exit(1) } return src.slice(i, j) };
 const S0496 = rd('src/shared/script/0496-推送引导.js'), S0263 = rd('src/pwa/script/0263-添加到桌面_入口接线.js'), S0120 = rd('src/pwa/script/0120-渲染.js');

@@ -15,6 +15,7 @@
 | session_start | 访问 | C | 新会话开始（身份恢复之后再发） | entry(share/external/direct/push), ref, landing(路径+hash), utm_source, utm_medium, utm_campaign, s, f, source(manifest ?source=), standalone, lang, vw |
 | page_view | 访问 | C | 切换页面（含首屏、分享落地页） | screen, entry |
 | page_time | 访问 | C | 离开页面时停留时长 | screen, ms |
+| perf_timing | 访问 | C | 页面切换 / 打开会话用了多久（只记毫秒） | kind(tab/chat/push_warm/push_cold), ms, tab |
 | app_hide | 访问 | C | 页面转到后台 | — |
 | app_show | 访问 | C | 页面回到前台 | — |
 | pwa_install_prompt | 安装 | C | 浏览器给出安装提示 | — |
@@ -25,11 +26,29 @@
 | a2hs_back | 安装 | C | 从添加步骤回到页面，看到「放好了吗」 | via(gate/other) |
 | a2hs_suppressed | 安装 | C | 添加到桌面提示被策略挡下（只在开了 NBQ_A2HS_POLICY_ON 的设备上记；每页面会话每入口 + 原因一次） | entry(gate/card/notif/applied/invite/wx/wxbar), reason(confirmed/claimed/backoff/session_budget/budget/lifetime_cap/gate_seen/no_install_event/ask_claimed/ask_expired) |
 | a2hs_ask | 安装 | C | 弹出「桌面上已经有南伴球了吗？」自述屏（每页面会话每入口一次） | entry |
-| prompt_shown | 提示 | C | 已接协调器的提示弹出（提示协调器开着时；每次弹出一条） | id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar), level(0-3), open |
+| prompt_shown | 提示 | C | 已接协调器的提示弹出（提示协调器开着时；每次弹出一条） | id(acct_block/geo_auto/push_auto/a2hs_gate/intro_bar/notif_card/push_nudge/a2hs_applied/a2hs_wxbar/avail_nudge), level(0-3), open |
 | prompt_suppressed | 提示 | C | 已接协调器的提示被挡下（提示协调器开着时；同一次页面载入同一提示只记一次，取第一个原因） | id(同上), reason(held/busy/sys_budget/ctx_budget/outranked/bad), open |
 | prompt_action | 提示 | C | 提醒 v2 的提示出现、点了主按钮、点了「暂不」（开关开着时；关了使用数据的人不记） | id(push/geo/install), action(shown/primary/dismiss), open |
 | touch | 提示 | C | 触达记录：出现 / 点主按钮 / 暂不 / 该出没出及原因（监控开着时；关了使用数据的人不记） | t(触达编号), s(shown/primary/dismiss/blocked), i(这一次出现的编号), r(没出的原因), c(来由), a(按钮动作) |
 | touch_state | 提示 | C | 目标状态变化：通知权限、定位权限、是否桌面图标（只在变化时记） | k(push_perm/geo_perm/installed), v |
+| avail_open | 留个时间 | C | 打开选时间的弹层 | from(empty/nudge/full/me/status/create/moment) |
+| avail_save | 留个时间 | C | 保存时间（n = 0 表示全部清掉） | n, matched(0/1), from |
+| avail_nudge | 留个时间 | C | 首页提示条：出现 / 点开 / 关掉 | act(shown/tap/dismiss) |
+| avail_intro | 留个时间 | C | 打开引荐弹层 | |
+| avail_answer | 留个时间 | C | 回答引荐 | a(yes/no/withdraw), made(0/1) |
+| avail_found | 留个时间 | C | 保存后「正好有一场」弹层：出现 / 点看看 | act(shown/view) |
+| avail_notify | 留个时间 | C | 开 / 关推荐提醒 | on(0/1) |
+| ao_open | 看球 | C | 打开「一起看澳网」页（从没显示变成显示） | via(link/entry/notif/other) |
+| ao_view | 看球 | C | 看球页里换到一个位置（首页 / 全部场次 / 场次页 / 球员页 / 帖子页 / 现场墙、墙上大图、放映、大屏） | page(home/schedule/session/player/post/wall/wall_photo/wall_play/wall_screen), key(场次键或球员键；只有 session、player 带) |
+| ao_follow | 看球 | C | 关注 / 取消关注球员的结果 | player, on, ok, reason(失败时的错误码) |
+| ao_attend | 看球 | C | 「我要去」某一场 / 取消的结果 | session, on, ok, reason(失败时的错误码) |
+| ao_vote | 看球 | C | 投票的结果（只记投了哪个议题，不记选了哪项） | poll, ok, reason(失败时的错误码) |
+| ao_post_submit | 看球 | C | 发帖的结果（不记内容） | kind(meet/chat/wall), where(session/player/none), ok, reason(失败时的错误码) |
+| ao_group | 看球 | C | 搭子组操作的结果（加入 / 退出 / 取消 / 移出） | act(join/leave/cancel/kick/other), ok, reason(失败时的错误码) |
+| ao_chat_send | 看球 | C | 组聊天发消息的结果（不记内容） | ok, reason(失败时的错误码) |
+| ao_reply_submit | 看球 | C | 给帖子写回复的结果（不记内容） | ok, reason(失败时的错误码) |
+| ao_invite | 看球 | C | 点「邀朋友」复制场次链接 | session |
+| ao_wall_ball | 看球 | C | 现场墙给照片送一颗网球 / 收回的结果（不记是谁的照片） | on, ok, reason(失败时的错误码) |
 | analytics_off | 隐私 | C | 关闭使用数据（发完这一条后停止） | — |
 | analytics_on | 隐私 | C | 重新打开使用数据 | — |
 | login_open | 登录 | C | 打开登录（含被动触发） | trigger(apply/create/invite/chat/manual/sideline/...), gate(skip) |
@@ -62,6 +81,10 @@
 | map_place_submit | 地图 | C | 提交标点的结果（不记位置和名字） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
 | map_feel_submit | 地图 | C | 给一个点写感受的结果（不记内容） | layer, ok, reason(失败时的服务器错误码), photo(成功时有没有图) |
 | map_share | 地图 | C | 分享地图或一个点 | layer, kind(place/layer) |
+| social_list | 发现 | C | 看到发现页的俱乐部场次（每次打开页面每个日期一次） | off, n |
+| social_open | 发现 | C | 打开俱乐部场次详情 | no, via(app/link) |
+| social_act | 发现 | C | 在详情里点了下一步（打电话 / 报名 / 官网 / 分享 / 纠错） | no, act(call/join/site/link/share/fix) |
+| social_feedback | 发现 | C | 去过之后回答「和写的一样吗」 | no, ans(same/time/price/closed/nogo) |
 | game_select | 球局 | C | 列表里选中（未进详情，PWA 预览） | game_id |
 | game_view | 球局 | C | 打开球局详情（每次打开只记一次） | game_id, venue_id, type, utr, via(list/map/chat/notif/card/mine/detail/link/share_link) |
 | women_lock_view | 球局 | C | 看到女生局锁定页 | game_id, logged_in |

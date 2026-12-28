@@ -1,9 +1,10 @@
 // 地区扩展 R3：前台两端的城市配置 CITIES = 数据库 cities 表（key、网址、州、名称、时区、中心、半径、默认位置名、状态、话题、夜间时段）；
 // 两端完全相同；页面代码里不再写死墨尔本（名称、时区、中心坐标、话题），只能出现在 CITIES、注释、和由服务器按城市替换的 <title> / og 里。
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const sql = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8');
+const sql = readSchema(DIR);
 
 // 数据库：⑲ 的种子 + ㉒ 的网址和默认位置名 + 夜间时段默认值
 const seed = sql.slice(sql.indexOf('insert into cities(key, state, name_zh'), sql.indexOf('on conflict (key) do nothing', sql.indexOf('insert into cities(key, state, name_zh')));

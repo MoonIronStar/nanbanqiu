@@ -94,8 +94,14 @@ try {
   // ---------- 赛后提醒 ----------
   const gR = await game(`'${await mel(-1, '21:00')}'::timestamptz`); await join(gR, U.A, `'${await mel(-1, '12:00')}'::timestamptz`);
   const gR3 = await game("now()-interval '3 days'"); await join(gR3, U.A, "now()-interval '4 days'");
+  // 没有可评的人（另一方是线下补位 / 只剩屏蔽关系）→ 不发「打完啦」
+  const gOff = await game(`'${await mel(-1, '21:00')}'::timestamptz`); await q(`update games set filled=1 where id=$1`, [gOff]);
+  const gBlk = await game(`'${await mel(-1, '21:00')}'::timestamptz`); await join(gBlk, U.D2, `'${await mel(-1, '12:00')}'::timestamptz`);
+  await q(`insert into blocks(blocker_id,blocked_id) values ($1,$2)`, [U.D2, U.H]);
   n = await job('job_recap_notices', await mel(-1, '23:30')); T('22:00–08:00 不发', n === 0, n);
   n = await job('job_recap_notices', await mel(0, '08:05')); T('到 8 点发：这局的发起人和参加的人各一条', n >= 2 && +(await one(`select count(*) from notifications where kind='recap' and game_id=$1`, [gR])).count === 2 && await nn(U.A, 'recap', gR) === 1 && await nn(U.H, 'recap', gR) === 1, n);
+  T('另一方只有线下补位：不发', await nn(U.H, 'recap', gOff) === 0);
+  T('同局只剩屏蔽关系：两边都不发', await nn(U.H, 'recap', gBlk) === 0 && await nn(U.D2, 'recap', gBlk) === 0);
   T('应发时间超过 24 小时的不再发', await nn(U.A, 'recap', gR3) === 0);
   n = await job('job_recap_notices', await mel(0, '08:15')); T('再跑一次不重复发（只看这一局；其他测试局随当前时刻可能刚到点）', +(await one(`select count(*) from notifications where kind='recap' and game_id=$1`, [gR])).count === 2, n);
 

@@ -1,8 +1,9 @@
 // 第五批 5c：后台页面的权限表 / 错误提示 = 数据库 admin_perms / 规格 §10.4（多一条、少一条、改一个字都会报出来）
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const h = fs.readFileSync(path.join(DIR, '南伴球_后台.html'), 'utf8'), sql = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8'), spec = fs.readFileSync(path.join(HERE, '..', 'spec', 'api_spec.md'), 'utf8');
+const h = fs.readFileSync(path.join(DIR, '南伴球_后台.html'), 'utf8'), sql = readSchema(DIR), spec = fs.readFileSync(path.join(HERE, '..', 'spec', 'api_spec.md'), 'utf8');
 const grab = n => { const m = h.match(new RegExp(`const ${n}=(\\[[^\\n]*\\]|\\{[^\\n]*\\});`)); return m ? vm.runInNewContext('(' + m[1] + ')') : null };
 const FE = grab('ADMIN_PERMS'), FERR = grab('ADMIN_ERR');
 const blks = sql.split('insert into admin_perms(').slice(1).map(b => b.slice(0, b.indexOf('on conflict (action) do update')));

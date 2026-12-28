@@ -25,6 +25,7 @@
  * 报告：tests/reports/<时间>/summary.md、results.json、logs/<测试>.log
  * ===================================================================== */
 import { spawn, execSync, execFileSync } from 'child_process';
+import { readSchema, schemaParts } from './lib/schema.mjs';
 import { cleanGitEnv } from './lib/git_env.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -35,10 +36,14 @@ import { selectByChanged, matches, updateFailed, missingFrom, touchedNames, regr
 import { writeStamp, stampable, smokeStampable } from './lib/stamp.mjs';
 import { rerunChanged } from './lib/rerun.mjs';
 import { pgReady, splitNoDb } from './lib/nodb.mjs';
+import { shouldRetry, retryFailed } from './lib/localretry.mjs';
+import { waitTurn } from './lib/runlock.mjs';
+import { guardEnv, envHint, envIn } from './lib/env_error.mjs';
 import browser from './lib/browser.js';
 // 11-10（环境假设第二次）：CI 两个工作流都设了 TZ=Australia/Melbourne，本地 / 云端会话却用机器时区（常是 UTC），
 //   同一个测试本地红、CI 绿（real_invite 在 Node 里造的 09:00 变 20:00，被误判成「本来就坏」）。本地也固定成和 CI 一样；NBQ_TZ 可改。
 process.env.TZ = process.env.NBQ_TZ || 'Australia/Melbourne';
+guardEnv();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.resolve(process.env.NBQ_DIR || path.join(HERE, '..'));
@@ -50,6 +55,8 @@ const STAMP = new Date().toLocaleString('sv-SE', { timeZone: 'Australia/Melbourn
 const OUT = path.join(HERE, 'reports', STAMP), LOGS = path.join(OUT, 'logs'), WORK = path.join(os.tmpdir(), 'nbq-work-' + STAMP);
 const PRELOAD = path.join(HERE, 'lib', 'preload.js');
 const SPEC = path.join(HERE, 'spec', 'events_spec.md');
+// 开跑时的树：盖「测试全绿」戳前核对，中途（含排队）提交过就不盖
+const START_TREE = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: DIR, encoding: 'utf8', env: cleanGitEnv(), stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return 'unknown' } })();
 // ---------- 生成文件（ADR 0011）：三个页面 HTML 和 _bundle.sql 不入库，入口先按 src / 迁移现生成（本地、CI 一致；单个测试直接 node 跑之前也要先生成一次）----------
 if (!args.list) for (const s of ['build.mjs', 'migrate_bundle.mjs']) {
   try { execFileSync(process.execPath, [path.join(DIR, 'tools', s)], { stdio: 'pipe', encoding: 'utf8' }) }
@@ -354,6 +361,7 @@ NODE_PATH = [NODE_PATH, path.join(CACHE, 'pg', 'node_modules')].join(path.delimi
 for (const f of ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql']) need(fs.existsSync(path.join(DIR, f)), '被测目录里没有 ' + f + '（NBQ_DIR=' + DIR + '）');
 
 // ---------- 运行 ----------
+if (!(await waitTurn({ args, list: LIST }))) process.exit(2);
 fs.mkdirSync(LOGS, { recursive: true }); fs.mkdirSync(WORK, { recursive: true });
 const clean = s => s.split('\n').filter(l => !NOISE.test(l)).join('\n').trim();
 const norm = s => clean(s).replace(/\b\d{10,}\b/g, '<N>').replace(/[ \t]+$/gm, '');
@@ -366,12 +374,14 @@ function run(t) {
       const sd = path.join(CACHE, 'schema');
       for (const f of ['run.mjs', 'preamble.sql']) fs.copyFileSync(path.join(HERE, 'schema', f), path.join(sd, f));
       const stm = path.join(wd, 'stmts.json');
-      try { execSync(`python3 "${path.join(HERE, 'schema', 'split.py')}" "${path.join(DIR, 'schema.sql')}" "${stm}"`, { stdio: 'pipe' }) }
+      const full = path.join(wd, 'schema_full.sql'); fs.writeFileSync(full, readSchema(DIR));   // schema.sql + schema.d/（tests/lib/schema.mjs）
+      try { execSync(`python3 "${path.join(HERE, 'schema', 'split.py')}" "${full}" "${stm}"`, { stdio: 'pipe' }) }
       catch (e) { return res({ code: 1, out: 'pglast 解析 schema.sql 失败：\n' + (e.stderr || e.stdout || e), ms: 0 }) }
       cmd = ['node', path.join(sd, 'run.mjs'), stm, path.join(HERE, 'schema', 'tests.sql'), SPEC];
     }
     const t0 = Date.now(); let out = '';
     const p = spawn(cmd[0], cmd.slice(1), { cwd: wd, env: { ...cleanGitEnv(process.env), NODE_PATH, NBQ_DIR: DIR, ...t.env } });   // 去掉 GIT_DIR 等：钩子里跑测试时临时仓库的 git 会落到真仓库（tests/lib/git_env.mjs）
+    if (!p.stdout) return p.once('error', e => res({ code: 1, out: `Error: ${e.code} ${e.message}`, ms: 0 }));   // 资源耗尽时 spawn 不给管道
     p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
     const timer = setTimeout(() => { out += `\n[runner] 超时 ${t.timeout}s，已终止`; p.kill('SIGKILL') }, t.timeout * 1000);
     p.on('close', code => { clearTimeout(timer); res({ code, out, ms: Date.now() - t0 }) });
@@ -404,7 +414,7 @@ async function check(t) {
   // 失败时：具体哪几条 FAIL / 报错（CI 注解和 summary.md 用，不用再下日志或本地复现）；没有 FAIL 行（崩溃、超时）就取输出最后几行
   const fl = ok ? [] : (body.match(/^.*(FAIL|Error|[1-9]\d* failed).*$/gm) || []).map(l => l.trim().slice(0, 400));
   const fails = ok ? [] : fl.length ? fl.slice(0, 8) : body.split('\n').filter(l => l.trim()).slice(-6).map(l => l.trim().slice(0, 300));
-  results.push({ suite: t.suite, id: t.id, ok, ms: r.ms, exit: r.code, why, fails, note: snap, summary: (body.match(/^.*(passed|PASS|issues=|RESULT|runs \d+).*$/gm) || []).slice(-3) });
+  results.push({ env: ok ? '' : envIn(body), suite: t.suite, id: t.id, ok, ms: r.ms, exit: r.code, why, fails, note: snap, summary: (body.match(/^.*(passed|PASS|issues=|RESULT|runs \d+).*$/gm) || []).slice(-3) });
   console.log(`${t.id.padEnd(40)} ${ok ? '通过' : '失败'}  ${(r.ms / 1000).toFixed(0)}s${snap ? '  · ' + snap : ''}${ok ? '' : '\n    ' + why.join('\n    ')}${(r.out.match(/^\[slow-action\].*$/gm) || []).map(l => '\n    ' + l).join('')}`);
 }
 {
@@ -413,6 +423,9 @@ async function check(t) {
   for (const t of LIST.filter(t => t.solo)) await check(t);
   const order = new Map(LIST.map((t, i) => [t.id, i])); results.sort((a, b) => order.get(a.id) - order.get(b.id));
 }
+if (shouldRetry({ failed: results.filter(r => !r.ok).length, stampable: stampable(args) || smokeStampable(args) }))
+  await retryFailed({ results, list: LIST, check, file: path.join(HERE, 'reports', 'flaky.json'), stamp: STAMP,
+    keep: f => { const b = path.join(LOGS, f.id.replace(/\//g, '__')); try { fs.copyFileSync(b + '.log', b + '.first.log') } catch { } } });
 // #1212 B3：改过的浏览器测试再跑 2 次 + 对改动前的 src 跑 1 次（只在本机、跑的就是本仓库时；NBQ_RERUN=0 可关）
 let RERUN = [];
 if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirname(HERE)) {
@@ -424,7 +437,7 @@ if (CHG && !process.env.CI && process.env.NBQ_RERUN !== '0' && DIR === path.dirn
 
 // ---------- 报告 ----------
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f))).digest('hex').slice(0, 16);
-const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f)));
+const files = ['南伴球_PWA.html', '南伴球_Web.html', '南伴球_后台.html', 'schema.sql', 'sw.js', 'manifest.webmanifest'].filter(f => fs.existsSync(path.join(DIR, f))).concat(schemaParts(DIR).map(f => path.relative(DIR, f)));
 const nFail = results.filter(r => !r.ok).length;
 const md = [`# 南伴球测试报告 · ${STAMP}`, '', `模式：${QUICK ? '快速' : '完整'}${NODB.skipped.length ? `　跳过（本机无数据库，CI 跑）：${NODB.skipped.join('、')}` : ''}　结果：**${nFail ? nFail + ' 项失败' : '全部通过'}**（${results.length} 项）`, '',
   '## 被测文件', '', '| 文件 | sha256（前 16 位） |', '|---|---|', ...files.map(f => `| ${f} | \`${sha(f)}\` |`), '',
@@ -438,8 +451,11 @@ try { fs.writeFileSync(FAILED_FILE, JSON.stringify({ stamp: STAMP, ids: updateFa
 if (!args.keep) fs.rmSync(WORK, { recursive: true, force: true });
 // 11-05：「相关测试全绿」的戳——pre-push 和 pr_state.sh ready 看它（tests/lib/stamp.mjs）。只有 stampable 的跑法、全部通过、工作区干净才盖戳，内容 = 当时 HEAD 的树。
 try {
-  if (!nFail && stampable(args)) writeStamp(DIR);
-  if (!nFail && smokeStampable(args)) writeStamp(DIR, 'nbq_smoke_ok');   // 12-18（#1572 C）：冒烟档只盖冒烟戳，不冒充全量
+  if (!nFail && stampable(args)) writeStamp(DIR, 'nbq_changed_ok', START_TREE);
+  if (!nFail && smokeStampable(args)) writeStamp(DIR, 'nbq_smoke_ok', START_TREE);   // 12-18（#1572 C）：冒烟档只盖冒烟戳，不冒充全量
 } catch (e) { /* 盖不了戳 = 推送时会要求重跑，不影响测试结果 */ }
 console.log(`\n${nFail ? '有 ' + nFail + ' 项失败' : '全部通过'} · 报告：${path.relative(process.cwd(), path.join(OUT, 'summary.md'))}`);
-process.exit(nFail ? 1 : 0);
+// 失败项全是资源耗尽 → 退出 2（环境），调用方不当成测试红。只在本机：CI 按原样
+const envRed = !process.env.CI && nFail && results.every(r => r.ok || r.env);
+if (envRed) console.log(envHint(results.find(r => r.env).env));
+process.exit(envRed ? 2 : nFail ? 1 : 0);

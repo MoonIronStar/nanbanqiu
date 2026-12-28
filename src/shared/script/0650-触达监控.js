@@ -16,7 +16,8 @@ const NBQ_REACH_SURFACES=[
   {id:'a2hs_gate',sheet:1,find:s=>NBQ_REACH.gate&&s.querySelector(NBQ_REACH_SHEET_A2HS),primary:'[data-a="a2hsGo"],[data-a="a2hsDone"],[data-a="a2hsLink"]',dismiss:'[data-a="a2hsLater"],[data-a="authAnyway"],[data-a="close"]'},
   {id:'a2hs_sheet',sheet:1,find:s=>!NBQ_REACH.gate&&s.querySelector(NBQ_REACH_SHEET_A2HS),primary:'[data-a="a2hsGo"],[data-a="a2hsDone"],[data-a="a2hsLink"]',dismiss:'[data-a="a2hsLater"],[data-a="close"]'},
   {id:'web_phone_card',sel:'.pushcard[class~="nrw"]'},
-  {id:'push_nudge',sel:'.pushcard[class~="pnudge"]',primary:'[class~="pc-go"]'},
+  {id:'push_nudge',sel:'.pushcard[class~="pnudge"],[id="pnbar"]',primary:'[class~="pc-go"]',dismiss:'[class~="pnbar-x"]'},   // 底部提示条（开关 NBQ_PN_BAR_ON）也算这一项
+  {id:'avail_nudge',sel:'[class~="av-nudge"]',primary:'[class~="av-hit"]',dismiss:'[class~="av-x"]'},
   {id:'notif_card',sel:'#notifBody .pushcard:not([class~="pnudge"])',primary:'[class~="pc-go"]'},
   {id:'me_strip',sel:'.me2-strip',primary:'.me2-sb'},
   {id:'geo_row',sel:'.jn-geo,.locprompt',primary:'.jn-geo,.locprompt [data-a="locAllow"]',dismiss:'.locprompt [data-a="locDismiss"]'},
@@ -92,7 +93,7 @@ function nbqReachHook(){
   wrap('nbqGeoRow',o=>function(s){const v=o.apply(this,arguments);if(!v&&s&&s.source!=='gps')nbqReachBlocked('geo_row',s.geo==='denied'?'geo_denied':'manual_place');return v});
   wrap('me2Strip',o=>function(){const h=o.apply(this,arguments);if(!h){const why=typeof me2NrHidden==='function'&&me2NrHidden()?'closed_7d':typeof nbqNotifSnap==='function'&&nbqNotifSnap().env==='wechat'?'wechat':'';if(why&&!(typeof pushState==='function'&&pushState()==='on'))nbqReachBlocked('me_strip',why)}return h});
   wrap('pushNudgeHTML',o=>function(){const h=o.apply(this,arguments);if(!h){const st=typeof pushState==='function'?pushState():'';if(st==='denied')nbqReachBlocked('push_nudge','push_denied');else if(st==='ask')nbqReachBlocked('push_nudge','push_budget')}return h});
-  const PROMPT={geo_auto:'geo_sheet',push_auto:'push_sheet',a2hs_gate:'a2hs_gate',intro_bar:'intro_bar',notif_card:'notif_card',push_nudge:'push_nudge',a2hs_applied:'applied_cta',a2hs_wxbar:'a2hs_wxbar',acct_block:'acct_block',jn_install:'a2hs_sheet'};
+  const PROMPT={geo_auto:'geo_sheet',push_auto:'push_sheet',a2hs_gate:'a2hs_gate',intro_bar:'intro_bar',notif_card:'notif_card',push_nudge:'push_nudge',a2hs_applied:'applied_cta',a2hs_wxbar:'a2hs_wxbar',acct_block:'acct_block',jn_install:'a2hs_sheet',avail_nudge:'avail_nudge'};
   wrap('nbqPromptEv',o=>function(shown,id,x){if(!shown)nbqReachBlocked(PROMPT[id],x);return o.apply(this,arguments)});
   const ENTRY={gate:'a2hs_gate',card:'push_nudge',invite:'push_nudge',notif:'notif_card',applied:'applied_cta',wx:'push_nudge',wxbar:'a2hs_wxbar'};
   wrap('a2pSuppressed',o=>function(entry,reason){if(!['in_app','desktop','bad_entry','ok'].includes(reason))nbqReachBlocked(ENTRY[entry],reason);return o.apply(this,arguments)});

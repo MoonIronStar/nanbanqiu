@@ -141,14 +141,14 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
 // ⑤ T8 埋点（#1432）：prompt_shown / prompt_suppressed 只在开关开时发、只报字典里的编号、同一次打开同一提示的被挡只记一次、带本次打开标识
 { const ev = on => { const sent = [], c = { NBQ_ENV: 'staging', nbqFF: (k, v) => k === 'NBQ_PROMPT_COORD_ON' ? on : v, localStorage: { getItem: () => null }, track: (e, p) => sent.push([e, p]) };
     const ctx = vm.createContext(c); vm.runInContext(SRC, ctx, { filename: REL }); return { sent, run: x => vm.runInContext(x, ctx) } };
-  const DICT = fs.readFileSync(path.join(DIR, 'server/migrations/20261216_prompt_events.sql'), 'utf8'), ids = (DICT.match(/'id\(([^)]*)\)/) || [])[1];
+  const DICT = fs.readFileSync(path.join(DIR, 'server/migrations/20270205_avail_followup.sql'), 'utf8'), ids = (DICT.match(/'id\(([^)]*)\)/) || [])[1];
   const m = ev(true); m.run("nbqPromptTake({id:'geo_auto',level:2})"); m.run("nbqPromptTake({id:'push_auto',level:2})"); m.run("nbqPromptTake({id:'push_auto',level:2})");
   m.run("nbqPromptRelease('geo_auto')"); m.run("nbqPromptTake([{id:'intro_bar',level:3},{id:'a2hs_gate',level:3}])"); m.run("nbqPromptTake({id:'push_login',level:2})");
   const open = m.run('NBQ_PROMPT_OPEN'), sh = m.sent.map(([e, p]) => e + ':' + p.id + ':' + (p.level ?? p.reason));
   T('⑤ 开关开：放行记 prompt_shown(id, level)，被挡记 prompt_suppressed(id, reason)', JSON.stringify(sh) === JSON.stringify(['prompt_shown:geo_auto:2', 'prompt_suppressed:push_auto:held', 'prompt_suppressed:a2hs_gate:outranked', 'prompt_shown:intro_bar:3']), sh);
   T('⑤ 同一次打开同一提示被挡两次只记一次；不在字典里的编号（push_login）不报', m.sent.filter(([, p]) => p.id === 'push_auto').length === 1 && !m.sent.some(([, p]) => p.id === 'push_login'));
   T('⑤ 每条都带同一个本次打开标识 open（载入时生成）', /^o_[a-z0-9]+$/.test(open) && m.sent.every(([, p]) => p.open === open && Object.keys(p).length === 3), open);
-  T('⑤ 前台的提示编号和事件字典（20261216_prompt_events）一字不差', ids === m.run('NBQ_PROMPT_EV_IDS.join("/")'), ids);
+  T('⑤ 前台的提示编号和事件字典（20270205_avail_followup）一字不差', ids === m.run('NBQ_PROMPT_EV_IDS.join("/")'), ids);
   const o = ev(false); ['geo_auto', 'push_auto', 'intro_bar'].forEach(id => o.run(`nbqPromptTake({id:'${id}',level:2})`));
   T('⑤ 开关关：一条也不发', o.sent.length === 0);
   const t = ev(true); t.run('track=()=>{throw new Error("x")}');

@@ -61,6 +61,7 @@ const CARDSRC={
   '通知：应发 → 发出 → 弹到手机 → 点开 → 做了事':[['reach_notif_report()','notifications'],'以通知表为准；弹到手机 = Service Worker 回执'],
   '按业务规则应该发、却没有生成通知':[['reach_missing()','notifications'],'每种提醒从业务表反推应发条数再和通知表对；推不出的种类单独一行写原因']},
  life:{
+  '留个时间':[['avail_stats()','events','avail_intros'],'提示条、保存来自前台埋点；引荐来自库里记录；只有次数'],
   '新球局':[['games'],'按发起时间'],'开打时人齐':[['v_game_fill','fill_rate()'],'全站同一个算法'],'开打时还缺人':[['v_game_fill'],'到了开打时间、没取消、人不够的局；照常打了 = 至少 2 人打完'],'开打前取消':[['games'],'cancelled_at 在开打前'],
   '值得关注':[['v_game_fill','games','game_participants'],'只列有明显差异的'],'一局球的去向':[['v_game_fill'],'按开打时间'],'从开打到打完':[['v_game_fill','v_counted_games','game_feel'],'每一步都是上一步里的局'],
   '开打时段':[['v_game_fill'],'按开打时间所在时段'],'星期几':[['games'],'到了开打时间的球局'],

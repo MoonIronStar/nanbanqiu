@@ -1,6 +1,7 @@
 // 触达监控登记表守卫（docs/design/触达全链路监控_方案.md）：新增浮层 / 提示 / 通知种类没接监控就红。
 // 三处要对得上：tests/spec/prompts.json（提示登记表）↔ 前台 NBQ_REACH_SURFACES ↔ 库里 reach_touch_defs；通知种类 ↔ notif_kind 枚举。
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 const read = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x) : '')) };
@@ -14,7 +15,7 @@ const surfaces = [...block.matchAll(/\{id:'(\w+)'/g)].map(m => m[1]);
 const mapSrc = /const PROMPT=\{([^}]*)\}/.exec(js)[1];
 const map = Object.fromEntries([...mapSrc.matchAll(/(\w+):'(\w+)'/g)].map(m => [m[1], m[2]]));
 const reg = JSON.parse(read('tests/spec/prompts.json'));
-const sql = read('schema.sql');
+const sql = readSchema(DIR);
 const inserts = [...sql.matchAll(/insert into reach_touch_defs[\s\S]*?on conflict \(id\) do update set kind/g)].map(m => m[0]).join('\n');
 const defs = [...inserts.matchAll(/\('(\w+)','(surface|notif)','[^']*','(\w+)',(\d+),(\d+)\)/g)].map(m => ({ id: m[1], kind: m[2], goal: m[3] }));
 const uniq = a => [...new Set(a)], dsurf = uniq(defs.filter(d => d.kind === 'surface').map(d => d.id)), dnotif = uniq(defs.filter(d => d.kind === 'notif').map(d => d.id));
@@ -30,7 +31,7 @@ T('每个通知种类都登记了目标（新增 notif_kind 要同时加 reach_t
 T('登记表里没有已经不存在的通知种类', !diff(dnotif, enums).length, diff(dnotif, enums));
 // 「应发没发」：每一类通知要么有反推规则，要么在结果里写明推不出的原因
 const missFn = sql.slice(sql.lastIndexOf('create or replace function reach_missing'), sql.indexOf('$$;', sql.lastIndexOf('create or replace function reach_missing')));
-const unchecked = dnotif.filter(k => !missFn.includes(`n.kind = '${k}'`)), why = { badge: '新徽章（不能反推', levelup: '等级提升（不能反推' };
+const unchecked = dnotif.filter(k => !missFn.includes(`n.kind = '${k}'`)), why = { badge: '新徽章（不能反推', levelup: '等级提升（不能反推', avail_hit: '留的时间有现成的局（不能反推', avail_intro: '有人那个时间也能打（不能反推' };
 T('每个通知种类都有「应发没发」核对，推不出的写了原因', unchecked.every(k => why[k] && missFn.includes(why[k])), unchecked);
 for (const l of ['pwa', 'web']) T(`${l}.list 拼进了监控脚本`, read(`src/${l}.list`).split('\n').includes('shared/script/0650-触达监控.js'));
 console.log(`reach_registry: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

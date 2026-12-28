@@ -58,6 +58,27 @@ export const courtTitle = c => `${c.name || '公共球场'}${c.suburb ? ' · ' +
 export const courtDesc = c => `${courtFacts(c.attrs).join(' · ') || '公共球场'}｜${+c.feels > 0 ? `${+c.feels} 位球友写了感受，` : ''}点开看位置和大家的感受`;
 export const fromApiCourt = p => p && p.status === 'verified' ? { no: p.no, name: p.name || '', suburb: p.suburb || '', feels: +p.feels || 0, attrs: p.attrs || {} } : null;
 
+// 一起看澳网（澳网梳理 E5）：/a/<码> = 一个场次（2027-01-20:n → 20270120n）或一个约看（帖子编号去掉横线）。
+//   只写绝对日期（聊天软件会缓存预览）；帖子正文是球友写的，不进卡片；碰头点是后台配置的固定名称
+export const AO = { title: '一起看澳网 · 南伴球', desc: '墨尔本华人一起看澳网：赛程、关注球员、约人一起去现场' };
+export const aoCodeOf = k => String(k).replace(/[-:]/g, '');
+export function aoKeyOf(code) {
+  let m = /^(\d{4})(\d{2})(\d{2})([dn])$/.exec(code || ''); if (m) return { t: 's', k: `${m[1]}-${m[2]}-${m[3]}:${m[4]}` };
+  m = /^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/.exec(code || ''); return m ? { t: 't', k: m.slice(1).join('-') } : null;
+}
+export function aoSesText(k, now = new Date()) {
+  const [y] = melbToday(now), x = new Date(k.slice(0, 10) + 'T00:00:00Z');
+  return `${x.getUTCFullYear() === y ? '' : x.getUTCFullYear() + '年'}${x.getUTCMonth() + 1}月${x.getUTCDate()}日 ${WD[x.getUTCDay()]} ${k.endsWith(':n') ? '夜场' : '日场'}`;
+}
+export const aoSesTitle = (s, now) => `${aoSesText(s.key, now)} · 一起看澳网`;
+export const aoSesDesc = s => `${s.matches > 0 ? `已公布 ${s.matches} 场比赛 · ` : ''}看赛程、约人一起去｜南伴球整理，非赛事官方`;
+export const aoMeetTitle = (m, now) => `约一起看 · ${aoSesText(m.session, now)}${m.cancelled ? ' · 已取消' : m.closed ? ' · 已结束' : m.left === 0 ? ' · 人齐了' : m.left > 0 ? ` · 还差 ${m.left} 人` : ''}`;
+export const aoMeetDesc = m => `${m.at ? m.at + ' ' : ''}在${m.place || '场馆入口'}碰头${m.capacity ? ` · ${m.capacity} 人一组` : ''}｜点开加入搭子组`;
+// 接口 → 卡片字段：场次要在已发布的配置里；约看要是公开的约看帖（接口匿名只给看得到的）
+export const fromApiAoSession = (doc, key) => doc && Array.isArray(doc.sessions) && doc.sessions.some(s => s && s.key === key) ? { key, matches: (Array.isArray(doc.matches) ? doc.matches : []).filter(x => x && x.session === key && x.status !== 'over').length } : null;
+export const fromApiAoMeet = r => { const p = r && r.post, m = p && p.meet; if (!m || !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(p.session_key || '')) return null;
+  const cap = +m.capacity || 0; return { id: p.id, session: p.session_key, at: /^\d{2}:\d{2}$/.test(m.at || '') ? m.at : '', place: String(m.place || '').slice(0, 24), capacity: cap, left: cap ? Math.max(0, cap - (+m.members || 0)) : null, closed: !!m.closed, cancelled: !!m.cancelled } };
+
 // 一条分享链接 → 卡片信息。找不到就用品牌通用卡片
 export function cardFor(kind, key, data, origin, pathname, now = new Date()) {
   const img = origin + BRAND.image;
@@ -67,5 +88,7 @@ export function cardFor(kind, key, data, origin, pathname, now = new Date()) {
     return { title: w ? wallTitle(w) : WALLS.title, desc: w ? wallDesc(w) : WALLS.desc, image: img, url: origin + pathname } }
   if (kind === 'c' || kind === 'courts') { const c = kind === 'c' && (data.courts || []).find(x => String(x.no) === String(+key));
     return { title: c ? courtTitle(c) : COURTS.title, desc: c ? courtDesc(c) : COURTS.desc, image: img, url: origin + pathname } }
+  if (kind === 'a') { const a = aoKeyOf(key), x = a && (data.ao || []).find(y => (a.t === 's' ? y.key : y.id) === a.k);
+    return { title: x ? (a.t === 's' ? aoSesTitle(x, now) : aoMeetTitle(x, now)) : AO.title, desc: x ? (a.t === 's' ? aoSesDesc(x) : aoMeetDesc(x)) : AO.desc, image: img, url: origin + pathname } }
   return { title: BRAND.title, desc: BRAND.desc, image: img, url: origin + pathname };
 }

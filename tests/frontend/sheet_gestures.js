@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 手机端弹层手势与留白（11-03）：弹层顶部要留一条能点的遮罩；往下拖把手 / 顶部能收起、拖得不够会弹回；
 // 内容滚动中、输入框里、横滑时不接管；Esc 能收起。起因：弹层顶部离屏幕上沿只剩 12px，点不到空档，也没法下滑收起。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');

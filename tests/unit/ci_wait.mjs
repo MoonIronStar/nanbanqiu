@@ -6,6 +6,9 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
 const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ci_wait_')), SHA = 'a'.repeat(40);
 fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
 const fs = require('fs'), { spawnSync } = require('child_process'); const A = process.argv.slice(2);
+if (A[1] === '-X' && /dispatches$/.test(A[3])) { const F = JSON.parse(fs.readFileSync(process.env.FIX, 'utf8')), g = k => (A.find(a => a.startsWith('inputs[' + k + ']=')) || '').split('=')[1] || '';   // 12-23：触发后「GitHub 上」出现一次新运行，免得等 60 秒
+  const r = { id: 99999999, status: 'completed', conclusion: 'success', name: 'local-tests', head_sha: g('sha'), head_branch: 'main', created_at: '2099-01-01T00:00:00Z', head_repository: { full_name: 'o/r' }, display_title: '本机测试代跑 PR #' + (g('pr') || '-') + ' @' + g('sha') + (g('smoke') ? '·冒烟' : '') };
+  F['repos/o/r/actions/workflows/local-tests.yml/runs?event=workflow_dispatch&per_page=50'].workflow_runs.unshift(r); F['repos/o/r/actions/runs/99999999'] = r; F['repos/o/r/actions/runs/99999999/jobs?per_page=50'] = { jobs: [] }; fs.writeFileSync(process.env.FIX, JSON.stringify(F)) }
 if (A[1] === '-X') { fs.appendFileSync(process.env.GHLOG, JSON.stringify(A) + '\\n'); process.exit(0) }   // 触发等写操作：只记下来
 const [, p, ...rest] = A;
 const d = JSON.parse(fs.readFileSync(process.env.FIX, 'utf8'))[p]; if (d === undefined) process.exit(1);
@@ -15,6 +18,7 @@ const r = spawnSync('jq', ['-r', rest[i + 1]], { input: JSON.stringify(d), encod
 const mk = (id, conclusion, at, wf = 'tests', status = 'completed') => ({ id, status, conclusion, name: wf, path: `.github/workflows/${wf}.yml`, head_sha: SHA, created_at: at, head_repository: { full_name: 'o/r' } });
 const GHLOG = path.join(bin, 'gh.log');
 function run(arg, runs, ...flags) {
+  const counts = flags[0] && flags[0].counts !== undefined ? flags.shift().counts : '0 0', extra = typeof counts === 'object' ? counts : { NBQ_SMOKE_COUNTS: counts };   // 自动判冒烟的项数（「全量 冒烟」）：默认 0 0 = 不判，不碰 git / 网络
   fs.writeFileSync(GHLOG, '');
   const fix = { 'repos/o/r/pulls/9': { head: { sha: SHA, ref: 'feat' } }, [`repos/o/r/actions/runs?head_sha=${SHA}&per_page=100`]: { workflow_runs: runs },
     'repos/o/r/actions/workflows/local-tests.yml/runs?event=workflow_dispatch&per_page=50': { workflow_runs: runs.filter(r => r.display_title) } };
@@ -24,7 +28,7 @@ function run(arg, runs, ...flags) {
     fix[`repos/o/r/check-runs/${r.id + 1}/annotations?per_page=60`] = r.conclusion === 'failure' ? [{ title: '测试结果', message: '10 项，失败 1', annotation_level: 'notice' }, { title: 'unit/x', message: '手动运行里的报错', annotation_level: 'failure' }] : [];
   }
   const f = path.join(bin, 'fix.json'); fs.writeFileSync(f, JSON.stringify(fix));
-  const r = spawnSync('bash', [path.join(ROOT, 'tools/ci_wait.sh'), arg, '--timeout=0', ...flags], { encoding: 'utf8', timeout: 60000, env: { ...process.env, PATH: bin + ':' + process.env.PATH, FIX: f, GHLOG, NBQ_REPO: 'o/r' } });
+  const r = spawnSync('bash', [path.join(ROOT, 'tools/ci_wait.sh'), arg, '--timeout=0', ...flags], { encoding: 'utf8', timeout: 60000, env: { ...process.env, PATH: bin + ':' + process.env.PATH, FIX: f, GHLOG, NBQ_REPO: 'o/r', ...extra } });
   return { code: r.status, out: r.stdout + r.stderr, calls: fs.readFileSync(GHLOG, 'utf8') };
 }
 const manual = mk(11111111, 'failure', '2026-11-30T10:00:00Z'), draft = mk(22222222, 'skipped', '2026-11-30T10:05:00Z'), busy = mk(33333333, null, '2026-11-30T10:06:00Z', 'smoke', 'in_progress');
@@ -51,6 +55,12 @@ const smokeRun = lt(88888888, `本机测试代跑 PR #9 @${SHA}·冒烟`, '2099-
 r = run('9', [fullRun, smokeRun], '--local', '--smoke'); T('冒烟：沿用同一提交已通过的冒烟运行，不认完整代跑当冒烟', /沿用.*88888888/.test(r.out) && !/66666666/.test(r.out) && !r.calls, r);
 T('冒烟：触发时带 inputs[smoke]=true', /\$\{SMOKE:\+-f "inputs\[smoke\]=true"\}/.test(fs.readFileSync(path.join(ROOT, 'tools/ci_wait.sh'), 'utf8')));
 r = run('9', [fullRun, smokeRun], '--local'); T('完整代跑：不把冒烟运行当完整代跑', /沿用.*66666666/.test(r.out) && !r.calls, r);
+// 12-23（Actions 分钟）：直接 --local 也按 ADR 0032 自动判冒烟：冒烟更少才走、NBQ_SMOKE=0 回全量、已有完整代跑照旧沿用
+r = run('9', [smokeRun], { counts: '326 203' }, '--local'); T('自动判冒烟：冒烟集更少 → 走冒烟，沿用已通过的冒烟运行', /公共层兜底命中/.test(r.out) && /沿用.*88888888/.test(r.out) && !r.calls, r);
+r = run('9', [], { counts: '326 203' }, '--local'); T('自动判冒烟：触发时带 inputs[smoke]=true', /inputs\[smoke\]=true/.test(r.calls), r);
+r = run('9', [], { counts: '120 120' }, '--local'); T('自动判冒烟：冒烟不更少 → 仍全量', !/公共层兜底命中/.test(r.out) && r.calls && !/inputs\[smoke\]/.test(r.calls), r);
+r = run('9', [], { counts: { NBQ_SMOKE_COUNTS: '326 203', NBQ_SMOKE: '0' } }, '--local'); T('自动判冒烟：NBQ_SMOKE=0 → 仍全量', r.calls && !/inputs\[smoke\]/.test(r.calls), r);
+r = run('9', [fullRun, smokeRun], { counts: '326 203' }, '--local'); T('自动判冒烟：同一提交已有完整代跑 → 沿用它，不另触发冒烟', /沿用.*66666666/.test(r.out) && !/公共层兜底命中/.test(r.out) && !r.calls, r);
 // 验收②：pr_state.sh ready 认「本机测过」用的过滤原样拿来跑，选测运行（哪怕成功、从 main 触发）不会被认
 const ps = fs.readFileSync(path.join(ROOT, 'tools/pr_state.sh'), 'utf8').match(/local-tests\.yml\/runs[^"]*" --jq "((?:[^"\\]|\\.)*)"/);
 const jqr = ps && spawnSync('jq', ['-r', ps[1].replace(/\\"/g, '"').replace(/\$(?:FULL|1)/g, SHA)], { input: JSON.stringify({ workflow_runs: [{ ...selRun, html_url: 'u/sel' }, { ...fullRun, html_url: 'u/full' }] }), encoding: 'utf8' });

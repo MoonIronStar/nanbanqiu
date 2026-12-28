@@ -1,0 +1,1 @@
+{"id":"social-backend-merge","title":"合并 #1827（Club Social 纯后端；持久化两项用全栈场景顶替，独立复核后合，三个正式库迁移随合并执行）","blocks":"迁移 20270141 / 20270151 / 20270161 与抓取脚本进 main","who":"ai","verify":{"kind":"pr_merged","pr":1827}}

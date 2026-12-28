@@ -5,13 +5,14 @@
 // 登记表 tests/spec/release_contract.json 是棘轮：新增开关 / 存储键要先登记（逼人写明默认值与兼容性）；删接口、改默认值会红。
 //   重新生成建议值：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs
 // 查不到：新功能对不对、真机（iOS 安装 / 微信 / 键盘）、旧前端 + 新库实测（docs/演练记录.md 标未测）。
-import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { loadReleaseContract } from '../lib/release_contract.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const walk = d => fs.readdirSync(path.join(DIR, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(js|html)$/.test(e.name) ? [path.join(d, e.name)] : []);
 const SRC = walk('src').map(f => [f, rd(f)]), ALL = SRC.map(x => x[1]).join('\n'), SW = rd('sw.js'), HANDLER = rd('server/api/handler.mjs'), MANUAL = rd('出事处理手册.md');
-const C = JSON.parse(rd('tests/spec/release_contract.json'));
+const C = loadReleaseContract(DIR);   // 12-25（T4）：主文件 + release_contract.d/*.json 合并后的整张表
 const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
 // ① 功能开关：登记的「正式站默认值」必须等于代码实际求值（NBQ_ENV=prod、本机没有任何覆盖）
@@ -139,7 +140,7 @@ T('④ 全站不出现 localStorage / sessionStorage .clear() / deleteDatabase',
 
 // ⑤ 可观察
 const alertKeys = [...new Set([...(MANUAL.split('## 3.')[0].matchAll(/^###\s+2\.\d+.*$/gm))].flatMap(m => [...m[0].matchAll(/（([a-z_]+)）/g)].map(x => x[1])))];
-const SERVER = ['server', 'notify-worker', 'worker'].filter(d => fs.existsSync(path.join(DIR, d))).flatMap(d => { const w = x => fs.readdirSync(path.join(DIR, x), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : w(path.join(x, e.name))) : [path.join(x, e.name)]); return w(d) }).filter(f => /\.(mjs|js|sql)$/.test(f)).map(f => rd(f)).join('\n') + rd('schema.sql');
+const SERVER = ['server', 'notify-worker', 'worker'].filter(d => fs.existsSync(path.join(DIR, d))).flatMap(d => { const w = x => fs.readdirSync(path.join(DIR, x), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : w(path.join(x, e.name))) : [path.join(x, e.name)]); return w(d) }).filter(f => /\.(mjs|js|sql)$/.test(f)).map(f => rd(f)).join('\n') + readSchema(DIR);
 T('⑤ 手册 §2 的报警键能读出来（防正则失效）', alertKeys.length >= 10, alertKeys);
 for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库里真实存在（防手册与代码漂移）`, SERVER.includes(k));
 { const body = (fs.readFileSync(path.join(DIR, 'tools/site.mjs'), 'utf8').match(/version\.json'\), JSON\.stringify\(\{([^}]*)\}/) || [, ''])[1];
@@ -151,7 +152,8 @@ for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库�
   T('⑥ 发布标记：同提交已有标记就跳过（ls-remote）', /ls-remote --tags origin/.test(st) && /deploy-\*-\$short/.test(st));
   T('⑥ 发布标记名 deploy-<UTC日期>-<7位提交号>', /tag="deploy-\$\(date -u \+%Y%m%d\)-\$short"/.test(st) && /short=\$\{GITHUB_SHA::7\}/.test(st));
   T('⑥ 标记是最后一步（冒烟失败时不会走到）', !/\n      - name:/.test(st.slice(st.indexOf('\n', 0) + 1)));
-  T('⑥ 全局权限仍是只读，只有 smoke job 给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 1); }
+  const sm = y.slice(y.indexOf('\n  smoke:'), y.indexOf('\n  backup:')), rv = y.slice(y.indexOf('\n  revert-draft:'), y.indexOf('\n  stale-alert:'));
+  T('⑥ 全局权限仍是只读，只有 smoke（打标记）和 revert-draft（推回退分支，#1912 第 7 项）给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 2 && /contents: write/.test(sm) && /contents: write/.test(rv)); }
 
 // ⑦ 线上没更新就报警（#1398 ③）：push 冒烟红且线上 ≠ 本次提交 → 固定标题 Issue 留言 @ 所有者；连续两次同一线上版本 = 事故
 { const y = rd('.github/workflows/smoke.yml'), j = y.slice(y.indexOf('\n  stale-alert:'));

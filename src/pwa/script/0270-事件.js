@@ -1,7 +1,7 @@
 /* ============================== 事件 ============================== */
 DEV.addEventListener('click',e=>{
   const t=e.target;
-  const tab=t.closest('[data-tab]');if(tab){go(tab.dataset.tab);if(UI.detail)closeDetail();return}
+  const tab=t.closest('[data-tab]');if(tab){const k=tab.dataset.tab;if(k!==UI.tab)perfStart('tab',k);go(k);if(UI.detail)closeDetail();perfDone(k);return}
   const md=t.closest('[data-mode]');if(md){UI.mode=md.dataset.mode;renderDisc();return}
   const dy=t.closest('[data-day]');if(dy){UI.day=+dy.dataset.day;UI.sel=null;UI._scrollNow=UI.day===0;renderDisc();if(UI.day!==0)$('#calView').scrollTop=0;return}
   const ex=t.closest('[data-exp]');if(ex){const k=ex.dataset.exp;UI.exp.has(k)?UI.exp.delete(k):UI.exp.add(k);renderDisc();return}
@@ -101,7 +101,7 @@ DEV.addEventListener('click',e=>{
     case'a2hsFlip':a2hsFlip();break;
     case'a2hsLink':copy(location.href.split('#')[0],NBQ_JOURNEY_ON&&a2vAndroid()?'链接已复制，到浏览器粘贴打开':'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
-    case'create':closeDetail();openCreate();break;
+    case'create':closeDetail();openCreate(a.dataset.ngday);break;
   }
 });
 function copy(t,m){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(m),()=>toast(m))}

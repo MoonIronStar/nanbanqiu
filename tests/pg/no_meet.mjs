@@ -116,8 +116,9 @@ try {
   const MIG14 = fs.readFileSync(path.join(DIR, 'server/migrations/20270114_no_meet_games.sql'), 'utf8');
   const MIG15 = fs.readFileSync(path.join(DIR, 'server/migrations/20270115_no_meet_fix.sql'), 'utf8');
   const MIG = fs.readFileSync(path.join(DIR, 'server/migrations/20270116_no_meet_join_order.sql'), 'utf8');
-  // 测试库的实际顺序：20270114 → 20270115 → 20270116；最后一版再跑一次也不报错
-  r = await q(MIG14).then(() => q(MIG15)).then(() => q(MIG)).then(() => q(MIG)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移连跑两次不报错', r.ok, r);
+  const MIG31 = fs.readFileSync(path.join(DIR, 'server/migrations/20270131_after_game_p0.sql'), 'utf8');   // 之后又替换了 api_leave
+  // 测试库的实际顺序：20270114 → 20270115 → 20270116 → 20270131；最后一版再跑一次也不报错
+  r = await q(MIG14).then(() => q(MIG15)).then(() => q(MIG)).then(() => q(MIG)).then(() => q(MIG31)).then(() => q(MIG31)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移连跑两次不报错', r.ok, r);
   const after = await Promise.all(['game_visible', 'nbq_join_checks', 'nbq_nomeet_in_game', 'nbq_nomeet_conflict', 'gp_nomeet_guard', 'gp_nomeet_after', 'api_leave'].map(src));
   T('迁移里的函数与 schema.sql 一致', JSON.stringify(before) === JSON.stringify(after));
   const userCan = (await one(`select has_function_privilege('nbq_user', 'nbq_nomeet_in_game(uuid,uuid)', 'execute') as v`)).v;

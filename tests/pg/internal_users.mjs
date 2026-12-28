@@ -1,6 +1,7 @@
 // 内部账号标记（#717 P2 步 2-1，方案 #732）：真库跑函数级用例。后台接口 / 界面在 2-2，统计 / 推送排除在 2-3 / 2-4。
 import { adminKit } from './admin_kit.mjs';
 import { readFileSync } from 'fs'; import path from 'path';
+import { readSchema } from '../lib/schema.mjs';
 const K = await adminKit('internal_users'), { T, q, one, ids, user } = K;
 // 以某个后台角色身份执行一条语句（与线上一致：先切成 nbq_admin / nbq_viewer / nbq_user，再设 nbq.admin）
 const asRole = async (role, adm, sql, p = []) => { const c = await K.su.connect(); try { await c.query('begin'); await c.query(`set local role ${role}`); if (adm) await c.query(`select set_config('nbq.admin', $1, true)`, [adm]);
@@ -37,7 +38,7 @@ try {
   T('用户被删 → 标记随之清掉（on delete cascade）', (await one(`select count(*)::int n from internal_users`)).n === 0);
   // 迁移文件可重复执行、且与 schema.sql 同名段落一致
   const mig = readFileSync(path.join(K.dir, 'server/migrations/20261201_internal_users.sql'), 'utf8');
-  T('schema.sql 含与迁移完全一致的段落（db-parity 的前提）', readFileSync(path.join(K.dir, 'schema.sql'), 'utf8').includes(mig));
+  T('schema.sql 含与迁移完全一致的段落（db-parity 的前提）', readSchema(K.dir).includes(mig));
   await q(mig); await q(mig); T('迁移再执行两遍：无错误、数据不丢', (await one(`select count(*)::int n from schema_migrations where version='20261201_internal_users'`)).n === 1 && (await one(`select count(*)::int n from admin_perms where action='internal.mark'`)).n === 1);
   await K.done();
 } catch (e) { await K.done(e) }
