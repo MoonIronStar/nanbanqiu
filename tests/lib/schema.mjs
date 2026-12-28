@@ -13,7 +13,7 @@ export function schemaParts(root = ROOT) {
 export function schemaDirIssues(root = ROOT) {
   const dir = path.join(root, 'schema.d');
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(f => f !== 'README.md' && !(/^\d{8}_[a-z0-9_]+\.sql$/.test(f) && fs.existsSync(path.join(root, 'server', 'migrations', f))));
+  return fs.readdirSync(dir).filter(f => f !== 'README.md' && !f.startsWith('.') && !(/^\d{8}_[a-z0-9_]+\.sql$/.test(f) && fs.existsSync(path.join(root, 'server', 'migrations', f))));
 }
 // schema.d 为空时返回值和 schema.sql 逐字相同
 export function readSchema(root = ROOT) {
