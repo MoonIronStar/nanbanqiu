@@ -29,13 +29,6 @@ T('AO LIVE 官方页：日期、场馆（含官网笔误）、24 小时制', liv
 const pr = parsePractice({ timeblocks: [{ sessions: [{ court: { court_id: '9', uuid: 'u', name: 'Court 19' }, session_label: '9:30am - 10:00am', session_start_time: 1, session_end_time: 2, players: [{ full_name: 'A B', nationality: { iso_code: 'CHN' } }] }] }] }, '2027-01-11');
 T('练习场解析', pr.length === 1 && pr[0].players[0].ioc === 'CHN' && pr[0].confidence === 'confirmed' && parsePractice({ timeblocks: [] }, 'x').length === 0, pr);
 
-// 数据文件不变量
-const ev = JSON.parse(fs.readFileSync(path.join(AO, 'events.json'), 'utf8'));
-T('events：id 唯一', new Set(ev.items.map((x) => x.id)).size === ev.items.length);
-T('events：confirmed 必须来自 ausopen.com 且有 fetched_at', ev.items.filter((x) => x.confidence === 'confirmed').every((x) => new URL(x.source_url).hostname.endsWith('ausopen.com') && x.fetched_at));
-T('events：官网已无原文的慈善赛对阵不是 confirmed 就必须有 evidence', ev.items.filter((x) => /^ow-011[2-5]/.test(x.id) && /vs/.test(x.title) && x.confidence === 'confirmed').every((x) => x.evidence?.length));
-T('events：版本号与最后一条 changelog 一致', ev.version === ev.changelog.at(-1).version);
-fs.existsSync(path.join(AO, 'editorial.json')) && T('editorial.json 没被同步写过（保持示例态）', JSON.parse(fs.readFileSync(path.join(AO, 'editorial.json'), 'utf8'))._example_only === true);
 // 官方公告提醒：只挑赛事安排类、只认官网链接、看过的不再报、标题里的 @ 和语法挡掉
 const { pickNews, newsBody, checkNews } = await import(pathToFileURL(path.join(AO, 'news.mjs')).href);
 const N = (id, topic = 'AO 2027', o = {}) => ({ id, field_news_topic: topic, created: '2026-12-22T00:00:00+00:00', title: 'T' + id, path: 'https://ausopen.com/articles/news/a-' + id, ...o });
@@ -45,4 +38,12 @@ T('公告：标题挡掉 @ 提醒、链接语法、换行和 #编号', !/[@\[\]<
 T('公告：再跑一次没有新的', pickNews([N(3, 'Media release')], nw.next).fresh.length === 0);
 const bad = await checkNews(AO, async () => { throw new Error('HTTP 500') }), empty = await checkNews(AO, async () => ({ json: async () => ({ rows: [] }) }));
 T('公告：接口坏了 / 返回空只提示，不抛错', bad.fresh.length === 0 && /500/.test(bad.warn) && /没返回/.test(empty.warn), [bad, empty]);
+
+// 数据文件不变量
+const ev = JSON.parse(fs.readFileSync(path.join(AO, 'events.json'), 'utf8'));
+T('events：id 唯一', new Set(ev.items.map((x) => x.id)).size === ev.items.length);
+T('events：confirmed 必须来自 ausopen.com 且有 fetched_at', ev.items.filter((x) => x.confidence === 'confirmed').every((x) => new URL(x.source_url).hostname.endsWith('ausopen.com') && x.fetched_at));
+T('events：官网已无原文的慈善赛对阵不是 confirmed 就必须有 evidence', ev.items.filter((x) => /^ow-011[2-5]/.test(x.id) && /vs/.test(x.title) && x.confidence === 'confirmed').every((x) => x.evidence?.length));
+T('events：版本号与最后一条 changelog 一致', ev.version === ev.changelog.at(-1).version);
+fs.existsSync(path.join(AO, 'editorial.json')) && T('editorial.json 没被同步写过（保持示例态）', JSON.parse(fs.readFileSync(path.join(AO, 'editorial.json'), 'utf8'))._example_only === true);
 console.log(`ao_daily: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
