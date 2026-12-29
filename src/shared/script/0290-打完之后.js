@@ -13,10 +13,10 @@ const rcQuiet=t=>nrQuiet(t);   // 夜间（城市当地时间，默认 22:00–0
 const opinOf=(a,b)=>(OPIN[a+'>'+b]||{}).v||'ok';
 const lessHas=(a,b)=>opinOf(a,b)==='less';
 const followHas=(a,b)=>opinOf(a,b)==='more';
-function setOpin(a,b,v,gid){const was=opinOf(a,b),now=Date.now(),iv=LESS_IV[a+'>'+b]=LESS_IV[a+'>'+b]||[];
-  if(v==='ok')delete OPIN[a+'>'+b];else OPIN[a+'>'+b]={v,at:now,gid:gid||null};
-  // 记下「少遇到」生效的时间段：只有这段时间里收到的私信不提醒；改回之后，之前静音的消息也不会突然冒出未读
-  if(was!=='less'&&v==='less')iv.push([now,Infinity]);if(was==='less'&&v!=='less'&&iv.length)iv[iv.length-1][1]=now}
+function setOpin(a,b,v,gid,opt){const c=OPIN[a+'>'+b],was=!!c&&c.v==='less'&&c.mute!==false,mute=v==='less'&&(!opt||!!opt.mute),now=Date.now(),iv=LESS_IV[a+'>'+b]=LESS_IV[a+'>'+b]||[];
+  if(v==='ok')delete OPIN[a+'>'+b];else OPIN[a+'>'+b]={v,at:now,gid:gid||null,reason:(v==='less'&&opt&&opt.reason)||null,mute};
+  // 记下私信静音生效的时间段：只有这段时间里收到的私信不提醒；改回之后，之前静音的消息也不会突然冒出未读
+  if(!was&&mute)iv.push([now,Infinity]);if(was&&!mute&&iv.length)iv[iv.length-1][1]=now}
 function rcOthers(g,uid){return PARTS.filter(p=>p.game_id===g.id&&p.status==='approved'&&p.user_id!==uid&&U(p.user_id)&&!blockedPair(uid,p.user_id)).map(p=>p.user_id)}
 function rcEligible(g,uid,now=Date.now()){if(!g||!uid||g.status==='cancelled')return false;const e=rcEnd(g);if(e>now||now-e>RC_WINDOW)return false;
   return PARTS.some(p=>p.game_id===g.id&&p.user_id===uid&&p.status==='approved')&&rcOthers(g,uid).length>0}
