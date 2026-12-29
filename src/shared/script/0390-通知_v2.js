@@ -6,7 +6,7 @@
   else if(k==='noshow')nsAppeal(n.game_id);
   else if(k==='noshow_result')nsResult(n.game_id);
   else if(k==='soon')soonOpen(n.game_id);
-  else if(['rejected','expired','full'].includes(k))nrToDay(n.game_id);
+  else if(['rejected','expired','full','removed'].includes(k))nrToDay(n.game_id);
   else if(k==='request_group'){nrToGame(n.game_id,null);setTimeout(()=>{const h=document.querySelector('#dBody .rq-h,#colR .rq-h');h&&h.scrollIntoView({behavior:'smooth',block:'start'})},420)}
   else if(n.game_id)nrToGame(n.game_id,k==='request'?n.from:null);
   nrBadge()}
@@ -26,6 +26,7 @@ const _nrText=ntfText;ntfText=function(n){const g=nrGame(n);
     return [`${m} 分钟后开打 🎾`,`${hm(c.start)} · ${c.v.short}${os.length?` · 和 ${os.slice(0,3).map(u=>u.name.split(' ')[0]).join('、')}`:''}${fresh?' · 见面前看看球友约定':''} ›`]}
   if(n.kind==='reopen'&&g){const c=V(g);return ['你想加入的球局又有空位了',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 还缺 ${c.spots} 位 ›`]}
   if(n.kind==='player_left'&&g&&g.visibility==='private'){const c=V(g),f=U(n.from)||{name:''};return [`${f.name} 取消了你们的约球`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short}`]}
+  if(n.kind==='removed'&&g){const c=V(g);return ['你已被移出这场球局',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short}`]}
   if(n.kind==='noshow'&&g){const c=V(g);return ['有球友反馈你没到场',`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 可申诉 ›`]}
   let r;try{r=_nrText(n)}catch(e){r=null}return r&&r.length?r:['南伴球','']};
 const _nrInvText=invText;invText=function(n){if(n.kind==='invite_expired'){const i=invOf(n.invite_id),f=U(n.from)||{name:''};return [`${f.name.split(' ')[0]} 没来得及回复你的邀约`,`${i?esc(invWhen(i)):''} · 邀约已失效，可以换个时间再约 ›`]}return _nrInvText(n)};

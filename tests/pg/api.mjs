@@ -133,6 +133,15 @@ try {
     r = await call(U.L, `select api_join($1)`, [gi]); T('水平不在范围 → level_mismatch', is(r, 'level_mismatch'), r);
     r = await call(U.X, `select api_join($1)`, [gi]); T('发起人对 TA「少遇到」→ 不能直接加入', is(r, 'join_not_allowed') && r.detail === 'less', r);
     r = await call(U.B, `select api_join($1)`, [gi]); T('直接加入 → approved', r.ok && r.v === 'approved' && await nn(U.H, 'joined') === 1, r);
+    // 移出（#2125 第 ① 步）
+    r = await call(U.A, `select api_game_remove($1,$2)`, [gi, U.B]); T('不是发起人不能移出 → not_host', is(r, 'not_host'), r);
+    r = await call(U.H, `select api_game_remove($1,$2)`, [gi, U.H]); T('发起人那一行移不掉 → state_changed', is(r, 'state_changed'), r);
+    r = await call(U.H, `select api_game_remove($1,$2)`, [gi, U.B]);
+    const rm = (await q(`select status::text s, change_ack, removed_at is not null rm from game_participants where game_id=$1 and user_id=$2`, [gi, U.B])).rows[0];
+    T('发起人移出已加入的人：left + 移出标记 + 不算临时退出 + 通知对方，不发「取消了参加」', r.ok && rm.s === 'left' && rm.rm && rm.change_ack === 'out' && await nn(U.B, 'removed') === 1 && await nn(U.H, 'player_left') === +(await q(`select count(*) from notifications where user_id=$1 and kind='player_left' and game_id<>$2`, [U.H, gi])).rows[0].count, { r, rm });
+    r = await call(U.H, `select api_game_remove($1,$2)`, [gi, U.B]); T('已移出的再移出 → state_changed', is(r, 'state_changed'), r);
+    r = await call(U.B, `select api_join($1)`, [gi]); T('被移出后不能直接加入', is(r, 'removed_from_game'), r);
+    r = await call(U.B, `select api_apply($1)`, [gi]); T('被移出后不能申请', is(r, 'removed_from_game'), r);
   }
   // ---------- 修改 / 顺延 / 取消 ----------
   r = await call(U.B, `select api_game_edit($1,$2)`, [g1, JSON.stringify({ note: 'x' })]); T('不是发起人不能改 → not_host', is(r, 'not_host'), r);
