@@ -30,7 +30,7 @@ if K == 'A':
     b += t('墨尔本公共网球场地图', 72, 106, 24, 600, 4) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 73, 131, 11, 400, 2.75, fam=SAN, o=.75) + ln(72, 152, 392, 152) + notes(lambda x, y: (x, y), 1.1, 15.5)
     for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
     b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6)
-    b += C.logo(540, 1284, 128, on='light') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.6); bg = shot
+    b += C.logo(540, 1284, 128, on='light') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
 else:
     M, W = 64, 952; y0, y1 = 322, 1106; pw = W * 2; ph = (y1 - y0) * 2; sc = 2160 / pw
     top = int(2700 - ph * sc - 40); bg = Image.new('RGB', (2160, 2700), '#F4EAD2'); bg.paste(shot.crop((0, top, 2160, int(top + ph * sc))).resize((pw, ph), Image.LANCZOS), (M * 2, y0 * 2))
