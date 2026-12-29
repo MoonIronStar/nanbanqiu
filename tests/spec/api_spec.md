@@ -257,7 +257,7 @@
 
 ### POST /api/me/restore · `api_account_restore()`
 - 检查：status = deleted 且 status_since 在 30 天内，否则 410 `restore_expired`
-- 写入：status → active；user_status_log；之前退出的球局不恢复
+- 写入：status → 注销前的状态（正常 → active；暂停没到期 → 接着原来的到期时间，已到期 → active；待核实 / 受限 / 封禁照旧）；user_status_log；之前退出的球局不恢复
 - 事件：account_restore（前端）· account_status_change（服务端）
 
 ### DELETE /api/me · `api_account_delete()`
@@ -508,6 +508,12 @@
 ### POST /api/players/:id/kudos `{game_id}` · `api_kudos(game_id, user_id?)`
 - 14 天内一起打过、每场每人一次 → 写 impressions（印象记为「友善」）；一键「都点个赞」= 不传 user_id，对同局每人各一次
 - 事件：impression_give（前端）
+
+### POST /api/games/:id/optout `{kind}` · DELETE（撤销）· `api_game_optout(game_id, kind)` / `api_game_optout_undo(game_id)`
+开打后到结束 48 小时内。`rain` 我这场没打成；`me` 我没去（按临时退出记）；`off` 发起人说全场没打成（同局收到 `game_cancelled` 通知）。读回在 `GET /api/me/after` 的 `optouts`。
+
+### DELETE /api/games/:id/optout · `api_game_optout_undo(game_id)`
+撤销上面那一次；全场的撤销只有发起人能做。
 
 ### POST /api/games/:id/noshow `{target_id}` · DELETE（撤回）· `api_noshow_report(game_id, target_id)` / `api_noshow_undo(…)`
 - 谁：同局已加入的人；结束后 48 小时内，否则 409 `noshow_window_closed`
