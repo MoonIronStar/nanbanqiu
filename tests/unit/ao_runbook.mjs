@@ -67,6 +67,10 @@ if (awk) {
   T('F2 日志按库列出报告行，不混进脚本回显和摘要', JSON.stringify(got) === JSON.stringify(['测试库：🧪 演练：2026 年官方数据平移到今年日期，只写测试库', '测试库：- 比赛：新增 3（a、b、c）', '测试库：✅ 已发布看球内容 v8：自动同步', '正式库：⏭️ 跳过正式库：演练参数 NBQ_WATCH_REHEARSE 只对测试库生效，这一库不动']), got);
 }
 
+// 同一段「跑一次自动发布并读报告」在几页里重复（F2、A2）：必须一字不差，改一处就得全改
+const runBlocks = fs.readdirSync(BOOK).filter(f => f.endsWith('.md')).flatMap(f => [...rd(f).matchAll(/```bash\n([\s\S]*?)```/g)].map(m => m[1]).filter(b => b.includes('gh workflow run metrics.yml')).map(b => ({ f, b })));
+T('「跑一次自动发布」那段在各页一字不差', runBlocks.length >= 2 && runBlocks.every(x => x.b === runBlocks[0].b), runBlocks.map(x => x.f));
+
 // ---------- ② 引用的原文还在 ----------
 const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
 const corpus = [...walk(path.join(DIR, 'src')), ...walk(path.join(DIR, 'server')), ...walk(path.join(DIR, '.github/workflows')), ...fs.readdirSync(path.join(DIR, 'docs/design/ao2027')).map(f => path.join(DIR, 'docs/design/ao2027', f))]

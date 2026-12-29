@@ -257,7 +257,7 @@
 
 ### POST /api/me/restore · `api_account_restore()`
 - 检查：status = deleted 且 status_since 在 30 天内，否则 410 `restore_expired`
-- 写入：status → active；user_status_log；之前退出的球局不恢复
+- 写入：status → 注销前的状态（正常 → active；暂停没到期 → 接着原来的到期时间，已到期 → active；待核实 / 受限 / 封禁照旧）；user_status_log；之前退出的球局不恢复
 - 事件：account_restore（前端）· account_status_change（服务端）
 
 ### DELETE /api/me · `api_account_delete()`
