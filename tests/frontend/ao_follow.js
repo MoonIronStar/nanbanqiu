@@ -69,8 +69,30 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 关注球员有比赛的通知（E4）：收下、几位合成一句、写日期，不分性别；没有球员的不收', wn.ok && !wn.none && wn.text[0] === '郑钦文、辛纳 等 3 位 1月18日有比赛' && !/[他她]/.test(wn.text.join('')), wn);
     await shut(p).catch(() => { }); await p.evaluate(() => nrOpen(window.__wn)); await p.settle(500);
     T(f + ' 点这条通知：标已读、到那一场的场次页', p.url().endsWith('#/ao/s/2027-01-18:d') && await p.isVisible('#aoView') && await p.evaluate(() => window.__wn.read === true), p.url());
+    // ===== 复核探针 #1945（不合并）=====
+    const pd = await p.evaluate(() => { const d0 = AOV.depth, h0 = location.hash; nrOpen(window.__wn); return { d0, d1: AOV.depth, h0, h1: location.hash } }); await p.settle(300);
+    T(f + ' 探针A：已在这一场再点通知，AOV.depth 不应增加', pd.d1 === pd.d0, pd);
+    const pl = await p.evaluate(async (W) => { ME = ME || { id: 'u1' }; const n = Object.assign({}, window.__wn, { id: 9001, user_id: ME.id, read: false }); NOTIFS.unshift(n); window.__wn2 = n;
+      location.hash = '#/ao'; await new Promise(r => setTimeout(r, 400));
+      if (W) togglePop(true); else { UI.msgTab = 'ntf'; go('notif') } await new Promise(r => setTimeout(r, 500));
+      const row = document.querySelector(W ? '#pop [data-wn="9001"]' : '[data-ntfo="9001"]'); return { row: !!row, txt: row ? row.innerText.replace(/\s+/g, ' ').slice(0, 80) : null } }, W);
+    T(f + ' 探针B1：通知列表里这一行渲染出来、字对', pl.row && /郑钦文、辛纳 等 3 位 1月18日有比赛/.test(pl.txt) && /看这一场/.test(pl.txt), pl);
+    if (pl.row) { await p.click(W ? '#pop [data-wn="9001"]' : '[data-ntfo="9001"]'); await p.settle(600) }
+    const pc = await p.evaluate(() => ({ h: location.hash, vis: !document.getElementById('aoView').hidden, read: window.__wn2.read, sheet: !!document.querySelector('#sheet.show'), pop: !!document.querySelector('#pop.show') }));
+    T(f + ' 探针B2：在列表里真点这一行 → 到场次页、标已读、弹层收起', pc.h === '#/ao/s/2027-01-18:d' && pc.vis && pc.read && !pc.sheet && !pc.pop, pc);
+    const xs = await p.evaluate(() => { const n = nbqFromNotif({ id: 11, kind: 'watch_player', created_at: '2027-01-17T08:00:00Z', ao_players: [{ k: 'a', n: '<img src=x onerror=window.__x=1>', s: '2027-01-18:d' }] }, ME.id, {}); NOTIFS.unshift(n); return ntfText(n) });
+    if (W) { await p.evaluate(() => togglePop(true)) } else { await p.evaluate(() => { UI.msgTab = 'ntf'; go('notif') }) } await p.settle(500);
+    T(f + ' 探针C：球员名里的标签被转义（列表里不执行）', !(await p.evaluate(() => window.__x)) && !(await p.$('img[src="x"]')), xs);
+    // ===== 探针结束 =====
     await ctx.close();
   }
+  { // 探针D：看球开关关着 → 这种通知不收
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.addInitScript(() => localStorage.setItem('nbq_ff_ao', '0'));
+    const p = await ctx.newPage(); const HTML = fs.readFileSync(path.join(DIR, '南伴球_PWA.html'));
+    await p.route('https://nanbanqiu.test/**', r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML })); await p.route('https://*.supabase.co/**', r => r.abort()); await p.route('https://cdnjs.cloudflare.com/**', r => r.abort());
+    await p.goto('https://nanbanqiu.test/'); await p.settle(900);
+    const v = await p.evaluate(() => ({ on: NBQ_AO_ON, ok: nbqNtfOk({ id: 7, kind: 'watch_player', ao_players: [{ k: 'zhe', n: '郑钦文', s: '2027-01-18:d' }] }, new Set()) }));
+    T('探针D：看球关着，watch_player 不收', v.on === false && v.ok === false, v); await ctx.close() }
   T('没有页面报错', !errs.length, errs);
   await b.close(); console.log(`\nao_follow: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
