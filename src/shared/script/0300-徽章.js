@@ -103,7 +103,7 @@ async function bdgSave(uid,code){const c=document.querySelector('#bdgFx .bfx-c')
 document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-bfx]');
   if(b){e.stopPropagation();const k=b.dataset.bfx;if(k==='bg'&&t!==b)return;
     if(k==='bg'||k==='close'){bdgClose();return}if(k==='share'){bdgShare(b.dataset.u,b.dataset.c);return}if(k==='save'){bdgSave(b.dataset.u,b.dataset.c);return}
-    if(k==='copy'){const s=bdgText(b.dataset.u,b.dataset.c);(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('文案已复制'),()=>toast('文案已复制'));return}}
+    if(k==='copy'){const s=bdgText(b.dataset.u,b.dataset.c);(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('复制好了',{ok:true,sub:'去发给球友吧'}),()=>toast('文案已复制'));return}}
   const o=t.closest('[data-bdgc]');if(o&&ME){e.stopPropagation();const pop=document.getElementById('pop');if(pop)pop.classList.remove('show');const n=NOTIFS.find(x=>x.kind==='badge'&&x.badge===o.dataset.bdgc&&x.user_id===ME.id);if(n)n.read=true;bdgShow(ME.id,o.dataset.bdgc);return}
   const d=t.closest('[data-bdgd]');if(d){e.stopPropagation();bdgShow(d.dataset.u,d.dataset.bdgd)}},true);
 
