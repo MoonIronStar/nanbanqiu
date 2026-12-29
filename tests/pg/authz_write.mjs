@@ -73,6 +73,8 @@ try {
     ['POST /api/games/:id/noshow', `/api/games/${GE}/noshow`, { target_id: uid.P }],
     ['DELETE /api/games/:id/noshow', `/api/games/${GE}/noshow`, { target_id: uid.P }],
     ['POST /api/games/:id/appeal', `/api/games/${GE}/appeal`, { reason: 'came' }],
+    ['POST /api/games/:id/optout', `/api/games/${GE}/optout`, { kind: 'off' }],
+    ['DELETE /api/games/:id/optout', `/api/games/${GE}/optout`],
     ['POST /api/players/:id/kudos', `/api/players/${uid.P}/kudos`, { game_id: GE }],
     ['POST /api/invites/:id/accept', `/api/invites/${IV}/accept`, {}],
     ['POST /api/invites/:id/counter', `/api/invites/${IV}/counter`, { starts_at: await at(5), ends_at: await plus(5), venue_id: V }],
