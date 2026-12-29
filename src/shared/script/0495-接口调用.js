@@ -145,7 +145,7 @@ async function nbqLoadPublic(net){
 const NBQ_INV_KINDS=new Set(['invite','invite_counter','invite_accepted','invite_declined','invite_expired']);
 // 球友（#110）：不带球局；开关开着才收（关着时这两种通知不显示）
 const NBQ_BUDDY_KINDS=new Set(['buddy_request','buddy_accepted']);
-const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left','game_cancelled','joined','expired','unfilled','unfilled_end','postponed','changed','soon','reopen','noshow']);
+const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left','game_cancelled','joined','expired','unfilled','unfilled_end','postponed','changed','soon','reopen','removed','noshow']);
 // 场边三种（12-12 起服务器列表也给）：合并在数据库里做好了（人数、最近的人），前台只换成 0090-场边通知 用的字段；
 //   an / ac = 触发的人的场边名字和头像色（注销了 / 没给名片 = 一位球友），pb / ph / rb = 发布正文 / 照片数 / 回复正文（看不到的为空），sb_gone = 服务器判的已不在
 const NBQ_SB_KINDS=new Set(['sb_ball','sb_reply','sb_reply_to']);
@@ -153,11 +153,13 @@ function nbqFromSbNotif(r,prof){const p=prof&&r.actor_id?prof[r.actor_id]:null,o
   return{sb_post_id:r.sb_post_id,sb_reply_id:r.sb_reply_id==null?null:Number(r.sb_reply_id),sb_count:Math.max(1,Number(r.sb_count)||1),
     an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',sc:r.sb_scene||null,ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
 function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind,game_id:r.game_id||null,from:r.actor_id||null,at:nbqMs(r.created_at),invite_id:r.invite_id||null,read:!!r.read_at,srv:true,synced:!!r.read_at};
-  if(r.kind==='map_ok'||r.kind==='map_no')return Object.assign(n,{map_layer:r.map_layer||'wall',map_no:Number(r.map_no)||null});   // 地图审核结果（ADR 0033，0620 点开去那个点）
+  if(r.kind==='watch_player')return Object.assign(n,{aop:r.ao_players});   // 看球：关注的球员有比赛（0608 写字、点开去场次页）
+  if(r.kind==='map_ok'||r.kind==='map_no')return Object.assign(n,{map_layer:r.map_layer||'wall',map_no:Number(r.map_no)||null});
+  if(r.kind==='social_fixed')return Object.assign(n,{social_no:Number(r.social_no)||null});   // 俱乐部活动更正被采纳（0634 点开去那一场）   // 地图审核结果（ADR 0033，0620 点开去那个点）
   return NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?Object.assign(n,nbqFromSbNotif(r,prof)):n}   // watch_join = 看球约看有人加入（0617）
 // 过滤 + 转换（球局不在内存里的先不显示：文案要用球局的时间地点）。返回新到的在前，与前台 unshift 的顺序一致
 // 邀约类通知要带 invite_id，且邀约已读入内存（invIds）；不传 invIds 就不显示邀约类
-const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='noshow_result'?!!r.game_id:/^avail_/.test(r.kind||'')?!!(typeof NBQ_AVAIL_ON!=='undefined'&&NBQ_AVAIL_ON&&(r.kind==='avail_intro'?r.actor_id:r.game_id&&gameIds.has(r.game_id))):r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
+const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='watch_player'?!!(typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON&&Array.isArray(r.ao_players)&&r.ao_players.length):r.kind==='noshow_result'?!!r.game_id:/^avail_/.test(r.kind||'')?!!(typeof NBQ_AVAIL_ON!=='undefined'&&NBQ_AVAIL_ON&&(r.kind==='avail_intro'?r.actor_id:r.game_id&&gameIds.has(r.game_id))):r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):r.kind==='social_fixed'?!!(typeof NBQ_SOCIAL_ON!=='undefined'&&NBQ_SOCIAL_ON&&r.social_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
 function nbqNtfList(rows,me,gameIds,invIds,prof){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me,prof))}
 // 需要先补读球局的通知（球局不在内存里）
 const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>/^avail_(hit|game)$/.test(r.kind||'')?!!(r.game_id&&!gameIds.has(r.game_id)):NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
@@ -229,7 +231,7 @@ function nbqApply(r){if(!r||!r.ok||!r.registered)return false;
   Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});mineVen.forEach(v=>{VEN[v.id]=v});
   Object.keys(USERS).forEach(k=>delete USERS[k]);Object.assign(USERS,r.users);
   nbqLinkHold(r.games);GAMES.length=0;r.games.forEach(g=>GAMES.push(g));PARTS.length=0;r.parts.forEach(p=>PARTS.push(p));
-  ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id,r.readAt);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);if(typeof nbqGrowthIn==='function')nbqGrowthIn(r.growth,gr0);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp();if(typeof a2pWxBar==='function')a2pWxBar()}return true}
+  NBQ_LIST='ok';ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id,r.readAt);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);if(typeof nbqGrowthIn==='function')nbqGrowthIn(r.growth,gr0);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp();if(typeof a2pWxBar==='function')a2pWxBar()}return true}
 
 // 我的举报（11-05）：处理中的举报以服务器为准（刷新 / 换设备后还认得出「已举报」）；读不到（null）时保持原样，不清空
 // since = 读取发出的时刻：那之后本机才提交成功的（不是上次读来的 srv 记录）、清单里又没有的，留着，别让旧清单盖掉
@@ -281,8 +283,12 @@ function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
-async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;
+// 公开球局读到没有（G1）：一局都没拿到时，读取中 / 失败不能写成「这天没有球局」。'ok' | 'wait' | 'fail'
+let NBQ_LIST='ok';
+const nbqListDown=()=>GAMES.length||NBQ_LIST==='ok'?'':NBQ_LIST;
+async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;if(!GAMES.length)NBQ_LIST='wait';
   const [v,pub]=await Promise.all([NBQ_NET.get('/api/venues',null,{anon:true}),nbqLoadPublic(NBQ_NET)]);
+  if(ep===NBQ_EPOCH){NBQ_LIST=pub.ok?'ok':'fail';if(ME&&!GAMES.length)render()}
   if(ME||ep!==NBQ_EPOCH)return;   // 读的时候已经登录进来了，以登录后读入的为准；又清空重读过的以后一次为准（否则公开球局读进两份）
   if(v.ok){Object.keys(VEN).forEach(k=>delete VEN[k]);(v.data.venues||[]).forEach(x=>{VEN[x.id]=nbqFromVenue(x)})}
   if(pub.ok){Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p))}
@@ -370,7 +376,7 @@ let NBQ_FRESH_AT=Date.now();
 async function nbqFresh(force){if(!NBQ_NET||typeof document==='undefined'||document.visibilityState!=='visible')return false;
   if(!force&&Date.now()-NBQ_FRESH_AT<60000)return false;NBQ_FRESH_AT=Date.now();
   if(ME)return nbqRefresh();
-  const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;
+  const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;NBQ_LIST='ok';
   GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();nbqLinkRetry();return true}
 if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibilitychange',()=>{nbqFresh()});addEventListener('pageshow',()=>{nbqFresh()});addEventListener('online',()=>{nbqFresh()});setInterval(()=>{nbqFresh()},120000)}
 /* 跨天刷新（#997）：主屏 App 从后台回来不会重新载入，NOW / T0 要跟着走。界面里存的「距今天几天」（日期条、发局 / 邀约表单、邀约）一起挪，指向的日期不变；
@@ -421,6 +427,7 @@ const nbqSetClubs=async ids=>nbqNoCustom(ids)?null:nbqWrite('clubs',n=>n.put('/a
 const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}),nbqSay('apply'));
 const nbqJoin=id=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/join'),nbqSay('join'));
 const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'),nbqSay('leave'));
+const nbqRemove=(id,uid)=>nbqWrite('rm'+id+uid,n=>n.post('/api/games/'+id+'/players/'+uid+'/remove'),nbqSay('apply'));
 const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'),nbqSay('cancel'));
 const nbqApprove=(id,uid)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/approve'));
 // 婉拒原因：前台的 full / friends → known，level → level，next / 其他 → pass（后端只有 known | level | pass）

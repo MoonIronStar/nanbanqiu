@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkNews, newsBody } from './news.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SOURCES = { whatson: 'https://ausopen.com/whats-on', aolive: 'https://ausopen.com/aolive', practice: 'https://prod-practice-api.ausopen.com/practice-schedule',
@@ -115,8 +116,13 @@ export async function run(dir) {
     if (!same(prev.matches, next.matches) && !v.problems.length) { writes.push(['matches.json', next], ['courts.json', read(tmp, 'courts.json')]); rep.push(`matches.json → ${next.version}：${next.count} 场（来源 ${SOURCES.whatson.split('/')[2]} 官方接口，confirmed）`); }
   }
   fs.rmSync(tmp, { recursive: true, force: true });
+  // 6. 官方公告：只提醒管理员看（工作流按 AO_NEWS 开 Issue），不改页面内容
+  const news = await checkNews(dir, get);
+  if (news.warn) rep.push('⚠ ' + news.warn);
+  if (news.fresh.length) { writes.push(['news.json', news.next]); rep.push(`官方新公告 ${news.fresh.length} 条（要人看）`); }
   if (problems.length) return { code: 2, text: `❌ 核对不过，没有写任何文件，需要人工：\n${problems.map((p) => '- ' + p).join('\n')}` };
   for (const [f, data] of writes) fs.writeFileSync(`${dir}/${f}`, JSON.stringify(data, null, 1) + '\n');
+  if (news.fresh.length && process.env.AO_NEWS) fs.writeFileSync(process.env.AO_NEWS, newsBody(news.fresh) + '\n');
   return { code: 0, text: writes.length ? `✅ 有更新：\n${rep.map((x) => '- ' + x).join('\n')}` : '无变化（官方还没发布新内容）' };
 }
 const bump = (v = '0.0.0') => { const [x, y, z] = v.split('.').map(Number); return `${x}.${y}.${z + 1}`; };

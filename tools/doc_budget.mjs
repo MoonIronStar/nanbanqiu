@@ -1,6 +1,6 @@
 // 文档体量预算（11-06；11-24 ADR 0020 改为分档 + 只拦变大）：助手开工要读的文档越大越贵，但「按字节卡死每一份」只会逼出反复精简。
 // 分档：热（每会话必读：CLAUDE.md / AGENTS.md，单文件上限 + M1 总量）· 温（按需读：软线 soft，硬线 soft×hard_factor）· 冷（查才读：只查存在）。
-// 闸门只拦「比 origin/main 变大」且越线；历史欠账、缩小、没变大都不拦；软线内变大只警告。超线的处理是「搬不删」：--spill-plan 给候选，--spill 一条命令搬。
+// 闸门只拦「比 origin/main 变大」且越线；历史欠账、缩小、没变大都不拦；软线内变大不出声（12-29 #2082：只进每周一汇总 Issue）。超线的处理是「搬不删」：--spill-plan 给候选，--spill 一条命令搬。
 // 用法：node tools/doc_budget.mjs [--list] [--m1] [--counts] [--base=<ref>] [--brief] [--spill-plan [文件]] [--spill <文件> "<标题>"] [--weekly]
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,17 +29,17 @@ export function gate(spec, sizes, base, m1Total = 0, m1Base = 0) {
   for (const [f, soft] of Object.entries(spec.warm || {})) {
     if (!(f in sizes)) { missing.push(f); continue }
     const hard = Math.floor(soft * hf);
-    if (sizes[f] > hard) hit(f, sizes[f], hard, '温档硬线'); else if (sizes[f] > soft && grew(f, sizes[f])) warn.push({ f, size: sizes[f], max: soft, kind: '温档软线' });
+    if (sizes[f] > hard) hit(f, sizes[f], hard, '温档硬线');
   }
   for (const f of spec.cold || []) if (!(f in sizes)) missing.push(f);
   const M = spec.m1;
   if (M && m1Total) {
     const g = !base || m1Total > m1Base;
-    if (m1Total > M.hard) (g ? block : warn).push({ f: 'M1', size: m1Total, max: M.hard, kind: 'M1 硬线' }); else if (m1Total > M.soft && g) warn.push({ f: 'M1', size: m1Total, max: M.soft, kind: 'M1 软线' });
+    if (m1Total > M.hard) (g ? block : warn).push({ f: 'M1', size: m1Total, max: M.hard, kind: 'M1 硬线' });
   }
   return { block, warn, missing };
 }
-// 绝对状态（不看基线）：谁现在超了软线 / 热档上限；给 --brief 和每周 Issue 用，空 = 没事（告警只在有事时才响）
+// 绝对状态（不看基线）：谁现在超了软线 / 热档上限；每周 Issue 全用，--brief 只取 hard 的；空 = 没事
 export function status(spec, sizes, m1Total = 0) {
   const out = [], hf = spec.hard_factor || 1.15;
   for (const [f, cap] of Object.entries(spec.hot || {})) if (sizes[f] > cap) out.push({ f, size: sizes[f], max: cap, hard: true });
@@ -92,14 +92,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`✅ 已把「${r.title}」从 ${f} 搬到 ${ARCHIVE}（${Buffer.byteLength(r.moved)} 字节）；${f} 现 ${fs.statSync(p).size} 字节。提交前 git grep -F "${r.title}" 看别处有没有按章节号引用`) };
   if (has('--spill')) { doSpill(A.indexOf('--spill')); process.exit(0) }
   if (has('--spill-plan')) { const only = A[A.indexOf('--spill-plan') + 1]; const st = status(spec, sizes, M.total).filter(x => x.f !== 'M1' && (!only || only.startsWith('--') || x.f === only)); st.forEach(x => planLines(spec, x.f, x.size).forEach(l => console.log(l))); if (!st.length) console.log('没有超软线的文档，不用搬'); process.exit(0) }
-  if (has('--brief')) { const st = status(spec, sizes, M.total); if (st.length) console.log(`📚 文档体量超软线：${st.map(x => `${x.f} +${x.size - x.max}`).join('、')}。搬不删、一条命令：node tools/doc_budget.mjs --spill-plan（M1 ${M.total}/目标 ${spec.m1?.target ?? '-'}）`); process.exit(0) }
+  if (has('--brief')) { const st = status(spec, sizes, M.total).filter(x => x.hard); if (st.length) console.log(`📚 文档体量超硬线：${st.map(x => `${x.f} ${x.size} 字节`).join('、')}。搬不删、一条命令：node tools/doc_budget.mjs --spill-plan（M1 ${M.total}/目标 ${spec.m1?.target ?? '-'}）`); process.exit(0) }
   if (has('--weekly')) {   // 每周一（metrics.yml）：有事开 / 更新一个 Issue（按标题去重），没事且有旧的就关掉；摘要页写 M1 趋势
     const st = status(spec, sizes, M.total), sum = `M1 开工必读 ${M.total} 字节（软线 ${spec.m1?.soft}，目标 ${spec.m1?.target}）`;
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### 文档体量\n${sum}；超软线 ${st.length} 项\n`);
     const gh = (...a) => { try { return execFileSync('gh', a, { cwd: ROOT, encoding: 'utf8' }).trim() } catch (e) { console.log('gh 失败：' + String(e.message).split('\n')[0]); return null } };
     const n = gh('issue', 'list', '--state', 'open', '--search', `${ISSUE_TITLE} in:title`, '--json', 'number', '--jq', '.[0].number');
     if (!st.length) { console.log('doc_budget weekly：都在软线内。' + sum); if (n) gh('issue', 'close', n, '--comment', '已回到软线内，自动关闭。' + sum); process.exit(0) }
-    const body = [`${sum}。以下超过软线（软线内不影响任何提交；硬线才拦「变大」的提交）：`, '', ...st.flatMap(x => x.f === 'M1' ? [`- M1 现 ${x.size}，软线 ${x.max}：看 \`node tools/doc_budget.mjs --m1\` 里最大的技能入口，把细则拆到按需读的引用文件`] : planLines(spec, x.f, x.size).map((l, i) => i ? l : `- ${l}`)), '', '处理：新会话 `handoff_check --brief` 会带这一条；搬完回到软线内，下周一本 Issue 自动关闭。ADR 0020。'].join('\n');
+    const body = [`${sum}。以下超过软线（软线内不影响任何提交；硬线才拦「变大」的提交）：`, '', ...st.flatMap(x => x.f === 'M1' ? [`- M1 现 ${x.size}，软线 ${x.max}：看 \`node tools/doc_budget.mjs --m1\` 里最大的技能入口，把细则拆到按需读的引用文件`] : planLines(spec, x.f, x.size).map((l, i) => i ? l : `- ${l}`)), '', '处理：每周集中搬一次，平时提交和 `handoff_check --brief` 不提示软线；搬完回到软线内，下周一本 Issue 自动关闭。ADR 0020。'].join('\n');
     const f = '/tmp/doc_budget_issue.md'; fs.writeFileSync(f, body);
     if (n) gh('issue', 'edit', n, '--body-file', f); else gh('issue', 'create', '--title', `${ISSUE_TITLE}（${st.length} 项）`, '--body-file', f);
     console.log(body); process.exit(0)
@@ -113,7 +113,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const hint = f => f === 'M1' ? '把技能入口的细则拆到按需读的引用文件' : `搬不删：node tools/doc_budget.mjs --spill-plan ${f}`;
   g.block.forEach(o => console.log(`❌ ${o.f} 已 ${o.size} 字节，超过${o.kind} ${o.max} 且比 ${ref || '基线'} 大：${hint(o.f)}（不是调高上限，更不要靠删规则）`));
   g.missing.forEach(f => console.log(`❌ 预算里的 ${f} 不存在（改名或删除后同步改 tests/spec/doc_budget.json）`));
-  g.warn.forEach(o => console.log(`⚠ ${o.f} ${o.size}/${o.max}（${o.kind}）${o.kind.includes('软线') ? '：变大了，留意；' : '：已超线但没变大，不拦；'}${hint(o.f)}`));
+  g.warn.forEach(o => console.log(`⚠ ${o.f} ${o.size}/${o.max}（${o.kind}）：已超线但没变大，不拦；${hint(o.f)}`));
   // 11-13（ADR 0012）：流程件数也有上限，只降不升——新增一个脚本 / 工作流，先删一个
   const cnt = spec.counts || {}, cs = {};
   for (const [k, v] of Object.entries(cnt)) { try { cs[k] = fs.readdirSync(path.join(ROOT, v.dir)).filter(n => new RegExp(v.ext).test(n)).length } catch { cs[k] = 0 } }

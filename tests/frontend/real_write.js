@@ -47,6 +47,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
       if (p === `/api/games/${G1}/requests/me`) return (S.my1 = null, J(200, { status: 'withdrawn' }));
       if (p === `/api/games/${G2}/requests/${REQ}/approve`) return (S.reqStatus = 'approved', J(200, { status: 'approved' }));
       if (p === `/api/games/${G2}/requests/${REQ}/decline`) return S.fail ? J(503, { error: S.fail }) : (S.reqStatus = 'rejected', J(200, { ok: true }));
+      if (p === `/api/games/${G2}/players/${REQ}/remove`) return (S.reqStatus = 'left', J(200, { ok: true }));
       if (p === `/api/games/${G3}` && m === 'PATCH') return S.fail ? J(409, { error: S.fail }) : J(200, { changes: { note: ['', body.note] } });
       if (p === `/api/games/${G3}/postpone`) return J(200, { starts_at: iso(34) });
       if (p === `/api/games/${G1}/change-ack`) { S.ack1 = body.choice; if (body.choice === 'out') S.my1 = null; return J(200, { status: body.choice }) }
@@ -93,6 +94,14 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     // 同意 / 婉拒
     S.log.length = 0; await click({ 'data-a': 'approve', 'data-g': G2, 'data-u': REQ }); await until(() => pg.evaluate(([g, u]) => !!PARTS.find(p => p.game_id === g && p.user_id === u && p.status === 'approved'), [G2, REQ]));
     T(tag('同意：POST approve，读入后对方已加入'), S.log.join() === 'POST /api/games/G2/requests/REQ/approve' && await pg.evaluate(([g, u]) => !!PARTS.find(p => p.game_id === g && p.user_id === u && p.status === 'approved'), [G2, REQ]), S.log);
+    // 移出（#2125）：只有发起人的局、已加入的球友下面有「移出」；先二次确认，取消不发请求
+    { await pg.evaluate(([g, web]) => { if (web) { UI.sel = g; render() } else openDetail(g) }, [G2, W]); await pg.settle(400); S.log.length = 0;
+      const btn = `.pass [data-gr="${REQ}"]`, n = await pg.locator('.pass [data-gr]').count();
+      await pg.click(btn); await pg.settle(400); await pg.click('[data-nbqcf="0"]'); await pg.settle(400);
+      T(tag('移出：发起人那格没有按钮；点了先确认，取消不发请求'), n === 1 && S.log.length === 0, [n, S.log]);
+      await pg.click(btn); await pg.settle(400); await pg.click('[data-nbqcf="1"]'); await until(async () => !(await pg.locator(btn).count()));
+      T(tag('移出：POST remove，读入后名单里没有对方'), S.log.join() === 'POST /api/games/G2/players/REQ/remove' && !(await pg.locator(btn).count()) && await pg.evaluate(([g, u]) => !api.get(g).appr.some(p => p.user_id === u), [G2, REQ]), S.log);
+      await pg.evaluate(() => { typeof closeDetail === 'function' && closeDetail() }) }
     S.reqStatus = 'pending'; await pg.evaluate(() => nbqRefresh()); S.log.length = 0; await click({ 'data-a': 'reject', 'data-g': G2, 'data-u': REQ }); await until(() => S.log.length > 0);
     T(tag('婉拒（直接）：POST decline，原因 pass'), S.log.join() === 'POST /api/games/G2/requests/REQ/decline' && S.bodies[`POST /api/games/${G2}/requests/${REQ}/decline`].reason === 'pass', [S.log, S.bodies]);
     T(tag('婉拒原因映射：full / friends → known，level → level，其他 → pass'), await pg.evaluate(() => [nbqReason('full'), nbqReason('friends'), nbqReason('level'), nbqReason('next'), nbqReason(undefined)].join()) === 'known,known,level,pass,pass');

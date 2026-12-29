@@ -179,11 +179,12 @@ const CONTENT_MEMO = new WeakMap();   // 看球配置（C5）：内容人人一�
 const HEAD_MEMO = new WeakMap();   // 每个实例内缓存 10 秒：几百个页面同时轮询也只查约一次库（head 不含任何人的内容）
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
-// 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
+// 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to；12-27 起看球 watch_player 带 ao_players = 哪几位球员 · 哪个场次，澳网梳理 E4）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
 //   看不到 = 正文为空、sb_gone = true（前台点开时显示「这条已经不在了」，不引用已删 / 被隐藏的内容）；profiles 只给场边通知里触发的人（名字 + 头像色）
 export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.invite_id, n.actor_id, n.read_at, n.created_at,
-   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
-   (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone
+   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, n.social_no::float8 as social_no, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
+   (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone,
+   case when n.kind = 'watch_player' then (select jsonb_agg(jsonb_build_object('k', w.player_key, 'n', w.player_name, 's', w.session_key) order by w.session_key, w.created_at) from watch_player_notice w where w.notif_id = n.id) end as ao_players
    from notifications n
    left join sb_posts p on p.id = n.sb_post_id and p.deleted_at is null and p.status = 'visible'
    left join sb_replies r on r.id = n.sb_reply_id and r.deleted_at is null and r.status = 'visible'
@@ -390,6 +391,7 @@ const ROUTES = {
   'POST /api/games/:id/requests/:uid/approve': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_approve($1, $2) as r', [x.id, x.uid])).r, { ids: ['id', 'uid'], body: false }),
   'POST /api/games/:id/requests/:uid/decline': (req, d, p) => act(req, d, p, async (q, b, x) => {
     await q('select api_decline($1, $2, $3, $4)', [x.id, x.uid, typeof b.reason === 'string' ? b.reason : null, typeof b.note === 'string' ? b.note : null]); return { ok: true } }, { ids: ['id', 'uid'] }),
+  'POST /api/games/:id/players/:uid/remove': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_remove($1, $2)', [x.id, x.uid]); return { ok: true } }, { ids: ['id', 'uid'], body: false }),
   'DELETE /api/games/:id/requests/me': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_leave($1) as s', [x.id])).s }), { ids: ['id'], body: false }),
   'POST /api/games/:id/change-ack': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_change_ack($1, $2) as s', [x.id, typeof b.choice === 'string' ? b.choice : null])).s }), { ids: ['id'] }),
   // ---- 「留个时间」（#1676，迁移 20270202_avail / 20270205）：规则全在库函数里。位置放请求体里（不进网址）；返回里没有别人的时间表、经纬度和回答 ----
