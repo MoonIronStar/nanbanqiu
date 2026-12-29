@@ -484,7 +484,11 @@ export const ROUTES = {
   } },
   'POST /admin/api/social/verify': { name: 'social_verify', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next)) || (b.rev != null && !baseOk(b.rev))) return fail(bad(), 'social_verify');
-    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date, $4::int, $5) as r', [b.no, b.status, b.next ?? null, b.rev ?? null, b.force === true])).rows[0].r, b);
+    // seen = 核对人声明打开过原页（20270217：TA / ClubSpark 来源只在这时能上线）；不带时仍调五参
+    // read = 程序读过原页（20270218，记成 social_read_source，不算人工核对）；和 seen 同时给时按 seen
+    const fn = b.seen !== true && b.read === true ? 'admin_social_verify_read' : 'admin_social_verify';
+    const args = [b.no, b.status, b.next ?? null, b.rev ?? null, b.force === true, ...(b.seen === true ? [true] : [])];
+    return authed(req, d, route, async db => (await db.query(`select ${fn}($1::bigint, $2, $3::date, $4::int, $5${b.seen === true ? ', $6' : ''}) as r`, args)).rows[0].r, b);
   } },
   'POST /admin/api/social/source': { name: 'social_source', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || typeof b.kind !== 'string' || (b.url != null && typeof b.url !== 'string')) return fail(bad(), 'social_source');
