@@ -24,5 +24,21 @@ T('页面里带上数据', fs.readFileSync(path.join(lib, '图库.html'), 'utf8'
 T('按图上的字找到', /07-demo/.test(run('find', '球场见').stdout));
 T('多个词都要包含', /共 1 张/.test(run('find', '网球墙 成图').stdout) && /共 0 张/.test(run('find', '网球墙', '示例').stdout));
 T('再扫不重复', /本次新增 0/.test(run('scan').stdout) && items().length === 2);
+// 二期：会话钩子只补扫当前目录（须在「文稿」下），新图记会话号和同目录脚本，不改旧条目，10 分钟内不重扫
+const docs = path.join(tmp, 'Documents'), work = path.join(docs, 'w');
+fs.mkdirSync(work, { recursive: true }); png('新.png', 800, 1000, 8); fs.renameSync(path.join(src, '新.png'), path.join(work, '新.png')); fs.writeFileSync(path.join(work, '出图.py'), '');
+const hook = () => spawnSync('python3', [LIBPY, 'hook'], { encoding: 'utf8', input: JSON.stringify({ session_id: 'abcdef123456', cwd: work }), env: { ...process.env, HOME: tmp, NBQ_POSTER_LIB: lib } });
+const got = () => items().find(i => i.name === '新');
+fs.writeFileSync(path.join(lib, '.full'), '');
+T('钩子立即返回', hook().status === 0);
+for (let i = 0; i < 100 && !got(); i++) await new Promise(r => setTimeout(r, 100));
+T('钩子后台入库，记下会话号和脚本', got()?.note === '会话 abcdef12 同目录脚本 出图.py' && items().length === 3, got()?.note);
+png('新二.png', 800, 1000, 9); fs.renameSync(path.join(src, '新二.png'), path.join(work, '新二.png')); hook(); await new Promise(r => setTimeout(r, 1500));
+T('10 分钟内不重扫', items().length === 3);
+fs.utimesSync(path.join(lib, '.full'), 0, 0); hook();
+for (let i = 0; i < 100 && fs.statSync(path.join(lib, '.full')).mtimeMs < 1000; i++) await new Promise(r => setTimeout(r, 100));
+T('超过一天没全量扫就补一次全量', fs.statSync(path.join(lib, '.full')).mtimeMs > 1000);
+const miss = spawnSync('python3', [LIBPY, 'scan', path.join(tmp, '没有')], { encoding: 'utf8', env: { ...process.env, NBQ_POSTER_LIB: lib } });
+T('读不到的目录会说出来', miss.stderr.includes('读不到'), miss.stderr);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`poster_library: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

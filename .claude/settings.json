@@ -78,6 +78,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\"",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "bash -c 'p=\"$HOME/Pictures/南伴球海报库/.程序/library.py\"; [ -f \"$p\" ] && /usr/bin/python3 \"$p\" hook; true'",
+            "timeout": 15
           }
         ]
       }
