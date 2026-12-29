@@ -13,7 +13,7 @@ const OBJECTS = {
   card: { text: { nickname: 'name', last_initial: 'last' }, safe: 'id member_no utr utr_estimated avatar_kind avatar_animal avatar_color seal_roll card_theme card_venue_id played hosted kudos level gone rackets' },
   rackets: { text: { brand: 'brand', series: 'series', other_text: 'other_text', other_brand_text: 'other_brand_text', nickname: 'nickname' }, safe: 'slot catalog_id brand_id series_id' },
   invites: { text: { venue_name: 'name', counter_venue_name: 'name', note: 'note', decline_note: 'noNote' }, safe: 'id from_user to_user starts_at ends_at venue_id game_type status counter_starts_at counter_ends_at counter_venue_id countered_at game_id created_at expires_at responded_at decline_reason' },
-  notifications: { text: { sb_post_body: 'pb', sb_reply_body: 'rb' }, safe: 'id kind game_id invite_id actor_id read_at created_at sb_post_id sb_reply_id sb_count sb_scene sb_photos sb_gone' },
+  notifications: { text: { sb_post_body: 'pb', sb_reply_body: 'rb' }, safe: 'id kind game_id invite_id actor_id read_at created_at sb_post_id sb_reply_id sb_count social_no sb_scene sb_photos sb_gone' },
   blocks: { safe: 'user_id created_at' },
   incoming: { safe: 'id from_user created_at expires_at' },
   outgoing: { safe: 'id to_user created_at expires_at' },
