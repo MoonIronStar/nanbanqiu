@@ -14,7 +14,7 @@ const NH = (c) => G.noHelpBlock(c, DIR);
 T('没有 --help 的脚本传 --help 拦（actions_usage.mjs 11-29 真跑了 5 分钟）', !!NH('node tools/lib/actions_usage.mjs --help') && !!NH('node tools/lib/actions_usage.mjs --since=2026-11-01 --help') && /head -20 tools\/lib\/actions_usage\.mjs/.test(NH('node tools/lib/actions_usage.mjs -h')));
 T('自己处理 --help 的脚本 / 没传 --help / 文件不存在 → 放行', (() => { const r = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-nh-')); fs.mkdirSync(path.join(r, 'tools')); fs.writeFileSync(path.join(r, 'tools/h.mjs'), "if (process.argv.includes('--help')) console.log('用法')"); return !G.noHelpBlock('node tools/h.mjs --help', r) })() && !NH('node tools/lib/actions_usage.mjs --since=2026-11-28') && !NH('node tools/nope_not_here.mjs --help') && !NH('git log --help'));
 process.env.CLAUDE_PROJECT_DIR = DIR;
-T('preDecision：Bash 里无 --help 脚本传 --help → deny 并带 [nbq:poll] 标签（沿用 poll 计数，不改台账行格式）', JSON.stringify(G.preDecision({ tool_name: 'Bash', tool_input: { command: 'node tools/lib/actions_usage.mjs --help' } }) || {}).includes('[nbq:poll]'));
+T('preDecision：Bash 里无 --help 脚本传 --help → deny 并带 [nbq:nohelp] 标签（12-29 起单独记数，台账行末尾追加键）', JSON.stringify(G.preDecision({ tool_name: 'Bash', tool_input: { command: 'node tools/lib/actions_usage.mjs --help' } }) || {}).includes('[nbq:nohelp]'));
 T('非 Bash 工具不管；Bash 命中给 deny', G.preDecision({ tool_name: 'Read', tool_input: {} }) === null && G.preDecision({ tool_name: 'Bash', tool_input: { command: 'gh pr view 1' } }).hookSpecificOutput.permissionDecision === 'deny');
 // 12-25：硬线以上的会话里跑落地 → 提示交给小会话
 T('≥160K 跑 land_pr 提示；小会话 / --dry / 只是提到 → 不提示', !!G.landNote('NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh 12 > log', 170000) && !G.landNote('bash tools/land_pr.sh 12', 90000) && !G.landNote('bash tools/land_pr.sh 12 --dry', 170000) && !G.landNote('grep -n x tools/land_pr.sh', 170000));
@@ -67,7 +67,7 @@ const tool = (name, out, err = false) => { const id = 't' + ++nid; return [J({ t
 const denied = r => tool('Bash', 'PreToolUse:Bash hook error: ' + r, true), stopped = r => J({ type: 'user', isMeta: true, message: { role: 'user', content: 'Stop hook feedback:\n' + r } });
 const wk = '[nbq:wake] 上下文已约 80K', lj = [hu('human'), u('l1', 100000), hu('human'), u('l2', 120000), hu('task-notification'), u('l3', 130000), hu('human'), u('l4', 140000), denied(wk), denied(wk), tool('Read', '[nbq:bigread] z', true)].join('\n');
 const ll = G.ledgerLine(lj, 'MDD1102', new Date('2026-11-18T01:00:00Z'));
-T('台账行：固定格式、含登录名 / 日期 / 回合 / 各闸门命中；不含对话内容', /^NBQ-LEDGER v1 \| MDD1102 \| 2026-11-18 \| human=3 notif=1 \| readPerHuman=\d+ \| notifShare=\d+ \| ctxMax=140K \| ctx0=\d+K \| callsPerHuman=\d+ \| asks=\d \| hits=long:0,edits:0,poll:0,wake:2,bigread:1,ask:0,newtask:0,ghdirect:0 \| blocks=-$/.test(ll) && !/好|要我/.test(ll), ll);
+T('台账行：固定格式、含登录名 / 日期 / 回合 / 各闸门命中；不含对话内容', /^NBQ-LEDGER v1 \| MDD1102 \| 2026-11-18 \| human=3 notif=1 \| readPerHuman=\d+ \| notifShare=\d+ \| ctxMax=140K \| ctx0=\d+K \| callsPerHuman=\d+ \| asks=\d \| hits=long:0,edits:0,poll:0,wake:2,bigread:1,ask:0,newtask:0,ghdirect:0,nohelp:0,prbody:0,longturn:0 \| blocks=-$/.test(ll) && !/好|要我/.test(ll), ll);
 const OUT = {   // 各脚本闸门拦下 / 提醒时实际打印的行
   pr_say_review: '❌ [nbq:block:pr_say_review] 正文里有复核结论句式', precommit: '提交被拦下[nbq:block:precommit]。修好再提交', sync_main: '❌ [nbq:block:sync_main] 合并冲突：a b', pr_merge: '→ 有没满足的项，没有合并。 [nbq:block:pr_merge]',
   pr_state_branch: '   如果这个 PR 就是你这个会话开的：先切分支，再重跑本命令。[nbq:block:pr_state_branch]', overlap: '⚠️ [nbq:warn:overlap] 上面的 PR 和本 PR 改了同一批文件', repush: '推送被拦下[nbq:block:repush]：这个分支的 PR 已转 Ready', ready_untested: '❌ [nbq:block:ready_untested] 不转 Ready：没有全绿记录', pre_push: '推送被拦下[nbq:block:pre_push]：这次会强推', doc_budget: 'doc_budget: 40 份文档, 1 份超预算, 0 份缺失, 0 份接近上限 [nbq:block:doc_budget]' };
@@ -77,9 +77,9 @@ const SRC = ['tools/pr_say.sh', 'tools/precommit.sh', 'tools/sync_main.sh', 'too
 T('脚本里的闸门名都有输出样例（新增闸门漏认会红）', J([...new Set(SRC.slice(0, 7).join('\n').match(/(?<=nbq:(?:block|warn):)\w+/g))].sort()) === J(Object.keys(OUT).sort()));
 const noise = SRC.flatMap(t => [tool('Bash', t), tool('Bash', t.split('\n').map((l, i) => `${i + 1}:${l}`).join('\n')), tool('Read', t), tool('Read', t, true), J({ type: 'assistant', message: { content: [{ type: 'text', text: t }] } }), J({ type: 'user', message: { content: t } })])
   .concat(tool('Read', Object.values(OUT).join('\n')), tool('Bash', '背景：按全文匹配 [nbq:poll]、[nbq:block:pre_push] 会虚高'), J({ type: 'api-request-blob', message: { role: 'user', content: [{ type: 'tool_result', is_error: true, content: 'PreToolUse:Bash hook error: [nbq:poll] x' }] } }), J({ type: 'attachment', attachment: { blockingError: '· [nbq:long] x' } })).join('\n');
-T('读源码 / 文档、助手引用、记录副本里的标签都不计数（#879）', / hits=long:0,edits:0,poll:0,wake:0,bigread:0,ask:0,newtask:0,ghdirect:0 \| blocks=-$/.test(G.ledgerLine(noise, 'x')), G.ledgerLine(noise, 'x'));
+T('读源码 / 文档、助手引用、记录副本里的标签都不计数（#879）', / hits=long:0,edits:0,poll:0,wake:0,bigread:0,ask:0,newtask:0,ghdirect:0,nohelp:0,prbody:0,longturn:0 \| blocks=-$/.test(G.ledgerLine(noise, 'x')), G.ledgerLine(noise, 'x'));
 const real = [denied(G.preDecision({ tool_name: 'Bash', tool_input: { command: 'gh pr view 1' } }).hookSpecificOutput.permissionDecisionReason), tool('Read', G.preDecision({ tool_name: 'Read', tool_input: { file_path: big } }).hookSpecificOutput.permissionDecisionReason, true), stopped(G.stopReason({ transcript_path: tr, session_id: 's4', last_assistant_message: '要我现在合并吗？' }, { dir: tmp }))].join('\n');
-T('钩子真拒绝 / Stop 真提醒各记一次（含不带 PreToolUse 前缀的写法）', /hits=long:0,edits:1,poll:1,wake:0,bigread:1,ask:1,newtask:0,ghdirect:0 /.test(G.ledgerLine(real, 'x')), G.ledgerLine(real, 'x'));
+T('钩子真拒绝 / Stop 真提醒各记一次（含不带 PreToolUse 前缀的写法）', /hits=long:0,edits:1,poll:1,wake:0,bigread:1,ask:1,newtask:0,ghdirect:0,nohelp:0,prbody:0,longturn:0 /.test(G.ledgerLine(real, 'x')), G.ledgerLine(real, 'x'));
 T('gh pr list / gh issue view|list 会 403：手写拒绝并给 REST 替代（11-19）；gh api 放行', ['gh pr list --state open', 'gh issue view 12', 'gh issue list -l x'].every(c => /REST|gh api/.test(G.pollingBlock(c) || '')) && G.pollingBlock('gh api repos/acme/widgets/pulls?state=open') === null);
 { // ①f gh 直调（#1103 第 2 项；12-27 影子升级成拦）：同会话同种只拦第一次；写操作 / 取文件列表 / 正文 / 失败日志放行
   const k = c => G.ghDirectNote(c)?.k || null;
@@ -91,7 +91,7 @@ T('gh pr list / gh issue view|list 会 403：手写拒绝并给 REST 替代（11
   T('preDecision：ghdirect 拦第一次（deny + 给替代脚本），同种第二次放行，另一种照拦', d1?.hookSpecificOutput?.permissionDecision === 'deny' && /^\[nbq:ghdirect\] .*pr_state\.sh/.test(d1.hookSpecificOutput.permissionDecisionReason) && d2 === null && d3?.hookSpecificOutput?.permissionDecision === 'deny' && /ci_wait\.sh/.test(d3.hookSpecificOutput.permissionDecisionReason), [d1, d2, d3]);
   const at = (e, t) => J({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: e, content: [t] } });
   const dn = [J({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: d1.hookSpecificOutput.permissionDecisionReason }] } }), at('UserPromptSubmit', '[nbq:ghdirect] x')].join('\n');
-  T('台账 ghdirect：拦下的记一次（UserPromptSubmit 里同样文字不计）；旧记录里的 PreToolUse 注入照认', / hits=.*,ghdirect:1 \|/.test(G.ledgerLine(dn, 'x')) && / hits=.*,ghdirect:1 \|/.test(G.ledgerLine(at('PreToolUse', '[nbq:ghdirect] x'), 'x')), G.ledgerLine(dn, 'x'));
+  T('台账 ghdirect：拦下的记一次（UserPromptSubmit 里同样文字不计）；旧记录里的 PreToolUse 注入照认', / hits=.*,ghdirect:1,/.test(G.ledgerLine(dn, 'x')) && / hits=.*,ghdirect:1,/.test(G.ledgerLine(at('PreToolUse', '[nbq:ghdirect] x'), 'x')), G.ledgerLine(dn, 'x'));
 }
 { const f = x => fs.readFileSync(path.join(DIR, x), 'utf8');   // 闸门接线：脚本里真有这些标签（漂移会红）
   T('11-19 批次闸门已接线：pr_state（报错带修复命令 / 重叠提醒）与 pre-push（重推拦截）', /nbq:block:pr_state_branch/.test(f('tools/pr_state.sh')) && /git checkout -B/.test(f('tools/pr_state.sh')) && /nbq:warn:overlap/.test(f('tools/pr_state.sh')) && /nbq:block:repush/.test(f('.githooks/pre-push')) && /nbq:block:ready_untested/.test(f('tools/pr_state.sh')) && ['pr_state_branch', 'warn:overlap', 'block:repush', 'block:ready_untested'].every(k => ['SKILL.md', '日常.md', '复盘与标准.md', '省token.md', '分支与PR.md'].map(n => f('.claude/skills/collaborator-pitfalls/' + n)).join('\n').includes(k))); }
@@ -144,7 +144,7 @@ T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000,
   T('promptNote：≥150K 出 [nbq:newtask] 且给 start_session 与延续照做；<150K / 无记录 / NBQ_NEWTASK_K=0 不出', /^\[nbq:newtask\] .*155K/.test(nb || '') && /start_session/.test(nb) && /延续/.test(nb) && G.promptNote({ transcript_path: small }) === null && G.promptNote({}) === null && (() => { process.env.NBQ_NEWTASK_K = '0'; const r = G.promptNote({ transcript_path: big }); delete process.env.NBQ_NEWTASK_K; return r === null })(), nb);
   T('钩子：UserPromptSubmit 打印提示、退出 0、不出 block', hk.status === 0 && /\[nbq:newtask\]/.test(hk.stdout) && !/"block"/.test(hk.stdout), hk.stdout);
   const att = (ev, t) => J({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: ev, content: [t] } });
-  T('台账 newtask：只认 UserPromptSubmit 注入；别的钩子、读到的副本不计', / hits=long:0,edits:0,poll:0,wake:0,bigread:0,ask:0,newtask:1,ghdirect:0 \| /.test(G.ledgerLine([att('UserPromptSubmit', nb), att('SessionStart', nb), tool('Read', nb), tool('Bash', nb)].join('\n'), 'x')), G.ledgerLine([att('UserPromptSubmit', nb)].join('\n'), 'x')); }
+  T('台账 newtask：只认 UserPromptSubmit 注入；别的钩子、读到的副本不计', / hits=long:0,edits:0,poll:0,wake:0,bigread:0,ask:0,newtask:1,ghdirect:0,nohelp:0,prbody:0,longturn:0 \| /.test(G.ledgerLine([att('UserPromptSubmit', nb), att('SessionStart', nb), tool('Read', nb), tool('Bash', nb)].join('\n'), 'x')), G.ledgerLine([att('UserPromptSubmit', nb)].join('\n'), 'x')); }
 { const K = ['.claude/skills/x/a.md', 'tools/foo.mjs'], pc = 'gh pr' + ' create', B = (c, f = K) => G.prBodyBlock(c, DIR, f);   // 12-08：开 PR 就核描述（复用 checkBody）
   T('开 PR 时描述缺勾 / 缺 @ → 拦并给模板路径；齐了、grep 里提到、读不到文件、NBQ_PRBODY=0 → 放行', /pull_request_template/.test(B(pc + ' --draft --body "hi"') || '') && /@SMG562/.test(B('cd x && ' + pc + ' --body "- [x] 小修小补"') || '')
     && /风险类别/.test(B('gh api -X POST repos/a/b/pulls -f body="@MDD1102"') || '') && B(pc + ' --body "- [x] 小修小补 @MDD1102"') === null && B('grep "' + pc + '" x') === null
@@ -156,4 +156,35 @@ T('long 提醒阈值 120K：125K 出、110K 不出', G.stopNudges({ bytes: 1000,
   const d = G.preDecision({ tool_name: 'Bash', tool_input: { command: 'S=/nx && ' + hd('$S/b.md', 'hi') + 'gh api repos/a/b/pulls -X POST -F body=@$S/b.md' } });
   T('preDecision：漏口只注入 [nbq:prgap] 提示、不 deny', !d || (!d.hookSpecificOutput.permissionDecision && /\[nbq:prgap\]/.test(d.hookSpecificOutput.additionalContext)), JSON.stringify(d)); }
 T('settings.json 接了 UserPromptSubmit', JSON.stringify(st.hooks.UserPromptSubmit || '').includes('role_guard.mjs'));
+// 12-28 开场自动核对：第一条消息点名的 #编号 → 注入状态（#1865 有 3 个会话开工时已做完，白跑）。只提示不拦，查不到就静默
+{ const it = (state, merged, pr = merged !== undefined) => ({ state, ...(pr ? { pull_request: { merged_at: merged || null } } : {}) });
+  const DB = { 1865: it('closed'), 2054: it('closed', '2026-12-28T02:51:26Z'), 2077: it('open', null), 1700: it('closed', null) }, asked = [], look = ns => { asked.push(ns); return Object.fromEntries(ns.filter(n => DB[n]).map(n => [n, DB[n]])) };
+  const D = (p, l = look) => G.openNote ? G.openNote(p, l) : '(没有 openNote)';
+  T('issueRefs：去重、保序；颜色值 / 链接锚点 / 单词里的 # 不算', JSON.stringify(G.issueRefs?.('做 #1865、#2054，再看 #1865；色值 #123456 #12ab a#12 /pull/9#3 &#39;')) === '[1865,2054]', G.issueRefs?.('做 #1865'));
+  T('全部已完成 → 一行状态 + 先核对', (n => /^\[nbq:done\] #1865 已关闭 · #2054 已合并\n?/.test(n) && /先核对是否已做完/.test(n) && /不重跑测试/.test(n))(D('继续 #1865 和 #2054') || ''), D('继续 #1865 和 #2054'));
+  T('有一个还开着、或 PR 没合就关了 → 只报状态，不说已做完', /#2077 开着/.test(D('#1865 #2077')) && !/先核对/.test(D('#1865 #2077')) && /#1700 未合并就关闭/.test(D('#1700')) && !/先核对/.test(D('#1700')));
+  T('有一个查不到、或超过 5 个没查全 → 不说全部已做完', /#1865 已关闭/.test(D('#1865 #9999')) && !/先核对|9999/.test(D('#1865 #9999')) && !/先核对/.test(D('#1865 #2054 #1 #2 #3 #4')));
+  asked.length = 0; T('没有编号 → 零输出、不联网；超过 5 个只查前 5 个', D('修一下首页') === null && asked.length === 0 && (D('#1 #2 #3 #4 #5 #6'), asked[0].length === 5), asked);
+  T('全查不到 / 查询抛错 → 静默', D('#9999') === null && D('#1865', () => { throw new Error('x') }) === null);
+  // 真钩子：假 gh 放在 PATH 最前面，数它被叫了几次
+  const w = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-open-')), log = path.join(w, 'gh.log'); fs.writeFileSync(path.join(w, 'gh'), `#!/bin/bash\necho "$*" >> ${log}\n[ -n "$SLOW" ] && exec sleep 20\ncase "$*" in *issues/1865*) echo '{"number":1865,"state":"closed"}';; *) exit 1;; esac\n`, { mode: 0o755 });
+  const calls = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').length } catch { return 0 } };
+  const hook = (sid, prompt, tp, env = {}) => spawnSync('node', [path.join(DIR, 'tools/role_guard.mjs')], { input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: sid, prompt, transcript_path: tp }), encoding: 'utf8', env: { ...process.env, PATH: w + path.delimiter + process.env.PATH, NBQ_GUARD_DIR: w, ...env } });
+  const a = hook('o1', '继续 #1865'), b = hook('o1', '再看 #1865');
+  T('钩子：第一条消息出提示、退出 0、不拦；第二条消息不查', a.status === 0 && /^\[nbq:done\] #1865 已关闭/.test(a.stdout) && !/"block"/.test(a.stdout) && b.stdout === '' && calls() === 1, [a.stdout, b.stdout, calls()]);
+  const old = path.join(w, 'old.jsonl'); fs.writeFileSync(old, JSON.stringify({ type: 'assistant', message: { content: [] } }) + '\n');
+  T('钩子：标记丢了但记录里已有回复（续接的会话）→ 不算第一条；第一条没编号 → 第二条也不查', hook('o2', '#1865', old).stdout === '' && hook('o3', '你好').stdout === '' && hook('o3', '#1865').stdout === '' && calls() === 1, calls());
+  const t0 = Date.now(), s = hook('o4', '#1865', undefined, { SLOW: '1' }), ms = Date.now() - t0;
+  T('钩子：gh 卡住 → 约 5 秒内放弃、静默放行', s.status === 0 && s.stdout === '' && ms < 7000 && ms > 3000, [s.stdout, ms]); }
+// 12-29：拦截按类别记数（原来「没有 --help」「PR 描述」都记成 poll）；回合内超长只提示一次
+{ const run = (command, sid) => G.preDecision({ tool_name: 'Bash', tool_input: { command }, session_id: sid + process.pid })?.hookSpecificOutput;
+  const nh = run('bash tools/ci_wait.sh --help', 'k1');
+  T('没有 --help 的脚本记 nohelp，仍然拦', nh?.permissionDecision === 'deny' && /^\[nbq:nohelp\]/.test(nh.permissionDecisionReason), nh);
+  T('手写轮询仍记 poll', /^\[nbq:poll\]/.test(run('while true; do sleep 5; gh api x; done', 'k2')?.permissionDecisionReason || ''));
+  const res = k => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', is_error: true, content: `[nbq:${k}] x` }] } });
+  const att = k => JSON.stringify({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: 'PreToolUse', content: [`[nbq:${k}] x`] } });
+  const h = G.gateHitsOf([res('nohelp'), res('prbody'), att('longturn'), att('ghdirect')].join('\n')).hits;
+  T('台账数得到 nohelp / prbody / longturn / ghdirect', h.nohelp === 1 && h.prbody === 1 && h.longturn === 1 && h.ghdirect === 1, h);
+  T('回合内超长：<200K 不提示，≥200K 提示，NBQ_LONG_K=0 关', !G.longTurnNote(199000) && /开新会话/.test(G.longTurnNote(205000)) && (() => { process.env.NBQ_LONG_K = '0'; const r = G.longTurnNote(300000); delete process.env.NBQ_LONG_K; return r === null })());
+}
 console.log(`token_guard: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

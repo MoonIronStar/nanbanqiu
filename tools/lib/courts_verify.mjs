@@ -57,8 +57,10 @@ export const hits = (list, ct) => list.filter(x => { const t = ((x.name || '') +
 // 二期（方案_二期.md §3–§4）：opt.alt = Vicmap 网球场面（OSM 里没找到才用）；opt.today = 今天（人工证据超过 180 天没复核就不导入）
 //   区政府条目新键：verify:'manual' + checked（PDF / Actions 打不开的页面，人工逐字核对过，不抓）；free_courts（和俱乐部共用、区政府写明哪几号场免费，俱乐部类排除原因放行）；
 //   exact（OSM 片数必须等于区政府写的 courts，用来在俱乐部旁边认出公共那几片）；light（区政府写的灯）
-//   来源 tier:'B'（所有者 12-23「导入，费用留空」）：区政府只写「公共球场」没写免费——原话要有 public，导入但费用留空
+//   来源 tier:'B'（所有者 12-23「导入，费用留空」）：区政府只写「公共球场」没写免费——原话要有 public，导入但费用留空；
+//   12-29 所有者「放宽规则一起补」：原话同时写明社区使用（community use）和无需预约（no bookings）的也算 B 档（Sheahans 漏收）
 export const MANUAL_DAYS = 180;
+export const quoteOk = (tier, q) => tier === 'B' ? /\bpublic\b/.test(q) || (/\bcommunity use\b/.test(q) && /\bno bookings?\b/.test(q)) : /\bfree\b/.test(q);
 export const stale = (checked, today) => !checked || !today || !(Date.parse(today) - Date.parse(checked) <= MANUAL_DAYS * 864e5);
 export function councilMatch(list, sources, pages, zoneOf, { alt = [], today = null } = {}) {
   const out = [];
@@ -66,10 +68,10 @@ export function councilMatch(list, sources, pages, zoneOf, { alt = [], today = n
     const man = s.verify === 'manual', text = pages[s.url];
     const r = { council: s.council, url: s.url, name: ct.name, book: ct.book, ...(ct.courts ? { courts: ct.courts } : {}), ...(ct.light ? { light: ct.light } : {}),
       ...(ct.free_courts ? { free_courts: ct.free_courts } : {}), ...(man ? { manual: s.checked } : {}), tier: s.tier === 'B' ? 'B' : 'A' };
-    if (man) { if (stale(s.checked, today) || !s.quote) { out.push({ ...r, status: 'manual_stale' }); continue } }
+    if (man) { if (stale(s.checked, today) || !s.quote || !quoteOk(s.tier, s.quote)) { out.push({ ...r, status: 'manual_stale' }); continue } }
     else {
       if (text == null) { out.push({ ...r, status: 'page_down' }); continue }
-      if (!s.quote || !(s.tier === 'B' ? /\bpublic\b/ : /\bfree\b/).test(s.quote) || !text.includes(s.quote)) { out.push({ ...r, status: 'page_no_free' }); continue }   // 逐字核对过的免费原话还在页面上（12-22：页面别处的 free 不算，如 free barbecues）
+      if (!s.quote || !quoteOk(s.tier, s.quote) || !text.includes(s.quote)) { out.push({ ...r, status: 'page_no_free' }); continue }   // 逐字核对过的免费原话还在页面上（12-22：页面别处的 free 不算，如 free barbecues）
       if (!ct.match.every(w => text.includes(w))) { out.push({ ...r, status: 'gone_from_page' }); continue }
     }
     if (ct.hold) { out.push({ ...r, status: 'hold', note: ct.hold }); continue }   // 区政府写了免费，但有不自动导入的原因
