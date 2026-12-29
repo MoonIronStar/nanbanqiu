@@ -10,7 +10,8 @@ function snBands(off){const list=snOn(off),tier=snAskTier(off);if(!list.length)r
   const c=snClock(),h=snHoliday(snDateAt(c,off))||{},first=off===0||!(snHoliday(snDateAt(c,off-1))||{}).school,ask=off===0?snAskDue(c.today):null;
   const out={box:()=>(ask?snAskHTML(ask):'')+snSecHTML(list.length+' 场'+(snFiltered()?' · 不受筛选影响':''),!!h.pub,first?h.school:'')+`<div class="glist csn-box">${snGroupHTML(off,list,snRow)}</div>`+tier};
   const game=api.list().some(c=>dOff(c.start)===off&&!c.past);
-  out.foot=(game?'':`<div class="csn-nogame"><span>${snFiltered()?'当前条件下，这天没有球友局':'这天还没有球友局'}</span><button class="csn-link" data-a="create" data-ngday="${off}">发起一局</button></div>`)+snDemoNote();
+  const over=off===0&&!game&&api.list().some(c=>dOff(c.start)===0);   // 今天的局都打完了（G3），不说成「还没有」
+  out.foot=(game||(typeof nbqListDown==='function'&&nbqListDown())?'':`<div class="csn-nogame"><span>${snFiltered()?'当前条件下，这天没有球友局':over?'今天的球局已结束':'这天还没有球友局'}</span><button class="csn-link" data-a="create" data-ngday="${off}">发起一局</button></div>`)+snDemoNote();
   return out}
 // 地图：同一天的俱乐部图钉和底部卡片（和球局卡按时间混排，一起横滑）。选中俱乐部时 UI.sel = 'sn:<球场>'
 const snSelKey=()=>String(UI.sel||'').startsWith('sn:')?UI.sel.slice(3):null;
@@ -31,6 +32,7 @@ function snSelect(id,scroll){UI.sel=id;const p=(SN.pins||[]).find(p=>'sn:'+p.key
 // 日期条：深点 = 有球友局；浅点 = 只有 Club Social 可去（公共假期没确认的不算）；都没有 = 不画点
 function snWeekDots(){if(!snItems().length)return;$$('#week .wd').forEach(w=>{const z=w.querySelector('i .z');if(z)z.className=snDotDay(snOn(+w.dataset.day))?'c':'e'})}
 if(NBQ_SOCIAL_ON){DISC_EXTRA=snBands;
+  const _c=renderCal;renderCal=function(){const r=_c.apply(this,arguments);$('#calView').insertAdjacentHTML('beforeend',snFailHTML());return r};
   const _m=renderMap;renderMap=function(items){const keep=snSelKey()&&UI.sel;const r=_m.apply(this,arguments);try{if(keep)UI.sel=keep;snMapMix(items.filter(c=>!c.past))}catch(e){console.error(e)}return r};
   const _s=selectGame;selectGame=function(id,scroll){if(String(id).startsWith('sn:'))return snSelect(id,scroll);const r=_s.apply(this,arguments);snPinLayout(null);return r};
   const _d=renderDisc;renderDisc=function(){const r=_d.apply(this,arguments);try{snWeekDots()}catch(e){console.error(e)}return r}}

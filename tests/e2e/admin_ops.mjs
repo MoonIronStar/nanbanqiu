@@ -268,6 +268,38 @@ try {
     T('8.3 刷新后在「最近处理」：成立、处理人、备注', await until(async () => { const t = await txt(p, '#page'); return /申诉人丙/.test(t) && /成立/.test(t) && /Amy/.test(t) && /聊天记录显示到了/.test(t) }));
     T('8.4 没有页面错误', !pe.length, pe); await ctx.close();
   }
+  // ================= 8b. 手机宽度（390）：有导航入口、审核表格变卡片、按钮不出屏（后台诊断 A3） =================
+  {
+    const U = await user('手机举报人'), V = await user('名字比较长的被举报球友'), long = '这个人在群聊里反复发广告链接https://example.com/' + 'a'.repeat(50);
+    await q(`insert into reports(reporter_id,target_type,target_id,reason,note,source,via) values ($1,'user',$2,'harass',$3,'in_app','chat')`, [U.id, V.id, long]);
+    const P = (await one(`insert into sb_posts(user_id,city,body) values ($1,'melb','手机审核的照片') returning id`, [V.id])).id;
+    await q(`insert into sb_photos(post_id,idx,storage_key,review,flagged_by) values ($1,0,$2,'blurred','report')`, [P, `sb/${V.id}/${'0'.repeat(20)}.jpg`]);
+    await q(`insert into reports(reporter_id,target_type,target_id,reason,source,via) values ($1,'sb_post',$2,'photo','in_app','sideline')`, [U.id, P]);
+    await q(`insert into map_places(layer,kind,name,location,city,status) values ('wall','wall','手机待审的墙',st_setsrid(st_makepoint(145.1,-37.8),4326)::geography,'melb','pending')`);
+    await q(`update noshow_appeals set status='pending', decided_at=null, decided_by=null`);
+    const { p, pe, ctx } = await session('ops@x.com'); await p.setViewportSize({ width: 390, height: 844 });
+    const open = () => p.evaluate(() => { const r = document.getElementById('nav').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth });
+    T('8b.1 390 宽：侧栏收起，顶栏有「打开菜单」按钮（至少 40×40）', !(await open()) && await p.evaluate(() => { const r = document.getElementById('navBtn')?.getBoundingClientRect(); return !!r && r.width >= 40 && r.height >= 40 && r.left >= 0 && r.right <= innerWidth }));
+    await p.click('#navBtn', { timeout: 3000 });
+    T('8b.2 点按钮：菜单打开，焦点在菜单里，读屏状态是已展开', await open() && await p.evaluate(() => document.getElementById('nav').contains(document.activeElement) && document.getElementById('navBtn').getAttribute('aria-expanded') === 'true'));
+    await p.keyboard.press('Escape');
+    T('8b.3 Esc 关闭，焦点回到按钮', !(await open()) && await p.evaluate(() => document.activeElement.id === 'navBtn' && document.activeElement.getAttribute('aria-expanded') === 'false'));
+    await p.click('#navBtn'); await p.mouse.click(370, 500); T('8b.4 点菜单外面关闭', !(await open()));
+    const go = async k => { await p.click('#navBtn'); await p.click(`#nav [data-pg="${k}"]`) };
+    // 出屏的可操作元素（含页面整体横向溢出）；空 = 合格
+    const out = () => p.evaluate(() => [...(document.documentElement.scrollWidth > innerWidth ? ['页面宽 ' + document.documentElement.scrollWidth] : []), ...[...document.querySelectorAll('#page button,#page select,#page input,#page a,.top button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth || r.left < 0) }).map(e => e.innerText.slice(0, 20) + ' ' + Math.round(e.getBoundingClientRect().right))]);
+    for (const [k, sels] of [['review', ['[data-rp="ok"]', `[data-sq="hide"][data-id="${P}"]`, '[data-sph="keep"]', '[data-mpr="verify"]', '[data-mpm="hide"]']], ['safety', ['[data-ap="up"]']], ['venues', []], ['watchposts', []]]) {
+      await go(k); const ok = await until(() => p.evaluate(s => !/读取中/.test(document.getElementById('page').innerText) && s.every(x => document.querySelector(x)), sels)), o = await out();
+      T(`8b.5 ${k}：点菜单能到、菜单自动收起、按钮都在屏内`, ok && !(await open()) && !o.length, { ok, o });
+      if (process.env.NBQ_SHOT) await p.screenshot({ path: `${process.env.NBQ_SHOT}/${k}.png`, fullPage: true });
+      if (k === 'review') T('8b.6 举报变成卡片：不显示表头，每格带列名', await p.evaluate(() => { const tr = document.querySelector('[data-rp="ok"]').closest('tr'), td = tr.children[4]; return getComputedStyle(tr).display === 'block' && tr.closest('table').tHead.offsetHeight === 0 && getComputedStyle(td, '::before').content.includes('原因') }));
+    }
+    await go('review'); await until(() => vis(p, '[data-rp="ok"]')); await p.click('[data-rp="ok"]');
+    T('8b.7 手机上点「处理」：库里这条举报已处理', await until(async () => (await one(`select status from reports where target_id=$1`, [V.id])).status === 'actioned'));
+    await p.setViewportSize({ width: 1360, height: 900 });
+    T('8b.8 电脑宽度不变：侧栏常驻、没有菜单按钮、表格还是表格', await open() && !(await vis(p, '#navBtn')) && await p.evaluate(() => getComputedStyle(document.querySelector('#page tbody tr')).display === 'table-row'));
+    T('8b.9 没有页面错误', !pe.length, pe); await ctx.close();
+  }
   // ================= 9. 球场别名（球场页的别名卡片：搜 → 加 → 刷新还在 → 删） =================
   {
     await q(`insert into suburbs(name,postcode,centroid) values ('Brighton','3186','POINT(145 -37.9)') on conflict do nothing`).catch(() => { });

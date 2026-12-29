@@ -783,6 +783,7 @@
   - 网球 `sb_ball` → 作者。第一下新建一条（会推）；作者还没看（read_at 为空）时，后面的网球并进这一条：`sb_count` = 上一条网球提醒看过之后点的人数，`actor_id` = 最近点的人，不再推；看过之后再有新网球 → 新的一条。取消网球跟着重算，0 人就把没看的那条拿掉。自己点自己的不提醒。
   - 回复 `sb_reply` → 作者；回复某人 `sb_reply_to` → 被回复的人（回复的是作者时只给作者一条）。自己回自己的不提醒。同一条发布 10 分钟内的并进同一条（`sb_count` = 不同的人数，`sb_reply_id` = 最近一条），不再推；超过 10 分钟新的一条。
   - 通知带 `sb_post_id`（发布真删时一起删）、`sb_reply_id`、`sb_count`；前台按 id 打开那条发布。
+  - 俱乐部活动更正被采纳 `social_fixed` → 提交人（迁移 20270216）：带 `social_no`（活动编号），前台点开去那一场；off_social / off_social_thanks 熄灭时不发。
 - 发送（§12，server/notify）：不紧急（夜里顺延到 8 点）；不发邮件；推送前 `sb_notif_stale(id)` 判过时（发布 / 回复被删或被后台隐藏 → `none / stale:removed`），屏蔽了也不推。
 - 文字：网球「Leo 给你点了赞」/「Nia 和另外 2 人给你点了赞」，正文引用发布前 24 字（只有照片时「你的照片」）；回复「Leo 回复了你」/「Mia 等 2 人回复了你」，正文是回复内容（前 40 字）。
 
@@ -896,7 +897,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/social/:no`（没登录也能看）→ `api_social_get`；草稿 / 已结束 / 不存在 404。
 - `GET /api/venues/:id/social`（没登录也能看）→ `api_venue_social`；球场不存在 404。
 - `POST /api/venues/suggest {venue_id, target?, op?, session_no?, changes?, evidence?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, status:'pending'}`；别的字段不传给数据库。
-- 后台（权限 `venue.review`，待审核页「俱乐部活动信息待审核」）：`GET /admin/api/social/queue?status=&venue=&limit=1–200` → `{items}`（`admin_social_queue`）；`POST /admin/api/social/review {id, action: apply|reject|duplicate|revert, reason?, force?, changes?, verified?}` → `admin_social_review` 的结果；版本冲突 409 `venue_stale`（页面确认后带 `force` 再提交）。导入的球场档案可在页面上「这一页导入的全部通过」（逐条调同一接口）。
+- 后台（权限 `venue.review`，待审核页「俱乐部活动信息待审核」）：`GET /admin/api/social/queue?status=&venue=&limit=1–200` → `{items}`（`admin_social_queue`；先列球友 / 机器 / 后台的，再列批量导入的，各按提交先后，迁移 `20270219_social_queue_order`）；`POST /admin/api/social/review {id, action: apply|reject|duplicate|revert, reason?, force?, changes?, verified?}` → `admin_social_review` 的结果；版本冲突 409 `venue_stale`（页面确认后带 `force` 再提交）。导入的球场档案可在页面上「这一页导入的全部通过」（逐条调同一接口）。
 - `POST /admin/api/social/reject_run {run}` → `{rejected}`（`admin_social_reject_run`，权限 `venue.review`，迁移 `20270192_venue_social_stop`）：把某次抓取运行（待审提醒的 `evidence.run`）的待审机器提醒整批驳回；`run` 格式不对 422。开关 `off_social_watch` 打开时抓取排期为空（停抓，不影响前台接口）。
 - `GET /admin/api/social/health` 另带 `channels {auto, club, manual, none, none_nos}`（`admin_social_channels`，迁移 `20270193_venue_social_channels`）：上线场次各靠什么保鲜。有未结束活动的球场，改官网 / social 页会自动登记为来源。
 - 俱乐部资料建议（迁移 `20270194_venue_social_club`）：抓取作业把俱乐部官网上的座机、公共邮箱（职务地址）、社交链接交给 `svc_social_club_report`，和库里不同才进待审队列；开关 `off_social_club` 停。没有单独的心跳（和场次抓取是同一次运行）。

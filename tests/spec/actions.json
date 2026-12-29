@@ -13,6 +13,7 @@
   "act:sbrd": "baseline",
   "a:wxguide": "baseline",
   "a:locAllow": "baseline",
+  "a:reload": "nav",
   "a:geoRecheck": "local",
   "a:nBack": "baseline",
   "a:create": "baseline",

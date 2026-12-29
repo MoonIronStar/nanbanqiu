@@ -50,6 +50,7 @@ T('能列出已跟踪文件', ls.status === 0 && FILES.length > 100, { status: l
 const NO_TEST = [
   [/\.(md|txt)$/i, '文档'],
   [/\.(png|jpe?g|webp|gif|ico|svg|pdf|zip)$/i, '图片 / 压缩包：内容测不了；海报名字对得上由 tests/frontend/site.js 在改 posters.json / 脚本时检查'],
+  [/^marketing\/.*\.blend$/, '海报用的 3D 场景（Blender 二进制）：只有 marketing/wallmap/场景.py 打开，网站不引用'],
   [/^marketing\/icons\//, '小毛图标：没有测试或站点引用，由 icons-lint.yml 检查（下面第 ③ 项盯着）'],
   [/^src\/.*\.(css|list)$/, '拼进三个 html，生成的 html 随同一提交入库（提交前检查核对一致），那几个 html 会触发'],
   [/^\.gitignore$/, 'git 配置'],
@@ -160,7 +161,7 @@ T('闸门 / 合并 / 复用都不把「重拍截图基准」的运行当成测�
 { const cb = fs.readFileSync(path.join(WF, 'collab-board.yml'), 'utf8');
   T('collab-board.yml：定时 6 小时一次；评论只有人发的、带【或「复核」的 PR 评论才开机器（#522）', /cron: '17 \*\/6 \* \* \*'/.test(cb) && /github\.event\.issue\.pull_request && github\.event\.comment\.user\.type != 'Bot' && \(contains\(github\.event\.comment\.body, '【'\) \|\| contains\(github\.event\.comment\.body, '复核'\)\)/.test(cb));
   // 12-15：workflow_run 加 deploy-notify / staging-migrate 只给 feed 作业（一天几次）；看板作业仍只认 tests，不许退回「每个 CI 完成都开看板」
-  T('collab-board.yml：workflow_run 只认 tests（另加只给 feed 用的 deploy-notify、staging-migrate），看板作业只在 tests 完成时跑', /workflow_run:\s*\n\s*workflows: \[tests, deploy-notify, staging-migrate\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb) && /  board:[\s\S]*?if: \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.name == 'tests'\)/.test(cb));
+  T('collab-board.yml：workflow_run 只认 tests（另加只给 feed 用的 deploy-notify、staging-migrate），看板作业只在 tests 完成时跑', /workflow_run:\s*\n\s*workflows: \[tests, deploy-notify, staging-migrate\]\s/.test(cb) && !/workflows: \[[^\]]*tests-fast/.test(cb) && /  board:[\s\S]*?if: \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.path == '\.github\/workflows\/tests\.yml'\)/.test(cb));
   T('collab-board.yml：不用 pull_request_target（公开仓库默认拦），合并靠 push main 触发', !/^  pull_request_target:/m.test(cb) && /^  push:\n    branches: \[main\]/m.test(cb)); }
 
 // 12-27（同类第二次：#522 collab-board、#1957 pr-checklist）：公开仓库默认拦 pull_request_target，配了也只会 startup_failure
