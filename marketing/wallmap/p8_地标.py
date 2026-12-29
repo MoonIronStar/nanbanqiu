@@ -14,6 +14,7 @@ def build(G):
     STONE, STONE_D = flat('E3D3AB', .8), flat('CDBB90', .8)
     BLUE = glass([(0, 'D5CFA4'), (.2, '7FB0AE'), (.55, '2F7296'), (1, '1D4F82')], .8)
     TEAL = glass([(0, 'D5CFA4'), (.2, '77AE9C'), (.55, '24696F'), (1, '174B5C')], .85)
+    STEEL, NAVY = glass([(0, 'DDD8B6'), (.25, 'B4CBC8'), (1, '7FA6B8')], .85), glass([(0, 'D5CFA4'), (.25, '6F9FAE'), (1, '1E4A80')], .85)
     MIRROR = glass([(0, 'D5CFA4'), (.2, '86B5B4'), (.6, '3B7F9C'), (1, '2A648F')], .7, .14)
     PEARL = glass([(0, 'DFD8B4'), (.25, 'B9D2C4'), (1, '86B4B6')], .7)
     SLATE = glass([(0, 'D5CFA4'), (.25, '7FA79B'), (1, '3A6664')], .7)
@@ -74,18 +75,25 @@ def build(G):
     e.prism(box(.0036, .0036, .0125, .0222), .40, .955, RED); e.prism(box(.0024, .0030, .0170, .0222), .30, .955, WHITE)
     e.mast(-.016, 0, .97, 1.035, .0011, WHITE)
 
-    # ── Australia 108 319 m：圆润修长，七十层处一颗金色五角星，往上斜着收顶 ──
+    # ── Australia 108 319 m：圆润修长，七十层处横挑出一圈五角星形金框，往上斜着收顶 ──
     e = T(144.9630, -37.8241, 319, .2); lo = lambda s=1.: curve(.0275 * s, .0235 * s, .075, 3, .5)
-    e.prism(lo(), 0, .70, TEAL, True); e.bands(lo(), Z(.03, .655, .0195), WHITE, .0026, 1.018)
+    e.prism(lo(), 0, .70, STEEL, True); e.bands(lo(), Z(.05, .655, .040), WHITE, .0026, 1.02)
     up = lambda z: lo(.93 - .10 * max(0, (z - .80) / .2) ** 2)
-    e.loft([(z, up(z)) for z in np.linspace(.70, .93, 14)], TEAL, True); e.bands(up, Z(.742, .925, .0195), WHITE, .0026, 1.018)
+    e.loft([(z, up(z)) for z in np.linspace(.70, .93, 14)], STEEL, True); e.bands(up, Z(.752, .925, .040), WHITE, .0026, 1.02)
     for sx, top in ((1., .955), (.80, .978), (.58, 1.)):                     # 顶上弧墙一层套一层，斜着削下来
-        q = [(x * sx * .86 + .0225 * (1 - sx) * .8, y * sx * .86) for x, y in lo()]; e.prism(q, .92, lambda x, y, t=top: t + x * .5, TEAL); e.bands(q, [top - .022], WHITE, .003, 1.01)
-    # 金星：所有者定的艺术处理，一颗正对观众的折面五角星，不照实物的一圈星芒
-    r0 = .034; s_ = r0 * e.k / e.h; c0 = .690; rim = [(r0 * k * math.cos(t), c0 + s_ * k * math.sin(t)) for i in range(10) for t in (pi / 2 + i * pi / 5,) for k in ((1, .42)[i % 2],)]
-    v = [(*e.w((x, .0245)), z * e.h) for x, z in rim] + [(*e.w((0, .0375)), c0 * e.h)]
-    mesh(v, [(i, 10, (i + 1) % 10) for i in range(10)] + [tuple(range(10))], GOLD)
-    for z in (.655, .715): e.bands(lo(), [z], GOLD, .008, 1.05)
+        q = [(x * sx * .86 + .0225 * (1 - sx) * .8, y * sx * .86) for x, y in lo()]; e.prism(q, .92, lambda x, y, t=top: t + x * .5, STEEL); e.bands(q, [top - .022], WHITE, .003, 1.01)
+    for t in np.linspace(0, 2 * pi, 7, endpoint=False) + .25:                # 楼身浅灰蓝，夹深蓝竖条
+        P = [(.0275 * 1.012 * (1 + .075 * math.cos(3 * u + .5)) * math.cos(u), .0235 * 1.012 * (1 + .075 * math.cos(3 * u + .5)) * math.sin(u)) for u in np.linspace(t, t + .36, 6)]
+        for z0, z1, k in ((0, .665, 1), (.715, .90, .93)): e.prism(P + [(0, 0)] if k == 1 else [(x * k, y * k) for x, y in P] + [(0, 0)], z0, z1, NAVY)
+    # 金星（所有者给了实景图）：五角星是楼的一层横截面，厚厚一圈金框水平挑出来，楼从中间穿过；每个尖角两侧是深色开口
+    r1, r2, z0, z1 = .060, .029, .662, .716; star = [((r1, r2)[i % 2] * math.cos(pi / 2 + .22 + i * pi / 5), (r1, r2)[i % 2] * math.sin(pi / 2 + .22 + i * pi / 5)) for i in range(10)]
+    e.prism(star, z0, z1, GOLD); v, f = [], []; h = z1 - z0
+    for i in range(0, 10, 2):
+        for j in (i - 1, i + 1):
+            A, B_ = np.array(star[i]), np.array(star[j % 10]); o = (A + B_) / 2 - A * .55; o = o / np.hypot(*o) * .0006; b = len(v)
+            for t, z in ((.10, z0 + h * .24), (.62, z0 + h * .24), (.62, z0 + h * .76), (.10, z0 + h * .76)): v.append((*e.w(A + (B_ - A) * t + o), z * e.h))
+            f.append((b, b + 1, b + 2, b + 3))
+    mesh(v, f, DARK)
 
     # ── Prima Pearl 254 m：珠光白，三面弧形（往南让一点，别挡住星芒）──
     e = T(144.9602, -37.8240, 254, -.3, off=(.0, -.17)); q = curve(.0255, .0215, .10, 3, 1.4)
