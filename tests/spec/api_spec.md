@@ -34,7 +34,7 @@
 |---|---|---|
 | 获取验证码 | 同一号码 60 秒 1 次、每天 5 次；同一 IP 每小时 10 次 | otp_too_fast / otp_daily_limit / rate_limited |
 | 输入验证码 | 连错 5 次锁 30 分钟（输对后清零） | otp_locked |
-| 发起球局 | 每天 5 个（墨尔本自然日，0 点清零）；进行中（未开打、未取消）最多 5 个 | game_daily_limit / game_open_limit |
+| 发起球局 | 每天 10 个（墨尔本自然日，0 点清零）；进行中（未开打、未取消）最多 10 个 | game_daily_limit / game_open_limit |
 | 申请 + 直接加入（合计） | 每小时 10 次、每天 30 次；同一局每天 3 次 | apply_hourly_limit / apply_daily_limit / apply_same_limit |
 | 发消息 | 每分钟 10 条 | message_too_fast |
 | 新账号私信 | 注册 7 天内，每天最多主动和 3 位没一起打过球的人开始聊天（对方先发的不算） | dm_new_limit |
@@ -183,8 +183,8 @@
 | gender_m2f_used | 409 | 已经改过一次，不能再改为女生 | 数据库 users_gender_guard |
 | restore_expired | 410 | 这个账号已注销超过 30 天，可以用手机号重新注册 | 后端 |
 | rate_limited | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate（验证码同一 IP） |
-| game_daily_limit | 429 | 今日发布球局已达 5 个上限 | 数据库 nbq_rate |
-| game_open_limit | 409 | 进行中的球局已达 5 个上限 | 数据库 |
+| game_daily_limit | 429 | 今日发布球局已达 10 个上限 | 数据库 nbq_rate |
+| game_open_limit | 409 | 进行中的球局已达 10 个上限 | 数据库 |
 | apply_hourly_limit | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate |
 | watch_off | 403 | 看球页暂时关闭了 | 数据库 watch_gate（开关 off_ao；发帖回复另认 off_ao_social） |
 | watch_bad_key | 422 | 这个球员、场次或投票找不到，刷新看看 | 数据库（不在最新已发布配置里；detail = player / session / poll） |
@@ -373,7 +373,7 @@
 
 ### POST /api/games · `api_game_create(…)`
 - 请求：venue_id 或 venue_name（私人）、starts_at、duration_min（60 / 90 / 120）、game_type、utr_min ≤ utr_max、filled（双打 0–2）、tags（match / relax 二选一，newbie，women）、join_mode、note ≤ 60、repeat_weekly
-- 检查：前置三关（action = create）→ 开打时间在今天起 7 天、6:00–21:30、半点粒度，否则 422 `time_out_of_range` / `time_past` → women 标签只有女生能加 → join_mode = instant 只在开打前 2 小时内 → 进行中的球局已有 5 个 409 `game_open_limit` → 每天 3 个 429 `game_daily_limit`
+- 检查：前置三关（action = create）→ 开打时间在今天起 7 天、6:00–21:30、半点粒度，否则 422 `time_out_of_range` / `time_past` → women 标签只有女生能加 → join_mode = instant 只在开打前 2 小时内 → 进行中的球局已有 10 个 409 `game_open_limit` → 每天 10 个 429 `game_daily_limit`
 - 写入：games；发起人那一行由触发器补；repeat_weekly → game_series
 - 通知：多遇到 TA 的人 follow_game（每人每周最多 1 次、水平相差 0.5 以内、可见、未屏蔽）
 - 事件：game_create_submit（前端）· follow_notify（服务端）
@@ -443,6 +443,11 @@
 - 写入：status = left、left_at、removed_at、change_ack = out（不算临时退出）
 - 通知：对方 removed；开打前 1 小时以上、非私人局 → reopen（同退出）
 - 之后对这一场的加入 / 申请 → 409 `removed_from_game`（数据库 gp_guard）
+
+### 本周球局单（#2125，迁移 20270221_host_board，`pg/board`）
+- `POST /api/me/board` · `api_board_mine()` → `{code}`：自己的清单码（12 位小写字母数字，一人一张，没有就生成）
+- `GET /api/board?code=[&j=球局码.球员编号]`（可匿名）→ `{host, own, joiner, games:[球局卡片 + players:[昵称], direct]}`。只列发起人今天起 7 天（墨尔本日期）里没开打、已开放 / 已满的公开球局；匿名不列女生局；`direct = false` = 看的人这里按「需要确认」走；`j` 对得上（此人确在那一场）才回 `joiner`。码格式不对 400 `bad_code`；不存在 / 停用 / 发起人注销封禁 / `off_board` → 404
+- `POST /api/board/:code/join {game_id}` · `api_board_join(code, game_id)` → `{status:'approved'}`：和 `api_join` 同一套检查，唯一区别是不要求发起人开「不用我确认」；场次不属于这张清单 → 404；水平不在区间 409 `level_mismatch`（前台转申请）
 
 ### DELETE /api/games/:id/requests/me · `api_leave(game_id)`
 - 撤回申请（pending → withdrawn）或退出（approved → left），都写 left_at；发起人 → 409 `host_cannot_leave`
