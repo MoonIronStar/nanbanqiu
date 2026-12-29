@@ -96,7 +96,8 @@
   "off_social_write",
   "off_social_watch",
   "off_social_club",
-  "off_social_autopause"
+  "off_social_autopause",
+  "off_social_thanks"
  ],
  "process_switches": [
   "off_release_hold"
