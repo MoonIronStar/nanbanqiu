@@ -408,13 +408,49 @@ def forest(n=90000):
     print('trees', cnt)
 
 
+SUB = []
+def labels():
+    """球场注释：一根细引线从场上升起，顶端写所在的区（正式站数据的 suburb）。高低错落；字不压字、不压球场、不被别的线穿过。"""
+    from PIL import ImageFont
+    ft = ImageFont.truetype(next(p for p in ('/usr/share/fonts/opentype/noto/NotoSerifCJK-Medium.ttc', '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc') if os.path.exists(p)), 100)
+    Q = [(*shot(x * FS, y * FS, zat(x, y) * FS + .02), L) for x, y, L in PL]; CB = [(x - L * k * .42, y - L * k * .20, x + L * k * .42, y + L * k * .22) for x, y, k, L in Q]
+    hit = lambda a, b, m=0: max(0, min(a[2], b[2]) - max(a[0], b[0]) + m) * max(0, min(a[3], b[3]) - max(a[1], b[1]) + m)
+    G_ = []                                          # 同区又挨着的共用一个区名，每处仍有自己的引线
+    for i in np.argsort([q[0] for q in Q]):
+        g = next((g for g in G_ if SUB[g[0]] == SUB[i] and Q[i][0] - Q[g[0]][0] < 230), None); g.append(i) if g else G_.append([i])
+    J = []
+    for g in G_:
+        P_ = [Q[i][:2] for i in g]; f = float(np.interp(min(p[1] for p in P_), [680, 860], [14.5, 18])); J.append((SUB[g[0]], P_, f, ft.getlength(SUB[g[0]]) / 100 * f + len(SUB[g[0]]) * .8, set(g)))
+    best = None; r = np.random.default_rng(4)
+    for trial in range(300):                         # 随机换先后，挑总代价最小的一版
+        done, cost = {}, 0
+        for j in r.permutation(len(J)):
+            su, P_, f, w, g = J[j]; xs = [p[0] for p in P_]; x0, x1 = min(xs), max(xs); top = min(p[1] for p in P_); c1 = None
+            for h in range(30, 190, 5):
+                for t in ((.5,) if len(g) == 1 else (.5, .2, .8)):
+                    x = min(x0 + (x1 - x0) * t, 1050 - w / 2); y = top - h; b = (x - w / 2, y - f - 5, x + w / 2, y - 4); ln = [(px - 1, y, px + 1, py) for px, py in P_] + [(x0, y - 1, x1, y + 1)]
+                    c = abs(h - 52) * .6 + (900 if b[0] < 26 else 0) + sum(hit(b, q, 5) * 3 for i, q in enumerate(CB) if i not in g) + sum(hit(l, q) * 2 for l in ln[:-1] for i, q in enumerate(CB) if i not in g)
+                    for B, ls in done.values(): c += hit(b, B, 8) * 20 + sum(hit(b, l, 5) * 8 for l in ls) + sum(hit(l, B, 5) * 8 for l in ln) + sum(hit(l, m, 4) * .6 for l in ln for m in ls)
+                    if c1 is None or c < c1[0]: c1 = (c, b, ln, x, y)
+            cost += c1[0]; done[j] = c1[1:3]
+        if best is None or cost < best[0]: best = (cost, done)
+    print('labels', len(J), 'of', len(Q), 'cost', round(best[0])); o = ''; ink = f'stroke="{C.DEEP}" stroke-width="1.1" stroke-linecap="round" opacity=".78"'
+    for j, (b, ls) in best[1].items():
+        su, f = J[j][0], J[j][2]
+        if len(ls) > 2: l = ls[-1]; o += f'<line x1="{l[0]:.1f}" y1="{l[1] + 1:.1f}" x2="{l[2]:.1f}" y2="{l[1] + 1:.1f}" {ink}/>'
+        for l in ls[:-1]: x = l[0] + 1; o += f'<line x1="{x:.1f}" y1="{l[1]:.1f}" x2="{x:.1f}" y2="{l[3]:.1f}" {ink}/><circle cx="{x:.1f}" cy="{l[3]:.1f}" r="2.6" fill="#E2A62E" stroke="#FFFBEE" stroke-width="1"/>'
+        o += ''.join(f'<text x="{(b[0] + b[2]) / 2:.1f}" y="{b[3] - 3:.1f}" {SER} font-weight="600" font-size="{f:.1f}" letter-spacing=".8" text-anchor="middle" {q}>{su}</text>' for q in (f'fill="none" stroke="#{SKY}" stroke-width="4" stroke-linejoin="round" opacity=".6"', f'fill="{C.DEEP}"'))
+    return o
+
+
 def court_spots():
     """真实球场位置 → 画面里的大小；顺手把脚下的地整平。"""
     P = places(1.7, lambda x, y: x > 3); r = []; gx, gy = np.meshgrid(np.linspace(X0, X1, 1200), np.linspace(Y1, Y0, 1200))
-    for x, y in P:
+    d_ = json.load(open(f'{T}/court.json')); d_ = d_.get('places') or d_['data']['places']; nm = [q.get('suburb') or '' for q in d_ if XY(float(q['lng']), float(q['lat']))[0] > 3]      # 与 places() 同序
+    for (x, y), su in zip(P, nm, strict=True):
         sx, sy, k = shot(x * FS, y * FS, zat(x, y) * FS)
         if not (22 < sx < 1058 and sy < 1130): continue
-        L = (31 + 62 * np.clip((sy - 520) / 400, 0, 1)) / k; r.append((x, y, L)); d = np.hypot(gx - x, gy - y) * FS; w = np.clip(1.8 - d / (L * .65), 0, 1); S6.Z = S6.Z * (1 - w) + zat(x, y) * w
+        L = (31 + 62 * np.clip((sy - 520) / 400, 0, 1)) / k; r.append((x, y, L)); SUB.append(su); d = np.hypot(gx - x, gy - y) * FS; w = np.clip(1.8 - d / (L * .65), 0, 1); S6.Z = S6.Z * (1 - w) + zat(x, y) * w
     return r
 
 
@@ -463,14 +499,15 @@ def put(B, p, r, sc_):
 
 
 if FAR:
-    sun_only((1.5, 7, 4.6), 3.9, .68, SKY); q = np.clip(ndi.gaussian_filter(E_, 1.8) - 12, 0, None) / 1000; S6.Z = 3.9 * q ** .9; S6.Z[SEA] = 0; S6.Z = ndi.gaussian_filter(S6.Z, 2.2); PL = court_spots(); land(); o = bpy.data.objects['land']; o.scale = (FS,) * 3; fog(o.data.materials[0])
-    city(); spire(); arenas(); station(ST + (-.02, -.06), math.radians(192), 1.9); '--nocourt' in ARG or outskirts(); camera(CAM, AT, LENS, SHIFT)
+    sun_only((1.5, 7, 4.6), 3.9, .68, SKY); q = np.clip(ndi.gaussian_filter(E_, 1.8) - 12, 0, None) / 1000; S6.Z = 3.9 * q ** .9; S6.Z[SEA] = 0; S6.Z = ndi.gaussian_filter(S6.Z, 2.2); PL = court_spots(); REUSE = '--reuse' in ARG; land(); o = bpy.data.objects['land']; o.scale = (FS,) * 3; fog(o.data.materials[0])
+    REUSE or (city(), spire(), arenas(), station(ST + (-.02, -.06), math.radians(192), 1.9), '--nocourt' in ARG or outskirts()); camera(CAM, AT, LENS, SHIFT)
     zm = next((a[7:] for a in ARG if a.startswith('--zoom=')), 0)
     if zm:                                           # --zoom=左,上,右,下（占画面几成）：只放大渲这一块自查
         x0, y0, x1, y1 = map(float, zm.split(',')); R_ = sc.render; R_.use_border = R_.use_crop_to_border = True; R_.border_min_x, R_.border_max_x, R_.border_min_y, R_.border_max_y = x0, x1, 1 - y1, 1 - y0
         sc.render.engine = 'CYCLES'; sc.cycles.samples = S6.G.SPP; sc.cycles.use_denoising = True; R_.resolution_x, R_.resolution_y = S6.G.RW, S6.G.RW * 5 // 4; sc.view_settings.view_transform = 'Standard'; R_.filepath = os.path.abspath(OUT); bpy.ops.render.render(write_still=True); sys.exit()
     note = vert('南朝四百八十寺，', 1000, 118, 25, C.DEEP, 500, 1.3) + vert('多少楼台。', 950, 118, 25, C.DEEP, 500, 1.3) if '--note' in ARG else ''
-    C.compose(shoot(False), f'''<g {SER} font-weight="700" fill="{C.DEEP}" font-size="112" letter-spacing="4"><text x="72" y="226">江山多娇，</text><text x="72" y="360">去打一场。</text></g>
+    if not REUSE: shoot(False).save(f'{T}/far_shot.png')
+    C.compose(f'{T}/far_shot.png', f'''{labels()}<g {SER} font-weight="700" fill="{C.DEEP}" font-size="112" letter-spacing="4"><text x="72" y="226">江山多娇，</text><text x="72" y="360">去打一场。</text></g>
 <text x="80" y="92" {SAN} font-size="23" letter-spacing="4" fill="{C.GREEN}" font-weight="500">墨尔本公共网球场 · 第二期上线</text>{note}{C.logo(540, 1280, 150, on='light')}{credit(C.DEEP, .6)}''', OUT); sys.exit()
 
 sun_only((6, 5.5, 4.3) if FIND else (6, 5.5, 5.2), 3.5, .62, SKY)               # 右前方来的晨光

@@ -14,7 +14,7 @@ def build(G):
     STONE, STONE_D = flat('E3D3AB', .8), flat('CDBB90', .8)
     BLUE = glass([(0, 'D5CFA4'), (.2, '7FB0AE'), (.55, '2F7296'), (1, '1D4F82')], .8)
     TEAL = glass([(0, 'D5CFA4'), (.2, '77AE9C'), (.55, '24696F'), (1, '174B5C')], .85)
-    STEEL, NAVY = glass([(0, 'DDD8B6'), (.25, 'B4CBC8'), (1, '7FA6B8')], .85), glass([(0, 'D5CFA4'), (.25, '6F9FAE'), (1, '1E4A80')], .85)
+    STEEL, NAVY = glass([(0, 'D9D4AE'), (.22, '9CC0C6'), (.6, '4F8FB5'), (1, '3A78A8')], .85, .16), glass([(0, 'D5CFA4'), (.25, '6F9FAE'), (1, '1E4A80')], .85)
     MIRROR = glass([(0, 'D5CFA4'), (.2, '86B5B4'), (.6, '3B7F9C'), (1, '2A648F')], .7, .14)
     PEARL = glass([(0, 'DFD8B4'), (.25, 'B9D2C4'), (1, '86B4B6')], .7)
     SLATE = glass([(0, 'D5CFA4'), (.25, '7FA79B'), (1, '3A6664')], .7)
@@ -76,17 +76,18 @@ def build(G):
     e.mast(-.016, 0, .97, 1.035, .0011, WHITE)
 
     # ── Australia 108 319 m：圆润修长，七十层处横挑出一圈五角星形金框，往上斜着收顶 ──
-    e = T(144.9630, -37.8241, 319, .2); lo = lambda s=1.: curve(.0275 * s, .0235 * s, .075, 3, .5)
-    e.prism(lo(), 0, .70, STEEL, True); e.bands(lo(), Z(.05, .655, .040), WHITE, .0026, 1.02)
-    up = lambda z: lo(.93 - .10 * max(0, (z - .80) / .2) ** 2)
-    e.loft([(z, up(z)) for z in np.linspace(.70, .93, 14)], STEEL, True); e.bands(up, Z(.752, .925, .040), WHITE, .0026, 1.02)
-    for sx, top in ((1., .955), (.80, .978), (.58, 1.)):                     # 顶上弧墙一层套一层，斜着削下来
-        q = [(x * sx * .86 + .0225 * (1 - sx) * .8, y * sx * .86) for x, y in lo()]; e.prism(q, .92, lambda x, y, t=top: t + x * .5, STEEL); e.bands(q, [top - .022], WHITE, .003, 1.01)
-    for t in np.linspace(0, 2 * pi, 7, endpoint=False) + .25:                # 楼身浅灰蓝，夹深蓝竖条
-        P = [(.0275 * 1.012 * (1 + .075 * math.cos(3 * u + .5)) * math.cos(u), .0235 * 1.012 * (1 + .075 * math.cos(3 * u + .5)) * math.sin(u)) for u in np.linspace(t, t + .36, 6)]
-        for z0, z1, k in ((0, .665, 1), (.715, .90, .93)): e.prism(P + [(0, 0)] if k == 1 else [(x * k, y * k) for x, y in P] + [(0, 0)], z0, z1, NAVY)
+    # 照所有者给的实景图：蓝玻璃、稀疏白线；星以上中间一段直通平顶，左右各一截矮肩
+    e = T(144.9630, -37.8241, 319, .12); lo = lambda s=1.: curve(.0315 * s, .0235 * s, .06, 4, 0)
+    def body(q, z0, z1, zs): e.prism(q, z0, z1, STEEL, True); e.bands(q, zs, WHITE, .0026, 1.018); e.bands(q, [z1 - .004], WHITE, .004, 1.01)
+    body(lo(), 0, .70, Z(.06, .655, .052))
+    def off(q, x, y, zs, z1):                        # 偏心的一段：以自己的中心出白线
+        c = T.__new__(T); c.__dict__.update(e.__dict__); c.p = e.w((x, y)); c.prism(q, .70, z1, STEEL, True); c.bands(q, [*zs, z1 - .004], WHITE, .0030, 1.02)
+    off(curve(.0195, .0195, .05, 4, 0), .001, .001, Z(.752, .98, .030), 1.0)
+    off(curve(.0095, .0165, .04, 4, 0), -.0205, 0, Z(.752, .83, .030), .842); off(curve(.0100, .0165, .04, 4, 0), .0215, 0, Z(.752, .84, .030), .856)
+    for x, w, z0, z1 in ((-.013, .0032, 0, .66), (.011, .0032, 0, .66), (.0065, .0026, .716, .99)):       # 深色竖向凹槽
+        k = .0235 if z0 == 0 else .0205; e.prism(box(w, .003, x, k * math.sqrt(max(0, 1 - (x / (.0315 if z0 == 0 else .0195)) ** 2)) * 1.02), z0, z1, NAVY)
     # 金星（所有者给了实景图）：五角星是楼的一层横截面，厚厚一圈金框水平挑出来，楼从中间穿过；每个尖角两侧是深色开口
-    r1, r2, z0, z1 = .060, .029, .662, .716; star = [((r1, r2)[i % 2] * math.cos(pi / 2 + .22 + i * pi / 5), (r1, r2)[i % 2] * math.sin(pi / 2 + .22 + i * pi / 5)) for i in range(10)]
+    r1, r2, z0, z1 = .056, .031, .664, .712; star = [((r1, r2)[i % 2] * math.cos(pi / 2 + .22 + i * pi / 5), (r1, r2)[i % 2] * math.sin(pi / 2 + .22 + i * pi / 5)) for i in range(10)]
     e.prism(star, z0, z1, GOLD); v, f = [], []; h = z1 - z0
     for i in range(0, 10, 2):
         for j in (i - 1, i + 1):
