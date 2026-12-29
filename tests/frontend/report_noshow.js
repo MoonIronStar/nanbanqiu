@@ -20,7 +20,7 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
         setWho('han', true); const o = {};
         const gid = uxDemo('recap'), g = GAMES.find(x => x.id === gid), u = rcOthers(g, 'han')[0]; o.u = u;
         await ask(u, '等了半小时');
-        o.panel = txt('.nsr'); o.reports = REPORTS.length;
+        o.panel = txt('.nsr'); o.card = txt('.nsr .uf-g'); o.reports = REPORTS.length;
         click('[data-nsr="yes"]'); await wait(300);
         o.ns = !!(NS[nsKey(gid, u)] && NS[nsKey(gid, u)].has('han')); o.confirmed = nsConfirmed(gid, u); o.closed = !q('.nsr'); o.reports2 = REPORTS.length;
         // 已经反馈过：再举报爽约就照常走举报
@@ -39,12 +39,12 @@ const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n
       await ctx.close(); return { r, errs };
     };
     const { r, errs } = await run(true);
-    T(f + ' 48 小时内：改走没来反馈，还没记举报', /没到场/.test(r.panel) && /会收到通知/.test(r.panel) && /补充说明不会/.test(r.panel) && r.reports === 0, r);
-    T(f + ' 确认没来：记下爽约反馈、关面板、不另记举报', r.ns && r.confirmed && r.closed && r.reports2 === 0, r);
+    T(f + ' 48 小时内：改走没来反馈，还没记举报', /这场没来？/.test(r.panel) && /记为没来/.test(r.panel) && /South|TC|·/.test(r.card) && /会收到通知/.test(r.panel) && /补充说明不会/.test(r.panel) && r.reports === 0, r);
+    T(f + ' 记为没来：记下爽约反馈、关面板、不另记举报', r.ns && r.confirmed && r.closed && r.reports2 === 0, r);
     T(f + ' 这场反馈过了：照常举报', r.again.panel === '' && r.again.n === 1, r.again);
     T(f + ' 「照常举报」保留原因和说明', r.fallback && r.fallback.r === 'no_show' && r.fallback.note === '上周那次', r.fallback);
     T(f + ' 超过 48 小时：走举报', r.old.panel === '' && r.old.n === 1, r.old);
-    T(f + ' 双打非发起人：说明还需要另一人确认', /还需要发起人或另一位球友确认/.test(r.doubles) && !/会收到通知/.test(r.doubles), r.doubles);
+    T(f + ' 双打非发起人：说明现在还不算数、要另一人确认、写明能撤回到什么时候', /现在还不算数，要发起人或另一位球友也确认/.test(r.doubles) && /\d\d:\d\d 前你可以撤回/.test(r.doubles) && !/会收到通知/.test(r.doubles), r.doubles);
     T(f + ' 没有页面错误', errs.length === 0, errs);
     const off = await run(false);
     T(f + ' 开关关：和原来一样直接举报', off.r.panel === '' && off.r.reports === 1, off.r);
