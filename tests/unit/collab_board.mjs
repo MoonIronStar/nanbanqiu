@@ -220,7 +220,9 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   const a = wf.indexOf('\n  automerge:'), job = a > 0 ? wf.slice(a, wf.indexOf('\n  # ', a + 5)) : '';
   // 12-27（#1912 第 4 项 + 复盘 P11–P14）：事件只当闹钟，每次扫全部带标签的 PR
   const cond = job.slice(job.indexOf('    if: >-'), job.indexOf('    runs-on:')).replace(/\s+/g, ' ');
-  T('合并机器人：tests 成功、main 前进、手动、定时对账时跑', /workflow_run\.name == 'tests' && github\.event\.workflow_run\.conclusion == 'success'/.test(cond) && ['push', 'workflow_dispatch', 'schedule'].every(e => cond.includes(`github.event_name == '${e}'`)), cond);
+  T('合并机器人：tests 成功、main 前进、手动、定时对账时跑', /workflow_run\.path == '\.github\/workflows\/tests\.yml' && github\.event\.workflow_run\.conclusion == 'success'/.test(cond) && ['push', 'workflow_dispatch', 'schedule'].every(e => cond.includes(`github.event_name == '${e}'`)), cond);
+  // 12-29：tests.yml 设了 run-name，workflow_run.name 拿到的是运行标题，「== 'tests'」永远不成立（看板作业一直跳过、动态作业误跑）
+  T('工作流身份按文件路径判断，不按 workflow_run.name', !/workflow_run\.name/.test(wf) && (wf.match(/workflow_run\.path [!=]= '\.github\/workflows\/tests\.yml'/g) || []).length === 3);
   T('合并机器人：非机器人的 PR 复核留言也叫醒', /github\.event_name == 'issue_comment' && github\.event\.issue\.pull_request && github\.event\.comment\.user\.type != 'Bot' && contains\(github\.event\.comment\.body, '复核'\)/.test(cond), cond);
   T('合并机器人：评论正文不进脚本', !/comment\.body/.test(job.slice(job.indexOf('    steps:'))));
   T('合并机器人：GITHUB_TOKEN 只读代码（contents: read，不给 write）', /contents: read/.test(job) && !/contents: write/.test(job));
