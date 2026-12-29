@@ -1,5 +1,5 @@
 // 澳网每日同步的核对规则（docs/design/ao2027/daily_sync.mjs）：纯函数 + 数据文件不变量。每条都是「坏数据红、好数据绿」。
-import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import fs from 'fs'; import path from 'path'; import { spawnSync } from 'child_process'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
 const AO = path.join(DIR, 'docs/design/ao2027');
 const { verifyMatches, applyEvidence, parseAoLive, parsePractice, pageText } = await import(pathToFileURL(path.join(AO, 'daily_sync.mjs')).href);
@@ -36,4 +36,9 @@ T('events：confirmed 必须来自 ausopen.com 且有 fetched_at', ev.items.filt
 T('events：官网已无原文的慈善赛对阵不是 confirmed 就必须有 evidence', ev.items.filter((x) => /^ow-011[2-5]/.test(x.id) && /vs/.test(x.title) && x.confidence === 'confirmed').every((x) => x.evidence?.length));
 T('events：版本号与最后一条 changelog 一致', ev.version === ev.changelog.at(-1).version);
 fs.existsSync(path.join(AO, 'editorial.json')) && T('editorial.json 没被同步写过（保持示例态）', JSON.parse(fs.readFileSync(path.join(AO, 'editorial.json'), 'utf8'))._example_only === true);
+// 同步窗口：GitHub 定时常晚一小时以上，不能按运行时刻判断（12-29 查到：赛前每天都被跳过，任务还显示成功）
+const gate = fs.readFileSync(path.join(DIR, '.github/workflows/metrics.yml'), 'utf8').match(/\n  ao-sync:[\s\S]*?id: when\n {8}run: \|\n([\s\S]*?)\n {6}- /)[1];
+const goes = (day, schedule, event = 'schedule') => /go=1/.test(spawnSync('bash', ['-c', `date() { case "$1" in +%F) echo ${day};; +%H) echo 01;; esac; }\nGITHUB_OUTPUT=$(mktemp)\nCRON='${schedule}'\n` + gate.replace(/\$\{\{ github\.event_name \}\}/g, event) + '\ncat "$GITHUB_OUTPUT"; rm -f "$GITHUB_OUTPUT"'], { encoding: 'utf8' }).stdout);
+T('赛前：零点那次定时晚到 1 点也照跑', goes('2026-12-28', '0 13 * * *'));
+T('赛前：18 点那次不跑；赛期两次都跑；02-01 起停；手动随时跑', !goes('2027-01-05', '0 7 * * *') && goes('2027-01-15', '0 7 * * *') && !goes('2027-02-01', '0 13 * * *') && goes('2027-03-01', '', 'workflow_dispatch'));
 console.log(`ao_daily: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

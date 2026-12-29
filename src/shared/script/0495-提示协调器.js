@@ -21,9 +21,10 @@ function nbqPromptDecide(cands,st){st=st||{};const list=Array.isArray(cands)?can
   const top=ok[0];ok.slice(1).forEach(x=>{reasons[x.id]=x.lv===top.lv&&x.lv===2?'sys_budget':x.lv===top.lv&&x.lv===1?'ctx_budget':'outranked'});
   return{pick:top?top.id:null,level:top?top.lv:null,reasons}}
 const NBQ_PROMPT_COORD_ON=nbqFF('NBQ_PROMPT_COORD_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_prompt_coord');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+let NBQ_PROMPT_SEEN=false;   // 协调器关着时只记「出过别的提示」（偶遇浮层让路用），不占名额
 const NBQ_PROMPT={held:null,sysUsed:false,ctxUsed:false,any:false,why:{}};   // any：这次打开放过任何一个提示（只增，#1676 提示条用它让路）
 function nbqPromptTake(cands,o){const list=Array.isArray(cands)?cands:[cands],first=list.find(c=>c&&c.id)||{};
-  if(!NBQ_PROMPT_COORD_ON)return{ok:true,id:first.id||null,reason:'off',reasons:{}};
+  if(!NBQ_PROMPT_COORD_ON){if(first.id!=='avail_nudge')NBQ_PROMPT_SEEN=true;return{ok:true,id:first.id||null,reason:'off',reasons:{}}}   // G6：协调器关着（正式站）也记「本次弹过别的提示」，偶遇浮层让路
   const S=NBQ_PROMPT,d=nbqPromptDecide(list,{held:S.held,sysUsed:S.sysUsed,ctxUsed:S.ctxUsed,busy:!!(o&&o.busy)});
   for(const k in d.reasons)if(!(k in S.why)){S.why[k]=d.reasons[k];nbqPromptEv(0,k,d.reasons[k])}
   if(!d.pick)return{ok:false,id:null,reason:d.reasons[first.id]||'none',reasons:d.reasons};

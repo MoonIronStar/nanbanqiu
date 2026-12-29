@@ -104,9 +104,9 @@ const A2HS = { id: 'a2hs_card', level: 3 }, INTRO = { id: 'intro_bar', level: 3 
   T('③ 关时不记任何状态（不占名额、不扣预算、不记原因）', JSON.stringify(J(m.NBQ_PROMPT)) === JSON.stringify(init), J(m.NBQ_PROMPT));
 }
 // 载入这份脚本不改动任何已有的东西：只新增 nbqPrompt* / NBQ_PROMPT*，不覆盖、不包装现有函数
-{ const ALLOW = new Set(['NBQ_PROMPT_REASONS', 'nbqPromptDecide', 'NBQ_PROMPT_COORD_ON', 'NBQ_PROMPT', 'nbqPromptTake', 'NBQ_PROMPT_EV_IDS', 'NBQ_PROMPT_OPEN', 'nbqPromptEv', 'NBQ_PROMPT_CTX', 'nbqPromptCtx', 'nbqPromptRelease']);
+{ const ALLOW = new Set(['NBQ_PROMPT_REASONS', 'nbqPromptDecide', 'NBQ_PROMPT_COORD_ON', 'NBQ_PROMPT_SEEN', 'NBQ_PROMPT', 'nbqPromptTake', 'NBQ_PROMPT_EV_IDS', 'NBQ_PROMPT_OPEN', 'nbqPromptEv', 'NBQ_PROMPT_CTX', 'nbqPromptCtx', 'nbqPromptRelease']);
   const tops = [...SRC.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
-  T('③ 顶层只声明 nbqPrompt* / NBQ_PROMPT* 这几个名字（T8 起加埋点三个，T6 情境片加 nbqPromptCtx 两个）', tops.length === ALLOW.size && tops.every(n => ALLOW.has(n)), tops);
+  T('③ 顶层只声明 nbqPrompt* / NBQ_PROMPT* 这几个名字（T8 起加埋点三个，T6 情境片加 nbqPromptCtx 两个，#1676 加 NBQ_PROMPT_SEEN）', tops.length === ALLOW.size && tops.every(n => ALLOW.has(n)), tops);
   T('③ 不给已有全局赋值（没有 xxx= / window.xxx= 这类改写）', !/^[A-Za-z_$][\w$.]*\s*=[^=]/m.test(SRC) && !/\bwindow\.\w+\s*=/.test(SRC));
   const fns = { openSheet() {}, closeSheet() {}, nbqSysTake() {}, pnAfterLogin() {}, openLocSheet() {} }, c = { NBQ_ENV: 'staging', nbqFF: (k, v) => v, localStorage: { getItem: () => null }, ...fns };
   vm.runInContext(SRC, vm.createContext(c));
