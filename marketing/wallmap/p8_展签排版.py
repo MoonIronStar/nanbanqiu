@@ -1,6 +1,6 @@
 """方向 4「远眺」的文字排版（只排字，2 秒一张）。画面用 p8_雅拉江山.py far 渲好的 /tmp/twm/far_shot.png。
 题目化用林升「山外青山楼外楼」。四至地名和处数都从正式站数据算出来，不写死。
-跑：python3 -B p8_展签排版.py A|B 输出.png"""
+跑：python3 -B p8_展签排版.py A|B|V 输出.png"""
 import json, sys
 import compose as C
 from PIL import Image
@@ -14,6 +14,7 @@ def t(s, x, y, z, w=400, sp=0, a='start', fam=SER, c=INK, o=1): return f'<text x
 def v(s, x, y, z, w=400, k=1.18, c=INK, o=1): return ''.join(t(q, x, y + z * (.88 + k * i), z, w, 0, 'middle', c=c, o=o) for i, q in enumerate(s))
 def ln(x0, y0, x1, y1, w=.9, o=.7): return f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y1}" stroke="{INK}" stroke-width="{w}" opacity="{o}"/>'
 def seal(x, y, s='新上线', w=34): return f'<rect x="{x}" y="{y}" width="{w}" height="{w * (.12 + .82 * len(s)):.0f}" rx="3" fill="{RED}"/>' + v(s, x + w / 2, y + w * .14, w * .66, 600, 1.2, '#F8EBD1')
+def stamp(sx, sy, w): return f'<rect x="{sx}" y="{sy}" width="{w}" height="{w}" rx="2.5" fill="{RED}"/>' + ''.join(t(q, sx + w * (.735 if i < 2 else .265), sy + w * (.42 if i % 2 == 0 else .86), w * .4, 700, 0, 'middle', c='#F8EBD1') for i, q in enumerate('二期上线'))      # 方印：右起两列「二期 上线」
 CRED = '地图 © OpenStreetMap contributors · 地形 Terrain Tiles, © Geoscience Australia'
 # 引线注释：只标三处（所有者 12-29：六处还是多，要小、要不显眼）；数字是引线高度
 MARK = {'Bulleen': 38, 'Croydon': 66, 'Clayton': 60}
@@ -25,14 +26,20 @@ def notes(tr, k, z=12):
         x, y = tr(*max(q, key=lambda a: a[1])[:2]); o += ln(round(x, 1), round(y - h * k, 1), round(x, 1), round(y, 1), .7, .5) + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" fill="#E2A62E"/>' + t(su, round(x + .6, 1), round(y - h * k - 8, 1), z, 400, 1.2, 'middle', o=.72)
     return o
 shot = Image.open(f'{T}/far_shot.png').convert('RGB')
-if K == 'A':
+if K == 'V':                                         # 三竖行：按词断成 墨尔本 / 公共网球场 / 地图，右起、齐顶
+    b = ''.join(v(q, 974 - i * 86, 68, 66, 500, 1.13) for i, q in enumerate(('墨尔本', '公共网球场', '地图'))) + stamp(782, 244, 40)
+    b += t('山外青山场外场', 72, 92, 25, 500, 5) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 72, 120, 12.5, 400, 1.5, o=.8) + ln(72, 142, 384, 142, .8, .55)
+    for i, (k, s) in enumerate(FOUR): b += t(k, 72, 174 + i * 28, 16, 600) + t(s, 104, 174 + i * 28, 16, 400, .3, o=.9)
+    b += t(f'{cn(N)}处球场', 384, 258, 16, 500, 2, 'end') + ln(72, 280, 384, 280, .8, .55) + notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1284, 128, on='light')
+    b += t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
+elif K == 'A':
     # 四级字号：题 88 / 款 27 / 文 16 / 注 12.5；四边留 72；题和细线同宽，左右都齐
     L_, R_, Z = 72, 1008, 88; TT, EN = '墨尔本公共网球场地图', 'MELBOURNE PUBLIC TENNIS COURT MAP'
     b = ''.join(t(q, round(L_ - 3 + Z / 2 + i * (R_ - L_ + 6 - Z) / (len(TT) - 1), 1), 149, Z, 500, 0, 'middle') for i, q in enumerate(TT))
     b += t(EN, L_, 188, 16, 400, 3.2, o=.85) + t(f'{cn(N)}处球场', R_, 188, 16, 500, 3, 'end') + ln(L_, 212, R_, 212, .8, .55)
     for i, (k, s) in enumerate(FOUR): x = L_ + i * 262; b += t(k, x, 244, 16, 600) + t(s, x + 26, 244, 16, 400, .3, o=.9)
     b += v('山外青山', 994, 292, 27, 500, 1.26) + v('场外场', 952, 292, 27, 500, 1.26)                       # 题款：竖排、右起，按诗意断句
-    sx, sy, w = 934, 410, 36; b += f'<rect x="{sx}" y="{sy}" width="{w}" height="{w}" rx="2.5" fill="{RED}"/>' + ''.join(t(q, sx + w * (.735 if i < 2 else .265), sy + w * (.42 if i % 2 == 0 else .86), 14.5, 700, 0, 'middle', c='#F8EBD1') for i, q in enumerate('二期上线'))
+    b += stamp(934, 410, 36)
     b += notes(lambda x, y: (x, y), 1.1, 12.5)
     b += C.logo(540, 1284, 128, on='light') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
 else:
