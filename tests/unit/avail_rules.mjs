@@ -22,7 +22,7 @@ T('偶遇：基线出现',W({}),'show');T('偶遇：缺输入不出',ctx.X.nbqAv
 for(const [o,r] of [[{deep:true},'deep'],[{ready:false},'unknown'],[{storage:false},'no_storage'],[{asked:true},'asked'],[{marked:true},'marked'],[{hasGame:true},'has_game'],[{otherPrompt:true},'other_prompt'],[{openSlots:false},'no_slot']])T('偶遇：'+r,W(o),r);
 const week=Array.from({length:7},(_,i)=>({day:'d'+i,dow:i})),PRE=(id,can=()=>true)=>ctx.X.nbqAvailPreset(id,week,can);
 T('下班以后：周一至周五的傍晚和晚上',PRE('after').join(),[1,2,3,4,5].flatMap(i=>[KEY('d'+i,3),KEY('d'+i,4)]).join());
-T('周末白天：周六日清早到下午',PRE('weekend').join(),[0,6].flatMap(i=>[0,1,2].map(p=>KEY('d'+i,p))).join());
+T('周末白天：周六日 9–17 点',PRE('weekend').join(),[0,6].flatMap(i=>[1,2].map(p=>KEY('d'+i,p))).join());
 T('过了的 / 有球局的时段不进',PRE('after',k=>k!==KEY('d1',3)).includes(KEY('d1',3)),false);
 const SUM=(ks,sep)=>ctx.X.nbqAvailSummary(ks,d=>'周'+'一二三四五六日'[+d.slice(-2)-1],sep),ks=(days,parts)=>days.flatMap(d=>parts.map(p=>KEY('2027-03-0'+d,p)));
 T('摘要：连续几天、同样时段收成一句',SUM(ks([2,3,4,5,6],[3,4])),'周二至周六傍晚后');

@@ -11,4 +11,7 @@ const SRC = [...['0624-留个时间_数据', '0625-留个时间_页面', '0626-�
 const BAD = ['很正常', '运气', '碰到', '碰上', '聊一', '去聊\'', '马上知道', '不想自己', '点开看看', '帮你', '好的'];
 let ok = 0, bad = 0;
 for (const [name, s] of SRC) for (const w of BAD) { const l = s.split('\n').find(x => x.includes(w)); if (l) { bad++; console.log(`FAIL ${name} 出现「${w.replace("'", '')}」：${l.trim().slice(Math.max(0, l.trim().indexOf(w) - 40), l.trim().indexOf(w) + 30)}`) } else ok++ }
+// 例外只此一处：空日卡邀请末尾的「没有也不打扰」（定稿 12-29），别处不许再解释「没有结果会怎样」
+const all = SRC.map(x => x[1]).join('\n');
+if (all.split('没有也不打扰').length === 2) ok++; else { bad++; console.log('FAIL 「没有也不打扰」应当只在空日卡出现一次') }
 console.log(`avail_copy: ${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

@@ -28,7 +28,7 @@ description: 给一批球局数据要「出一张地图图 / 寻宝图」、公�
 别的格式 → 整理成文本（`日期:` 行 + 每行 `球场或区名, 局数, 缺位数`）同样喂给脚本。
 取景 / 缩放 / 底图全自动，**不要手调坐标或另写脚本**；球场名认不准会报候选，问人，别猜；输出里「没地方写名字」要转告。版式在 `treasure_map.py`。
 出图后整张和上一版定稿对照（河、海岸、路、标签都看，不只看这次改的地方）；河只画 `yarra_main.json`，别换成瓦片河线（会断）。
-已上线的地图海报 261–263（PR #804）：改 `mapkit.PALETTES` 后 `build.py --only NN --force`。
+已上线的地图海报 261–263：改 `mapkit.PALETTES` 后 `build.py --only NN --force`。
 
 ## 球拍的画法（所有者 11-27 定，别再重画成蛋形）
 按他给的线稿参考图：**大圆（椭圆）拍头、短闭合三角拍喉、短握把（深色缠带斜纹 + 顶部收口 + 尾帽）、稀疏粗拍线 6×7**；整支外轮廓有深色线；窗内道路调淡（`ro=.48`）拍线才分明。代码：`racket_parts()`（拍头 `egg(n=2,k=0)` = 椭圆），部件用路径并集的 mask 取外轮廓。
@@ -43,7 +43,7 @@ description: 给一批球局数据要「出一张地图图 / 寻宝图」、公�
 `python3 marketing/osm_base.py`：OpenFreeMap（`tiles.openfreemap.org/planet` 的 TileJSON → z12 瓦片，gzip pbf）→ 解码 → 合并裁剪 → `marketing/digest/osm_melb.json`。换悉尼：改 `BB`/`KEEP` 两个范围。需要环境放行 `tiles.openfreemap.org`（`update_environment`，所有者已授权）；`pip install mapbox-vector-tile shapely`。
 
 ## 纸地图海报（公共球场 286）
-做法、所有者取向、强调关键词的经验、一条命令重出：`纸地图海报.md`。
+做法：`纸地图海报.md`。3D 远眺：`../nanbanqiu-poster/案例_远眺公共球场.md`。
 
 ## 详细经验和坑
 `经验教训.md`（本目录）：技术坑、流程坑、设计决策、改进清单。草稿库索引：`marketing/digest/proto/map_poster/README.md`（编号 R<轮>-<序>，预览站「专题」tab）。
