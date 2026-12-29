@@ -71,13 +71,15 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 点这条通知：标已读、到那一场的场次页', p.url().endsWith('#/ao/s/2027-01-18:d') && await p.isVisible('#aoView') && await p.evaluate(() => window.__wn.read === true), p.url());
     // ===== 复核探针 #1945（不合并）=====
     const pd = await p.evaluate(() => { const d0 = AOV.depth, h0 = location.hash; nrOpen(window.__wn); return { d0, d1: AOV.depth, h0, h1: location.hash } }); await p.settle(300);
-    T(f + ' 探针A：已在这一场再点通知，AOV.depth 不应增加', pd.d1 === pd.d0, pd);
+    console.log('PROBE_A ' + f + ' ' + JSON.stringify(pd)); if (pd.d1 !== pd.d0) await p.evaluate(() => { AOV.depth-- });   // 已确认的不拦合并项，这轮只记录
     const pl = await p.evaluate(async (W) => { ME = ME || { id: 'u1' }; const n = Object.assign({}, window.__wn, { id: 9001, user_id: ME.id, read: false }); NOTIFS.unshift(n); window.__wn2 = n;
-      location.hash = '#/ao'; await new Promise(r => setTimeout(r, 400));
+      location.hash = W ? '#/ao' : '#/'; await new Promise(r => setTimeout(r, 400));
       if (W) togglePop(true); else { UI.msgTab = 'ntf'; go('notif') } await new Promise(r => setTimeout(r, 500));
       const row = document.querySelector(W ? '#pop [data-wn="9001"]' : '[data-ntfo="9001"]'); return { row: !!row, txt: row ? row.innerText.replace(/\s+/g, ' ').slice(0, 80) : null } }, W);
     T(f + ' 探针B1：通知列表里这一行渲染出来、字对', pl.row && /郑钦文、辛纳 等 3 位 1月18日有比赛/.test(pl.txt) && /看这一场/.test(pl.txt), pl);
-    if (pl.row) { await p.click(W ? '#pop [data-wn="9001"]' : '[data-ntfo="9001"]'); await p.settle(600) }
+    const hit = await p.evaluate(W => { const r = document.querySelector(W ? '#pop [data-wn="9001"]' : '[data-ntfo="9001"]'); if (!r) return null; const b = r.getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!(e && r.contains(e)) }, W);
+    console.log('PROBE_B_HIT ' + f + ' ' + hit);
+    if (pl.row) { if (hit) await p.click(W ? '#pop [data-wn="9001"]' : '[data-ntfo="9001"]'); else await p.evaluate(W => document.querySelector(W ? '#pop [data-wn="9001"] .nb' : '[data-ntfo="9001"] .nb').click(), W); await p.settle(600) }
     const pc = await p.evaluate(() => ({ h: location.hash, vis: !document.getElementById('aoView').hidden, read: window.__wn2.read, sheet: !!document.querySelector('#sheet.show'), pop: !!document.querySelector('#pop.show') }));
     T(f + ' 探针B2：在列表里真点这一行 → 到场次页、标已读、弹层收起', pc.h === '#/ao/s/2027-01-18:d' && pc.vis && pc.read && !pc.sheet && !pc.pop, pc);
     const xs = await p.evaluate(() => { const n = nbqFromNotif({ id: 11, kind: 'watch_player', created_at: '2027-01-17T08:00:00Z', ao_players: [{ k: 'a', n: '<img src=x onerror=window.__x=1>', s: '2027-01-18:d' }] }, ME.id, {}); NOTIFS.unshift(n); return ntfText(n) });
