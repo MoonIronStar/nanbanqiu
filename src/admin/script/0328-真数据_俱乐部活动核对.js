@@ -57,10 +57,13 @@ async function svrSource(x){const v=prompt('来源网址（俱乐部或市政自
   const t=v.trim(),k={'电话':'phone','邮件':'email','实地':'visit'}[t];
   const r=await admApi('POST','/social/source',k?{no:+x.no,kind:k}:{no:+x.no,kind:svrKind(t),url:t});
   if(r.status===401)return toLogin('登录已过期，请重新登录');admToast(r.ok?'来源记下了':r.error==='invalid'?'要俱乐部自己的网址（第三方网站、总会首页不算）':realErr(r));await svrLoad()}
-async function svrVerify(x,status,force){if(SVR.busy.has(x.no))return;SVR.busy.add(x.no);render();
-  const r=await admApi('POST','/social/verify',{no:+x.no,status,rev:x.rev,force:!!force});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
+// Tennis Australia / ClubSpark 页面当来源：库里默认不放行（20270217），核对人确认自己打开过原页才带 seen
+async function svrVerify(x,status,force,seen){if(SVR.busy.has(x.no))return;
+  if(status==='active'&&!seen&&/^https?:\/\/([^/?#]*[.@])?(tennis\.com\.au|clubspark\.[a-z.]+)\.?(:[0-9]*)?([/?#]|$)/i.test(x.source&&x.source.url||'')){if(!confirm('这条来源是 Tennis Australia / ClubSpark 页面，草稿内容可能来自搜索缓存。\n确认你本人打开过原页、逐项核对过，再上线？'))return;seen=true}
+  SVR.busy.add(x.no);render();
+  const r=await admApi('POST','/social/verify',{no:+x.no,status,rev:x.rev,force:!!force,seen:!!seen});SVR.busy.delete(x.no);if(r.status===401)return toLogin('登录已过期，请重新登录');
   // 别人刚改过这场（#1621）：问一次再带 force；不改就重读给他看最新的
-  if(r.status===409&&r.error==='venue_stale'){if(confirm('这场活动刚被别人改过。仍然按你的操作改吗？'))return svrVerify(x,status,true);SVR.items=null;render();return svrLoad()}
+  if(r.status===409&&r.error==='venue_stale'){if(confirm('这场活动刚被别人改过。仍然按你的操作改吗？'))return svrVerify(x,status,true,seen);SVR.items=null;render();return svrLoad()}
   admToast(r.ok?SVR_DONE[status]:r.error==='invalid'?'上线前要知道怎么参加、有写了开始时间的规则、有俱乐部自己的来源':realErr(r));await svrLoad()}
 function svrRow(x,can){const b=SVR.busy.has(x.no)?' disabled':'',a=`data-no="${+x.no}"${b}${can?'':' disabled title="需要'+esc(admNeed('venue.review'))+'"'}`;
   const live=x.access!=='unknown'&&(x.times||[]).length>0,src=x.source&&x.source.url;
