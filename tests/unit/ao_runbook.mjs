@@ -79,6 +79,16 @@ for (const f of fs.readdirSync(BOOK).filter(x => x.endsWith('.md'))) {
   const miss = qs.filter(q => !FREE.has(q) && !/[…\d]|名字|N|^[\x20-\x7e]+$/.test(q) && !corpus.includes(q));
   T(`${f}：引号里的原文在代码里都找得到（改了文案就同改手册，动态文字登记进 FREE）`, !miss.length, miss);
 }
+// 开关默认开以后，「开关关着」那一支的旧文案还留在代码里，上面那条查不出（12-28：B2 默认开后 C3 还写着「登录后可以加入」）。
+//   代码里 NBQ_X_ON?新:'旧' 且 X 默认开 → '旧' 不许出现在手册引号里
+const src = walk(path.join(DIR, 'src')).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(f, 'utf8')).join('\n');
+const onByDefault = flag => { const m = new RegExp(`const ${flag}=nbqFF\\('${flag}',(.*)`).exec(src); return !!m && (/return true\}\)\(\)\)/.test(m[1]) || /!=='0'/.test(m[1])) };
+const stale = [...src.matchAll(/(NBQ_[A-Z0-9_]+_ON)\?[^:;?]{1,120}:'([^']{2,80})'/g)].filter(m => onByDefault(m[1])).map(m => ({ flag: m[1], text: m[2] }));
+T('找得到「默认开的开关 ? 新 : 旧」写法（守卫本身没失效）', stale.some(x => x.flag === 'NBQ_AO_LOGIN_ON' && x.text === '登录后可以加入'), stale);
+for (const f of fs.readdirSync(BOOK).filter(x => x.endsWith('.md'))) {
+  const text = rd(f), hit = stale.filter(x => text.includes('「' + x.text + '」'));
+  T(`${f}：不引用默认开的开关关掉时才有的旧文案`, !hit.length, hit);
+}
 for (const q of FREE) T(`FREE 里的「${q}」手册里还在用（不用了就删掉登记）`, fs.readdirSync(BOOK).some(f => f.endsWith('.md') && rd(f).includes('「' + q + '」')), q);
 
 fs.rmSync(tmp, { recursive: true, force: true });
