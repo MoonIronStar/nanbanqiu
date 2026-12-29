@@ -1,15 +1,18 @@
 """「江山多娇，去打一场。」第二版：江 = 雅拉河（真实河道，加宽），山 = 墨尔本天际线（青绿设色），球场像荷叶一样平躺着顺流浮在河上。
 机位在 Melbourne Park 上游，朝西北看市中心；路网、公园、河道来自 OSM，远山来自真实高程。地标位置真实，体量夸张（示意）。
 地图 © OpenStreetMap contributors；地形 Terrain Tiles（含 © Geoscience Australia）——画面角落必须留。
-跑：python3 -B p8_雅拉江山.py yarra 输出.png [宽] [采样] [--tex 重画底图]"""
+  yarra 球场浮在河上（12-29 被否：球场是被发现的，不该流动）   find 用《桃花源记》：缘溪行（雅拉河上一叶小舟），忽逢桃花林，每丛桃花里藏着一片球场；城从雾里升起，真实街道是林间小路
+跑：python3 -B p8_雅拉江山.py find 输出.png [宽] [采样] [--tex 重画底图]"""
 import sys
-ARG = sys.argv[:]; sys.argv = ['p6', 'lib'] + ARG[2:]
+_RAW = ARG = sys.argv[:]; sys.argv = ['p6', 'lib'] + ARG[2:]
 import p6_江山图卷 as S6
 from p6_江山图卷 import *
+ARG = ['p8'] + _RAW[1:]             # p6 里也有 ARG，星号导入会盖掉
 from scipy.interpolate import splprep, splev
 from scipy.spatial import cKDTree
 KIND = S6.G.KIND = ARG[1]
 rg = np.random.default_rng(11); SKY = 'F6E7C6'
+FIND = ARG[1] == 'find'
 CAM, AT, LENS, SHIFT = (3.35, -2.60, 1.0), (.40, -.56, .42), 46, (0, .088)
 VE = 2.75                                            # 楼高夸张
 CREAM_, GOLD, INK = 'F4E6C4', 'D9A441', '1B4F66'
@@ -26,13 +29,24 @@ S_BR = ARC[np.argmin(np.hypot(RS[:, 0] - .56, RS[:, 1] + .6))]
 
 # ── 球场：离桥多远（公里）、横向偏移（半宽的几成）、转角、长、色 ──
 COURTS = [(1.27, -.10, 24, .39, 0), (.87, .38, 4, .255, 2), (.61, -.34, 14, .20, 1), (.42, .32, -4, .155, 3), (.285, -.22, 10, .125, 0), (.165, .2, -4, .10, 2)]
-HUE = ['2C8A5F', '2E7396', 'C9824A', '7DB79A']
+HUE = ['2C7C9C'] * 4 if FIND else ['2C8A5F', '2E7396', 'C9824A', '7DB79A']
 def court_pose():
     r = []
     for d, off, a, L, c in COURTS:
         p, th, w = at(S_BR - d); n = np.array([-math.sin(th), math.cos(th)]); q = p + n * off * w; r.append((q[0], q[1], th + math.radians(a), L, c))
     return r
 POSE = court_pose()
+FIND = KIND == 'find'; TAG = '_f' if FIND else ''
+def shot(x, y, z=.07):                               # 世界坐标 → 1080×1350 画面坐标 + 每公里像素
+    f = np.subtract(AT, CAM); f = f / np.linalg.norm(f); a = np.cross(f, (0, 0, 1)); a /= np.linalg.norm(a); d = np.subtract((x, y, z), CAM); k = LENS / 36 * 1350 / (d @ f); return 540 + k * (d @ a), 675 - k * (d @ np.cross(a, f)) + SHIFT[1] * 1350, k
+def spot(sx, sy, z=.07):                             # 画面坐标 → 地面坐标
+    f = np.subtract(AT, CAM); f = f / np.linalg.norm(f); a = np.cross(f, (0, 0, 1)); a /= np.linalg.norm(a); u = np.cross(a, f); F = LENS / 36 * 1350
+    d = f + a * (sx - 540) / F + u * (675 + SHIFT[1] * 1350 - sy) / F; q = np.array(CAM) + d * (z - CAM[2]) / d[2]; return q[:2]
+# 藏着的球场：画面位置、长度（像素）、色。朝向一律南北（真实球场就是这样，免得对着太阳）
+HIDE = [(300, 1085, 250, 0), (842, 1010, 92, 0), (130, 946, 78, 0), (985, 1168, 120, 0), (452, 918, 44, 0), (905, 902, 46, 0)]
+if FIND:
+    POSE = []
+    for sx, sy, px, c in HIDE: q = spot(sx, sy); POSE.append((q[0], q[1], math.radians(90 - 4), px / shot(*q)[2], c))
 
 # ── 近景底图 ──
 BX, BY, PX = (-2.6, 4.4), (-3.6, 2.6), int(os.environ.get('NBQ_PX', 900))      # 草稿 500 就够，定稿 900
@@ -61,23 +75,27 @@ def near():
     yy, xx = np.mgrid[0:h, 0:w]; wx, wy = BX[0] + (xx + .5) / PX, BY[1] - (yy + .5) / PX
     q = 3; ds, ii = TREE.query(np.stack([wx[::q, ::q], wy[::q, ::q]], -1).reshape(-1, 2), workers=-1); sh = wx[::q, ::q].shape
     big = lambda a: np.array(Image.fromarray(a.reshape(sh).astype(np.float32)).resize((w, h), Image.BICUBIC))
+    if FIND: road = np.maximum(layer((), (('s', 20), ('p', 26), ('t', 30), ('m', 30))), layer((), (('r', 9),)) * .5)
     dist, wid = big(ds), big(WID[ii]); u = dist / wid; edge = nz(30) * .012; riv = np.clip((1 + edge - u) * wid * PX / 2.5, 0, 1)
     # 等宽水纹顺着河走；球场四周一圈圈涟漪
     ring = np.full((h, w), 9., np.float32)
     for x, y, a, L, _ in POSE:
         dx, dy = wx - x, wy - y; p_, q_ = np.abs(dx * math.cos(a) + dy * math.sin(a)) - L * .5, np.abs(-dx * math.sin(a) + dy * math.cos(a)) - L * .27
         ring = np.minimum(ring, (np.hypot(np.clip(p_, 0, None), np.clip(q_, 0, None)) + np.minimum(np.maximum(p_, q_), 0)) / L)
+    clear = np.clip((.16 - ring) * 12, 0, 1)[..., None] if FIND else 0
+    if FIND: ring = np.full((h, w), 9., np.float32)
     flow = np.clip((np.sin((u + nz(24) * .05) * 26) - .80) * 5, 0, 1) * np.clip(.5 + nz(26) * .9, 0, 1) * np.clip((ring - .2) * 8, 0, 1)
     rip = np.clip((np.sin((ring + nz(30) * .008) * 2 * math.pi / .062) - .55) * 3, 0, 1) * np.clip(1 - ring / .22, 0, 1) * (ring > .01)
     wat = mix(hx('1F6A78'), hx('6DB0A5'), np.clip(u ** 3 * .9 + nz(50) * .12, 0, 1)[..., None])
     wat = mix(wat, hx('E9DDB0'), np.clip(flow * .42 + rip * .8, 0, 1)[..., None])
     bank = np.exp(-((u - 1.0) * wid * PX / 7) ** 2)[..., None]
+    if FIND: c = mix(mix(hx('8FB486'), hx('F1E4BE'), ndi.gaussian_filter(road, 2)[..., None]), hx('D8D3A0'), clear * .85); wat = mix(mix(hx('8DBDB0'), hx('DCE3C4'), np.clip(u ** 2 + nz(50) * .1, 0, 1)[..., None]), hx('F6ECCB'), np.clip(flow * .7, 0, 1)[..., None])         # 林间空地：浅一点的草
     wt = np.maximum(riv, lake); c = mix(c, hx('3A8E92'), lake[..., None]); c = mix(c, wat, riv[..., None]); c = mix(c, hx('F3E2B2'), bank * .85)
     c = c * (1 + ndi.gaussian_filter(rg.normal(0, 1, (h, w)).astype(np.float32), .8) * .05)[..., None]
     f = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy)) / (PX * .6)
-    Image.fromarray(np.dstack([np.clip(c, 0, 255), np.clip(f, 0, 1) * 255]).astype(np.uint8)).save(f'{T}/near.png'); Image.fromarray((wt * 255).astype(np.uint8)).save(f'{T}/near_w.png')
-    Image.fromarray((np.clip(pk[..., 0], 0, 1) * (u > 1.12) * (lake < .1) * 255).astype(np.uint8)).resize((w // 6, h // 6)).save(f'{T}/near_p.png')
-if not os.path.exists(f'{T}/near.png') or '--tex' in ARG: near()
+    Image.fromarray(np.dstack([np.clip(c, 0, 255), np.clip(f, 0, 1) * 255]).astype(np.uint8)).save(f'{T}/near{TAG}.png'); Image.fromarray((wt * 255).astype(np.uint8)).save(f'{T}/near{TAG}_w.png')
+    Image.fromarray(((np.clip(1 - ndi.gaussian_filter(road, 4 * PX / 900) * 1.6, 0, 1) if FIND else np.clip(pk[..., 0], 0, 1)) * (u > 1.12) * (lake < .1) * 255).astype(np.uint8)).resize((w // 6, h // 6)).save(f'{T}/near{TAG}_p.png')
+if not os.path.exists(f'{T}/near{TAG}.png') or '--tex' in ARG: near()
 rg = np.random.default_rng(12)                       # 重置：楼和树的位置不随底图清晰度变
 
 
@@ -98,6 +116,7 @@ def fog(m, k=1.):
     nz = N('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = .9; L(ge.outputs['Position'], nz.inputs['Vector'])
     far = mp(dist, 3.2, 60, 0, .70, 'LINEAR'); far = mt('POWER', far, .62)
     top = mt('ADD', .10, mt('MULTIPLY', nz.outputs[0], .34)); top = mt('ADD', top, mp(dist, 5, 40, 0, .55))
+    if FIND: top = mt('MULTIPLY', top, 1.35)
     low = mt('MULTIPLY', mp(mt('DIVIDE', sx.outputs[2], top), 0, 1, 1, 0), mp(dist, 3.3, 5.6, 0, .97))
     f = mt('MULTIPLY', mt('MAXIMUM', far, low), k); lp = N('ShaderNodeLightPath'); f = mt('MULTIPLY', f, lp.outputs['Is Camera Ray'])
     e, mx = N('ShaderNodeEmission'), N('ShaderNodeMixShader'); e.inputs[0].default_value = lin(SKY); L(f, mx.inputs[0]); L(src, mx.inputs[1]); L(e.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0]); return m
@@ -114,7 +133,7 @@ def paint(stops, z1, floors=0, rough=.55, rand=0., rib=0):
     if rand:
         oi, hs = N('ShaderNodeObjectInfo'), N('ShaderNodeHueSaturation'); mr = N('ShaderNodeMapRange'); L(oi.outputs['Random'], mr.inputs[0]); mr.inputs[3].default_value = 1 - rand; mr.inputs[4].default_value = 1 + rand
         L(mr.outputs[0], hs.inputs['Value']); L(col, hs.inputs['Color']); col = hs.outputs[0]
-    if floors:
+    if floors and not FIND:
         s1, s2, mx = N('ShaderNodeMath'), N('ShaderNodeMath'), N('ShaderNodeMix'); s1.operation = 'FRACT'; mu = N('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = floors; L(sx.outputs[2], mu.inputs[0]); L(mu.outputs[0], s1.inputs[0])
         s2.operation = 'LESS_THAN'; s2.inputs[1].default_value = .24; L(s1.outputs[0], s2.inputs[0]); m2 = N('ShaderNodeMath'); m2.operation = 'MULTIPLY'; m2.inputs[1].default_value = .26; L(s2.outputs[0], m2.inputs[0])
         tc, sg = N('ShaderNodeTexCoord'), N('ShaderNodeSeparateXYZ'); L(tc.outputs['Generated'], sg.inputs[0]); ad = N('ShaderNodeMath'); L(sg.outputs[0], ad.inputs[0]); L(sg.outputs[1], ad.inputs[1])
@@ -125,11 +144,17 @@ def paint(stops, z1, floors=0, rough=.55, rand=0., rib=0):
 
 
 QL = [(0, 'D9CC99'), (.22, '7FB394'), (.6, '2F8270'), (1, '1F5F80')]
+if FIND: QL = [(0, 'BFD0AC'), (.3, '7FB09B'), (.65, '3F8577'), (1, '285F72')]
 M_GEN = [paint(q, .62, 58, rand=.16) for q in (QL, [(0, 'D9CC99'), (.3, '8FBFA0'), (1, '3E8E84')], [(0, 'DCCB98'), (.35, 'D3B884'), (1, 'B08A5A')], [(0, 'D9CC99'), (.3, '6FA9A8'), (1, '2C6A8C')])]
 M_TALL = paint([(0, 'D9CC99'), (.18, '6FAE97'), (.55, '1F6F74'), (1, '163F66')], .85, 52)
 M_GRN = paint([(0, 'D9CC99'), (.2, '7DB794'), (.6, '2C7F66'), (1, '1C5A55')], .8, 52)
+if FIND:
+    M_GEN = [paint(q, .62, rand=.07) for q in (QL, [(0, 'C6D2AE'), (.4, '8DB8A2'), (1, '5A9A8B')], [(0, 'C6D2AE'), (.4, 'A3C1A4'), (1, '79AB97')], [(0, 'BFD0AC'), (.35, '74A8A0'), (1, '386F86')])]
+    M_TALL, M_GRN = paint([(0, 'BFD0AC'), (.3, '6DA595'), (.65, '256B6C'), (1, '1B4A68')], .85), paint([(0, 'BFD0AC'), (.3, '6DA595'), (.65, '2B7362'), (1, '1C5455')], .8)
 flat = lambda c, r=.5, e=0: fog(solid(c, r, emit=e))
 M_GOLD, M_WHITE, M_STONE, M_OCH, M_RED, M_COP, M_DARK = flat('DDA63A', .3, .12), flat('F7EFD9', .5, .12), flat('E2CD9C', .8), flat('E3A93F', .7, .1), flat('B4553A', .7), flat('4FA38A', .45, .05), flat('24453F', .5)
+
+if FIND: M_OCH, M_RED, M_STONE, M_COP = flat('E9D9AE', .7, .08), flat('B9C7A0', .8), flat('F0E3C0', .8, .05), flat('2F8573', .5, .03)
 
 
 def mesh(v, f, mat, smooth=False):
@@ -157,9 +182,6 @@ LL = lambda lo, la: np.array(XY(lo, la))
 ST = LL(144.9676, -37.8176) + np.array([.03, .09])          # 车站大门
 def in_front(p):                                     # 车站大门到镜头之间不放楼
     v = np.array(CAM[:2]) - ST; v /= np.hypot(*v); d = p - ST; return -.17 < d @ v < 1 and abs(d[0] * v[1] - d[1] * v[0]) < .17
-def shot(x, y, z=.07):                               # 世界坐标 → 1080×1350 画面坐标
-    f = np.subtract(AT, CAM); f = f / np.linalg.norm(f); a = np.cross(f, (0, 0, 1)); a /= np.linalg.norm(a); d = np.subtract((x, y, z), CAM); k = LENS / 36 * 1350 / (d @ f); return 540 + k * (d @ a), 675 - k * (d @ np.cross(a, f)) + SHIFT[1] * 1350
-
 
 def city():
     H = lambda m: m / 1000 * VE; keep = []
@@ -295,12 +317,13 @@ def court_tex(i, col):
     Image.fromarray(np.clip(c * (1 - m) + hx('FFFBEE') * m, 0, 255).astype(np.uint8)).save(f); return f
 
 
-def leaf(x, y, a, L, ci, seed):
+def leaf(x, y, a, L, ci, seed, flat_=False):
     """一片浮在水上的球场：薄，四边像荷叶微微翘起、起伏；中间一道矮网。"""
     r = np.random.default_rng(seed); W = L * .56; nu, nv = 60, 34; u, v = np.meshgrid(np.linspace(-1, 1, nu), np.linspace(-1, 1, nv)); rad = .20         # 圆角
     X_, Y_ = u * L / 2, v * W / 2; cr = W * rad; ex, ey = np.clip(np.abs(X_) - (L / 2 - cr), 0, None), np.clip(np.abs(Y_) - (W / 2 - cr), 0, None); q = np.maximum(ex, ey) / np.maximum(np.hypot(ex, ey), 1e-9); q = np.where(np.minimum(ex, ey) > 0, q, 1)
     X2, Y2 = np.sign(X_) * (np.abs(X_) - ex + ex * q), np.sign(Y_) * (np.abs(Y_) - ey + ey * q); ph = r.uniform(0, 6)
     zf = lambda s, t: L * (.046 * np.abs(s) ** 3 + .030 * np.abs(t) ** 3 + .016 * np.sin(s * 2.6 + ph) * (.35 + t * t) + .010 * np.sin(t * 3 + s * 2 + ph))
+    if flat_: zf = lambda s, t: 0 * s - L * .055 + .003          # 平铺在地上
     Zc = zf(u, v) + L * .055; m = court_mats[ci]; c, s = math.cos(a), math.sin(a); g = lambda X, Y: (x + X * c - Y * s, y + X * s + Y * c)
     gx, gy = g(X2, Y2); i = np.arange(nu * nv).reshape(nv, nu); f = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     o = mesh(np.stack([gx, gy, Zc + .072], -1).reshape(-1, 3), f.tolist(), m, True); uv = o.data.uv_layers.new(); co = np.stack([X2 / L + .5, Y2 / W + .5], -1).reshape(-1, 2); uv.data.foreach_set('uv', co[f.reshape(-1)].astype(np.float32).ravel())
@@ -322,11 +345,11 @@ def img_mat(f, rough=.5, coat=0, alpha=False, water=None):
 
 
 def ground():
-    v = [(BX[0], BY[0], .07), (BX[1], BY[0], .07), (BX[1], BY[1], .07), (BX[0], BY[1], .07)]; o = mesh(v, [(0, 1, 2, 3)], img_mat(f'{T}/near.png', alpha=True, water=f'{T}/near_w.png')); uv = o.data.uv_layers.new(); uv.data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1])
+    v = [(BX[0], BY[0], .07), (BX[1], BY[0], .07), (BX[1], BY[1], .07), (BX[0], BY[1], .07)]; o = mesh(v, [(0, 1, 2, 3)], img_mat(f'{T}/near{TAG}.png', alpha=True, water=f'{T}/near{TAG}_w.png')); uv = o.data.uv_layers.new(); uv.data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1])
 
 
 def trees(n=15000):
-    pk = np.asarray(Image.open(f'{T}/near_p.png')) > 120; ys, xs = np.where(pk); h, w = pk.shape; base = []
+    pk = np.asarray(Image.open(f'{T}/near{TAG}_p.png')) > 120; ys, xs = np.where(pk); h, w = pk.shape; base = []
     for k, c in enumerate(('2F7F5C', '4F9B6C', '1F6A5C', '8FB06A', 'C9A050')):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1); o = bpy.context.object; co = np.array([q.co for q in o.data.vertices]); r = np.random.default_rng(k)
         bump = sum(.16 * np.exp(6 * (co @ d - 1)) for d in (lambda z: z / np.linalg.norm(z, axis=1)[:, None])(r.normal(0, 1, (14, 3)))); co *= (.82 + bump)[:, None]; co[:, 2] = co[:, 2] * .85 + .7
@@ -341,22 +364,78 @@ def trees(n=15000):
     for x, y in pts:
         p = np.array([x, y]); dd = np.hypot(*(K - p).T); s, i = TREE.query(p)
         if dd[0] < .19 or dd[1] < .15 or dd[2] < .13 or dd[3] < .2 or s < WID[i] * 1.07 or np.hypot(*(cam - p)) < .5 or abs(ARC[i] - S_BR) < .09: continue
-        sx, sy = shot(x, y)
+        sx, sy, _ = shot(x, y)
         if sx > 820 and sy > 1275: continue           # 署名那一角不种树
         r = rg.uniform(.0065, .0145); o = bpy.data.objects.new('t', base[rg.choice(5, p=[.32, .30, .27, .09, .02])]); sc.collection.objects.link(o); o.location = (x, y, .068); o.scale = (r, r, r * rg.uniform(.9, 1.3)); o.rotation_euler = (0, 0, rg.uniform(0, 6))
 
 
-sun_only((6, 5.5, 5.2), 3.5, .62, SKY)               # 右前方来的晨光
-S6.Z = S6.Z * .55; land(); [fog(bpy.data.objects['land'].data.materials[0])]; ground()
+def crown(k, col, sz):
+    """一棵树：一簇簇叶团堆出来的树冠，顶亮底暗，带树干。"""
+    r = np.random.default_rng(k); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1); o = bpy.context.object; co = np.array([q.co for q in o.data.vertices]); D = r.normal(0, 1, (46, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
+    a, b = co @ D[:9].T, co @ D.T; g = .74 + .24 * np.exp(5 * (a - 1)).max(1) + .17 * np.exp(26 * (b - 1)).max(1); co = co * g[:, None] * (1, 1, sz); co[:, 2] += .55 + .75 * sz
+    v = co.tolist(); f = [tuple(p.vertices) for p in o.data.polygons]; bpy.data.objects.remove(o); n = len(v); t = np.linspace(0, 2 * math.pi, 8, endpoint=False)
+    v += [(.09 * math.cos(q), .09 * math.sin(q), z) for z in (-.1, .9) for q in t]; f += [(n + i, n + (i + 1) % 8, n + 8 + (i + 1) % 8, n + 8 + i) for i in range(8)]
+    m = bpy.data.materials.new('leaf'); T_, N, L = nodes(m); ou, bs, tc, sx, cr, oi, hs, mr = [N('ShaderNode' + q) for q in ('OutputMaterial', 'BsdfPrincipled', 'TexCoord', 'SeparateXYZ', 'ValToRGB', 'ObjectInfo', 'HueSaturation', 'MapRange')]
+    L(tc.outputs['Generated'], sx.inputs[0]); L(sx.outputs[2], cr.inputs[0]); e = cr.color_ramp.elements; e[0].position, e[1].position = .25, .95; e[0].color = lin('A9685F' if col in ('EDBFA9', 'DE9C8A') else '17504E'); e[1].color = lin(col)
+    L(cr.outputs[0], hs.inputs['Color']); L(oi.outputs['Random'], mr.inputs[0]); mr.inputs[3].default_value, mr.inputs[4].default_value = .8, 1.2; L(mr.outputs[0], hs.inputs['Value']); L(hs.outputs[0], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = .95; L(bs.outputs[0], ou.inputs[0]); fog(m)
+    o = mesh(v, f, m, True); me = o.data; bpy.data.objects.remove(o); return me
+
+
+ORI_ = lambda: LL(144.9553, -37.8213)               # Hoddle Grid 西南角：网格里是楼，不种树
+def forest(n=90000):
+    """公园里的树林：越近越大；给每片球场让出一块空地，近处几棵树冠探过来，遮住一点边。"""
+    B = [crown(k, c, z) for k, (c, z) in enumerate((('4C9470', .85), ('35846A', 1.), ('6BA57C', .8), ('2A7A74', 1.5), ('3E8C82', .95), ('93B878', .9), ('EDBFA9', .8), ('DE9C8A', .85)))]
+    pk = np.asarray(Image.open(f'{T}/near{TAG}_p.png')).astype(float) / 255; H_, W_ = pk.shape; cs = .05; grid = {}; cam = np.array(CAM[:2])
+    g0 = ORI_(); K = [(LL(144.9687, -37.8214), .13), (ST, .24)]
+    c = np.stack([rg.uniform(*BX, n), rg.uniform(*BY, n)], -1); ex = []
+    for x, y, a, L, _ in POSE: t = rg.uniform(0, 2 * math.pi, 260); q = rg.uniform(.5, 1.25, 260) * L; ex.append(np.stack([x + q * np.cos(t), y + q * np.sin(t)], -1))      # 球场四周种密
+    s_ = rg.uniform(.05, ARC[-1] - .1, 1500); ii = np.clip(np.searchsorted(ARC, s_), 8, 3990); th = np.arctan2(*(RS[ii + 5] - RS[ii - 5]).T[::-1]); sg = rg.choice([-1, 1], 1500) * (WID[ii] * 1.08 + rg.uniform(.015, .05, 1500)); bk = RS[ii] + np.stack([-np.sin(th) * sg, np.cos(th) * sg], -1)
+    allp = np.vstack(ex + [bk, c]); ne, nb = 260 * len(POSE), 1500; cnt = 0
+    for j, (x, y) in enumerate(allp):
+        if not (BX[0] + .1 < x < BX[1] - .1 and BY[0] + .1 < y < BY[1] - .1): continue
+        p = np.array([x, y]); dv = (p - cam) @ (np.subtract(AT, CAM)[:2] / np.hypot(*np.subtract(AT, CAM)[:2]))
+        if dv < .55: continue
+        r = .034 * math.exp(-(max(dv, 1) - 1) / 1.6) * rg.uniform(.72, 1.25); d, i = TREE.query(p)
+        if d < WID[i] * 1.04 + r * .8 or abs(ARC[i] - S_BR) < .09 and d < .3 or any(np.hypot(*(p - q)) < m for q, m in K) or in_front(p) or (-.05 < (p - g0) @ GU < 1.85 and -.05 < (p - g0) @ GV < 1.2) or (p[0] < .35 and p[1] < -.78 and p[0] > -.8 and p[1] > -1.5): continue
+        if j >= ne + nb and rg.random() > pk[min(int((BY[1] - y) / (BY[1] - BY[0]) * H_), H_ - 1), min(int((x - BX[0]) / (BX[1] - BX[0]) * W_), W_ - 1)] * .97: continue
+        ok = True; near_ = False
+        for X, Y, a, L, _ in POSE:
+            u, w = (x - X) * math.cos(a) + (y - Y) * math.sin(a), -(x - X) * math.sin(a) + (y - Y) * math.cos(a); g = np.array([max(abs(u) - L * .5, 0), max(abs(w) - L * .28, 0)])
+            if np.hypot(*g) < r * .85 + L * .012: ok = False; break
+            near_ |= bool(np.hypot(*g) < L * .30 + .012)
+            nearer = shot(x, y)[1] - shot(X, Y)[1]                          # 正前方的树别把球场挡没了
+            if nearer > 0 and np.hypot(*g) < r * 3.2 and rg.random() < .72: ok = False; break
+        sx, sy, k = shot(x, y)
+        if not ok or (sx > 770 and sy > 1285) or (390 < sx < 690 and sy > 1215): continue
+        ck = (int(x / cs), int(y / cs)); 
+        if any(np.hypot(x - a, y - b) < (r + q) * .74 for i in (-1, 0, 1) for jj in (-1, 0, 1) for a, b, q in grid.get((ck[0] + i, ck[1] + jj), ())): continue
+        grid.setdefault(ck, []).append((x, y, r)); o = bpy.data.objects.new('t', B[rg.choice([6, 7]) if near_ and rg.random() < .8 else rg.choice(6, p=[.26, .26, .17, .09, .19, .03])]); sc.collection.objects.link(o); o.location = (x, y, .068); o.scale = (r, r, r * rg.uniform(.9, 1.2)); o.rotation_euler = (0, 0, rg.uniform(0, 6)); cnt += 1
+    print('trees', cnt)
+
+
+sun_only((6, 5.5, 4.3) if FIND else (6, 5.5, 5.2), 3.5, .62, SKY)               # 右前方来的晨光
+S6.Z = S6.Z * (.8 if FIND else .55); land(); [fog(bpy.data.objects['land'].data.materials[0])]; ground()
 court_mats = [img_mat(court_tex(i, c), .38, .35) for i, c in enumerate(HUE)]
 M_NET = solid('F7F2E0', .8); t_ = M_NET.node_tree; next(n for n in t_.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Alpha'].default_value = .38
-city(); old = set(bpy.data.objects); spire(); bridge(); arenas()
+city(); old = set(bpy.data.objects); spire(); bridge()
+if not FIND: arenas()
 station(ST, math.radians(-30), 1.55)
 for o in set(bpy.data.objects) - old: o.location.z += .068          # 站到近景地面上
-trees()
+forest() if FIND else trees()
 for k, (x, y, a, L, c) in enumerate(POSE):
-    g, zf = leaf(x, y, a, L, c, k)
-    if k == 0: r = L * .042; bx_, by_ = g(L * .24, -L * .10); tennis(r, (bx_, by_, .072 + L * .062 + r))
+    g, zf = leaf(x, y, a, L, c, k, FIND)
+    if k == 0: r = L * .042; bx_, by_ = g(L * .24, -L * .10); tennis(r, (bx_, by_, (.076 if FIND else .072 + L * .062) + r))
+def boat(sx, sy, px):
+    """一叶小舟：船头船尾微翘，一个人站着撑篙，背上一支球拍。"""
+    p = spot(sx, sy); L = px / shot(*p)[2]; a = at(ARC[TREE.query(p)[1]])[1] + .12; c, s = math.cos(a), math.sin(a); g = lambda x, y: (p[0] + (x * c - y * s) * L, p[1] + (x * s + y * c) * L); z = .0715
+    n = 24; xs = np.linspace(-.5, .5, n); w = .085 * (1 - (2 * np.abs(xs)) ** 2.6) + .004; up_ = .045 + .16 * np.abs(2 * xs) ** 3
+    v = [(*g(x, sg * q), z + h * L) for sg in (-1, 1) for x, q, h in zip(xs, w, up_)] + [(*g(x, 0), z - .01 * L) for x in xs]
+    o = mesh(v, [(i, i + 1, 2 * n + i + 1, 2 * n + i) for i in range(n - 1)] + [(n + i + 1, n + i, 2 * n + i, 2 * n + i + 1) for i in range(n - 1)], flat('3A2A20', .8), True); q = o.modifiers.new('s', 'SOLIDIFY'); q.thickness = L * .014
+    loft([(z + h * L, circ(g(-.18, 0), r_ * L, 14)) for h, r_ in ((.0, .05), (.16, .042), (.27, .046), (.31, .02))], flat('F6EFDC', .8, .1), True)
+    loft([(z + h * L, circ(g(-.18, 0), r_ * L, 14)) for h, r_ in ((.30, .012), (.325, .032), (.355, .034), (.385, .012))], flat('3A2A20', .8), True); loft([(z + h * L, circ(g(-.18, 0), r_ * L, 20)) for h, r_ in ((.365, .085), (.375, .07), (.43, .004))], flat('D9A441', .8), True)
+    A_, B_ = np.array([*g(-.44, .17), z - .02 * L]), np.array([*g(-.04, .02), z + .62 * L]); cu = bpy.data.curves.new('p', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = L * .007; sp = cu.splines.new('POLY'); sp.points.add(1); sp.points[0].co, sp.points[1].co = (*A_, 1), (*B_, 1); cu.materials.append(flat('3A2A20', .8)); sc.collection.objects.link(bpy.data.objects.new('p', cu))
+if FIND: boat(610, 1120, 120)
 camera(CAM, AT, LENS, SHIFT)
+NOTE = vert('缘溪行，', 1000, 118, 25, C.DEEP, 500, 1.3) + vert('忽逢球场。', 950, 118, 25, C.DEEP, 500, 1.3) if FIND else ''
 C.compose(shoot(False), f'''<g {SER} font-weight="700" fill="{C.DEEP}" font-size="112" letter-spacing="4"><text x="72" y="226">江山多娇，</text><text x="72" y="360">去打一场。</text></g>
-<text x="80" y="92" {SAN} font-size="23" letter-spacing="4" fill="{C.GREEN}" font-weight="500">墨尔本公共网球场 · 第二期上线</text>{C.logo(540, 1280, 150)}<g text-anchor="end" {SAN} font-size="10.5" fill="{C.DEEP}" opacity=".72"><text x="1048" y="1312">地图 © OpenStreetMap contributors</text><text x="1048" y="1328">地形 Terrain Tiles, © Geoscience Australia</text></g>''', OUT)
+<text x="80" y="92" {SAN} font-size="23" letter-spacing="4" fill="{C.GREEN}" font-weight="500">墨尔本公共网球场 · 第二期上线</text>{NOTE}{C.logo(540, 1280, 150)}<g text-anchor="end" {SAN} font-size="10.5" fill="{C.DEEP}" opacity=".72"><text x="1048" y="1312">地图 © OpenStreetMap contributors</text><text x="1048" y="1328">地形 Terrain Tiles, © Geoscience Australia</text></g>''', OUT)
