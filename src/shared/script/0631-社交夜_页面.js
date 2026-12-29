@@ -114,6 +114,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   const x=Object.assign({},x0||{},D.s||{});if(!x.venue)return close+'<div class="csn-skel big" aria-busy="true"><i></i><i></i></div>';
   const v=x.venue||{},P=D.v||{},src=snSite([x.source_url]),site=src||snSite([x.join_url,P.social_url,P.website_url]),
     next=(Array.isArray(x.next)?x.next:[]),cx=(Array.isArray(x.cancelled)?x.cancelled:[]),offToday=cx.some(k=>k.date===c.today);
+  const cxl=offToday?cx.filter(k=>k.date!==c.today):cx;   // 今天停办已经有红框，停办列表里不再说一遍
   // 时间块：今晚这场还没结束 / 已经结束 / 今晚取消了 / 下一次
   const tonight=x0&&x0.date===c.today?x0:null,ph=tonight?snPhase(tonight,c.now):null,up=next.find(n=>n.date>c.today||(n.date===c.today&&!offToday&&snPhase(n,c.now)!=='over'));
   const nowT=!tonight&&next.find(n=>n.date===c.today&&!offToday&&snPhase(n,c.now)!=='over');   // 直接打开详情、列表里没有这条（分享链接）：今天这一场还没结束
@@ -141,7 +142,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   ${pnote.map(h=>`<p class="csn-pnote">${esc(h)}</p>`).join('')}
   ${rows.length?`<dl class="csn-kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}
   ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}${snPublicHoliday(n.date)?' · 公共假期':''}</span></li>`).join('')}</ul>`:''}
-  ${cx.length?`<ul class="csn-cx">${cx.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
+  ${cxl.length?`<ul class="csn-cx">${cxl.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
   <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${link?` · <a class="csn-site" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${src?'原网页':'俱乐部官网'}</a>`:''}</p>
   ${D.s&&snFixOn()?'<button class="csn-fix" data-csn="wrong">有信息要更新？告诉我们</button>':''}</div>
   ${snDetActs(x,act,{join,site,call})}`}

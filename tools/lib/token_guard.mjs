@@ -23,6 +23,24 @@ export function promptNote(input) {
   return `[nbq:newtask] 本会话上下文已约 ${Math.round(ctx / 1000)}K，每一轮都要整段重读。先判断这条用户消息：①是新任务（不依赖本会话已做 / 已查 / 已定的东西）→ 不在这里做，用 start_session（initiation "offer"）开新会话，brief ≤ 5 行（现状 / 下一步 / 坑；有 Issue 用 \`bash tools/handoff_check.sh --draft <Issue号>\` 出草稿）；②是本会话的延续、小修或追问 → 照常做，不用提这条。（NBQ_NEWTASK_K=0 可关）`;
 }
 
+// ①d 12-28 开场自动核对：会话第一条消息点名的 #编号，先查状态再开工（#1865 已做完，仍有 3 个会话开工重跑）。只提示不拦；没编号不联网；查不到 / 超时（约 5 秒）静默
+export const issueRefs = s => [...new Set([...String(s || '').matchAll(/(?<![\w&/#])#(\d{1,5})(?!\w)/g)].map(m => +m[1]))].filter(Boolean);
+const ghLook = ns => {   // 并发查，总共最多 5 秒；issues 接口同时认 Issue 和 PR
+  const r = spawnSync('bash', ['-c', 'for n in "$@"; do gh api "repos/$0/issues/$n" --jq "{number,state,pull_request}" 2>/dev/null & done; wait', REPO, ...ns.map(String)], { encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL' }), out = {};
+  for (const l of (r.stdout || '').split('\n')) try { const o = JSON.parse(l); out[o.number] = o } catch { }
+  return out;
+};
+export function openNote(prompt, look = ghLook) {
+  try {
+    const all = issueRefs(prompt), ns = all.slice(0, 5); if (!ns.length) return null;
+    const got = look(ns), st = ns.filter(n => got[n]).map(n => { const o = got[n], pr = o.pull_request; return o.state === 'open' ? [n, '开着', 0] : pr && !pr.merged_at ? [n, '未合并就关闭', 0] : [n, pr ? '已合并' : '已关闭', 1] });
+    if (!st.length) return null;
+    return `[nbq:done] ${st.map(([n, t]) => `#${n} ${t}`).join(' · ')}` + (st.length === all.length && st.every(x => x[2]) ? '。点名的都已完成：先核对是否已做完，做完就说明并结束，不重跑测试。' : '');
+  } catch { return null }
+}
+const answered = f => { try { const fd = fs.openSync(f, 'r'), b = Buffer.alloc(1 << 20); try { return b.toString('utf8', 0, fs.readSync(fd, b, 0, b.length, 0)).includes('"type":"assistant"') } finally { fs.closeSync(fd) } } catch { return false } };   // 记录里已有回复 = 续接的会话，不是第一条
+export const firstNote = input => once(input, 'open') || answered(input.transcript_path) ? null : openNote(input.prompt);
+
 // ① 手写轮询 / 会 403 重试的命令 → 直接拒绝并给替代品（PreToolUse）
 export function pollingBlock(cmd) {
   if (typeof cmd !== 'string' || /tools\/(ci_wait|pr_state|pr_merge|gate)\.sh/.test(cmd.split(/[;&|\n]/)[0])) return null;
@@ -41,7 +59,7 @@ export function ghDirectNote(cmd) {
     if (m[1] === 'run') { if (/^(list|view|watch)\b/.test(a) && !/--log/.test(a)) return { k: 'ci', r: '`gh run list/view/watch` 查 CI → 用 `bash tools/ci_wait.sh [提交号|PR号]`（一次等到出结果，只打印结论和失败项）；看失败日志 `gh run view <id> --log-failed` 不提示。' }; continue }
     if (/\/actions\/(runs|workflows\/[^/\s'"]+\/runs)\b(?!\/\S*\/(logs|jobs\/\S*\/logs))/.test(a) && !/\/(jobs|timing|artifacts)\b/.test(a)) return { k: 'ci', r: '直接读 `actions/runs` 查 CI 状态 → 用 `bash tools/ci_wait.sh [提交号|PR号]`；核上线用 `bash tools/gate.sh <提交号>`。做 CI 统计 / 复盘（jobs、耗时）不用管这条。' };
     if (/\/pulls\/(\d+|\$\{?\w+\}?)(['"\s?]|$)/.test(a) && (jq === undefined || /^[\s\[\]().,"|@\w\\=:${}-]*$/.test(jq) && !/\b(body|title|labels|user|requested_reviewers|base)\b/.test(jq) && /\b(state|merged|draft|head|mergeable\w*|merge_commit_sha)\b/.test(jq)))
-      return { k: 'pr', r: jq === undefined ? '`gh api …/pulls/<号>` 不带 --jq 会整份 PR JSON（约 20KB）进上下文，之后每轮重读。查状态用 `bash tools/pr_state.sh <PR号> status`（分支 / 头提交 / 草稿 / 是否合并 / 落后 main）；要别的字段加 `--jq`。' : '查 PR 状态 / 是否合并 / 头提交 → `bash tools/pr_state.sh <PR号> status` 一行全给；合不合得了用 `bash tools/pr_merge.sh --check <PR号>`。' };
+      return { k: 'pr', r: jq === undefined ? '`gh api …/pulls/<号>` 不带 --jq 会整份 PR JSON（约 20KB）进上下文，之后每轮重读。查状态用 `bash tools/pr_state.sh <PR号> status`（分支 / 头提交 / 草稿 / 是否合并 / 落后 main）；要别的字段加 `--jq`。' : '查 PR 状态 / 是否合并 / 头提交 → `bash tools/pr_state.sh <PR号> status` 一行全给；合不合得了用 `bash tools/pr_merge.sh <PR号> --check`。' };
   }
   return null;
 }
@@ -87,6 +105,12 @@ export function landNote(cmd, ctx) {
   const k = HARD(); if (!k || ctx < k * 1000 || !/(^|[;&|\n]\s*)(\w+=\S*\s+)*bash\s+tools\/land_pr\.sh\s+\d+(?![^\n;&|]*--(dry|check))/.test(String(cmd || ''))) return null;
   return `上下文已约 ${Math.round(ctx / 1000)}K（硬线 ${k}K）：别在这个会话里等落地。推完交给小会话（brief：PR 号 + bash tools/land_pr.sh <号>；接手用 pr_state.sh <号> take "原因"），本会话结束本轮。`;
 }
+// ①b3 回合内超长（复盘 12-29：超 200K 的会话两周 12 → 85 个、占 token 73%）：回合末和新消息的提醒管不到长自主回合 → 跑命令前提示一次，不拦
+const LONGK = () => process.env.NBQ_LONG_K !== undefined ? +process.env.NBQ_LONG_K : 200;
+export function longTurnNote(ctx) {
+  const k = LONGK(); if (!k || ctx < k * 1000) return null;
+  return `上下文已约 ${Math.round(ctx / 1000)}K：每一步都重读整段。把手上这一件做完就收尾——写交接（做到哪、下一步、PR 号），剩下的开新会话做。（只提示这一次；NBQ_LONG_K=0 可关）`;
+}
 // ①c 整读大文件（进度记录.md 等）→ 先 grep 定位，再 offset / limit 读几十行
 export function bigReadBlock(tool, inp, size) {
   if (tool !== 'Read' || !inp) return null;
@@ -103,9 +127,10 @@ const once = (input, kind) => {   // 已提示过 → true；否则记下并返�
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
   if (tool === 'Bash') {
-    const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), h = noHelpBlock(inp.command, root) || prBodyBlock(inp.command, root); if (h) return deny('poll', h);
+    const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), nh = noHelpBlock(inp.command, root); if (nh) return deny('nohelp', nh); const pb = prBodyBlock(inp.command, root); if (pb) return deny('prbody', pb);   // 12-29：原来三类都记 poll，台账数不出哪类在拦（拦的范围没变）
     const q = prBodyBlock(inp.command, root, null, { loose: true }); if (q) return hint('prgap', q + '（影子：这次只提示不拦）');   // 12-09 #1103 4e 三处漏口
     const n = landNote(inp.command, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (n && !once(input, 'land')) return hint('landctx', n);
+    const lt = longTurnNote(input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (lt && !once(input, 'longturn')) return hint('longturn', lt);   // R051：长自主回合碰不到回合末硬线
     const g = ghDirectNote(inp.command); if (!g || once(input, 'gh-' + g.k)) return null;   // 12-27 影子没降 → 升级成拦（#1103 4b）：同会话同种只拦第一次，确实要原始数据就再调一次，不会死锁
     return deny('ghdirect', g.r + '（只拦这一次：确实要原始数据，再跑一次即放行；NBQ_GHDIRECT=0 可关）');
   }
@@ -160,11 +185,11 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 }
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
-export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghdirect'];
+export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghdirect', 'nohelp', 'prbody', 'longturn'];
 // 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
 //   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
 //   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
-const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread|ghdirect)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
+const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread|ghdirect|nohelp|prbody)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
 const PRINTED = [/^\s*(?:推送被拦下|提交被拦下|提醒|❌ |⚠️ )\[nbq:(?:block|warn):([\w-]+)\]/, /^\s*(?:如果这个 PR 就是你这个会话开的|→ 有没满足的项，没有合并|doc_budget: \d+ 份文档).*\[nbq:block:([\w-]+)\]\s*$/];
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => typeof x === 'string' ? x : x?.text || '').join('\n') : '';
 export function gateHitsOf(jsonl) {
@@ -174,7 +199,7 @@ export function gateHitsOf(jsonl) {
     const c = o.message?.content;
     if (o.type === 'assistant' && Array.isArray(c)) for (const x of c) if (x?.type === 'tool_use' && x.name === 'Bash') bash.add(x.id);
     if (o.type === 'attachment' && o.attachment?.type === 'hook_additional_context') { const t = textOf(o.attachment.content), e = o.attachment.hookEvent;   // 钩子注入的提示（12-08 newtask、12-09 ghdirect）
-      if (e === 'UserPromptSubmit' && /^\[nbq:newtask\]/m.test(t)) add(hits, 'newtask'); else if (e === 'PreToolUse' && /^\[nbq:ghdirect\]/m.test(t)) add(hits, 'ghdirect') }
+      if (e === 'UserPromptSubmit' && /^\[nbq:newtask\]/m.test(t)) add(hits, 'newtask'); else if (e === 'PreToolUse') for (const k of ['ghdirect', 'longturn']) if (new RegExp(`^\\[nbq:${k}\\]`, 'm').test(t)) add(hits, k) }
     if (o.type !== 'user') continue;
     if (o.isMeta && /^Stop hook (feedback|blocking error)/.test(textOf(c))) for (const [, k] of textOf(c).matchAll(STOPPED)) add(hits, k);
     if (Array.isArray(c)) for (const x of c) {
@@ -204,4 +229,4 @@ export function postLedger(input, { dir = os.tmpdir(), run = spawnSync, now = Da
   return null;
 }
 // 开会话时自动注入的常驻规矩（不放 CLAUDE.md，不占规则预算；每个会话、每个人拉到仓库就得到同一份；协作者 #346）
-export const START_NOTE = '省 token 常驻规矩：①授权前置——被点名的任务按交接一路做到合并，只在红线 / 单向门才停，不以「要我开始吗/是否继续」收尾；②等复核或等 CI 的 PR：推完就结束本轮，不订阅、不设兜底唤醒；③一件事一个会话，合并或交接后换新会话；④查状态只用 pr_state.sh / ci_wait.sh / pr_merge.sh --check；列 PR / Issue 用 gh api REST，别写 gh pr|issue view|list，也别手写 sleep 轮询（会被拦，白费一轮）。';
+export const START_NOTE = '省 token 常驻规矩：①授权前置——被点名的任务按交接一路做到合并，只在红线 / 单向门才停，不以「要我开始吗/是否继续」收尾；②等复核或等 CI 的 PR：推完就结束本轮，不订阅、不设兜底唤醒；③一件事一个会话，合并或交接后换新会话；④查状态只用 pr_state.sh / ci_wait.sh / pr_merge.sh <号> --check；列 PR / Issue 用 gh api REST，别写 gh pr|issue view|list，也别手写 sleep 轮询（会被拦，白费一轮）。';
