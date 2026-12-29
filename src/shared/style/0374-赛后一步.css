@@ -1,0 +1,16 @@
+/* 赛后卡一步版 */
+.rc.r1 .rc-hero{padding-top:12px;padding-bottom:12px}
+.rc.r1 .uf-g{margin-top:10px;text-align:left}
+.rc.r1 .rc-priv{margin:10px 0}
+.r1a{text-align:center}.r1a .uf-g{text-align:left}
+.r1-feel{margin:16px 0 6px;font-size:13px;color:var(--mut)}
+.r1-fly{font-size:34px;animation:r1fly .7s cubic-bezier(.2,.8,.3,1) both}
+@keyframes r1fly{from{transform:translate(-90px,36px) rotate(-220deg);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.r1-fly{animation:none}}
+.rc.r1 .r1-who{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left}
+.rc.r1 .r1-who small{display:block}
+.rc.r1 [data-rc="done"]{position:sticky;bottom:0;z-index:2}
+/* 弹层开着时轻提示挪到顶部，不盖弹层里的按钮（方案 v3 U4） */
+body:has(#sheet.show .uf.rc.pv,#sheet.show .pv-sheet,#mbg.show .uf.rc.pv,#mbg.show .pv-sheet) .toast:not(.late-chip){top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto}
+.rc.r1 .rc-u .pv-a{flex:none;margin-left:auto}
+.rc.r1 .r1-grp{margin:10px 0 4px;text-align:left}

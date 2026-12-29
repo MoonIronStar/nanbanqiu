@@ -206,6 +206,12 @@ try {
   r = await call('GET', '/api/me/after', tH); T('赛后读回：别人的偏好看不到（只返回自己的）', r.s === 200 && !r.j.prefs.some(x => x.target_id === H), r.j);
   r = await call('GET', '/api/me/after', null); T('赛后读回：没登录 → 401', r.s === 401, r);
   r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'love' }); T('偏好：值不对 → 422 invalid', r.s === 422 && r.j.error === 'invalid', r);
+  const mine = async () => (await call('GET', '/api/me/after', tP)).j.prefs.find(x => x.target_id === H);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less', reason: 'level', mute: false }); let got = await mine(); T('偏好：少遇到带原因、不静音 → 读回', r.s === 200 && got.reason === 'level' && got.mute_dm === false, [r, got]);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less', mute: true }); got = await mine(); T('偏好：勾静音、没选原因', r.s === 200 && got.reason === null && got.mute_dm === true, [r, got]);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less' }); got = await mine(); T('偏好：旧写法（不带 mute）少遇到仍静音', r.s === 200 && got.mute_dm === true, [r, got]);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'less', reason: 'bogus', mute: false }); T('偏好：原因不对 → 422', r.s === 422 && r.j.error === 'invalid', r);
+  r = await call('PUT', `/api/players/${H}/pref`, tP, { pref: 'more' });
   r = await call('PUT', `/api/players/${P}/pref`, tP, { pref: 'more' }); T('偏好：对自己 → 422 invalid', r.s === 422, r);
   r = await call('POST', `/api/players/${H}/kudos`, tP, { game_id: G }); T('好评：没一起打过 → 4xx（不是 200）', r.s >= 400 && r.s < 500, r);
   r = await call('POST', `/api/players/${H}/kudos`, tP, {}); T('好评：缺 game_id → 422', r.s === 422);
@@ -363,6 +369,17 @@ try {
   r = await call('DELETE', '/api/me', tQ); T('注销账号：重复注销 → 403 account_deleted 或 409 state_changed', (r.s === 403 && r.j.error === 'account_deleted') || (r.s === 409 && r.j.error === 'state_changed'), r);
   r = await call('POST', '/api/games', tQ, await NG({ starts_at: await slot(4, '18:00') })); T('注销后不能发局 → 403 account_deleted', r.s === 403 && r.j.error === 'account_deleted', r);
   r = await call('POST', '/api/me/restore', tQ); T('30 天内恢复 → 200', r.s === 200, r);
+  // 恢复 = 回到注销前的状态：处理期限和原因都在，连做两轮也一样；已到期的暂停 = 正常
+  { const st = async () => (await admin.query('select status, status_until, status_reason, status_since from users where id = $1', [Q])).rows[0];
+    const put = async (s, days, ago) => { await admin.query(`update users set status = $2, status_reason = 'harass', status_since = now() - make_interval(days => $4), status_until = case when $3::int is null then null else now() - make_interval(days => $4) + make_interval(days => $3) end where id = $1`, [Q, s, days, ago]);
+      await admin.query(`insert into user_status_log(user_id, from_status, to_status, reason, reason_code, duration_days, until, created_at) select id, 'active', $2, '骚扰', 'harass', $3, status_until, status_since from users where id = $1`, [Q, s, days]) };
+    const round = async () => [(await call('DELETE', '/api/me', tQ)).s, (await call('POST', '/api/me/restore', tQ)).s].join();
+    for (const [s, days] of [['suspended', 30], ['banned', null], ['limited', null], ['review', null]]) { await put(s, days, 3); const was = await st();
+      for (const n of [1, 2]) { const c = await round(), now = await st(); T(`恢复账号：注销前是 ${s} → 恢复后还是（第 ${n} 轮），期限和原因不变`, c === '200,200' && JSON.stringify(now) === JSON.stringify(was), [c, was, now]) } }
+    r = await call('POST', '/api/games', tQ, await NG({ starts_at: await slot(4, '18:00') })); T('恢复账号：注销前待核实，恢复后照旧能发普通局', r.s === 200, r);
+    await put('suspended', 7, 6); await call('DELETE', '/api/me', tQ); await admin.query(`update user_status_log set until = now() - interval '1 minute' where user_id = $1 and to_status = 'suspended'`, [Q]);
+    r = await call('POST', '/api/me/restore', tQ); { const now = await st(); T('恢复账号：注销期间暂停已到期 → 正常', r.s === 200 && now.status === 'active' && now.status_until === null && now.status_reason === null, [r, now]) }
+    await call('DELETE', '/api/me', tQ); r = await call('POST', '/api/me/restore', tQ); T('恢复账号：注销前正常 → 正常', r.s === 200 && (await st()).status === 'active', r) }
   await admin.query(`update users set status = 'deleted', status_since = now() - interval '31 days' where id = $1`, [Q]);
   r = await call('POST', '/api/me/restore', tQ); T('超过 30 天恢复 → 410 restore_expired', r.s === 410 && r.j.error === 'restore_expired', r);
 
