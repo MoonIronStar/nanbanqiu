@@ -7,10 +7,11 @@ function nsrHit(c){if(!c||c.type!=='user'||!ME)return null;const now=Date.now();
   const g=GAMES.filter(g=>g.status!=='cancelled'&&rcEnd(g)<=now&&now-rcEnd(g)<GR.NS_WIN&&!(NS[nsKey(g.id,c.id)]||new Set()).has(ME.id)
     &&[ME.id,c.id].every(u=>PARTS.some(p=>p.game_id===g.id&&p.user_id===u&&p.status==='approved'))).sort((a,b)=>rcEnd(b)-rcEnd(a))[0];
   return g?{gid:g.id,uid:c.id}:null}
-function nsrAsk(hit,note){const g=GAMES.find(x=>x.id===hit.gid),c=V(g),u=U(hit.uid),who=esc(u.name.split(' ')[0]);NSR=hit;
-  const counts=g.host_id===ME.id||g.capacity===2;
-  UF_OPEN(`<div class="uf nsr"><div class="uf-h">${who} 没到场？</div><p class="uf-s">${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}。结束 48 小时内可以直接记「没来」：${counts?'TA 会收到通知，可以申诉。':'还需要发起人或另一位球友确认才算数。'}48 小时内能在这场的赛后卡里撤回。${note?'你写的补充说明不会随这条发出。':''}</p>
-    <button class="btn btn-p w100" data-nsr="yes">确认没来</button><button class="btn w100" data-nsr="report">不是这场，照常举报</button></div>`)}
+function nsrAsk(hit,note){const g=GAMES.find(x=>x.id===hit.gid),u=U(hit.uid),who=esc(u.name.split(' ')[0]);NSR=hit;
+  const counts=g.host_id===ME.id||g.capacity===2,d=new Date(rcEnd(g)+GR.NS_WIN),until=`${relDay(d)} ${hm(d)} 前`;
+  UF_OPEN(`<div class="uf nsr"><div class="uf-h">${who} 这场没来？</div>${aplCard(g,hit.uid)}
+    <button class="btn btn-p w100" data-nsr="yes">记为没来</button><p class="uf-n">${counts?'TA 会收到通知、可以申诉':'现在还不算数，要发起人或另一位球友也确认'}<br>${until}你可以撤回${note?'<br>你写的补充说明不会随这条发出':''}</p>
+    <button class="uf-q" data-nsr="report">不是这场，照常举报</button></div>`)}
 function nsrMark(gid,uid){if(nbqOn())return nbqNoshow(gid,uid,true);
   const k=nsKey(gid,uid),was=nsConfirmed(gid,uid);(NS[k]=NS[k]||new Set()).add(ME.id);
   if(!was&&nsConfirmed(gid,uid)&&!NS_TOLD.has(k)){NS_TOLD.add(k);notify(uid,'noshow',gid,null)}
