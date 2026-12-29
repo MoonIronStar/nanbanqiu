@@ -13,6 +13,7 @@ function snMapMix(){const off=UI.page+UI.mapDay,list=snOn(off),box=$('#mapEl')&&
   if(!pins.length||!SN.pinMap)return;   // 没有 Leaflet 的示意图不画俱乐部，也就不加图例
   box.querySelectorAll('.mapempty').forEach(e=>e.remove());const leg=box.querySelector('.mapleg');if(leg)leg.insertAdjacentHTML('beforeend','<span><i class="csn-leg"></i>Club Social</span>')}
 if(NBQ_SOCIAL_ON){DISC_EXTRA=snBands;
+  const _a=agendaHTML;agendaHTML=function(){return _a.apply(this,arguments)+snFailHTML()};
   const _m=renderMap;renderMap=function(){const r=_m.apply(this,arguments);try{snMapMix()}catch(e){console.error(e)}return r}}
 snStart(document.body);
 if(NBQ_SOCIAL_ON)$('.nav').addEventListener('click',e=>{if(snAt()&&e.target.closest('[data-tab],[data-a]'))snDrop()});
