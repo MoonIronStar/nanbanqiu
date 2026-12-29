@@ -106,4 +106,6 @@ T('文档大小按数据库量法（字节 + jsonb 空格）', dbBytes({ a: '中
 const { verifyMatches } = await import(pathToFileURL(path.join(DIR, 'docs/design/ao2027/daily_sync.mjs')).href);
 const sm = rehearseShift(sampleOfficial('2026'), '2027-01-17'), smP = planSync(live(), sm, sm.courts);
 T('模拟数据：约 920 场、过官方核对、能过发布校验、大小在库限内', sm.matches.length > 880 && sm.matches.length < 960 && !verifyMatches({ matches: [] }, sm, { start: '2027-01-10', end: '2027-01-31' }).problems.length && !smP.stop && dbBytes(smP.doc) < 250_000, [sm.matches.length, dbBytes(smP.doc || {}), smP.stop]);
+const fr = applyAuto(base2(), { extras: [...g0.extras, { ...X('late', '后来公布的'), fresh: true }] });
+T('首版之后才收录的活动：第一次跑也补上页面', fr.doc.sessions[0].extra.some(x => x.title === '后来公布的') && !fr.doc.sessions[0].extra.some(x => x.title === '以前删过的'), fr.doc.sessions);
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
