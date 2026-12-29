@@ -153,8 +153,8 @@ jobs:
       - name: 今天要不要跑
         id: when
         run: |
-          d=$(TZ=Australia/Melbourne date +%F); h=$(TZ=Australia/Melbourne date +%H)
-          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" < 2027-02-01 ]] && { [ "$h" = 00 ] || [[ "$d" > 2027-01-10 ]]; }; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在同步窗口，跳过"
+          d=$(TZ=Australia/Melbourne date +%F)   # 别按几点判断：GitHub 定时常晚一小时以上
+          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" < 2027-02-01 ]] && { [ "${{ github.event.schedule }}" = "0 13 * * *" ] || [[ "$d" > 2027-01-10 ]]; }; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在同步窗口，跳过"
           echo "day=$d" >> "$GITHUB_OUTPUT"
       - name: 同步 + 核对
         id: sync
