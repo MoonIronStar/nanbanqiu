@@ -174,6 +174,15 @@ const H = 3600e3;
     await wait(pg, () => /No Time TC/.test((document.getElementById('snDet') || {}).textContent || ''));
     T(F + ' 直接打开没写开始时间的那场：写「时间待定」', await E(pg, () => /时间待定/.test((document.querySelector('#snDet .csn-when') || {}).textContent || '')));
     T(F + ' 场地信息查不到：不显示「场地」，不写没灯', !/场地|没灯|无灯/.test(await det(pg)), await det(pg)); await ctx.close();
+    // 更正被采纳的通知（social_fixed，迁移 20270216）：开关开 = 收、文案、点开去那一场；开关关 = 不收
+    const fx = [{ id: 91, kind: 'social_fixed', social_no: 1, game_id: null, actor_id: null, read_at: null, created_at: new Date().toISOString() }];
+    ({ pg, ctx } = await open({ web }));
+    const nf = await E(pg, r => { const l = nbqNtfList(r, 'me', new Set(), new Set(), {}); return { n: l.length, no: l[0] && l[0].social_no, t: l[0] ? ntfText(l[0]) : null } }, fx);
+    T(F + ' 更正被采纳的通知：收进消息列表，带活动编号，文案写「已经改好了」', nf.n === 1 && nf.no === 1 && /已经改好了/.test(nf.t[0]), nf);
+    await E(pg, r => nrOpen(nbqNtfList(r, 'me', new Set(), new Set(), {})[0]), fx);
+    T(F + ' 点开这条通知 = 去那一场的详情', await wait(pg, () => location.hash === '#/social/1'), await E(pg, () => location.hash)); await ctx.close();
+    ({ pg, ctx } = await open({ web, flag: '0' }));
+    T(F + ' 开关关着：不收这种通知', await E(pg, r => nbqNtfList(r, 'me', new Set(), new Set(), {}).length === 0, fx)); await ctx.close();
     // 截图回归看到的两处（#1981）：今天停办已有红框，停办列表不再说一遍；「不在了」卡片和正文一样留边
     ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [{ ...ITEMS[0], cx: [{ date: TODAY, note: '场地维修' }, { date: '2026-10-21', note: null }] }] }));
     await wait(pg, () => /这天停办/.test((document.getElementById('snDet') || {}).textContent || ''));
