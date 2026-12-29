@@ -6,7 +6,7 @@ const BD={code:NBQ_BOARD_ON&&typeof location!=='undefined'&&(location.pathname.m
 const bdGame=id=>BD.code&&BD.data&&BD.data.games.find(g=>g.id===id)||null;
 const nbqBoardOf=id=>{const g=bdGame(id);return g&&g.direct?BD.code:null};
 function bdMerge(){if(!BD.code||!BD.data)return;
-  BD.data.games.forEach(x=>{let g=GAMES.find(y=>y.id===x.id);if(!g){g={...x};GAMES.push(g);nbqCompose([g],PARTS,USERS)}if(x.direct)g.join_mode='instant'})}
+  BD.data.games.forEach(x=>{if(!VEN[x.venue_id])return;   /* 球场读不到（停用）的场次不画，免得 V() 整页出错 */let g=GAMES.find(y=>y.id===x.id);if(!g){g={...x};GAMES.push(g);nbqCompose([g],PARTS,USERS)}if(x.direct)g.join_mode='instant'})}
 // 整页重读之后（登录进来、加入成功、回到前台）：先把场次补回去，再重读清单（人数和名单是服务器的）
 function bdKeep(){if(!BD.code)return;bdMerge();clearTimeout(BD.t);BD.t=setTimeout(bdLoad,60)}
 async function bdLoad(){if(!BD.code||!NBQ_NET)return;const seq=++BD.seq,anon=typeof ME==='undefined'||!ME;

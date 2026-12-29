@@ -106,4 +106,4 @@ try {
   await call('DELETE', '/api/me', tok.H); await q(`update users set status_since = now() - interval '31 days' where id=$1`, [uid.H]); await q('select job_anonymize_deleted()');
   T('注销满 30 天：清单删掉', !(await q('select 1 from host_boards where host_id=$1', [uid.H])).length);
 } finally { try { await admin?.end() } catch (_) { } c.stop() }
-console.log(`pg/board: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
+console.log(`board: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
