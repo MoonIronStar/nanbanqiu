@@ -74,6 +74,7 @@ shared/style/0320-球友.css
 shared/style/0330-首页引导条.css
 shared/style/0340-验证码状态.css
 shared/style/0345-保存反馈.css
+shared/style/0346-提示条.css
 shared/style/0346-确认框.css
 shared/style/0347-发送输入条.css
 shared/style/0350-微信群入口开关.css
@@ -88,6 +89,7 @@ shared/style/0382-看球_墙.css
 shared/style/0383-看球_票根.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0392-时刻.css
 shared/style/0398-留个时间.css
 web/style/0391-地图_外壳.css
 shared/style/0392-社交夜.css
@@ -204,6 +206,10 @@ shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
+shared/script/0512-时刻动效.js
+shared/script/0513-时刻.js
+shared/script/0514-徽章墙.js
+shared/script/0515-时刻回看.js
 shared/script/0544-庆祝延后48小时.js
 shared/script/0543-赛后过期提示.js
 shared/script/0542-申诉页.js
@@ -251,6 +257,8 @@ shared/script/0633-社交夜_固定场.js
 shared/script/0634-社交夜_纠错.js
 shared/script/0635-社交夜_反馈.js
 shared/script/0636-社交夜_问清再去.js
+shared/script/0650-球局单.js
+shared/script/0651-球局单_发起.js
 web/script/0632-社交夜_外壳.js
 web/script/0221-我的页左卡右铺.js
 web/script/0260-分享球员卡.js

@@ -36,6 +36,13 @@ try {
   const long = '地点：后面那两片场｜'.padEnd(300, '长');
   const s1 = await flag({ kind: 'club_confirmed', note: long });
   T('300 字和 club_confirmed 能提交', s1.ok, s1);
+  // 批量导入排在后面（20270219）：页面只取前 50 条，积压的导入再早也不能挡住新提醒
+  T('排序迁移可重复跑', [1, 2].every(() => !loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270219_social_queue_order.sql')).length));   // 上面重跑过 20270161，这里换回新版
+  await q(`insert into venue_suggestions(venue_id, payload, origin, target, target_id, op, changes, evidence, created_at)
+    select v.id, '{"v":2}', 'import', 'venue', v.id, 'update', '{}', '{"batch":"order-test"}', now() - interval '30 days' from (select id from venues limit 1) v, generate_series(1, 60)`);
+  const od = (await op(`select admin_social_queue()`)).r, od1 = od.findIndex(x => x.origin === 'import');
+  T('待审核队列：60 条更早的导入不挡后来的提醒', od.length === 50 && od1 > 0 && od.slice(od1).every(x => x.origin === 'import'), od.map(x => x.origin));
+  await q(`delete from venue_suggestions where evidence->>'batch' = 'order-test'`);
   let r = await op(`select admin_social_queue()`);
   const it = r.ok && r.r.find(x => x.id === s1.r.id);
   T('队列带当前全部字段和时间规则、原网页', !!it && it.session.current.fee_visitor === 10 && it.session.current.times.length === 1 && it.session.current.source.url.includes('alpha') && it.stale === false, it);

@@ -79,6 +79,20 @@ export const fromApiAoSession = (doc, key) => doc && Array.isArray(doc.sessions)
 export const fromApiAoMeet = r => { const p = r && r.post, m = p && p.meet; if (!m || !/^\d{4}-\d{2}-\d{2}:[dn]$/.test(p.session_key || '')) return null;
   const cap = +m.capacity || 0; return { id: p.id, session: p.session_key, at: /^\d{2}:\d{2}$/.test(m.at || '') ? m.at : '', place: String(m.place || '').slice(0, 24), capacity: cap, left: cap ? Math.max(0, cap - (+m.members || 0)) : null, closed: !!m.closed, cancelled: !!m.cancelled } };
 
+// 本周球局单（#2125）：/b/<码>。标题和前台 bdTitle 同一套（tests/unit/board_card 核对）；描述只写星期、时间、球场，不写缺几位（卡片会被缓存）
+export const boardTitle = b => { const base = `${b.host.split(' ')[0]} 约球接龙`, g = b.games;
+  if (b.joiner) return `${b.joiner.name.split(' ')[0]} 加入了 ${b.joiner.wd} ${b.joiner.t}｜${base}`;
+  if (!g.length) return base; const x = g[0].md, y = g[g.length - 1].md; return `${base}｜${x === y ? x : x + '–' + y}` };
+export const boardDesc = b => b.games.length ? b.games.slice(0, 4).map(g => `${g.wd} ${g.t} ${g.v}`).join('；') + (b.games.length > 4 ? ` 等 ${b.games.length} 场` : '') : '这周还没有公开球局';
+export function fromApiBoard(r, code) {
+  if (!r || !r.host || !Array.isArray(r.games)) return null;
+  const when = iso => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map(x => [x.type, x.value]));
+    return { wd: WD[new Date(Date.UTC(+p.year, p.month - 1, +p.day)).getUTCDay()], md: `${+p.month}/${+p.day}`, t: `${p.hour}:${p.minute}` } };
+  const games = r.games.map(g => ({ ...when(g.starts_at), v: g.short_name || g.venue_name, code: g.share_code }));
+  const j = r.joiner && games.find(g => g.code === r.joiner.share_code);
+  return { code, host: r.host.nickname, games, joiner: j ? { name: r.joiner.nickname, wd: j.wd, t: j.t } : null };
+}
+
 // 一条分享链接 → 卡片信息。找不到就用品牌通用卡片
 export function cardFor(kind, key, data, origin, pathname, now = new Date()) {
   const img = origin + BRAND.image;
@@ -88,6 +102,7 @@ export function cardFor(kind, key, data, origin, pathname, now = new Date()) {
     return { title: w ? wallTitle(w) : WALLS.title, desc: w ? wallDesc(w) : WALLS.desc, image: img, url: origin + pathname } }
   if (kind === 'c' || kind === 'courts') { const c = kind === 'c' && (data.courts || []).find(x => String(x.no) === String(+key));
     return { title: c ? courtTitle(c) : COURTS.title, desc: c ? courtDesc(c) : COURTS.desc, image: img, url: origin + pathname } }
+  if (kind === 'b') { const b = (data.boards || []).find(x => x.code === key); if (b) return { title: boardTitle(b), desc: boardDesc(b), image: img, url: origin + pathname } }
   if (kind === 'a') { const a = aoKeyOf(key), x = a && (data.ao || []).find(y => (a.t === 's' ? y.key : y.id) === a.k);
     return { title: x ? (a.t === 's' ? aoSesTitle(x, now) : aoMeetTitle(x, now)) : AO.title, desc: x ? (a.t === 's' ? aoSesDesc(x) : aoMeetDesc(x)) : AO.desc, image: img, url: origin + pathname } }
   return { title: BRAND.title, desc: BRAND.desc, image: img, url: origin + pathname };

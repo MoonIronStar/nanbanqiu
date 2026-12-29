@@ -103,6 +103,9 @@
 | req_sort | 球局 | C | 申请列表换排序 | game_id, sort |
 | req_expand | 球局 | C | 展开收起的申请 | game_id |
 | game_share_open | 分享 | C | 打开球局分享 | game_id |
+| board_open | 分享 | C | 打开本周球局单 | games, own(0/1) |
+| board_join_tap | 分享 | C | 在球局单里点「加入」 | game_id |
+| board_share | 分享 | C | 分享本周球局单 | from(list/joined), ch |
 | share_copy_link | 分享 | C | 复制球局链接 | game_id |
 | share_copy_text | 分享 | C | 复制球局文案（发微信群） | game_id |
 | share_system | 分享 | C | 系统分享 | game_id |
@@ -142,6 +145,9 @@
 | badge_share | 成长 | C | 徽章分享 | code, to(moments/xhs), action(save/copy) |
 | level_view | 成长 | C | 看到升级庆祝 | lv |
 | level_info_open | 成长 | C | 打开等级说明 | — |
+| moment_show | 成长 | C | 时刻仪式卡 / 轻卡出现 | kind, lv |
+| moment_close | 成长 | C | 关掉时刻 | kind, ms |
+| moment_share | 成长 | C | 把「我的时刻」做成图片 | action(make/save) |
 | notif_open | 通知 | C | 点开一条通知 | kind, from(push/list/banner), notif_id |
 | notif_settings_open | 通知 | C | 打开提醒方式 | — |
 | push_enable | 通知 | C | 申请推送权限的结果 | result(granted/denied/unsupported), env |

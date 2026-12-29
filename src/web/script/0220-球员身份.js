@@ -158,7 +158,7 @@ function mineSampleHTML(){
 function renderMine(){
   let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub"></div></div></div>`;
   if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="pv">${mineSampleHTML()}<div class="pv-cta"><div class="pv-card"><span class="pv-ic"><svg width="30" height="30"><use href="#i-cal"/></svg></span><b>登录后查看你的球局</b><button class="btn btn-p" data-a="login">登录 / 注册</button></div></div></div>`});return}
-  const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
+  const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);h+=bhEntry();
   const thisMonth=past.filter(c=>cwOf(c.start).getMonth()===cwOf(NOW).getMonth()&&cwOf(c.start).getFullYear()===cwOf(NOW).getFullYear()).length;
   h+=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`;
   h+=ivqHTML();

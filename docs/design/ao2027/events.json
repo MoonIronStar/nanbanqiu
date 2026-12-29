@@ -411,6 +411,57 @@
    "lineup_en": "8x ARIA nominee Genesis Owusu brings his genre-defying blend of funk, soul, punk and alternative pop to TOPCOURT, alongside Skeleten, DEVAURA and Erika Ever.",
    "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
    "fetched_at": "2026-12-17"
+  },
+  {
+   "id": "rla-preshow",
+   "date": "2027-01-17",
+   "end_date": "2027-01-31",
+   "title": "RLA 夜场前现场演出（18:45 开场，早 15 分钟）",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ausopen.com/articles/news/eight-fan-friendly-changes-australian-open-2027",
+   "confidence": "confirmed",
+   "fetched_at": "2026-12-29",
+   "added_at": "2026-12-29"
+  },
+  {
+   "id": "rla-0117",
+   "date": "2027-01-17",
+   "title": "RLA 夜场演出：Michael Paynter",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ausopen.com/articles/news/australian-open-unveils-star-studded-rod-laver-arena-entertainment-line",
+   "confidence": "confirmed",
+   "fetched_at": "2026-12-29",
+   "added_at": "2026-12-29"
+  },
+  {
+   "id": "rla-0122",
+   "date": "2027-01-22",
+   "title": "RLA 夜场演出：Darren Criss",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ausopen.com/articles/news/australian-open-unveils-star-studded-rod-laver-arena-entertainment-line",
+   "confidence": "confirmed",
+   "fetched_at": "2026-12-29",
+   "added_at": "2026-12-29"
+  },
+  {
+   "id": "rla-0129",
+   "date": "2027-01-29",
+   "title": "RLA 夜场演出：Ronan Keating",
+   "location": "Rod Laver Arena",
+   "source_url": "https://ausopen.com/articles/news/australian-open-unveils-star-studded-rod-laver-arena-entertainment-line",
+   "confidence": "confirmed",
+   "fetched_at": "2026-12-29",
+   "added_at": "2026-12-29"
+  },
+  {
+   "id": "gates-0117",
+   "date": "2027-01-17",
+   "title": "正赛起墨尔本公园每天 9:00 开门",
+   "location": "Melbourne Park",
+   "source_url": "https://ausopen.com/articles/news/eight-fan-friendly-changes-australian-open-2027",
+   "confidence": "confirmed",
+   "fetched_at": "2026-12-29",
+   "added_at": "2026-12-29"
   }
  ],
  "item_fields": [
@@ -428,7 +479,7 @@
   "evidence",
   "checked_at"
  ],
- "version": "0.4.1",
+ "version": "0.4.2",
  "changelog": [
   {
    "version": "0.1.0",
@@ -454,6 +505,11 @@
    "version": "0.4.1",
    "date": "2026-12-17",
    "change": "每日同步：live-0131：reported → confirmed（官网页面重新出现「Benny Benassi、John Cain Arena」）；AO LIVE 官方页 6 场"
+  },
+  {
+   "version": "0.4.2",
+   "date": "2026-12-29",
+   "change": "官网 12-22 公告：RLA 夜场开场演出（含三位艺人日期）、夜场 18:45、正赛 9:00 开门"
   }
  ]
 }

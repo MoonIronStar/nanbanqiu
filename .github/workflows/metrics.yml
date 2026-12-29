@@ -26,7 +26,7 @@ on:
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
-      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；social-verify = 独立来源比对（只读）；social-drill = 抓取失败告警演练（不连库，开一个演练 Issue）；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-drill, social-check, social-verify], default: off }
+      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；social-verify = 独立来源比对（只读）；social-drill = 抓取失败告警演练（不连库，开一个演练 Issue）；social-change = 改页演练（只写测试库，再跑一次改回）；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-drill, social-change, social-check, social-verify], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       courts: { description: '改为只跑「免费公共网球场收集」（handoff/public-courts-collector/方案.md）：new = 重拉 OSM；courts-raw/<日期>-<运行号> = 沿用那次原始结果（调规则用）；留空 = 不跑', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
@@ -151,16 +151,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 今天要不要跑
+        env: { CRON: "${{ github.event.schedule }}" }
         id: when
         run: |
-          d=$(TZ=Australia/Melbourne date +%F); h=$(TZ=Australia/Melbourne date +%H)
-          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" < 2027-02-01 ]] && { [ "$h" = 00 ] || [[ "$d" > 2027-01-10 ]]; }; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在同步窗口，跳过"
+          d=$(TZ=Australia/Melbourne date +%F)   # 别按几点判断：GitHub 定时常晚一小时以上
+          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" < 2027-02-01 ]] && { [ "$CRON" = "0 13 * * *" ] || [[ "$d" > 2027-01-10 ]]; }; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在同步窗口，跳过"
           echo "day=$d" >> "$GITHUB_OUTPUT"
       - name: 同步 + 核对
         id: sync
         if: steps.when.outputs.go
         run: |
-          rc=0; AO_REPORT="$RUNNER_TEMP/ao_report.md" node docs/design/ao2027/daily_sync.mjs || rc=$?
+          rc=0; AO_REPORT="$RUNNER_TEMP/ao_report.md" AO_NEWS="$RUNNER_TEMP/ao_news.md" node docs/design/ao2027/daily_sync.mjs || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"; [ "$rc" = 0 ] || [ "$rc" = 2 ] || [ "$rc" = 1 ] || exit "$rc"
       - name: 有变化就提交（先过单测）
         if: steps.sync.outputs.rc == '0'
@@ -172,6 +173,13 @@ jobs:
           git push origin HEAD:main || {
             b="ao-sync/${{ steps.when.outputs.day }}-$GITHUB_RUN_ID"; git push origin "HEAD:refs/heads/$b"
             gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -f head="$b" -f base=main -f body="$(cat "$RUNNER_TEMP/ao_report.md")"$'\n\n（推 main 被规则拒绝，改开 PR；核对已过）'; }
+      - name: 官方有新公告 → 开 Issue 请管理员看
+        if: steps.sync.outputs.rc == '0'
+        run: |
+          [ -s "$RUNNER_TEMP/ao_news.md" ] || exit 0
+          t="看球：官方新公告待看 ${{ steps.when.outputs.day }}"
+          body="$(cat "$RUNNER_TEMP/ao_news.md")"$'\n\n要不要改页面由管理员决定（后台「看球内容」）。上面的标题是官网原文。@SMG562'
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
       - name: 核对不过 / 出错 → 开 Issue 告警
         if: ${{ !cancelled() && steps.when.outputs.go && (steps.sync.outputs.rc == '1' || steps.sync.outputs.rc == '2' || steps.sync.outcome == 'failure') }}
         run: |
@@ -183,7 +191,8 @@ jobs:
           exit 1
 
   watch-sync:
-    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.watch == 'dry' || inputs.watch == 'write' || startsWith(inputs.watch, 'rehearse')))) }}
+    needs: ao-sync   # 先等当晚数据进仓库；ao-sync 被跳过（手动只跑发布）时照样跑
+    if: ${{ !cancelled() && !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && (github.event.schedule == '0 13 * * *' || github.event.schedule == '0 7 * * *')) || (github.event_name == 'workflow_dispatch' && (inputs.watch == 'dry' || inputs.watch == 'write' || startsWith(inputs.watch, 'rehearse')))) }}
     concurrency: { group: watch-sync, cancel-in-progress: false }
     environment: staging   # NBQ_DB_URL_STAGING 在这个环境里；不声明就读不到、静默跳过
     permissions: { contents: read, issues: write }
@@ -192,11 +201,12 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}', DRY: "${{ github.event_name == 'workflow_dispatch' && inputs.watch != 'write' && inputs.watch != 'rehearse' && '1' || '' }}", REHEARSE: "${{ startsWith(inputs.watch, 'rehearse') && '2026' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main }
       - name: 今天要不要跑
         id: when
         run: |
           d=$(TZ=Australia/Melbourne date +%F); echo "day=$d" >> "$GITHUB_OUTPUT"
-          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" > 2027-01-10 ]] && [[ "$d" < 2027-02-02 ]]; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在赛期，跳过"
+          { [ "${{ github.event_name }}" = workflow_dispatch ] || [[ "$d" < 2027-02-02 ]]; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::赛事结束，跳过"   # 赛前也跑：脚本只补预置场次和活动
       - name: 装依赖
         if: steps.when.outputs.go
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -204,7 +214,7 @@ jobs:
         id: stg
         if: steps.when.outputs.go
         continue-on-error: true
-        env: { NBQ_WATCH_DB: staging, NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_STAGING }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/stg.md', NBQ_WATCH_DRY: '${{ env.DRY }}',
+        env: { NBQ_WATCH_DB: staging, NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_STAGING }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/stg.md', NBQ_WATCH_DRY: '${{ env.DRY }}', NBQ_WATCH_PRACTICE: '${{ vars.NBQ_WATCH_PRACTICE }}',
                NBQ_WATCH_REHEARSE: '${{ env.REHEARSE }}', NBQ_WATCH_OFFLINE: "${{ inputs.watch == 'rehearse-size' && '1' || '' }}" }
         run: |   # 缺后台账号变量：赛期内退出 3（标红 + 下面开 Issue），赛期外只写进报告第一行（A4）。连接串在 staging 环境里一直有，读不到 = 环境没声明，任何时候都算失败
           [ -n "$NBQ_DB_URL" ] || { echo "❌ 跳过测试库：读不到 Secret NBQ_DB_URL_STAGING（staging 环境）" > "$NBQ_WATCH_REPORT"; echo "::error::读不到 NBQ_DB_URL_STAGING（staging 环境）"; exit 1; }
@@ -214,7 +224,7 @@ jobs:
         if: steps.when.outputs.go
         continue-on-error: true
         # 演练时正式库连接串直接给空（脚本也会拒绝演练正式库，这里再挡一层）
-        env: { NBQ_WATCH_DB: prod, NBQ_DB_URL: "${{ !env.REHEARSE && secrets.NBQ_WATCH_DB_URL_PROD || '' }}", NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_PROD }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/prod.md', NBQ_WATCH_DRY: '${{ env.DRY }}', NBQ_WATCH_REHEARSE: '${{ env.REHEARSE }}' }
+        env: { NBQ_WATCH_DB: prod, NBQ_DB_URL: "${{ !env.REHEARSE && secrets.NBQ_WATCH_DB_URL_PROD || '' }}", NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_PROD }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/prod.md', NBQ_WATCH_DRY: '${{ env.DRY }}', NBQ_WATCH_REHEARSE: '${{ env.REHEARSE }}', NBQ_WATCH_PRACTICE: '${{ vars.NBQ_WATCH_PRACTICE }}' }
         run: node server/watch/sync_schedule.mjs
       - name: 报告（第一行：哪一库跳过了、为什么）
         if: ${{ !cancelled() && steps.when.outputs.go }}
@@ -237,13 +247,13 @@ jobs:
   #   先对测试库跑；正式库要另设仓库变量 NBQ_SOCIAL_WATCH_PROD=1（并已有 Secret NBQ_SOCIAL_DB_URL_PROD）才跑。库里还没有迁移 20270151 就跳过。
   #   出错 → 开 Issue；过期 / 积压 / 数据问题 → 每周最多开一个「需要复核」Issue。手动：watch 选 social-dry（只看不写）/ social-write。
   social-watch:
-    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && (github.event.schedule == '23 21 * * 0' || github.event.schedule == '23 21 * * 1-6')) || (github.event_name == 'workflow_dispatch' && (inputs.watch == 'social-dry' || inputs.watch == 'social-write' || inputs.watch == 'social-accept' || inputs.watch == 'social-drill'))) }}
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && (github.event.schedule == '23 21 * * 0' || github.event.schedule == '23 21 * * 1-6')) || (github.event_name == 'workflow_dispatch' && (inputs.watch == 'social-dry' || inputs.watch == 'social-write' || inputs.watch == 'social-accept' || inputs.watch == 'social-drill' || inputs.watch == 'social-change'))) }}
     concurrency: { group: social-watch, cancel-in-progress: false }
     environment: staging   # NBQ_DB_URL_STAGING 在这个环境里；不声明就读不到、静默跳过（运行 51507524565）
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env: { GH_TOKEN: '${{ github.token }}', NBQ_SOCIAL_DRY: "${{ inputs.watch == 'social-dry' && '1' || '' }}", NBQ_SOCIAL_ACCEPT: "${{ inputs.watch == 'social-accept' && '1' || '' }}", NBQ_SOCIAL_DRILL: "${{ inputs.watch == 'social-drill' && '1' || '' }}" }
+    env: { GH_TOKEN: '${{ github.token }}', NBQ_SOCIAL_DRY: "${{ inputs.watch == 'social-dry' && '1' || '' }}", NBQ_SOCIAL_ACCEPT: "${{ inputs.watch == 'social-accept' && '1' || '' }}", NBQ_SOCIAL_DRILL: "${{ inputs.watch == 'social-drill' && '1' || '' }}", NBQ_SOCIAL_CHANGE: "${{ inputs.watch == 'social-change' && '1' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -256,7 +266,7 @@ jobs:
           rc=0; node server/social/watch.mjs || rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
       - name: 正式库（设了变量和 Secret 才跑）
         id: prod
-        if: vars.NBQ_SOCIAL_WATCH_PROD == '1' && inputs.watch != 'social-drill'
+        if: vars.NBQ_SOCIAL_WATCH_PROD == '1' && inputs.watch != 'social-drill' && inputs.watch != 'social-change'
         continue-on-error: true
         env: { NBQ_DB_URL: '${{ secrets.NBQ_SOCIAL_DB_URL_PROD }}', NBQ_SOCIAL_REPORT: '${{ runner.temp }}/prod.md' }
         run: |

@@ -3,25 +3,26 @@
 const avWebShell=()=>!!document.getElementById('colC');
 const avHomeHost=()=>{if(UI.tab!=='disc')return null;if(avWebShell())return UI.mode==='agenda'?$('#colC'):null;return UI.mode==='cal'?$('#calView'):null};
 const avHomeDay=()=>avWebShell()?UI.page:UI.day;
-const avFiltered=()=>!!(F.levels.size||F.types.size||(F.tags&&F.tags.size));
+const avFiltered=()=>!!(F.levels.size||F.types.size||(F.tags&&F.tags.size)||F.utr||F.radius<RADIUS_DEFAULT);   // UTR 和缩小距离同样会把局筛掉
 const avDayGames=o=>api.list().filter(c=>dOff(c.start)===o&&!c.past);
 const avHasGame=()=>!!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&(c.isHost||c.mine==='approved'||c.mine==='pending')&&dOff(c.start)<7);
 const avBusyAt=k=>{const s=nbqAvailUnkey(k);return !!ME&&GAMES.map(V).some(c=>!c.past&&c.status!=='cancelled'&&(c.isHost||c.mine==='approved')&&avIso(c.start)===s.day&&nbqAvailPartOf(avHour(c.start))===s.part)};
 const avReady=()=>!!(AV.st&&!AV.st.off&&AV.key===avUserKey());
 // 本次打开出过别的提示 / 引导条正开着：偶遇让路
-const avOtherPrompt=()=>!!((typeof nbqIntroShowing==='function'&&nbqIntroShowing())||(typeof NBQ_PROMPT!=='undefined'&&(NBQ_PROMPT.held||NBQ_PROMPT.any)));
+const avOtherPrompt=()=>!!((typeof nbqIntroShowing==='function'&&nbqIntroShowing())||(typeof NBQ_PROMPT!=='undefined'&&(NBQ_PROMPT.held||NBQ_PROMPT.any))||(typeof NBQ_SYS_ASKED!=='undefined'&&NBQ_SYS_ASKED)||(typeof NBQ_PROMPT_SEEN!=='undefined'&&NBQ_PROMPT_SEEN));
 /* ---------- 失望后的偶遇（只一次） ---------- */
-const AV_WAIT={empty:3000,again:600,full:1200};   // 毫秒：空日停一会；第二个空日、点开进不去的局快一些
+const AV_WAIT={empty:3000,again:600,full:1200,back:600};   // 毫秒：空日停一会；第二个空日快一些；进不去的局：电脑端 full，手机端返回列表后 back
 const avMissed=c=>!c.isHost&&(stateOf(c)==='full'||stateOf(c)==='rejected'||stateOf(c)==='cancelled'&&(c.mine==='approved'||c.mine==='pending'))&&!(ME&&blockedPair(ME.id,c.host_id));
 // 此刻停在哪个「失望」上：点开的满员 / 没排上 / 取消的局，或首页一局都没有的那一天
 function avMeetSpot(){
   const web=avWebShell(),id=web?UI.sel:UI.detail,g=id&&id===AV.picked&&GAMES.find(x=>x.id===id);
-  if(g&&(!web||UI.tab==='disc'))if(avMissed(V(g)))return'full:'+id;
-  if(!web&&UI.detail)return'';
-  // 开着 Club Social 时空日不是 .none：手机端是 .csn-nogame 那一行，电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
-  const box=avHomeHost();if(!box||avFiltered())return'';
+  // 手机端：人还在看这场局时不打断，记下来，返回首页列表后再弹。手机空日不弹浮层，改用空日卡（avPaintEmpty）
+  if(!web){if(UI.detail){AV.missed=g&&avMissed(V(g))?id:null;return''}if(!avHomeHost())AV.missed=null;return AV.missed?'full:'+AV.missed:''}
+  if(g&&UI.tab==='disc'&&avMissed(V(g)))return'full:'+id;
+  // 开着 Club Social 时空日不是 .none：电脑端是一张没有球友局的日程格子（俱乐部场次在 .csn-box）
+  const box=avHomeHost();if(!box||avFiltered()||(typeof nbqListDown==='function'&&nbqListDown()))return'';
   const grid=web&&box.querySelector('.ag:not(.csn-box)');
-  if(web?!(box.querySelector('.none')||grid&&!grid.querySelector('.gc')):!box.querySelector('.none,.csn-nogame')||avDayGames(avHomeDay()).length)return'';
+  if(!(box.querySelector('.none')||grid&&!grid.querySelector('.gc')))return'';
   return'empty:'+avDay(avHomeDay())}
 const avCovered=()=>document.visibilityState==='hidden'||!!document.querySelector('#sheet.show,#mbg.show,#pop.show,#pnbar,#mpPage:not([hidden])')||typeof snAt==='function'&&!!snAt();
 function avMeetWhy(){return nbqAvailMeet({on:true,deep:!!(UI.landing||(typeof NBQ_INTRO!=='undefined'&&NBQ_INTRO.deep)),ready:avReady(),storage:avStorage(),asked:avAsked(),
@@ -31,17 +32,41 @@ function avMeetWatch(){
   if(!avReady()||avAsked())return;const spot=avMeetSpot();if(spot===AV.spot)return;   // 还在同一处：计时照走
   clearTimeout(AV.timer);AV.spot=spot;if(!spot)return;
   const empty=spot.startsWith('empty:');if(empty)AV.empties.add(spot);
-  AV.timer=setTimeout(()=>avMeetTry(spot),!empty?AV_WAIT.full:AV.empties.size>1?AV_WAIT.again:AV_WAIT.empty)}
+  AV.timer=setTimeout(()=>avMeetTry(spot),!empty?(avWebShell()?AV_WAIT.full:AV_WAIT.back):AV.empties.size>1?AV_WAIT.again:AV_WAIT.empty)}
 function avMeetTry(spot){
-  AV.spot='';if(avMeetSpot()!==spot||avCovered()||avMeetWhy()!=='show')return;
+  AV.spot='';if(avMeetSpot()!==spot)return;
+  AV.missed=null;if(avCovered()||avMeetWhy()!=='show')return;   // 返回后只试这一次
   if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;
   const m=avMem();m.meet=avToday();if(!avMemSave(m))return;
   avEv('avail_nudge',{act:'shown'});avMeetOpen()}
-// 首页不放任何卡片；状态只在「我的」
+/* ---------- 手机空日卡 ---------- */
+// lit = 本次打开已经亮过一次（之后的空日直接亮着）
+const AV_LIT={on:false,day:'',timer:0,days:new Set()};
+// 邀请（第二步）给谁看：读到了、没留过时间、没有引荐、未来 7 天没有球局、还有能选的时段
+const avInviteOk=()=>avReady()&&!AV.sel.size&&!avIntro()&&!avHasGame()&&Object.keys(NBQ_AVAIL_PRESETS).some(k=>avPresetKeys(k).length);
+function avPaintEmpty(){
+  if(avWebShell())return;const box=avHomeHost();box&&box.querySelector('.av-hidden')?.classList.remove('av-hidden');
+  const none=box&&box.querySelector('.none, .csn-nogame');   // 有俱乐部场次、没有球友局的那天也给卡片
+  if(!none||avFiltered()||AV.st&&AV.st.off||(typeof nbqListDown==='function'&&nbqListDown())||avDayGames(UI.day).length){clearTimeout(AV_LIT.timer);AV_LIT.day='';return}
+  const day=avDay(UI.day),ok=avInviteOk(),over=none.textContent.includes('已结束'),o=UI.day;
+  const title=over?'今天的球局已结束':`${o===0?'今天':o===1?'明天':avDayName(day)}暂无${none.classList.contains('csn-nogame')?'球友局':'球局'}`;
+  none.classList.add('av-hidden');none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
+  if(AV_LIT.on||!ok||AV_LIT.day===day)return;
+  clearTimeout(AV_LIT.timer);AV_LIT.day=day;AV_LIT.days.add(day);
+  AV_LIT.timer=setTimeout(()=>avLight(day),AV_LIT.days.size>1?AV_WAIT.again:AV_WAIT.empty)}
+function avLight(day){
+  if(!avHomeHost()||avDay(UI.day)!==day||!avInviteOk()){AV_LIT.day='';return}
+  if(document.visibilityState==='hidden'||UI.detail||document.querySelector('#sheet.show')){AV_LIT.timer=setTimeout(()=>avLight(day),1000);return}
+  AV_LIT.on=true;avEv('avail_nudge',{act:'shown'});avPaint()}
+function avPaintTop(){
+  if(avWebShell())return;const box=avHomeHost(),i=box&&avIntro();if(!i||!i.game_id)return;
+  const d=new Date(i.starts_at),g=GAMES.find(x=>x.id===i.game_id);if(+d+36e5<=+NOW||g&&g.status==='cancelled')return;
+  box.insertAdjacentHTML('afterbegin',`<div class="av-host">${avBookedHTML(i,d)}</div>`)}
+// 首页只有两样：约上了的小卡、空日卡；其余状态只在「我的」
 function avPaint(){
   if(!avOn())return;
   document.querySelectorAll('.av-host').forEach(e=>e.remove());
-  avPaintMe();
+  avPaintMe();avPaintEmpty();avPaintTop();
 }
 // 「我的」里的入口：不是主功能，新版列表（.me2）里排在最后一组（设置）前面；旧版列表沿用 .group
 function avPaintMe(){
@@ -107,7 +132,7 @@ if(NBQ_AVAIL_ON){
   after('renderDisc',()=>{if(AV.key!==avUserKey())avLoad(true);else{avLoad();avPaint();avMeetWatch()}});
   after('renderMe',avPaintMe);after('renderLeft',avPaintMe);
   after('renderDetail',avPaintDetail);after('renderRight',avPaintDetail);
-  const picked=id=>{AV.picked=id;avMeetWatch()};after('openDetail',picked);after('select',picked);
+  const picked=id=>{AV.picked=id;avMeetWatch()};after('openDetail',picked);after('select',picked);after('closeDetail',avMeetWatch);
   after('cxDraw',avPaintChat);after('cxPatch',t=>avPaintChat(t&&t.id));
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
     const i=avIntro(),u=U(n.from),who=u&&u.name?u.name:'球友',g=n.game_id&&GAMES.find(x=>x.id===n.game_id),c=g&&V(g),when=c?`${relDay(c.start)} ${hm(c.start)}`:'';

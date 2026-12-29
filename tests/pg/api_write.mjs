@@ -158,6 +158,7 @@ try {
   r = await call('POST', `/api/games/${G}/requests/${P}/decline`, tH, { reason: 'pass' }); T('已同意的不能再婉拒 → 409 state_changed', r.s === 409 && r.j.error === 'state_changed', r);
   r = await call('GET', '/api/game?code=' + CODE, tP); T('同意后球局满员（余位 0）', r.j.game.spots_left === 0 && r.j.game.status === 'full', r.j.game);
 
+  r = await call('POST', `/api/games/${G}/players/${P}/remove`, tP); T('非发起人移出 → 403 not_host', r.s === 403 && r.j.error === 'not_host', r);
   // 退出 / 婉拒 / 加入
   r = await call('DELETE', `/api/games/${G}/requests/me`, tP); T('P 退出 → left', r.s === 200 && r.j.status === 'left', r);
   r = await call('DELETE', `/api/games/${G}/requests/me`, tH); T('发起人退出 → 409 host_cannot_leave', r.s === 409 && r.j.error === 'host_cannot_leave', r);
@@ -179,7 +180,7 @@ try {
   r = await call('POST', `/api/games/${G}/requests`, tP, {}); T('已取消的球局不能申请 → 409 game_closed', r.s === 409 && r.j.error === 'game_closed', r);
 
   // 频率限制：返回 429 + Retry-After
-  let hit = null; for (let i = 0; i < 8 && !hit; i++) { const x = await call('POST', '/api/games', tH, await NG({ starts_at: await slot(1 + (i % 6), i % 2 ? '18:00' : '19:00') })); if (x.s === 429 || (x.s === 409 && x.j.error === 'game_open_limit')) hit = x }
+  let hit = null; for (let i = 0; i < 14 && !hit; i++) { const x = await call('POST', '/api/games', tH, await NG({ starts_at: await slot(1 + (i % 6), i % 2 ? '18:00' : '19:00') })); if (x.s === 429 || (x.s === 409 && x.j.error === 'game_open_limit')) hit = x }
   T('连续发局触到上限：429 game_daily_limit 或 409 game_open_limit', hit && ((hit.s === 429 && hit.j.error === 'game_daily_limit') || (hit.s === 409 && hit.j.error === 'game_open_limit')), hit);
   if (hit && hit.s === 429) T('429 带 Retry-After', /^\d+$/.test(hit.h.get('Retry-After') || '') && hit.j.retry_after > 0, [...hit.h]);
 
