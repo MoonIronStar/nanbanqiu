@@ -19,7 +19,7 @@ b = buildPush(ev(['汉'.repeat(80)]), 'SMG562', CO);
 T('标题按字符截断（不切坏汉字）', b && b.includes('汉'.repeat(60) + '…') && !b.includes('�'), b);
 
 // workflow_run
-const run = (name, extra = {}) => ({ name, conclusion: 'success', id: 9, head_sha: '1234567abc', triggering_actor: { login: 'SMG562' }, display_title: name, ...extra });
+const run = (name, extra = {}) => ({ name: '一条提交说明（run-name）', path: `.github/workflows/${name}.yml`, conclusion: 'success', id: 9, head_sha: '1234567abc', triggering_actor: { login: 'SMG562' }, display_title: name, ...extra });
 const step = (name, c = 'success') => ({ name, conclusion: c });
 b = buildRun(run('deploy-notify'), [{ name: 'deploy', conclusion: 'success', steps: [step('检查密钥'), step('部署并核对线上指纹')] }], CO);
 T('发送程序真部署了 → 报「已部署（正式）」并 @', b && b.includes('发送程序已部署（正式）') && b.includes('@MDD1102') && b.includes('nbq-feed:run:9'), b);

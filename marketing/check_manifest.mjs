@@ -35,6 +35,12 @@ for (const { id, ref } of rows) {
 const shots = fs.readdirSync(path.join(M, 'elements'));
 for (const { id, ref } of rows) if (!/\.(svg|webp)$/.test(ref) && !shots.some(f => f === `${id}.webp` || (f.startsWith(id[0] + '-') && f.endsWith('.webp') && !/^[A-Z]-\d\d/.test(f)))) errs.push(`元素库 ${id}：缺预览图 elements/${id}.webp`);
 for (const d of ['logos', 'avatar']) for (const f of fs.readdirSync(path.join(M, d)).filter(f => f.endsWith('.svg'))) if (!rows.some(r => r.ref === `${d}/${f}`)) errs.push(`${d}/${f} 没登记进元素库（elements/README.md 加一行）`);
+// 公共网球场海报（wallmap/海报索引.md，find.py 读它）：编号不重复、缩略图都在、没有漏登记的缩略图
+{
+  const W = path.join(M, 'wallmap'), refs = [...fs.readFileSync(path.join(W, '海报索引.md'), 'utf8').matchAll(/!\[\]\(索引图\/([^)]+)\)/g)].map(m => m[1]), dir = fs.readdirSync(path.join(W, '索引图'));
+  for (const f of new Set(refs)) { if (!dir.includes(f)) errs.push(`海报索引：缺图 wallmap/索引图/${f}`); if (refs.filter(x => x === f).length > 1) errs.push(`海报索引：${f} 登记了两次`) }
+  for (const f of dir) if (!refs.includes(f)) errs.push(`海报索引：wallmap/索引图/${f} 没登记`);
+}
 // 推广稿编号（topics/xhs-*/topic.json，promo.py 查询）：编号全局唯一、格式 <活动>-<版本>-<序>、状态在表里、图 / 缩略图 / 高清版都在
 const ST = ['定稿', '主推', '推荐留', '备选', '待改', '上一版', '早期稿', '停用'], seen = new Set(); let promos = 0;
 for (const d of fs.readdirSync(path.join(M, 'topics')).filter(d => d.startsWith('xhs-'))) {

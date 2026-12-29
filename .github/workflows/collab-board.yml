@@ -23,7 +23,7 @@ permissions:
 jobs:
   board:
     # 11-22（#538）：上游 tests / tests-fast 被取消（同一 PR 连续推送时旧运行被取消）的完成事件没有新信息，跳过；接替它的新运行完成时会再触发一次；11-28：草稿 PR 的运行（标题带「未测：草稿」，没开机器、立刻完成）同样没有新信息，跳过
-    if: (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'tests') && (github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.type != 'Bot' && (contains(github.event.comment.body, '【') || contains(github.event.comment.body, '复核')))) && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && !contains(github.event.workflow_run.display_title, '未测：草稿')))
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.path == '.github/workflows/tests.yml') && (github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.type != 'Bot' && (contains(github.event.comment.body, '【') || contains(github.event.comment.body, '复核')))) && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion != 'cancelled' && !contains(github.event.workflow_run.display_title, '未测：草稿')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency: { group: collab-board, cancel-in-progress: false }   # 写评论 / 标签的中途不取消；排队的只留最新一个
@@ -89,7 +89,7 @@ jobs:
   #   加 6 小时定时对账和非机器人的「复核」留言（复核晚到、纯文档 PR 没有 tests 事件）。评论正文只进 if，不进脚本。
   automerge:
     if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'tests' && github.event.workflow_run.conclusion == 'success')
+      (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/tests.yml' && github.event.workflow_run.conclusion == 'success')
       || github.event_name == 'push'
       || github.event_name == 'workflow_dispatch'
       || github.event_name == 'schedule'
@@ -168,7 +168,7 @@ jobs:
   # 主干动态（12-15，tools/lib/collab_feed.mjs）：做完的事自动在 #216 @ 对方——合进 main 的提交、正式发送程序部署、正式库迁移。
   #   看板只看开着的 PR，这些「已经做完」的事以前没人说，协作者会重复做或撞文件。只读事件载荷，不执行任何内容。
   feed:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'tests' && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'push' || (github.event_name == 'workflow_run' && github.event.workflow_run.path != '.github/workflows/tests.yml' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:

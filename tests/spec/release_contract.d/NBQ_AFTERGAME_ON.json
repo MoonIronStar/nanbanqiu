@@ -1,0 +1,16 @@
+{
+ "flags": {
+  "NBQ_AFTERGAME_ON": false
+ },
+ "flag_meta": {
+  "NBQ_AFTERGAME_ON": {
+   "owner": "MDD1102",
+   "review_by": "2027-03-01",
+   "remove_when": "真机看过、正式站打开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_aftergame）"
+  }
+ },
+ "storage_known": [
+  "nbq_ff_aftergame",
+  "nbq_ag_next"
+ ]
+}
