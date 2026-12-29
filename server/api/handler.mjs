@@ -374,6 +374,29 @@ const ROUTES = {
     const p = await d.db.asUser(w.uid, async q => (await q(`select id, member_no, nickname, last_initial, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, seal_roll, card_theme, level, gone from public_profiles where id = $1`, [id])).rows[0] || null);
     return p ? send(200, { profile: p }) : send(404, { error: 'not_found' });
   },
+  // ---- 本周球局单（#2125 ②，迁移 20270216_host_board）：拿到链接的人不登录也能看；女生局、私人局的规则和 /api/games 一样。off_board = 整套按不存在 ----
+  //   清单只给发起人昵称头像、场次、已加入球友的昵称（不给 id、手机号、全名）。j=球局码.球员编号：核对此人确在那一场，才回昵称（分享卡片标题用）
+  'GET /api/board': async (req, d) => {
+    const u = new URL(req.url).searchParams, code = u.get('code') || ''; if (!/^[a-z0-9]{12}$/.test(code)) return send(400, { error: 'bad_code' });
+    let uid = null;
+    if (req.headers.get('Authorization')) { const w = await whoIs(req, d); if (w.err) return w.err; if (!w.uid) return send(403, { error: 'not_registered' }); uid = w.uid }
+    const host = (await switchesOf(d)).off_board ? null : await d.db.asService(async q => (await q('select id, nickname, avatar_kind, avatar_animal, avatar_color, seal_roll from users where id = nbq_board_host($1)', [code])).rows[0]);
+    if (!host) return send(404, { error: 'not_found' });
+    const where = `g.host_id = $1 and g.status in ('open','full') and g.starts_at > now() and g.starts_at < nbq_board_until()`;
+    const games = uid ? await d.db.asUser(uid, async q => (await q(`select ${GAME_COLS} from ${GAME_FROM} where g.visibility = 'public' and ${where} order by g.starts_at limit 50`, [host.id])).rows)
+      : await anonGames(d, where, [host.id], 'order by g.starts_at limit 50');
+    const less = uid ? await lessHostsOf(d, uid) : new Set();
+    const rows = await d.db.asService(async q => (await q(`select p.game_id, u.nickname, u.member_no, g.share_code from game_participants p join users u on u.id = p.user_id join games g on g.id = p.game_id
+      where p.game_id = any($1::uuid[]) and p.status = 'approved' and p.role = 'player' order by p.approved_at`, [games.map(g => g.id)])).rows);
+    const j = /^([A-Za-z0-9]{3,16})\.(\d{1,9})$/.exec(u.get('j') || ''), who = j && rows.find(r => r.share_code === j[1] && +r.member_no === +j[2]);
+    return send(200, { host, own: uid === host.id, joiner: who ? { nickname: who.nickname, share_code: who.share_code } : null,
+      games: asViewer(games, less).map(g => ({ ...g, players: rows.filter(r => r.game_id === g.id).map(r => r.nickname), direct: !less.has(host.id) })) });
+  },
+  'POST /api/me/board': (req, d, p) => act(req, d, p, async q => ({ code: (await one(q, 'select api_board_mine() as c')).c }), { body: false }),
+  'POST /api/board/:code/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!UUID.test(b.game_id)) throw bad();
+    if ((await switchesOf(d)).off_board) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    return { status: (await one(q, 'select api_board_join($1, $2) as s', [x.code, b.game_id])).s } }),
   // ---- 第 3 步：球局与申请的写操作（对应 api_spec §4–§5）----
   'POST /api/me/pact': (req, d, p) => act(req, d, p, async q => { await q('select api_pact_accept()'); return { ok: true } }, { body: false }),
   'POST /api/games': (req, d, p) => act(req, d, p, async (q, b) => {

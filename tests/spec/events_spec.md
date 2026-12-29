@@ -103,6 +103,9 @@
 | req_sort | 球局 | C | 申请列表换排序 | game_id, sort |
 | req_expand | 球局 | C | 展开收起的申请 | game_id |
 | game_share_open | 分享 | C | 打开球局分享 | game_id |
+| board_open | 分享 | C | 打开本周球局单 | games, own(0/1) |
+| board_join_tap | 分享 | C | 在球局单里点「加入」 | game_id |
+| board_share | 分享 | C | 分享本周球局单 | from(list/joined), ch |
 | share_copy_link | 分享 | C | 复制球局链接 | game_id |
 | share_copy_text | 分享 | C | 复制球局文案（发微信群） | game_id |
 | share_system | 分享 | C | 系统分享 | game_id |
