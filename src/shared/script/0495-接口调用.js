@@ -445,6 +445,11 @@ function nbqNoCustom(ids){if(!(ids||[]).some(nbqIsCustom))return false;toast('�
 async function nbqCreate(f){if(nbqNoCustom([f.venue_id]))return null;const b=nbqCreateBody(f);   // 断网后再点「发布」沿用同一个 key：不会建出两局（#276）；key 在 nbqWrite 放行后才取，被「发送中」拦下的点击不动槽位
   const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',b),r=await n.post('/api/games',b,{idem:k});NBQ_IDEM.done('create',r);return r},nbqSay('publish'));return d&&d.id||null}
 
+// 本周球局单（#2125 ③）：多选日期整批发，服务器一场不合格整批回滚（detail = n<第几场>）
+async function nbqCreateBatch(f,days){if(nbqNoCustom([f.venue_id]))return null;const body={games:days.map(o=>nbqCreateBody({...f,o}))};let fail=null;
+  const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',body),r=await n.post('/api/games/batch',body,{idem:k});NBQ_IDEM.done('create',r);if(!r.ok)fail=r;return r},nbqSay('publish'));
+  const m=fail&&/^n(\d)$/.exec(fail.detail||'');if(fail)toast(`${m?ngMD(days[+m[1]])+' 那场发不了：':''}${apiErrText(fail.code)}。这次一场都没发`);
+  return d}
 /* ---- 邀约写操作（第 6 轮）：先调接口，成功后重读（以服务器为准）；失败提示错误码，邀约卡 / 表单留在原处 ---- */
 const nbqInvVen=id=>{const v=VEN[id];return v&&v.custom?{venue_name:v.name}:{venue_id:id}};   // 自填场地只传名字
 const nbqInvTimes=p=>({starts_at:dayAt(p.o,p.t).toISOString(),ends_at:dayAt(p.o,p.e).toISOString()});

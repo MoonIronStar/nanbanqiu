@@ -114,7 +114,7 @@ try {
 
   // 守卫：新增带目标的写接口必须进上面的表；只写自己数据的才能进 SELF
   const SELF = ['POST /api/session/handoff', 'POST /api/session/handoff/revoke', 'POST /api/session/handoff/check', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout',
-    'POST /api/client-errors', 'POST /api/city-waitlist', 'POST /api/me/pact', 'POST /api/games', 'POST /api/invites', 'POST /api/threads', 'POST /api/reports', 'POST /api/blocks', 'POST /api/buddies/requests',
+    'POST /api/client-errors', 'POST /api/city-waitlist', 'POST /api/me/pact', 'POST /api/games', 'POST /api/games/batch', 'POST /api/invites', 'POST /api/threads', 'POST /api/reports', 'POST /api/blocks', 'POST /api/buddies/requests',
     'POST /api/me/push-diag', 'POST /api/events', 'POST /api/me/board', 'PATCH /api/me', 'POST /api/me/badges', 'POST /api/me/a2hs', 'POST /api/me/badges/seen', 'PUT /api/me/rackets', 'POST /api/growth/open', 'POST /api/growth/assess',
     'POST /api/growth/skip', 'PUT /api/me/utr', 'PUT /api/me/clubs', 'PUT /api/me/suburb', 'POST /api/sideline/posts', 'POST /api/sideline/views', 'PUT /api/watch/follow', 'PUT /api/watch/attend', 'PUT /api/watch/vote',
     'POST /api/watch/posts', 'PUT /api/sideline/photos/:name', 'DELETE /api/me', 'POST /api/me/restore', 'POST /api/push/subscriptions', 'POST /api/me/register', 'POST /api/venues/suggest',

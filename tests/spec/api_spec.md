@@ -18,7 +18,7 @@
 ### 0.2 写操作的三条规矩
 1. **带当前状态条件**：改申请 / 邀约 / 球局时，数据库函数里一律 `where status = <调用时看到的状态>`。影响 0 行 = 别人刚改过，返回 409 `state_changed`，前台重新读取后提示。
 2. **同时操作**：数据库已保证不超员、不死锁（schema ⑧）。收到 40P01（死锁）/ 40001（序列化冲突）时整笔重试一次，仍失败返回 503 `busy_retry`。
-3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）、地图标新点（`POST /api/map/:layer`）、地图写感受（`POST /api/map/place/:no/feel`）、球场 social 补充 / 纠错（`POST /api/venues/suggest`）这 10 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
+3. **重复提交**（#276）：发起球局（含批量 `POST /api/games/batch`）、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）、地图标新点（`POST /api/map/:layer`）、地图写感受（`POST /api/map/place/:no/feel`）、球场 social 补充 / 纠错（`POST /api/venues/suggest`）这 11 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
 
 ### 0.3 前置拦截（多数写接口都先过这三关，顺序固定）
 1. 登录：未登录 → 401 `login_required`
@@ -373,6 +373,9 @@
 - 写入：games；game_changes（is_major = 改时间 / 改球场）；改时间后已加入的人 change_ack = pending（可以不算临时退出地退出）
 - 通知：已加入的人 changed
 - 事件：game_edit（前端）
+
+### POST /api/games/batch `{games: [发局参数 × 1–7]}` · 逐场 `api_game_create`
+- 本周球局单（#2125 ③）多选日期。同一事务：任一场不合格整批不发，`detail = n<第几场，从 0 起>`（429 的 `detail` 仍是秒数）。支持 `Idempotency-Key`。返回 `{games:[{id, share_code}]}`。
 
 ### POST /api/games/:id/postpone · `api_game_postpone()`
 - 顺延 1 小时，只能一次（409 `postpone_once`），顺延后结束不晚于 23:00（422 `postpone_too_late`）；同上检查；写 postponed_at / original_start；通知 postponed；开打前 30 分钟提醒按新时间再算

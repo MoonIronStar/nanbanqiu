@@ -71,5 +71,64 @@ const CODE = 'abc123def456';
     T(tag('全程没有页面报错'), errs.length === 0, errs);
     await ctx.close();
   }
+  // ---------- 发起人（③）：入口 → 分享面板；发局日期多选 → 整批发布；一场不合格整批不发 ----------
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
+    const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_board', '1'); localStorage.setItem('nbq_ff_avail', '0'); localStorage.setItem('nbq_ff_pn_bar', '0') } catch (_) { } });
+    const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
+    const tag = s => `${f} 发起人 ${s}`, S = { now: Date.now(), made: [], bodies: [], codes: 0, reject: false, toasts: [] };
+    const me = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [V1], pact_accepted_at: new Date().toISOString() };
+    const G = x => ({ host_id: ME, host_nickname: 'Sam', host_utr: 5, venue_id: V1, venue_name: 'Test Tennis Club', short_name: 'Test TC', duration_min: 90, game_type: 'singles', capacity: 2, utr_min: 4, utr_max: 6, note: '', status: 'open', tags: [], visibility: 'public', filled: 0, join_mode: 'approve', city: 'melb', approved_count: 1, pending_count: 0, spots_left: 1, ...x });
+    await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
+      const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
+      if (m === 'GET') {
+        if (p === '/api/venues') return J(200, { venues: VENUES });
+        if (p === '/api/me') return J(200, { registered: true, user: me });
+        if (p === '/api/games') return J(200, { games: S.made });
+        if (p === '/api/games/mine') return J(200, { games: S.made, participants: S.made.map(g => ({ game_id: g.id, user_id: ME, role: 'host', status: 'approved', created_at: g.starts_at, message: '' })), profiles: { [ME]: me } });
+        if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
+        return J(404, { error: 'not_found' }) }
+      if (p === '/api/me/board') { S.codes++; return J(200, { code: CODE }) }
+      if (p === '/api/games/batch') { S.bodies.push(body); if (S.reject) return J(422, { error: 'invalid', detail: 'n1' });
+        body.games.forEach((g, i) => S.made.push(G({ id: U(String(i + 2)), share_code: 'Bt0' + i, starts_at: g.starts_at }))); return J(200, { games: S.made.map(g => ({ id: g.id, share_code: g.share_code })) }) }
+      return J(m === 'POST' && p === '/api/events' ? 204 : 404, {}) });
+    await pg.route(SB + '/**', r => { const v = r.request().url().includes('/verify');
+      r.fulfill({ status: v ? 200 : 204, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: v ? JSON.stringify({ access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user: { id: 'sb-1', phone: '61412345678' } }) : '' }) });
+    await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort()); await pg.route('https://basemaps.cartocdn.com/**', r => r.abort());
+    const until = (fn, n = 24) => pg.until(fn, n * 300);
+    await pg.goto('https://nanbanqiu.app/'); await pg.settle(600);
+    await pg.evaluate(() => openAuth(null)); await pg.settle(300); await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function');
+    await pg.fill('#otp', '123456'); await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name, null, { timeout: 20000 }); await pg.settle(600);
+    await pg.evaluate(() => { if (typeof closeSheet === 'function') closeSheet(); else closeModal(); if (typeof go === 'function') go('mine', true); else { UI.tab = 'mine'; render() } }); await pg.settle(500);
+    const entry = () => pg.evaluate(() => [...document.querySelectorAll('[data-bh="open"]')].filter(x => x.offsetParent).map(x => x.textContent));
+    T(tag('我的球局里有「发本周球局到群」'), (await entry()).join() === '发本周球局到群', await entry());
+    await pg.click('[data-bh="open"]'); await pg.settle(600);
+    T(tag('还没发过球局：直接打开发局表单，不生成链接'), await pg.evaluate(() => !!document.querySelector('[data-ng="publish"]')) && S.codes === 0, S.codes);
+    // 多选 3 天
+    const days = await pg.evaluate(() => [...document.querySelectorAll('[data-ng="day"]')].map(x => +x.dataset.v));
+    const pick = async o => { await pg.evaluate(v => document.querySelector(`[data-ng="day"][data-v="${v}"]`).click(), o); await pg.settle(150) };
+    await pg.evaluate(v => { NG.venue_id = v; NG.search = false; NG.o = 2; NG.days = [2]; NG.t = '19:00'; NG.per = 3; drawCreate() }, V1);
+    await pick(3); await pick(4);
+    const form = () => pg.evaluate(() => { const g = document.querySelector('[data-ng="publish"]'); return { on: [...document.querySelectorAll('[data-ng="day"].on')].length, go: g.textContent, rep: getComputedStyle(document.querySelector('[data-ng="rep"]')).display, sum: document.querySelector('.iv-sum b').textContent, lab: document.querySelector('.ngf .iv-l').textContent } });
+    const fm = await form();
+    T(tag('多选 3 天：按钮写场数、不给每周重复、汇总列出日期'), fm.on === 3 && fm.go === '发布 3 场球局' && fm.rep === 'none' && fm.sum.split('、').length === 3 && /可多选/.test(fm.lab), fm);
+    await pick(4); await pick(3); await pick(2);
+    T(tag('取消到只剩一天：回到「发布」，最后一天取消不掉'), await form().then(x => x.on === 1 && x.go === '发布' && x.rep !== 'none'), await form());
+    await pick(3); await pick(4);
+    // 整批被拒
+    S.reject = true; await pg.click('[data-ng="publish"]'); await until(async () => S.bodies.length === 1); await pg.settle(500);
+    const tt = await pg.evaluate(() => document.querySelector('#toast').textContent);
+    T(tag('一场不合格：提示是哪天、一场都没发，表单还在、按钮可再点'), /那场发不了/.test(tt) && /一场都没发/.test(tt) && await pg.evaluate(() => { const g = document.querySelector('[data-ng="publish"]'); return !!g && !g.disabled }), tt);
+    S.reject = false; await pg.click('[data-ng="publish"]'); await until(async () => pg.evaluate(() => !!document.querySelector('[data-bh="wx"]')));
+    const sent = S.bodies[S.bodies.length - 1].games;
+    T(tag('整批发布：3 场同一时间同一球场，日期各一天'), sent.length === 3 && new Set(sent.map(g => g.venue_id)).size === 1 && new Set(sent.map(g => g.starts_at.slice(0, 10))).size === 3 && new Set(sent.map(g => g.starts_at.slice(11))).size === 1, sent);
+    const sheet = await pg.evaluate(() => document.querySelector('.bh-sheet')?.innerText);
+    T(tag('发布后直接给分享面板：标题和卡片一致'), /已发布 3 场/.test(sheet) && /Sam 约球接龙｜\d+\/\d+–\d+\/\d+/.test(sheet) && S.codes === 1, sheet);
+    const got = await pg.evaluate(async () => { const out = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => out.push({ ...d, path: location.pathname }) }); document.querySelector('[data-bh="more"]').click(); await new Promise(r => setTimeout(r, 900)); return { out, after: location.pathname } });
+    if (process.env.NBQ_SHOT) { await pg.screenshot({ path: path.join(process.env.NBQ_SHOT, (W ? 'hweb' : 'hpwa') + '.png') }); await pg.evaluate(() => { CX_CLOSE(); openCreate() }); await pg.settle(400); await pg.screenshot({ path: path.join(process.env.NBQ_SHOT, (W ? 'fweb' : 'fpwa') + '.png') }); await pg.evaluate(() => { CX_CLOSE(); bhOpen() }); await pg.settle(600) }
+    T(tag('更多：分享清单链接，之后地址还原'), got.out[0] && /\/b\/abc123def456\?/.test(got.out[0].url) && got.out[0].path === '/b/' + CODE && got.after !== '/b/' + CODE, got);
+    T(tag('全程没有页面报错'), errs.length === 0, errs);
+    await ctx.close();
+  }
   await b.close(); console.log(`\nboard: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })();

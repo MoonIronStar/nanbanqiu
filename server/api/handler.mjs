@@ -402,6 +402,16 @@ const ROUTES = {
   'POST /api/games': (req, d, p) => act(req, d, p, async (q, b) => {
     const id = (await one(q, 'select api_game_create($1::jsonb) as id', [JSON.stringify(b)])).id;
     return { id, share_code: (await one(q, 'select share_code from games where id = $1', [id])).share_code } }, { idem: 'POST /api/games' }),
+  // 一次发多场（#2125 ③）：同一个事务，一场不合格整批回滚；detail = n<第几场，从 0 起> 让前台说清是哪天
+  'POST /api/games/batch': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!Array.isArray(b.games) || b.games.length < 1 || b.games.length > 7 || b.games.some(g => !g || typeof g !== 'object')) throw bad();
+    const games = [];
+    for (let i = 0; i < b.games.length; i++) {
+      let id; try { id = (await one(q, 'select api_game_create($1::jsonb) as id', [JSON.stringify(b.games[i])])).id }
+      catch (e) { if (e.code === 'P0001' && !/^\d+$/.test(e.detail || '')) e.detail = 'n' + i; throw e }
+      games.push({ id, share_code: (await one(q, 'select share_code from games where id = $1', [id])).share_code });
+    }
+    return { games } }, { idem: 'POST /api/games/batch' }),
   'PATCH /api/games/:id': (req, d, p) => act(req, d, p, async (q, b, x) => ({ changes: (await one(q, 'select api_game_edit($1, $2::jsonb) as r', [x.id, JSON.stringify(b)])).r }), { ids: ['id'] }),
   'POST /api/games/:id/postpone': (req, d, p) => act(req, d, p, async (q, b, x) => ({ starts_at: (await one(q, 'select api_game_postpone($1) as t', [x.id])).t }), { ids: ['id'], body: false }),
   'POST /api/games/:id/cancel': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_cancel($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
