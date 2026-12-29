@@ -409,37 +409,15 @@ def forest(n=90000):
 
 
 SUB = []
+MARK = {'Bulleen': 74, 'Croydon': 96, 'Clayton': 84}      # 只标三处（近、远、右），引线多高；所有者 12-29：注释多了反而乱
 def labels():
-    """球场注释：一根细引线从场上升起，顶端写所在的区（正式站数据的 suburb）。高低错落；字不压字、不压球场、不被别的线穿过。"""
-    from PIL import ImageFont
-    ft = ImageFont.truetype(next(p for p in ('/usr/share/fonts/opentype/noto/NotoSerifCJK-Medium.ttc', '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc') if os.path.exists(p)), 100)
-    Q = [(*shot(x * FS, y * FS, zat(x, y) * FS + .02), L) for x, y, L in PL]; CB = [(x - L * k * .42, y - L * k * .20, x + L * k * .42, y + L * k * .22) for x, y, k, L in Q]
-    hit = lambda a, b, m=0: max(0, min(a[2], b[2]) - max(a[0], b[0]) + m) * max(0, min(a[3], b[3]) - max(a[1], b[1]) + m)
-    G_ = []                                          # 同区又挨着的共用一个区名，每处仍有自己的引线
-    for i in np.argsort([q[0] for q in Q]):
-        g = next((g for g in G_ if SUB[g[0]] == SUB[i] and Q[i][0] - Q[g[0]][0] < 230), None); g.append(i) if g else G_.append([i])
-    J = []
-    for g in G_:
-        P_ = [Q[i][:2] for i in g]; f = float(np.interp(min(p[1] for p in P_), [680, 860], [14.5, 18])); J.append((SUB[g[0]], P_, f, ft.getlength(SUB[g[0]]) / 100 * f + len(SUB[g[0]]) * .8, set(g)))
-    best = None; r = np.random.default_rng(4)
-    for trial in range(300):                         # 随机换先后，挑总代价最小的一版
-        done, cost = {}, 0
-        for j in r.permutation(len(J)):
-            su, P_, f, w, g = J[j]; xs = [p[0] for p in P_]; x0, x1 = min(xs), max(xs); top = min(p[1] for p in P_); c1 = None
-            for h in range(30, 190, 5):
-                for t in ((.5,) if len(g) == 1 else (.5, .2, .8)):
-                    x = min(x0 + (x1 - x0) * t, 1050 - w / 2); y = top - h; b = (x - w / 2, y - f - 5, x + w / 2, y - 4); ln = [(px - 1, y, px + 1, py) for px, py in P_] + [(x0, y - 1, x1, y + 1)]
-                    c = abs(h - 52) * .6 + (900 if b[0] < 26 else 0) + sum(hit(b, q, 5) * 3 for i, q in enumerate(CB) if i not in g) + sum(hit(l, q) * 2 for l in ln[:-1] for i, q in enumerate(CB) if i not in g)
-                    for B, ls in done.values(): c += hit(b, B, 8) * 20 + sum(hit(b, l, 5) * 8 for l in ls) + sum(hit(l, B, 5) * 8 for l in ln) + sum(hit(l, m, 4) * .6 for l in ln for m in ls)
-                    if c1 is None or c < c1[0]: c1 = (c, b, ln, x, y)
-            cost += c1[0]; done[j] = c1[1:3]
-        if best is None or cost < best[0]: best = (cost, done)
-    print('labels', len(J), 'of', len(Q), 'cost', round(best[0])); o = ''; ink = f'stroke="{C.DEEP}" stroke-width="1.1" stroke-linecap="round" opacity=".78"'
-    for j, (b, ls) in best[1].items():
-        su, f = J[j][0], J[j][2]
-        if len(ls) > 2: l = ls[-1]; o += f'<line x1="{l[0]:.1f}" y1="{l[1] + 1:.1f}" x2="{l[2]:.1f}" y2="{l[1] + 1:.1f}" {ink}/>'
-        for l in ls[:-1]: x = l[0] + 1; o += f'<line x1="{x:.1f}" y1="{l[1]:.1f}" x2="{x:.1f}" y2="{l[3]:.1f}" {ink}/><circle cx="{x:.1f}" cy="{l[3]:.1f}" r="2.6" fill="#E2A62E" stroke="#FFFBEE" stroke-width="1"/>'
-        o += ''.join(f'<text x="{(b[0] + b[2]) / 2:.1f}" y="{b[3] - 3:.1f}" {SER} font-weight="600" font-size="{f:.1f}" letter-spacing=".8" text-anchor="middle" {q}>{su}</text>' for q in (f'fill="none" stroke="#{SKY}" stroke-width="4" stroke-linejoin="round" opacity=".6"', f'fill="{C.DEEP}"'))
+    """区名注释：一根极细的引线，顶端一个区名（正式站数据的 suburb）。同区只标离得最近的一处，其余留白。"""
+    Q = [(*shot(x * FS, y * FS, zat(x, y) * FS + .02)[:2], su) for (x, y, _), su in zip(PL, SUB)]; o = ''
+    for su, h in MARK.items():
+        q = [p for p in Q if p[2] == su]
+        if not q: print('没有这个区了，换一个：', su); continue
+        x, y, _ = max(q, key=lambda p: p[1])
+        o += f'<line x1="{x:.1f}" y1="{y - h:.1f}" x2="{x:.1f}" y2="{y:.1f}" stroke="{C.DEEP}" stroke-width=".8" opacity=".6"/><circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="#E2A62E"/><text x="{x + 1:.1f}" y="{y - h - 9:.1f}" {SER} font-weight="500" font-size="15" letter-spacing="2" text-anchor="middle" fill="{C.DEEP}" opacity=".85">{su}</text>'
     return o
 
 
