@@ -26,7 +26,8 @@ function acctText(s){const u=ME,why=u&&u.status_reason?`<p class="ac-why">原因
   if(s==='review')return ['账号核实中','核实期间暂时看不到女生局，其余功能正常，通常 24 小时内完成。',mail];
   if(s==='banned')return ['账号已封禁','这个账号已不能使用。',why+mail];
   return ['账号已注销','',''] }
-function acctBlock(s,action){if(action!=='info')track('account_blocked',{action,status:s});const[t,b,x]=acctText(s);
+function acctBlock(s,action){if(s==='deleted'&&nbqOn()&&acctRestoreAsk())return;   // 真实模式：已注销的人点任何入口都给「恢复账号？」
+  if(action!=='info')track('account_blocked',{action,status:s});const[t,b,x]=acctText(s);
   UF_OPEN(`<div class="acsh"><div class="ac-h">${t}</div><p class="ac-b">${b}</p>${x}<button class="btn btn-s w100" data-ac="close" style="margin-top:14px">知道了</button></div>`)}
 // 统一拦截：返回 true = 已拦下
 function acctGuard(action,o){const s=acctCan(action,o);if(!s)return false;acctBlock(s,action);return true}
@@ -46,7 +47,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!
   if(k==='del'){acctDelOpen();return}
   if(k==='delGo'){acctDelete();return}
   if(k==='restore'){acctRestore();return}
-  if(k==='newAcct'){UF_CLOSE();ME=null;if(typeof UI!=='undefined')UI.sel=null;render();toast('已退出');return}},true);
+  if(k==='newAcct'){UF_CLOSE();if(nbqOn())sbaLogout();ME=null;if(typeof UI!=='undefined')UI.sel=null;render();toast('已退出');return}},true);
 
 // ---------- 状态变化（真实环境在服务端执行；原型里由后台或演示调用） ----------
 function acctSet(uid,status,{until=null,reason=null}={}){const u=U(uid);if(!u)return;const from=acctSt(u);u.status=status;u.status_until=status==='suspended'?until:null;u.status_reason=reason;u.status_since=Date.now();
@@ -66,7 +67,7 @@ if(typeof NR_SYS!=='undefined')NR_SYS.add('account_status');
 {const _no=nrOpen;nrOpen=function(n){if(n&&n.kind==='account_status'){n.read=true;nrBadge();if(acctSt(ME)!=='active')acctBlock(acctSt(ME),'info');return}return _no.apply(this,arguments)};if(NR_PLAT==='mobile')ntfOpen=nrOpen}
 
 // ---------- 注销与恢复 ----------
-function acctDelOpen(){if(!ME)return;const now=Date.now(),up=GAMES.filter(g=>g.status!=='cancelled'&&new Date(g.starts_at)>now),
+function acctDelOpen(){if(!ME||nbqOn()&&acctRestoreAsk())return;const now=Date.now(),up=GAMES.filter(g=>g.status!=='cancelled'&&new Date(g.starts_at)>now),
   joined=PARTS.filter(p=>p.user_id===ME.id&&p.status==='approved'&&p.role!=='host'&&up.some(g=>g.id===p.game_id)).length,hosted=up.filter(g=>g.host_id===ME.id).length;
   UF_OPEN(`<div class="acsh"><div class="ac-h">注销账号</div><ul class="ac-l">
     <li>你的球员卡和资料不再对其他人显示</li>
@@ -74,16 +75,29 @@ function acctDelOpen(){if(!ME)return;const now=Date.now(),up=GAMES.filter(g=>g.s
     ${hosted?`<li>你发起、还没开打的 ${hosted} 场球局会取消，并通知已加入的人</li>`:''}
     <li>30 天内用同一个手机号登录，可以恢复账号；之后资料会被永久删除，只保留不含个人信息的统计</li></ul>
     <button class="btn btn-d w100" data-ac="delGo" style="margin-top:14px">确认注销</button><button class="btn btn-s w100" data-ac="close" style="margin-top:8px">取消</button></div>`)}
-function acctDelete(){if(!ME)return;const u=ME,r=acctSet(u.id,'deleted',{reason:'本人注销'});u.deleted_at=Date.now();
+// 真实模式（#2051）：服务器成功了才算。失败由 nbqWrite 提示，登录和弹层都留着，可以再点。
+//   state_changed = 服务器上早已是这个状态（上次的回应丢了 / 别的设备做过），按成功处理；这时没有数字，事件不带 props，不编 0
+//   结果放进 box.d，不看 nbqWrite 的返回值：写成功后的重读失败、或登录恰好失效，也不能说成没注销
+const acctCall=(box,call)=>async n=>{let r=await call(n);if(!r.ok&&r.code==='state_changed')r={ok:true,status:200,data:{}};if(r.ok)box.d=r.data||{};return r};
+async function acctDeleteNet(){const box={};await nbqWrite('acctDel',acctCall(box,n=>n.del('/api/me')),nbqSay('acctDel'));const d=box.d;if(!d)return;
+  track('account_delete',d.upcoming_left===undefined?{}:{upcoming_left:d.upcoming_left,hosted_cancelled:d.hosted_cancelled});
+  sbaDropLayers();sbaLogout();ME=null;render();setTimeout(()=>{if(!ME)anNewAnon()},0);
+  setTimeout(()=>toast('账号已注销，30 天内登录可以恢复'),200)}
+async function acctRestoreNet(){const box={};await nbqWrite('acctRestore',acctCall(box,n=>n.post('/api/me/restore')),nbqSay('acctRestore'));if(!box.d||!ME)return;
+  ME.status='active';ME.deleted_at=null;track('account_restore',{});UF_CLOSE();render();toast('账号已恢复')}
+function acctDelete(){if(!ME)return;if(nbqOn())return acctDeleteNet();const u=ME,r=acctSet(u.id,'deleted',{reason:'本人注销'});u.deleted_at=Date.now();
   track('account_delete',{upcoming_left:r.left,hosted_cancelled:r.cancelled});UF_CLOSE();
   ME=null;if(typeof UI!=='undefined')UI.sel=null;if(typeof nbqLocClear==='function')nbqLocClear();render();if(typeof anNewAnon==='function')setTimeout(()=>{try{if(!ME)anNewAnon()}catch(_){}},0);
   setTimeout(()=>toast('账号已注销，30 天内登录可以恢复'),200)}
-function acctRestore(){if(!ME)return;ME.status='active';ME.status_reason=null;ME.deleted_at=null;track('account_restore',{});UF_CLOSE();render();toast('账号已恢复')}
+function acctRestore(){if(!ME)return;if(nbqOn())return acctRestoreNet();ME.status='active';ME.status_reason=null;ME.deleted_at=null;track('account_restore',{});UF_CLOSE();render();toast('账号已恢复')}
+// 「我」是已注销的 → 问要不要恢复（满 30 天：退出并说明），返回 true；正常账号返回 false
+function acctRestoreAsk(){const u=ME;if(!u||acctSt(u)!=='deleted')return false;
+  if(u.deleted_at&&Date.now()-u.deleted_at>ACCT_DEL_KEEP){if(nbqOn()){sbaDropLayers();sbaLogout()}ME=null;render();toast('这个账号已注销超过 30 天，可以用手机号重新注册');return true}
+  UF_OPEN(`<div class="acsh"><div class="ac-h">恢复账号？</div><p class="ac-b">这个账号在 ${acctDate(u.deleted_at||Date.now())} 申请了注销，${acctDate((u.deleted_at||Date.now())+ACCT_DEL_KEEP)} 前都可以恢复。恢复后资料和球员卡照旧，之前退出的球局不会自动恢复。</p>
+      <button class="btn btn-p w100" data-ac="restore" style="margin-top:14px">恢复账号</button><button class="btn btn-s w100" data-ac="newAcct" style="margin-top:8px">不恢复</button></div>`);return true}
 // 登录时：注销 30 天内 → 问要不要恢复；封禁 → 不能登录
 {const _sw=setWho;setWho=function(id){const r=_sw.apply(this,arguments);const u=ME;if(!u)return r;const s=acctSt(u);
-  if(s==='deleted'){if(u.deleted_at&&Date.now()-u.deleted_at>ACCT_DEL_KEEP){ME=null;render();toast('这个账号已注销超过 30 天，可以用手机号重新注册');return r}
-    UF_OPEN(`<div class="acsh"><div class="ac-h">恢复账号？</div><p class="ac-b">这个账号在 ${acctDate(u.deleted_at||Date.now())} 申请了注销，${acctDate((u.deleted_at||Date.now())+ACCT_DEL_KEEP)} 前都可以恢复。恢复后资料和球员卡照旧，之前退出的球局不会自动恢复。</p>
-      <button class="btn btn-p w100" data-ac="restore" style="margin-top:14px">恢复账号</button><button class="btn btn-s w100" data-ac="newAcct" style="margin-top:8px">不恢复</button></div>`)}
+  if(s==='deleted')acctRestoreAsk();
   else if(s==='banned'){ME=null;render();acctBlockBanned(u)}
   return r}}
 function acctBlockBanned(u){const why=u.status_reason?`<p class="ac-why">原因：${esc(u.status_reason)}</p>`:'';track('account_blocked',{action:'login',status:'banned'});

@@ -139,7 +139,7 @@ function sbaDropLayers(){UI.sheetBack=UI.modalBack=null;UI.detail=UI.sel=null;UI
   if(typeof bdgClose==='function')bdgClose(true);if(typeof szYvX==='function')szYvX();if(typeof lateChipOff==='function')lateChipOff();const im=document.querySelector('#imgSaveBox button');if(im)im.click()}   // 挂在 body 上的浮层也收起：徽章 / 等级动画、年度回顾、晚到的浮动入口、保存图片的大图
 function sbaLost(){if(!ME)return;nbqLossCheck();sbaDropLayers();   // 先记丢失原因：下一步退出会清掉标记。别的标签主动退出 / 已记过撤销时标记已清，不会重复记
   sbaLogout();ME=null;setTimeout(()=>toast('登录已失效，请重新登录'),0);render()}
-let SBA_TRY=0;
+let SBA_TRY=0,SBA_LATE=null;   // SBA_LATE：从启动起盯着用户去了哪（恢复弹层不盖住别的画面，0494）
 // 打开页面：有登录态又有资料 → 自动登录；碰上网络没准备好（手机从后台冷启动常见）会重试，页面重新可见 / 网络恢复时也再试
 // 本机有登录记录、正在把「我」读回来：页面右上角先画占位，不要闪一下「登录」（11-03）。读完、没有登录记录、或重试用完就不再等
 let SBA_WAIT=true;
@@ -158,9 +158,9 @@ function sbaWaitHTML(){return '<div class="empty"><b>正在恢复登录…</b></
 function authView(o){if(ME)return o.in?o.in():'';if(sbaWaiting())return o.wait!==undefined?o.wait:sbaWaitHTML();return o.out?o.out():''}
 function sbaRetry(){if(SBA_TRY++<5)setTimeout(sbaRestore,1500*SBA_TRY);else{SBA_WAIT=false;render()}}
 function sbaClosePrompt(){if(typeof $==='function'&&($('#ph')||$('#otp'))){typeof closeSheet==='function'?closeSheet():typeof closeModal==='function'&&closeModal()}}
-function sbaRestore(){if(!SBA.on()||(ME&&!NBQ_STALE))return;if(sbaHandoff()||SBA_HO_BUSY){if(typeof render==='function')render();return}
+function sbaRestore(){if(!SBA.on()||(ME&&!NBQ_STALE))return;if(!SBA_LATE)SBA_LATE=lateWatch();if(sbaHandoff()||SBA_HO_BUSY){if(typeof render==='function')render();return}
   if(typeof NBQ_NET!=='undefined'&&NBQ_NET){SBA.fresh().then(s=>{if(ME&&!NBQ_STALE)return;if(!s){if(SBA.session())sbaRetry();else{SBA_WAIT=false;nbqSnapDrop();if(typeof hoClear==='function')hoClear();render()}return}   // 登录已失效：页面头部同步写进安装配置的交接码也撤掉（#299）
-    return nbqEnter().then(e=>{if(e.st==='ok'){SBA_TRY=0;SBA_WAIT=false;sbaClosePrompt();render();if(SBA_HO_OK){SBA_HO_OK=false;toast('已自动登录');if(typeof pnAfterLogin==='function')setTimeout(pnAfterLogin,600)}}   // 交接登录成功：说一声，接着一步开通知   // 读入成功一定要重画：此时「我」已经被读进来，不能再用 if(ME)return 跳过（11-03：刷新后内存里是登录的、页面却还画着「登录」按钮）
+    return nbqEnter().then(e=>{if(e.st==='ok'){SBA_TRY=0;SBA_WAIT=false;sbaClosePrompt();render();if(acctSt(ME)==='deleted'){SBA_HO_OK=false;if(lateBusy(SBA_LATE))lateChip('账号已注销，可以恢复',()=>{sbaDropLayers();acctRestoreAsk()});else acctRestoreAsk()}else if(SBA_HO_OK){SBA_HO_OK=false;toast('已自动登录');if(typeof pnAfterLogin==='function')setTimeout(pnAfterLogin,600)}}   // 交接登录成功：说一声，接着一步开通知   // 读入成功一定要重画：此时「我」已经被读进来，不能再用 if(ME)return 跳过（11-03：刷新后内存里是登录的、页面却还画着「登录」按钮）
       else if((!ME||NBQ_STALE)&&e.st==='error')sbaRetry();else{SBA_WAIT=false;if(e.st==='new')nbqSnapDrop();render()}})});return}
   SBA.fresh().then(s=>{if(!s||ME)return;const p=SBA.prof(s.uid);if(!p)return;api.login(Object.assign({sb_uid:s.uid},p));render()})}
 function sbaWake(){if(!ME&&SBA.on()&&(SBA.session()||SBA_HO)){SBA_TRY=0;sbaRestore()}}

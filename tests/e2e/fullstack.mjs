@@ -315,6 +315,21 @@ try {
     T(`${f} 球拍埋点入库：racket_save = [add/catalog/1, add/other/2]`, await until(async () => JSON.stringify(await rkSaves()) === JSON.stringify([{ action: 'add', source: 'catalog', n_after: 1 }, { action: 'add', source: 'other', n_after: 2 }])), await rkSaves());
     const rkAll = (await admin.query(`select event, props from events where event like 'racket_%' and build = $1`, [W ? 'web' : 'pwa'])).rows;
     T(`${f} 球拍埋点入库：打开、选品牌（Wilson / Head）都在，不含手写文字`, rkAll.some(r => r.event === 'racket_picker_open') && rkAll.some(r => r.event === 'racket_brand_pick' && r.props.brand === 'Wilson') && rkAll.some(r => r.event === 'racket_brand_pick' && r.props.brand === 'Head') && !/head  speed|head speed/.test(JSON.stringify(rkAll)), rkAll);
+    // 注销 / 恢复（#2051）：走页面真实按钮；服务器状态真的变了、受影响的球局真的处理了；重新登录能恢复、刷新后仍正常。
+    //   放在换设备核对之后：注销会退掉前面场景留下的申请、约看、时段（这正是规则），排在前面会让那些场景变红。旧前台没接接口，N-1 不跑
+    const row = async () => (await admin.query('select status, status_since > now() - interval \'5 minutes\' as fresh from users where id = $1', [H])).rows[0];
+    const gid = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2edel' || floor(random() * 1e6)::int, $1, $2, now() + interval '9 days', 90, 'singles', 2, 3, 8, 'approve', 'public') returning id`, [H, V])).rows[0].id;
+    await pg.evaluate(() => acctDelOpen()); await pg.waitForSelector('[data-ac="delGo"]', { state: 'attached', timeout: 15000 });
+    const w = pg.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname === '/api/me', { timeout: 15000 }).catch(() => null);
+    await pg.evaluate(() => document.querySelector('[data-ac="delGo"]').click()); const r = await w;
+    T(f + ' 确认注销：发出 DELETE /api/me 且成功', !!r && r.status() === 200, r && r.status());
+    T(f + ' 注销后页面退出登录', await until(() => pg.evaluate(() => !ME && !localStorage.getItem('nbq_sb'))));
+    const u = await row(); T(f + ' 注销后库里 status = deleted', u.status === 'deleted' && u.fresh, u);
+    T(f + ' 注销后我发起的未开打球局在库里取消', (await admin.query('select status from games where id = $1', [gid])).rows[0].status === 'cancelled');
+    await login(); T(f + ' 重新登录：恢复弹层出现', await until(() => pg.evaluate(() => !!document.querySelector('#sheet.show [data-ac="restore"],#mbg.show [data-ac="restore"]'))));
+    T(f + ' 重新登录：问要不要恢复，库里仍是 deleted', await pg.evaluate(() => acctSt(ME) === 'deleted' && !!document.querySelector('[data-ac="restore"]')) && (await row()).status === 'deleted');
+    await pg.evaluate(() => document.querySelector('[data-ac="restore"]').click()); T(f + ' 点恢复：库里回到 active', await until(async () => (await row()).status === 'active'), await row());
+    await pg.reload(); T(f + ' 恢复后刷新：正常登录、不再问恢复', await until(loggedIn, 160) && await pg.evaluate(() => acctSt(ME) === 'active' && !document.querySelector('[data-ac="restore"]')), await dbg());
     }
     T(`${f} 无脚本错误`, perr.length === 0, perr); await ctx.close();
   }
