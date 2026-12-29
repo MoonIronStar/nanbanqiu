@@ -67,6 +67,10 @@ let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok)
       delete S.me.deleted_at; await login(); await pg.settle(1500); await pg.evaluate(() => { nbqSnapSave() }); S.me.deleted_at = await ago(1);
       await pg.reload(); s = await wait(s => /恢复账号？/.test(s.sheet)); T(tag('⑥ 别处注销后打开：问要不要恢复'), /恢复账号？/.test(s.sheet) && s.status === 'deleted', s);
       await pg.evaluate(() => UF_CLOSE()); await pg.settle(600); await pg.evaluate(() => acctDelOpen()); s = await wait(s => !!s.sheet); T(tag('⑥ 关掉后点「注销账号」：仍是恢复弹层，不是再注销'), /恢复账号？/.test(s.sheet), s);
+      await pg.evaluate(() => UF_CLOSE()); await pg.settle(600); const g = await pg.evaluate(() => acctGuard('create')); s = await wait(s => !!s.sheet, 4000);
+      T(tag('⑥ 已注销的人点别的入口（发局）：拦下，给恢复弹层'), g === true && /恢复账号？/.test(s.sheet), [g, s]);
+      await pg.evaluate(() => { UF_CLOSE(); ME = null; window.__nx = 0; openAuth(() => { window.__nx++ }) }); s = await wait(s => /恢复账号？/.test(s.sheet), 6000); await pg.settle(500);   // 登录还在、「我」没读进来时点登录
+      T(tag('⑥ 登录还在时再点登录：先问恢复，不接着做原来的事'), /恢复账号？/.test(s.sheet) && await pg.evaluate(() => window.__nx) === 0, s);
       S.holdMe = true; await pg.evaluate(() => { UF_CLOSE(); nbqSnapSave() }); await pg.reload(); await pg.settle(800);   // 读「我」的时候先去了别的页签
       await pg.evaluate(() => { UI.tab = 'me'; render() }); S.holdMe = false; if (S.relMe) S.relMe(); s = await wait(s => !!s.chip || /恢复账号？/.test(s.sheet));
       T(tag('⑥ 等的时候去了别处：不盖住，只给入口'), /可以恢复/.test(s.chip) && !s.sheet, s);
