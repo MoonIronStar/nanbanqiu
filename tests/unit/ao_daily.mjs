@@ -29,6 +29,16 @@ T('AO LIVE 官方页：日期、场馆（含官网笔误）、24 小时制', liv
 const pr = parsePractice({ timeblocks: [{ sessions: [{ court: { court_id: '9', uuid: 'u', name: 'Court 19' }, session_label: '9:30am - 10:00am', session_start_time: 1, session_end_time: 2, players: [{ full_name: 'A B', nationality: { iso_code: 'CHN' } }] }] }] }, '2027-01-11');
 T('练习场解析', pr.length === 1 && pr[0].players[0].ioc === 'CHN' && pr[0].confidence === 'confirmed' && parsePractice({ timeblocks: [] }, 'x').length === 0, pr);
 
+// 官方公告提醒：只挑赛事安排类、只认官网链接、看过的不再报、标题里的 @ 和语法挡掉
+const { pickNews, newsBody, checkNews } = await import(pathToFileURL(path.join(AO, 'news.mjs')).href);
+const N = (id, topic = 'AO 2027', o = {}) => ({ id, field_news_topic: topic, created: '2026-12-22T00:00:00+00:00', title: 'T' + id, path: 'https://ausopen.com/articles/news/a-' + id, ...o });
+let nw = pickNews([N(1), N(2, 'Feature'), N(3, 'Media release', { title: 'Hi @SMG562 [x](y)\n#12 <b>' }), N(4, 'AO Hacks', { path: 'https://evil.example/a' })], { seen: [1] });
+T('公告：专访类、看过的、非官网链接不报', nw.fresh.map((x) => x.id).join() === '3' && nw.next.seen.join() === '3,1', nw);
+T('公告：标题挡掉 @ 提醒、链接语法、换行和 #编号', !/[@\[\]<>`\n]|#\d/.test(nw.fresh[0].title) && newsBody(nw.fresh).includes('https://ausopen.com/articles/news/a-3'), nw.fresh[0].title);
+T('公告：再跑一次没有新的', pickNews([N(3, 'Media release')], nw.next).fresh.length === 0);
+const bad = await checkNews(AO, async () => { throw new Error('HTTP 500') }), empty = await checkNews(AO, async () => ({ json: async () => ({ rows: [] }) }));
+T('公告：接口坏了 / 返回空只提示，不抛错', bad.fresh.length === 0 && /500/.test(bad.warn) && /没返回/.test(empty.warn), [bad, empty]);
+
 // 数据文件不变量
 const ev = JSON.parse(fs.readFileSync(path.join(AO, 'events.json'), 'utf8'));
 T('events：id 唯一', new Set(ev.items.map((x) => x.id)).size === ev.items.length);
