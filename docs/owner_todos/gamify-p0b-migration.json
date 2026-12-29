@@ -1,0 +1,1 @@
+{"id":"gamify-p0b-migration","title":"正式库执行 20270122_user_stats.sql（游戏化 P0b：成就数字和等级函数，只加函数；Actions → staging-migrate：先 staging 再 production，之后 db-parity），才合并 #1715","blocks":"#1715","verify":{"kind":"migration","file":"20270122_user_stats.sql"}}

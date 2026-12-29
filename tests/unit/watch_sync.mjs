@@ -1,7 +1,7 @@
 // 官方场次 → 看球配置的 sessions / matches（server/watch/sync_schedule.mjs，#1419）：每条都是「坏输入红、好输入绿」。
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
-const { planSync, sessionKey, matchId, configGap, inWindow, rehearseGate, rehearseShift, withPreset } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
+const { planSync, dbBytes, sampleOfficial, sessionKey, matchId, configGap, inWindow, rehearseGate, rehearseShift, withPreset } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
 const { checkContent } = await import(pathToFileURL(path.join(DIR, 'server/watch/content.mjs')).href);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const live = () => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'sinner', name: '辛纳', latin: 'Sinner' }, { key: 'zheng', name: '郑钦文', latin: 'Zheng' }],
@@ -81,4 +81,31 @@ T('预置：补上线上缺的 15 个夜场，赛期外的不加', wp.added.leng
 T('预置：已有场次原样（手改的阶段、时间不动），按键排序，能过发布校验', wp.doc.sessions.find(x => x.key === onlineDay.sessions[8].key).stage === '手改阶段' && wp.doc.sessions.find(x => x.key === '2027-01-18:d').dayTime === '11:00' && wp.doc.sessions.map(x => x.key).join() === [...wp.doc.sessions.map(x => x.key)].sort().join() && checkContent(wp.doc).length === 0, checkContent(wp.doc));
 T('预置：不改原文档；再补一次 → 没有要加的', onlineDay.sessions.length === 21 && withPreset(wp.doc, preset).added.length === 0 && withPreset(wp.doc, preset).doc === wp.doc);
 T('预置：补完再走官方同步，夜场按键合并补时间', run(wp.doc, [M('MS101'), M('WS201', { session: 'Night session', session_start_iso: '2027-01-18T19:00:00+11:00' })]).doc?.sessions.filter(x => x.key === '2027-01-18:n').map(x => x.nightTime).join() === '19:00');
+// 活动 / 大卡自动进页面（auto_events.mjs）：只动自动放进去、没人手改过的
+const { applyAuto, practiceItems } = await import(pathToFileURL(path.join(DIR, 'server/watch/auto_events.mjs')).href);
+const X = (id, title, date = '2027-01-12') => ({ id, date, kind: '表演', title }), C = (id, title, order) => ({ id, title, order });
+const base2 = () => ({ sessions: [{ key: '2027-01-12:d', extra: [{ kind: '表演', title: 'A' }, { kind: '活动', title: '手写' }] }], cards: [C('c1', '手工卡', 1), C('ea', '卡A', 2)] });
+const g0 = { extras: [X('a', 'A'), X('old', '以前删过的')], cards: [C('ea', '卡A', 9), C('eb', '没发过的卡', 3)] };
+let a = applyAuto(base2(), g0);
+T('第一次：只认领和记基线，页面内容一个字不变，不新增大卡', a.changed && JSON.stringify([a.doc.sessions, a.doc.cards]) === JSON.stringify([base2().sessions, base2().cards]) && Object.keys(a.doc.auto.ext).length === 2 && !a.doc.auto.cards.eb, a.doc.auto);
+T('再跑一次没有变化', !applyAuto(a.doc, g0).changed);
+let b = applyAuto(a.doc, { extras: [X('a', 'A（改时间）'), X('old', '以前删过的'), X('n', '新活动')], cards: [C('ea', '卡A2', 9)] });
+T('来源改了 → 跟着改；新活动加上；手工的不动；删过的不补回；大卡内容跟着改、顺序保留', b.doc.sessions[0].extra.map(x => x.title).join() === 'A（改时间）,手写,新活动' && b.doc.cards[1].title === '卡A2' && b.doc.cards[1].order === 2 && !b.stop.length, b.doc);
+const hand = structuredClone(a.doc); hand.sessions[0].extra[0].title = '后台改的 A'; hand.cards[1].title = '后台改的卡';
+b = applyAuto(hand, { extras: [X('a', 'A（改时间）')], cards: [C('ea', '卡A2', 9)] });
+T('后台改过的条目和大卡永不覆盖', b.doc.sessions[0].extra[0].title === '后台改的 A' && b.doc.sessions[0].extra.length === 2 && b.doc.cards[1].title === '后台改的卡' && !b.lines.length, b);
+b = applyAuto(a.doc, { extras: [], cards: [] });
+T('来源没了 → 撤下自动的（手工的留着）', b.doc.sessions[0].extra.map(x => x.title).join() === '手写' && b.doc.cards.map(c => c.id).join() === 'c1' && !b.stop.length, b);
+const many2 = Array.from({ length: 8 }, (_, i) => X('m' + i, '活动' + i)), big = applyAuto({ sessions: [{ key: '2027-01-12:d', extra: many2.map(({ kind, title }) => ({ kind, title })) }] }, { extras: many2 }).doc;
+T('一次撤太多 → 停（只存草稿）', applyAuto(big, { extras: many2.slice(0, 4) }).stop.length === 1 && !applyAuto(big, { extras: many2.slice(0, 6) }).stop.length);
+const pr = practiceItems({ items: [{ date: '2027-01-12', players: [{ name: 'Jannik Sinner' }, { name: 'Nobody Known' }] }, { date: '2027-01-12', players: [{ name: 'Qinwen Zheng' }] }] }, live().players);
+T('练习场：每天一行，只点名配置里的球员，带时段数', pr.length === 1 && pr[0].title === '球员公开训练：辛纳、郑钦文（2 个时段，以官网为准）' && pr[0].title.length <= 60, pr);
+b = applyAuto(a.doc, { extras: [X('a', 'A'), X('old', '以前删过的'), ...pr], cards: g0.cards });
+T('练习场开关打开就能加上（不受首次基线限制），关掉就撤下', b.doc.sessions[0].extra.some(x => x.kind === '训练') && !applyAuto(b.doc, g0).doc.sessions[0].extra.some(x => x.kind === '训练'));
+T('文档大小按数据库量法（字节 + jsonb 空格）', dbBytes({ a: '中', b: [1, 2] }) === Buffer.byteLength('{"a": "中", "b": [1, 2]}'), dbBytes({ a: '中', b: [1, 2] }));
+const { verifyMatches } = await import(pathToFileURL(path.join(DIR, 'docs/design/ao2027/daily_sync.mjs')).href);
+const sm = rehearseShift(sampleOfficial('2026'), '2027-01-17'), smP = planSync(live(), sm, sm.courts);
+T('模拟数据：约 920 场、过官方核对、能过发布校验、大小在库限内', sm.matches.length > 880 && sm.matches.length < 960 && !verifyMatches({ matches: [] }, sm, { start: '2027-01-10', end: '2027-01-31' }).problems.length && !smP.stop && dbBytes(smP.doc) < 250_000, [sm.matches.length, dbBytes(smP.doc || {}), smP.stop]);
+const fr = applyAuto(base2(), { extras: [...g0.extras, { ...X('late', '后来公布的'), fresh: true }] });
+T('首版之后才收录的活动：第一次跑也补上页面', fr.doc.sessions[0].extra.some(x => x.title === '后来公布的') && !fr.doc.sessions[0].extra.some(x => x.title === '以前删过的'), fr.doc.sessions);
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

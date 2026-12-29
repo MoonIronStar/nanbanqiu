@@ -37,6 +37,22 @@ def sea(c, night=False):
     mesh([(x0, y0, .0135), (x1, y0, .0135), (x1, y1, .0135), (x0, y1, .0135)], [(0, 1, 2, 3)], m, [0, 0, 1, 0, 1, 1, 0, 1])
 
 
+def mask():
+    """重做 素材/海面.png（改了底图才需要）：从打包的底图按颜色分出海湾，去掉河和湖。要先打开场景。"""
+    import io
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage as ndi
+    Image.MAX_IMAGE_PIXELS = None
+    a = np.asarray(Image.open(io.BytesIO(bpy.data.images['shanshui.png'].packed_file.data)).convert('RGB').resize((2000, 2000), Image.BOX)).astype(float)
+    m = (a[..., 2] > a[..., 0] * 1.12) & (a[..., 2] > a[..., 1] * .86); m = ndi.binary_opening(ndi.binary_closing(m, iterations=5), iterations=6); lab, n = ndi.label(m); k = np.zeros_like(m)
+    for j in range(1, n + 1):
+        q = lab == j
+        if q.sum() > 60000 and ndi.center_of_mass(q)[0] > 1100: k |= q
+    k = ndi.binary_fill_holes(ndi.binary_dilation(k, iterations=3)); d = np.clip(ndi.distance_transform_edt(k) / 110, 0, 1) ** .7; s = np.clip(ndi.gaussian_filter(k.astype(float), 1.6), 0, 1)
+    return Image.fromarray((np.dstack([s, d, 0 * s]) * 255).astype(np.uint8))
+
+
 def sky(S, moon=None):
     w = bpy.context.scene.world.node_tree; L = w.links.new; bg = [n for n in w.nodes if n.type == 'BACKGROUND']
     tc, sx = _n(w, 'TexCoord'), _n(w, 'SeparateXYZ'); L(tc.outputs['Generated'], sx.inputs[0]); cr = _n(w, 'ValToRGB'); e = cr.color_ramp.elements; e[0].position, e[1].position = .0, .30; e[0].color, e[1].color = lin(S['hor']), lin(S['top']); cr.color_ramp.interpolation = 'EASE'; L(sx.outputs[2], cr.inputs[0]); col = cr.outputs[0]
