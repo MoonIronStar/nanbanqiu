@@ -251,6 +251,14 @@ try {
         await admin.query(`update users set gender = 'f', gender_review = false where id = $1`, [x.H])
         await pg.evaluate(() => AV.net.put('/api/avail/women', { on: true })) },
       check: pg => pg.evaluate(async () => { const r = await AV.net.get('/api/avail', { city: CITY.key }); return !!(r.ok && r.data.women_only) }) },
+    // 本周球局单（#2125）：Quinn 的清单码（Pat 在前面的场景里被我屏蔽了） → 我从清单直接加入（这局要申请才能进，走清单接口不用确认）
+    { name: '本周球局单：清单直接加入',
+      pre: async () => { const Q = (await admin.query('select id from users where auth_id=$1', [AQ])).rows[0].id; await admin.query(`delete from game_participants where game_id in (select id from games where share_code = 'e2ebd1')`); await admin.query(`delete from games where share_code = 'e2ebd1'`);
+        ctx0.BG = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2ebd1',$1,$2, date_trunc('day', now()) + interval '5 days 3 hours', 90,'singles',2,3,8,'approve','public') returning id`, [Q, V])).rows[0].id;
+        await admin.query(`insert into game_participants(game_id, user_id, role, status, approved_at) values ($1,$2,'host','approved',now()) on conflict do nothing`, [ctx0.BG, Q]);
+        await admin.query(`insert into host_boards(host_id, code) values ($1,'e2eboard0001') on conflict (host_id) do nothing`, [Q]) },
+      act: (pg, x) => pg.evaluate(g => NBQ_NET.post('/api/board/e2eboard0001/join', { game_id: g }).then(() => nbqRefresh()), x.BG),
+      check: (pg, x) => pg.evaluate(([g, me]) => PARTS.some(p => p.game_id === g && p.user_id === me && p.status === 'approved'), [x.BG || '', x.H]) },
   ];
 
   if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (/^(我的球拍|时刻卡|赛后「我没去」|留个时间)/.test(SCENARIOS[i].name)) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
