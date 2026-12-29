@@ -1,6 +1,6 @@
 """方向 4「远眺」的文字排版（只排字，2 秒一张）。画面用 p8_雅拉江山.py far 渲好的 /tmp/twm/far_shot.png。
 题目化用林升「山外青山楼外楼」。四至地名和处数都从正式站数据算出来，不写死。
-跑：python3 -B p8_展签排版.py A|B|V 输出.png"""
+跑：python3 -B p8_展签排版.py M|A|B|V 输出（M 定稿）.png"""
 import json, sys
 import compose as C
 from PIL import Image
@@ -33,6 +33,12 @@ if K == 'V':                                         # 三竖行：按词断成 
     b += t(f'{cn(N)}处球场', 72, 272, 18, 500, 2) + ln(72, 290, 336, 290, .8, .5)
     for i, (k, s) in enumerate(FOUR): b += t(k, 72, 322 + i * 31, 18, 500) + t(s, 110, 322 + i * 31, 18, 400, .4, o=.9)
     b += notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1284, 128, on='light')
+    b += t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
+elif K == 'M':                                       # 泼墨（所有者 12-29 选定）：右上「墨」字题名；左上角是他点名不许动的那版（提交 bbb794a）
+    from p8_题字方案 import four
+    b = four() + t('山外青山场外场', 72, 106, 24, 500, 6) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 73, 131, 11, 400, 2.75, fam=SAN, o=.75) + ln(72, 152, 392, 152)
+    for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
+    b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6) + notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1284, 128, on='light')
     b += t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
 elif K == 'A':
     # 四级字号：题 88 / 款 27 / 文 16 / 注 12.5；四边留 72；题和细线同宽，左右都齐

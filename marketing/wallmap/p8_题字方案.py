@@ -20,12 +20,18 @@ def two():                                           # 现代：同一套宋体�
 def three():                                         # 行书题款：大小相间，行气贯通
     o = ''.join(g('行', c, x, y, z, r) for c, x, y, z, r in (('墨', 968, 118, 98, 0), ('尔', 974, 212, 70, 0), ('本', 966, 300, 82, 0), ('公', 868, 104, 52, 0), ('共', 872, 166, 54, 0), ('网', 866, 240, 80, 0), ('场', 868, 420, 74, 0), ('地', 776, 226, 58, 0), ('图', 772, 306, 74, 0)))
     return o + qiu('行', 866, 332, 92, 8, 2, -2) + seal(755, 366, 34)
-def four():                                          # 墨：一个大字当画，其余用细宋体
-    return g('行', '墨', 916, 176, 212) + ''.join(g('行', c, 978, 332 + i * 66, 56) for i, c in enumerate('尔本')) + col('公共网球场地图', 902, 306, 19, 1.0 + .06, 600).replace('font-weight="600"', 'font-weight="600"') + seal(838, 306, 34)
-shot = Image.open('/tmp/twm/far_shot.png').convert('RGB'); OUT = sys.argv[1]; W = Image.new('RGB', (2040, 2190), '#E9E1CF')
-for i, (n, f) in enumerate((('一　点睛', one), ('二　主次', two), ('三　行书题款', three), ('四　泼墨', four))):
-    C.compose(shot, f(), '/tmp/twm/_c.png'); im = Image.open('/tmp/twm/_c.png').crop((1200, 0, 2160, 1000)); W.paste(im, (40 + i % 2 * 1000, 80 + i // 2 * 1080))
-from PIL import ImageDraw
-d = ImageDraw.Draw(W); ft = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-SemiBold.ttc', 34, index=2)
-for i, n in enumerate(('方案一　点睛', '方案二　主次', '方案三　行书题款', '方案四　泼墨')): d.text((40 + i % 2 * 1000, 22 + i // 2 * 1080), n, fill='#0B3B2A', font=ft)
-W.save(OUT)
+def four():                                          # 墨：一个大字当画，其余用细宋体；印钤在款末（「图」字正下方），字写完才盖章
+    return g('行', '墨', 916, 160, 200) + ''.join(g('行', c, 980, 304 + i * 66, 56) for i, c in enumerate('尔本')) + col('公共网球场地图', 904, 274, 21, 1.07, 600) + seal(889, 438, 30)
+
+
+def sheet():
+    shot = Image.open('/tmp/twm/far_shot.png').convert('RGB'); OUT = sys.argv[1]; W = Image.new('RGB', (2040, 2190), '#E9E1CF')
+    for i, (n, f) in enumerate((('一　点睛', one), ('二　主次', two), ('三　行书题款', three), ('四　泼墨', four))):
+        C.compose(shot, f(), '/tmp/twm/_c.png'); im = Image.open('/tmp/twm/_c.png').crop((1200, 0, 2160, 1000)); W.paste(im, (40 + i % 2 * 1000, 80 + i // 2 * 1080))
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(W); ft = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSerifCJK-SemiBold.ttc', 34, index=2)
+    for i, n in enumerate(('方案一　点睛', '方案二　主次', '方案三　行书题款', '方案四　泼墨')): d.text((40 + i % 2 * 1000, 22 + i // 2 * 1080), n, fill='#0B3B2A', font=ft)
+    W.save(OUT)
+
+
+if __name__ == '__main__': sheet()
