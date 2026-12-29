@@ -11,7 +11,7 @@ const MPR_KIND={wall:'正式练习墙',spot:'适合对墙打',court:'公共球�
 const MPR_LAYERS=['wall','court'],MPR_ATTR={fee:{free:'免费',paid:'收费'},book:{walkin:'不用约',book:'要预约'},light:{yes:'有灯',no:'没灯'},surface:{hard:'硬地',syn:'人造草',clay:'红土'}};
 // 自动收集导入的点（20270106_map_import）：来源、档、理由，OSM 编号可点开核对；通过前可改费用 / 预约 / 灯光（导入的多半只有片数）
 // 12-23 公共球场二期：Vicmap 来源、B 档、交叉验证把握、人工核对日期（方案 handoff/public-courts-collector/方案_二期.md §11）
-const MPR_SRC={osm:'OpenStreetMap',vicmap:'Vicmap（州政府）'},MPR_WHY={osm_public:'标了免费 / 公开',in_park:'在公园里',council_free:'区政府官网写明免费',council_public:'区政府写明公共球场（没写免费，费用留空）','check:high':'交叉验证：高（区政府 + OSM + Vicmap）','check:mid':'交叉验证：中（区政府 + 一个位置来源）'};
+const MPR_SRC={osm:'OpenStreetMap',vicmap:'Vicmap（州政府）'},MPR_WHY={osm_public:'标了免费 / 公开',in_park:'在公园里',council_free:'区政府官网写明免费',council_public:'区政府写明公共或社区使用（没写免费，费用留空）','check:high':'交叉验证：高（区政府 + OSM + Vicmap）','check:mid':'交叉验证：中（区政府 + 一个位置来源）'};
 // 理由里的网址 = 核验来源（区政府页面，只收 *.vic.gov.au），显示成可点的链接
 const mprWhy=w=>/^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(w)?`<a href="${esc(w)}" target="_blank" rel="noopener">区政府页面</a>`:/^manual:\d{4}-\d{2}-\d{2}$/.test(w)?esc('人工逐字核对 '+w.slice(7)):esc(MPR_WHY[w]||w);
 const mprSrc=s=>s?`<br><small style="color:var(--mut)">自动收集 · ${esc(MPR_SRC[s.source]||s.source)} · ${esc(s.tier)} 档（${(s.reasons||[]).map(mprWhy).join('、')}）· ${(s.refs||[]).slice(0,4).map(r=>{const m=/^osm:(node|way|relation)\/(\d+)$/.exec(r);return m?`<a href="https://www.openstreetmap.org/${m[1]}/${m[2]}" target="_blank" rel="noopener">${esc(m[1]+' '+m[2])}</a>`:esc(r)}).join(' ')}</small>`:'';

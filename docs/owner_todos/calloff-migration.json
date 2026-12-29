@@ -1,0 +1,1 @@
+{"id":"calloff-migration","title":"两库执行 server/migrations/20270132_game_optout.sql（Actions → staging-migrate：先 staging 再 production，之后 db-parity），才能合并「没打成 / 我没去」的 PR","blocks":"打完球后 P0-4 / P1-4 上线","verify":{"kind":"migration","file":"20270132_game_optout.sql"}}
