@@ -100,6 +100,21 @@ export function rehearseShift(official, mainStart) {
   return { ...official, matches, days };
 }
 
+// 官方接口查不到往年场次时（2026-12-29 实测：2024–2026 都回 No Schedules）演练用的模拟数据：约 920 场、结构同 matches.json，只量大小和跑链路
+export function sampleOfficial(year) {
+  const names = ['Rod Laver Arena', 'Margaret Court Arena', 'John Cain Arena', 'Kia Arena', '1573 Arena', 'Court 3', 'Court 5', 'Court 6'], ids = ['RLA', 'MCA', 'JCA', 'KIA', '1573', 'OUTER', 'OUTER', 'OUTER'];
+  const matches = [];
+  for (let day = 0; day < 19; day++) {
+    const q = day < 4, date = addDays(`${year}-01-12`, q ? day : day + 2), count = q ? 64 : Math.max(8, 93 - 7 * (day - 4));
+    for (let i = 0; i < count; i++) {
+      const c = i % 8, night = !q && c < 3 && i >= count - 3, at = night ? (c === 2 ? '17:00' : '19:00') : '11:00';
+      matches.push({ match_id: `S${day}-${i}`, period: q ? 'Q' : 'MD', date, court_id: 'c' + c, venue_id: ids[c], session: night ? 'Night Session' : 'Day Session', session_start_iso: `${date}T${at}:00+11:00`, not_before: null, order: (i >> 3) + 1,
+        event: "Men's Singles", round: '1st Round', status: 'Scheduled', teams: [0, 1].map(k => ({ players: [{ name: `P ${day}-${i}-${k}`, ioc: 'AUS' }] })) });
+    }
+  }
+  return { year: String(year), matches, courts: names.map((name, i) => ({ court_id: 'c' + i, name })) };
+}
+
 // ---------- 预置场次（夜场等）自动补进线上版 ----------
 // preset = 候选内容的场次（docs/design/ao2027/to_content.mjs buildSessions）。只加线上没有的键、只加赛期内的，已有场次一个字不动 → { doc, added }。
 // 这样候选里新增的场次（如 #1855 的夜场）不用人手粘贴：每天的自动发布（赛期外手动触发也行）顺手补上。
@@ -140,8 +155,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!rh) for (const f of ['matches.json', 'courts.json']) fs.copyFileSync(path.join(AO, f), path.join(tmp, f));   // 演练：往年数据输出到空目录
     const r = spawnSync(process.execPath, [path.join(AO, 'sync_matches.mjs'), rh ? rh.year : '2027', tmp], { encoding: 'utf8' });
     if (r.status !== 0) out(2, `❌ 官方场次接口读取失败：${(r.stderr || r.stdout).trim().split('\n').slice(-2).join(' / ')}`);
-    if (rh && !fs.existsSync(path.join(tmp, 'matches.json'))) out(2, `❌ 演练：${rh.year} 年官方接口没给场次，没法演练（接口输出：${r.stdout.trim().split('\n').slice(-3).join(' / ').slice(0, 300)}）`);
-    official = rh ? rehearseShift(rd(tmp, 'matches.json'), sched.main_draw_start) : rd(tmp, 'matches.json'); courts = rd(tmp, 'courts.json').courts || [];
+    const sample = rh && !fs.existsSync(path.join(tmp, 'matches.json')) ? sampleOfficial(rh.year) : null;
+    if (sample) say.push(`⚠️ 官方接口没给 ${rh.year} 年场次，改用模拟数据（假名字，只验链路和大小；演练完在后台退回上一版）`);
+    official = sample || rd(tmp, 'matches.json'); if (rh) official = rehearseShift(official, sched.main_draw_start);
+    courts = sample ? sample.courts : rd(tmp, 'courts.json').courts || [];
     if (rh) say.push(`- 平移 ${official.days} 天，${official.matches.length} 场`);
     const { verifyMatches } = await import(pathToFileURL(path.join(AO, 'daily_sync.mjs')).href), v = verifyMatches(rd(AO, 'matches.json'), official, sched);
     if (v.problems.length) out(2, '❌ 官方场次核对不过，没有写库：', ...v.problems.map(p => '- ' + p));

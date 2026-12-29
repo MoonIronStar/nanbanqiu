@@ -1,7 +1,7 @@
 // 官方场次 → 看球配置的 sessions / matches（server/watch/sync_schedule.mjs，#1419）：每条都是「坏输入红、好输入绿」。
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || path.join(HERE, '..', '..');
-const { planSync, dbBytes, sessionKey, matchId, configGap, inWindow, rehearseGate, rehearseShift, withPreset } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
+const { planSync, dbBytes, sampleOfficial, sessionKey, matchId, configGap, inWindow, rehearseGate, rehearseShift, withPreset } = await import(pathToFileURL(path.join(DIR, 'server/watch/sync_schedule.mjs')).href);
 const { checkContent } = await import(pathToFileURL(path.join(DIR, 'server/watch/content.mjs')).href);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const live = () => ({ event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17', end: '2027-01-31' }, players: [{ key: 'sinner', name: '辛纳', latin: 'Sinner' }, { key: 'zheng', name: '郑钦文', latin: 'Zheng' }],
@@ -103,4 +103,7 @@ T('练习场：每天一行，只点名配置里的球员，带时段数', pr.le
 b = applyAuto(a.doc, { extras: [X('a', 'A'), X('old', '以前删过的'), ...pr], cards: g0.cards });
 T('练习场开关打开就能加上（不受首次基线限制），关掉就撤下', b.doc.sessions[0].extra.some(x => x.kind === '训练') && !applyAuto(b.doc, g0).doc.sessions[0].extra.some(x => x.kind === '训练'));
 T('文档大小按数据库量法（字节 + jsonb 空格）', dbBytes({ a: '中', b: [1, 2] }) === Buffer.byteLength('{"a": "中", "b": [1, 2]}'), dbBytes({ a: '中', b: [1, 2] }));
+const { verifyMatches } = await import(pathToFileURL(path.join(DIR, 'docs/design/ao2027/daily_sync.mjs')).href);
+const sm = rehearseShift(sampleOfficial('2026'), '2027-01-17'), smP = planSync(live(), sm, sm.courts);
+T('模拟数据：约 920 场、过官方核对、能过发布校验、大小在库限内', sm.matches.length > 880 && sm.matches.length < 960 && !verifyMatches({ matches: [] }, sm, { start: '2027-01-10', end: '2027-01-31' }).problems.length && !smP.stop && dbBytes(smP.doc) < 250_000, [sm.matches.length, dbBytes(smP.doc || {}), smP.stop]);
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

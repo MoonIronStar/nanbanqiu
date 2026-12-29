@@ -55,6 +55,15 @@ try {
   T('编号不是正整数 → 422', (await call('POST', SV, { body: { no: '1', status: 'active' }, cookie: as.operator })).s === 422);
   T('next 格式不对 → 422', (await call('POST', SV, { body: { no: D.no, status: 'active', next: 'soon' }, cookie: as.operator })).s === 422);
   T('不知道怎么参加的不能上线 → 422', (r = await call('POST', SV, { body: { no: U.no, status: 'active' }, cookie: as.operator })).s === 422 && r.j.error === 'invalid', r);
+  // TA 页面当来源（20270217）：默认 422，带 seen 才放行
+  const TA = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors) values ($1, 'Platform Social', 'social', 'drop_in', 'yes') returning id, no::int as no`, [V]);
+  await q(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, 'https://play.tennis.com.au/demo/social', 'clubspark') returning id) update venue_sessions set source_id = x.id from x where venue_sessions.id = $2`, [V, TA.id]);
+  await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{2}', '18:00')`, [TA.id]);
+  T('TA 页面来源：不带 seen → 422', (await call('POST', SV, { body: { no: TA.no, status: 'active' }, cookie: as.operator })).s === 422);
+  T('TA 页面来源：带 seen → 放行', (r = await call('POST', SV, { body: { no: TA.no, status: 'active', seen: true }, cookie: as.operator })).s === 200, r);
+  await q(`update venue_sessions set status = 'draft' where id = $1`, [TA.id]);
+  T('TA 页面来源：带 read（程序读原页）→ 放行', (r = await call('POST', SV, { body: { no: TA.no, status: 'active', read: true }, cookie: as.operator })).s === 200, r);
+  await q(`delete from venue_sessions where id = $1`, [TA.id]);
   const SR = '/admin/api/social/source';
   await K.guards('POST', SR, { no: 1, kind: 'phone' });
   T('补来源：第三方网址 → 422', (await call('POST', SR, { body: { no: D.no, kind: 'club_site', url: 'https://www.playsport.com/x' }, cookie: as.operator })).s === 422);
