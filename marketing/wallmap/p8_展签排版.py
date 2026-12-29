@@ -38,7 +38,7 @@ elif K == 'M':                                       # 泼墨（所有者 12-29 
     from p8_题字方案 import four
     b = four() + t('山外青山场外场', 72, 106, 24, 500, 6) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 73, 131, 11, 400, 2.75, fam=SAN, o=.75) + ln(72, 152, 392, 152)
     for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
-    b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6) + notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1284, 128, on='light')
+    b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6) + notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1296, 92, on='light')
     b += t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
 elif K == 'A':
     # 四级字号：题 88 / 款 27 / 文 16 / 注 12.5；四边留 72；题和细线同宽，左右都齐
