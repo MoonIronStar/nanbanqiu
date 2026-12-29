@@ -13,21 +13,21 @@ SER, SAN, INK, RED = f'font-family="{C.SERIF}"', f'font-family="{C.SANS}"', C.DE
 def t(s, x, y, z, w=400, sp=0, a='start', fam=SER, c=INK, o=1): return f'<text x="{x}" y="{y}" {fam} font-size="{z}" font-weight="{w}" letter-spacing="{sp}" text-anchor="{a}" fill="{c}" opacity="{o}">{s}</text>'
 def v(s, x, y, z, w=400, k=1.18, c=INK, o=1): return ''.join(t(q, x, y + z * (.88 + k * i), z, w, 0, 'middle', c=c, o=o) for i, q in enumerate(s))
 def ln(x0, y0, x1, y1, w=.9, o=.7): return f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y1}" stroke="{INK}" stroke-width="{w}" opacity="{o}"/>'
-def seal(x, y, s='二期', w=34): return f'<rect x="{x}" y="{y}" width="{w}" height="{w * 1.8}" rx="3" fill="{RED}"/>' + v(s, x + w / 2, y + w * .16, w * .68, 600, 1.12, '#F8EBD1')
+def seal(x, y, s='新上线', w=34): return f'<rect x="{x}" y="{y}" width="{w}" height="{w * (.12 + .82 * len(s)):.0f}" rx="3" fill="{RED}"/>' + v(s, x + w / 2, y + w * .14, w * .66, 600, 1.2, '#F8EBD1')
 CRED = '地图 © OpenStreetMap contributors · 地形 Terrain Tiles, © Geoscience Australia'
 # 引线注释：画面里挑六处疏开标，同区只标最近的一处（全标过一版，所有者嫌乱）；数字是引线高度
 MARK = {'Bulleen': 62, 'Blackburn North': 78, 'Croydon': 70, 'Bayswater North': 54, 'Rowville': 104, 'Clayton': 66}
-def notes(tr, k):
+def notes(tr, k, z=14):
     o = ''; Q = json.load(open(f'{T}/far_spots.json'))
     for su, h in MARK.items():
         q = [a for a in Q if a[2] == su]
         if not q: print('画面里没有这个区，换一个：', su); continue
-        x, y = tr(*max(q, key=lambda a: a[1])[:2]); o += ln(round(x, 1), round(y - h * k, 1), round(x, 1), round(y, 1), .9, .7) + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.3" fill="#E2A62E"/>' + t(su, round(x + .6, 1), round(y - h * k - 8, 1), 14, 500, 1.2, 'middle', o=.92)
+        x, y = tr(*max(q, key=lambda a: a[1])[:2]); o += ln(round(x, 1), round(y - h * k, 1), round(x, 1), round(y, 1), .9, .7) + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.3" fill="#E2A62E"/>' + t(su, round(x + .6, 1), round(y - h * k - 8, 1), z, 500, 1.2, 'middle', o=.92)
     return o
 shot = Image.open(f'{T}/far_shot.png').convert('RGB')
 if K == 'A':
     b = v('山外青山', 978, 84, 66, 500) + v('场外场', 880, 162, 66, 500) + seal(863, 424)
-    b += t('墨尔本公共网球场', 72, 104, 21, 500, 5) + t('MELBOURNE PUBLIC TENNIS COURTS, PART II', 72, 130, 10.5, 400, 2.2, fam=SAN, o=.75) + ln(72, 152, 392, 152)
+    b += t('墨尔本公共网球场地图', 72, 106, 24, 600, 4) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 73, 131, 11, 400, 2.75, fam=SAN, o=.75) + ln(72, 152, 392, 152) + notes(lambda x, y: (x, y), 1.1, 15.5)
     for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
     b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6)
     b += C.logo(540, 1284, 128, on='light') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.6); bg = shot
