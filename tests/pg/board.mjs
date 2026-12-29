@@ -80,7 +80,6 @@ try {
   let last = null; for (let i = 0; i < 9 && !(last && last.s !== 200); i++) { await q(`delete from rate_hits`); last = await call('POST', '/api/games', tok.H, await NG(4 + (i % 2), ['09:00', '11:00', '13:00', '15:00', '17:00'][i % 5])) }
   const open = +(await q(`select count(*) from games where host_id=$1 and status in ('open','full') and starts_at > now()`, [uid.H]))[0].count;
   T('进行中最多 10 场', open === 10 && last.j.error === 'game_open_limit', [open, last.j]);
-  T('每天最多发 10 场', +(await q(`select max_hits from rate_rules where rule='game_day'`))[0].max_hits === 10);
 
   await q(`insert into app_switches(key, is_on) values ('off_board', true)`);
   r = await board(); const r2 = await join('R', g1.id); T('off_board：清单和清单加入都当不存在', r.s === 404 && r2.s === 404, [r.s, r2.s]);

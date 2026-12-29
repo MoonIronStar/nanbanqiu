@@ -65,8 +65,7 @@ begin delete from host_boards where host_id = new.id; return new; end $$;
 drop trigger if exists users_board_wipe on users;
 create trigger users_board_wipe after update of anonymized_at on users for each row when (new.anonymized_at is not null) execute function nbq_board_wipe();
 
--- 发局上限（提案 #2125 已定）：进行中 10 场、每天发 10 场
-update rate_rules set max_hits = 10, note = '发局：每天 10 个（墨尔本自然日，0 点清零）' where rule = 'game_day' and max_hits = 5;
+-- 发局上限：进行中 10 场在下面的函数里；每天 10 场（rate_rules）单独走迁移 20270217（和建触发器同批会要求整库备份）
 
 create or replace function api_game_create(p jsonb) returns uuid language plpgsql security definer set search_path = public as $$
 declare u uuid := nbq_gate('create'); me users; g uuid; st timestamptz := (p->>'starts_at')::timestamptz; dur int := coalesce((p->>'duration_min')::int, 90);
