@@ -1,13 +1,19 @@
 """右上角标题的四个方案（只画右上角，拼一张图给所有者选）。左上角按所有者选的那版不动。
 跑：python3 -B p8_题字方案.py 输出.png"""
-import sys
+import random, sys
 import compose as C, 题字 as Z
 from PIL import Image, ImageFont
 INK, RED, SER, SAN = C.DEEP, '#A93B2A', f'font-family="{C.SERIF}"', f'font-family="{C.SANS}"'
 def tx(s, x, y, z, w=500, sp=0, a='middle', c=INK, fam=SER, o=1): return f'<text x="{x}" y="{y}" {fam} font-size="{z}" font-weight="{w}" letter-spacing="{sp}" text-anchor="{a}" fill="{c}" opacity="{o}">{s}</text>'
 col = lambda s, x, y, z, k=1.2, w=500: ''.join(tx(q, x, y + z * (.88 + k * i), z, w) for i, q in enumerate(s))
 def ball(x, y, r): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="#C8D23E"/><g fill="none" stroke="#FFFBEE" stroke-width="{r * .15}" stroke-linecap="round"><path d="M{x - r * .62} {y - r * .70}Q{x + r * .10} {y} {x - r * .62} {y + r * .70}"/><path d="M{x + r * .62} {y - r * .70}Q{x - r * .10} {y} {x + r * .62} {y + r * .70}"/></g>'
-def seal(x, y, w): return f'<rect x="{x}" y="{y}" width="{w}" height="{w}" rx="{w * .07}" fill="{RED}"/>' + ''.join(tx(q, x + w * (.735 if i < 2 else .265), y + w * (.42 if i % 2 == 0 else .86), w * .4, 700, c='#F8EBD1') for i, q in enumerate('二期上线'))
+def seal(x, y, w, k=.285):                           # 朱印：毛笔楷字（和「墨」同一路手写体）小而居中、四周留白；印边微微不齐、印泥略透纸（所有者 12-29：字小些、更自然）
+    R, r, n, P = random.Random(7), w * .09, 7, []
+    for a, b, c, d, nx, ny in ((x + r, y, x + w - r, y, 0, 1), (x + w, y + r, x + w, y + w - r, -1, 0), (x + w - r, y + w, x + r, y + w, 0, -1), (x, y + w - r, x, y + r, 1, 0)):
+        for i in range(n + 1): q = R.uniform(0, .024) * w; P.append((a + (c - a) * i / n + nx * q, b + (d - b) * i / n + ny * q))
+    m = [((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(P, P[1:] + P[:1])]
+    o = f'<path d="M{m[-1][0]:.2f} {m[-1][1]:.2f}' + ''.join(f'Q{p[0]:.2f} {p[1]:.2f} {q[0]:.2f} {q[1]:.2f}' for p, q in zip(P, m)) + f'Z" fill="{RED}" opacity=".9"/>'
+    return o + ''.join(Z.glyph('楷', q, x + w * (.67 if i < 2 else .33), y + w * (.32 if i % 2 == 0 else .68), w * k * (.88 if q == '二' else 1), '#F6E9CC')[0] for i, q in enumerate('二期上线'))
 def qiu(k, x, y, z, r, dx=0, dy=0):                   # 「球」：右上那一点换成一颗网球
     CT = Z.contours(k, '球'); i = {'楷': 2, '行': 0}[k]; b = CT[i][1]; g, f = Z.glyph(k, '球', x, y, z, INK, drop=i); u, v, _ = f((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); return g + ball(round(u + dx, 1), round(v + dy, 1), r)
 g = lambda k, ch, x, y, z, rot=0: Z.glyph(k, ch, x, y, z, INK, rot=rot)[0]

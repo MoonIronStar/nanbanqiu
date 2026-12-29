@@ -1,11 +1,12 @@
-"""方向 4「远眺」的文字排版（只排字，2 秒一张）。画面用 p8_雅拉江山.py far 渲好的 /tmp/twm/far_shot.png。
+"""方向 4「远眺」的文字排版（只排字，2 秒一张）。画面用 p8_雅拉江山.py far 渲好的 /tmp/twm/far_shot.png，没有就用 素材/ 里存的。
 题目化用林升「山外青山楼外楼」。四至地名和处数都从正式站数据算出来，不写死。
 跑：python3 -B p8_展签排版.py M|A|B|V 输出（M 定稿）.png"""
-import json, sys
+import json, os, sys
 import compose as C
 from PIL import Image
-K, OUT = sys.argv[1:3]; T = '/tmp/twm'
-d = json.load(open(f'{T}/court.json')); P = d.get('places') or d['data']['places']; N = len(P); p = [q for q in P if q.get('suburb')]
+K, OUT = sys.argv[1:3]; T, M_ = '/tmp/twm', os.path.join(os.path.dirname(os.path.abspath(__file__)), '素材')
+def src(tmp, kept): return p if os.path.exists(p := f'{T}/{tmp}') else os.path.join(M_, kept)      # 刚渲的优先；没有就用仓库里存的素材（新容器不用重渲）
+d = json.load(open(src('court.json', '球场位置_1229.json'))); P = d.get('places') or d['data']['places']; N = len(P); p = [q for q in P if q.get('suburb')]
 f = lambda k, s: max(p, key=lambda q: s * float(q[k]))['suburb']
 FOUR = [('东', f('lng', 1)), ('南', f('lat', -1)), ('西', f('lng', -1)), ('北', f('lat', 1))]; print(N, FOUR)
 cn = lambda n: ('' if n < 20 else '二三四五六七八九'[n // 10 - 2]) + ('十' if n > 9 else '') + ('' if n % 10 == 0 else '〇一二三四五六七八九'[n % 10])
@@ -19,13 +20,13 @@ CRED = '地图 © OpenStreetMap contributors · 地形 Terrain Tiles, © Geoscie
 # 引线注释：只标三处（所有者 12-29：六处还是多，要小、要不显眼）；数字是引线高度
 MARK = {'Bulleen': 38, 'Croydon': 66, 'Clayton': 60}
 def notes(tr, k, z=12):
-    o = ''; Q = json.load(open(f'{T}/far_spots.json'))
+    o = ''; Q = json.load(open(src('far_spots.json', '远眺_球场画面坐标.json')))
     for su, h in MARK.items():
         q = [a for a in Q if a[2] == su]
         if not q: print('画面里没有这个区，换一个：', su); continue
         x, y = tr(*max(q, key=lambda a: a[1])[:2]); o += ln(round(x, 1), round(y - h * k, 1), round(x, 1), round(y, 1), .7, .5) + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" fill="#E2A62E"/>' + t(su, round(x + .6, 1), round(y - h * k - 8, 1), z, 400, 1.2, 'middle', o=.72)
     return o
-shot = Image.open(f'{T}/far_shot.png').convert('RGB')
+shot = Image.open(src('far_shot.png', '远眺_无字底图_2160x2700.jpg')).convert('RGB')
 if K == 'V':                                         # 三竖行：按词断成 墨尔本 / 公共网球场 / 地图，右起、齐顶
     # 字号 62 / 30 / 18 / 13；左块首行齐「墨」、末行齐「场」，左右两块一样高
     b = ''.join(v(q, 977 - i * 84, 68, 62, 500, 1.16) for i, q in enumerate(('墨尔本', '公共网球场', '地图'))) + stamp(790, 232, 38)
@@ -39,7 +40,7 @@ elif K == 'M':                                       # 泼墨（所有者 12-29 
     b = four() + t('山外青山场外场', 72, 106, 24, 500, 6) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 73, 131, 11, 400, 2.75, fam=SAN, o=.75) + ln(72, 152, 392, 152)
     for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
     b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6) + notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1296, 92, on='light')
-    b += t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
+    b += ''.join(t(s, 866, 1321 + i * 12, 8.5, 400, 0, 'end', SAN, o=.6) for i, s in enumerate(CRED.split(' · '))); bg = shot      # 署名只做小注：一层淡字、不描边；右边那几栋深色楼会吃字，所以收在楼左边的空处
 elif K == 'A':
     # 四级字号：题 88 / 款 27 / 文 16 / 注 12.5；四边留 72；题和细线同宽，左右都齐
     L_, R_, Z = 72, 1008, 88; TT, EN = '墨尔本公共网球场地图', 'MELBOURNE PUBLIC TENNIS COURT MAP'
