@@ -18,7 +18,7 @@ const ONLY = process.env.XSS_ONLY;   // 调试用：只跑一端
     const install = () => pg.evaluate(keys => {
       const P = ` <i class="xssp"></i><img src="x:" class="xssp" onerror="window.__X++">" data-xss="1" ' data-xss='1' `;
       const KEYS = new Set(keys); window.__hit = new Set();
-      const hit = o => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { const v = o[k]; if (k === 'aliases' || k === 'rackets') (v || []).forEach(hit);   // 嵌在里面的：球场别名、球拍、看球通知里的球员（aop）
+      const hit = o => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { const v = o[k]; if (k === 'aliases' || k === 'rackets' || k === 'aop') (v || []).forEach(hit);   // 嵌在里面的：球场别名、球拍、看球通知里的球员（aop）
         if (typeof v === 'string' && KEYS.has(k) && (k !== 't' || 'k' in o)) { __hit.add(k); if (!v.includes('xssp')) o[k] = v + P } } };   // t 只认别名 {t,k}（邀约的 t 是开打时间）
       // 接口有、演示数据没有的字段补上假值，投毒才落得到
       const fill = (o, d) => { for (const k in d) if (!o[k]) o[k] = d[k] };
