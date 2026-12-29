@@ -151,10 +151,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 今天要不要跑
+        env: { CRON: "${{ github.event.schedule }}" }
         id: when
         run: |
           d=$(TZ=Australia/Melbourne date +%F)   # 别按几点判断：GitHub 定时常晚一小时以上
-          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" < 2027-02-01 ]] && { [ "${{ github.event.schedule }}" = "0 13 * * *" ] || [[ "$d" > 2027-01-10 ]]; }; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在同步窗口，跳过"
+          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" < 2027-02-01 ]] && { [ "$CRON" = "0 13 * * *" ] || [[ "$d" > 2027-01-10 ]]; }; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在同步窗口，跳过"
           echo "day=$d" >> "$GITHUB_OUTPUT"
       - name: 同步 + 核对
         id: sync
