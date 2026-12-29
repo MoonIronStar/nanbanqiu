@@ -174,6 +174,15 @@ const H = 3600e3;
     await wait(pg, () => /No Time TC/.test((document.getElementById('snDet') || {}).textContent || ''));
     T(F + ' 直接打开没写开始时间的那场：写「时间待定」', await E(pg, () => /时间待定/.test((document.querySelector('#snDet .csn-when') || {}).textContent || '')));
     T(F + ' 场地信息查不到：不显示「场地」，不写没灯', !/场地|没灯|无灯/.test(await det(pg)), await det(pg)); await ctx.close();
+    // 更正被采纳的通知（social_fixed，迁移 20270216）：开关开 = 收、文案、点开去那一场；开关关 = 不收
+    const fx = [{ id: 91, kind: 'social_fixed', social_no: 1, game_id: null, actor_id: null, read_at: null, created_at: new Date().toISOString() }];
+    ({ pg, ctx } = await open({ web }));
+    const nf = await E(pg, r => { const l = nbqNtfList(r, 'me', new Set(), new Set(), {}); return { n: l.length, no: l[0] && l[0].social_no, t: l[0] ? ntfText(l[0]) : null } }, fx);
+    T(F + ' 更正被采纳的通知：收进消息列表，带活动编号，文案写「已经改好了」', nf.n === 1 && nf.no === 1 && /已经改好了/.test(nf.t[0]), nf);
+    await E(pg, r => nrOpen(nbqNtfList(r, 'me', new Set(), new Set(), {})[0]), fx);
+    T(F + ' 点开这条通知 = 去那一场的详情', await wait(pg, () => location.hash === '#/social/1'), await E(pg, () => location.hash)); await ctx.close();
+    ({ pg, ctx } = await open({ web, flag: '0' }));
+    T(F + ' 开关关着：不收这种通知', await E(pg, r => nbqNtfList(r, 'me', new Set(), new Set(), {}).length === 0, fx)); await ctx.close();
     // 截图回归看到的两处（#1981）：今天停办已有红框，停办列表不再说一遍；「不在了」卡片和正文一样留边
     ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [{ ...ITEMS[0], cx: [{ date: TODAY, note: '场地维修' }, { date: '2026-10-21', note: null }] }] }));
     await wait(pg, () => /这天停办/.test((document.getElementById('snDet') || {}).textContent || ''));
@@ -221,9 +230,9 @@ const H = 3600e3;
     const hol = await E(pg, web => { const off = 20, box = document.createElement('div'); box.innerHTML = web ? snBands([off, off + 1]) : snBands(off).box();
       const n = s => box.querySelectorAll(s).length, t = s => [...box.querySelectorAll(s)].map(e => e.textContent).join('|');
       return { line: t('.csn-holline'), lines: n('.csn-holline'), inCard: n('.csn-box .csn-holline') + n('.ag .csn-hol'), rows: t('.row-csn'), pill: t('.csn-pub'), cols: n('.csn-col') } }, web);
-    T(F + ' 公共假期：提示一行、在卡片外，场次行不写；电脑只在有场次的那一列日期头标一次', hol.lines === 1 && hol.inCard === 0 && hol.line === '公共假期场次可能取消，去前先确认' && !/公共假期/.test(hol.rows) && hol.rows.length > 0 && (web ? hol.pill === '公共假期' && hol.cols === 2 : hol.pill === ''), hol);
+    T(F + ' 公共假期：提示一行、在卡片外，场次行不写；电脑只在有场次的那一列日期头标一次', hol.lines === 1 && hol.inCard === 0 && hol.line === '公共假期场次可能取消，前往前请到官网确认' && !/公共假期/.test(hol.rows) && hol.rows.length > 0 && (web ? hol.pill === '公共假期' && hol.cols === 2 : hol.pill === ''), hol);
     const sec = await E(pg, () => [snSecHTML('', false, '2027-01-27'), snSecHTML('', true, '2027-01-27'), snSecHTML('', false, '')].map(h => { const d = document.createElement('div'); d.innerHTML = h; return [...d.querySelectorAll('.csn-holline')].map(e => e.textContent) }));
-    T(F + ' 学校假期一句；和公共假期撞在一起并成一行；平常日子不写', JSON.stringify(sec) === JSON.stringify([['学校假期至 1 月 27 日，场次可能有变'], ['公共假期及学校假期（至 1/27），场次可能有变'], []]), sec);
+    T(F + ' 列表顶上一行「前往前到官网确认」，假期时并进同一行', JSON.stringify(sec) === JSON.stringify([['学校假期至 1 月 27 日，前往前请到官网确认'], ['公共假期及学校假期（至 1/27），前往前请到官网确认'], ['前往前请到官网确认']]), sec);
     if (!web) { const sch = await E(pg, () => { const c = snClock(), off = d => Math.round((Date.parse(d) - Date.parse(c.today)) / 864e5), x = snItems()[0];
         return ['2026-12-19', '2026-12-20'].map(d => { window.snOn = () => [{ x: { ...x, date: d }, c, dist: 1 }]; return /学校假期/.test(snBands(off(d)).box()) }) });
       T(F + ' 学校假期只在今天和假期头一天提，不每天重复', sch[0] === true && sch[1] === false, sch) }

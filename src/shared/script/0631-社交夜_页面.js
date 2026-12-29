@@ -75,11 +75,11 @@ function snGroupHTML(off,list,draw,web){const p=snPickRows(list),key=snDateAt(sn
   const busy=!web&&api.list().some(c=>dOff(c.start)===off&&!c.past),shown=set==='all'?p.rows:set===true?p.near:set===false||busy?[]:p.peek,all=shown.length===n;
   const next=all?'off':set===true?'all':'more',label=all?'收起':!shown.length?(web?'展开 '+n+' 场':'展开'):set===true?'全部 '+n+' 场':p.near.length<n?'再看 '+(p.near.length-shown.length)+' 场':'另外 '+(n-shown.length)+' 场';
   return shown.map(draw).join('')+(web&&all&&!set&&n<=SN_PEEK+1?'':`<button class="morebtn csn-more" data-csn-fold="${key}" data-v="${next}" aria-expanded="${all}">${label}<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>`)}
-// 标题和假期提示写在卡片外面，只说一次、只占一行；具体哪天是公共假期由日期那里标
+// 标题和「前往前到官网确认」（假期时并进假期提示）写在卡片外面，只说一次、只占一行；具体哪天是公共假期由日期那里标
 const SN_INFO='<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v5m0-8.5v.01"/></svg>';
 function snSecHTML(note,pub,school){const d=school?school.slice(5).split('-').map(Number).join('/'):'',
-    t=pub&&school?'公共假期及学校假期（至 '+d+'），场次可能有变':pub?'公共假期场次可能取消，去前先确认':school?'学校假期至 '+snMD(school)+'，场次可能有变':'';
-  return `<div class="csn-sec"><div class="csn-hd"><b>Club Social</b>${note?`<span>${note}</span>`:''}</div>${t?`<p class="csn-holline">${SN_INFO}<span>${t}</span></p>`:''}</div>`}
+    t=(pub&&school?'公共假期及学校假期（至 '+d+'），':pub?'公共假期场次可能取消，':school?'学校假期至 '+snMD(school)+'，':'')+'前往前请到官网确认';
+  return `<div class="csn-sec"><div class="csn-hd"><b>Club Social</b>${note?`<span>${note}</span>`:''}</div><p class="csn-holline">${SN_INFO}<span>${t}</span></p></div>`}
 // 一行 / 一张卡上的字：俱乐部名、第二行（快开始 · 距离 · 例外标签）、费用
 function snText(o){const{x,c}=o,v=x.venue||{},now=x.date===c.today?snTag(x,c.now):'';
   return{name:snName(v),now,fee:snGroup(x)!=='go'&&x.fee_visitor==null?'':snFee(x),
@@ -143,7 +143,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   ${rows.length?`<dl class="csn-kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}
   ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}${snPublicHoliday(n.date)?' · 公共假期':''}</span></li>`).join('')}</ul>`:''}
   ${cxl.length?`<ul class="csn-cx">${cxl.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
-  <p class="csn-src">${esc([chk,'以俱乐部公布为准'].filter(Boolean).join(' · '))}${link?` · <a class="csn-site" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${src?'原网页':'俱乐部官网'}</a>`:''}</p>
+  <p class="csn-src">${esc([chk,'以俱乐部公布为准，前往前请到官网确认'].filter(Boolean).join(' · '))}${link?` · <a class="csn-site" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${src?'原网页':'俱乐部官网'}</a>`:''}</p>
   ${D.s&&snFixOn()?'<button class="csn-fix" data-csn="wrong">有信息要更新？告诉我们</button>':''}</div>
   ${snDetActs(x,act,{join,site,call})}`}
 const snMD=ymd=>{const [,m,d]=String(ymd).split('-').map(Number);return m+' 月 '+d+' 日'};
