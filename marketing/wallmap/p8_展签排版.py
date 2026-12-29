@@ -1,0 +1,33 @@
+"""方向 4「远眺」的文字排版（只排字，2 秒一张）。画面用 p8_雅拉江山.py far 渲好的 /tmp/twm/far_shot.png。
+题目化用林升「山外青山楼外楼」。四至地名和处数都从正式站数据算出来，不写死。
+跑：python3 -B p8_展签排版.py A|B 输出.png"""
+import json, sys
+import compose as C
+from PIL import Image
+K, OUT = sys.argv[1:3]; T = '/tmp/twm'
+d = json.load(open(f'{T}/court.json')); P = d.get('places') or d['data']['places']; N = len(P); p = [q for q in P if q.get('suburb')]
+f = lambda k, s: max(p, key=lambda q: s * float(q[k]))['suburb']
+FOUR = [('东', f('lng', 1)), ('南', f('lat', -1)), ('西', f('lng', -1)), ('北', f('lat', 1))]; print(N, FOUR)
+cn = lambda n: ('' if n < 20 else '二三四五六七八九'[n // 10 - 2]) + ('十' if n > 9 else '') + ('' if n % 10 == 0 else '〇一二三四五六七八九'[n % 10])
+SER, SAN, INK, RED = f'font-family="{C.SERIF}"', f'font-family="{C.SANS}"', C.DEEP, '#A93B2A'
+def t(s, x, y, z, w=400, sp=0, a='start', fam=SER, c=INK, o=1): return f'<text x="{x}" y="{y}" {fam} font-size="{z}" font-weight="{w}" letter-spacing="{sp}" text-anchor="{a}" fill="{c}" opacity="{o}">{s}</text>'
+def v(s, x, y, z, w=400, k=1.18, c=INK, o=1): return ''.join(t(q, x, y + z * (.88 + k * i), z, w, 0, 'middle', c=c, o=o) for i, q in enumerate(s))
+def ln(x0, y0, x1, y1, w=.9, o=.7): return f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y1}" stroke="{INK}" stroke-width="{w}" opacity="{o}"/>'
+def seal(x, y, s='二期', w=34): return f'<rect x="{x}" y="{y}" width="{w}" height="{w * 1.8}" rx="3" fill="{RED}"/>' + v(s, x + w / 2, y + w * .16, w * .68, 600, 1.12, '#F8EBD1')
+CRED = '地图 © OpenStreetMap contributors · 地形 Terrain Tiles, © Geoscience Australia'
+shot = Image.open(f'{T}/far_shot.png').convert('RGB')
+if K == 'A':
+    b = v('山外青山', 978, 84, 66, 500) + v('场外场', 880, 162, 66, 500) + seal(863, 424)
+    b += t('墨尔本公共网球场', 72, 104, 21, 500, 5) + t('MELBOURNE PUBLIC TENNIS COURTS, PART II', 72, 130, 10.5, 400, 2.2, fam=SAN, o=.75) + ln(72, 152, 392, 152)
+    for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
+    b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6)
+    b += C.logo(540, 1284, 128, on='light') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.6); bg = shot
+else:
+    M, W = 64, 952; y0, y1 = 322, 1106; pw = W * 2; ph = (y1 - y0) * 2; sc = 2160 / pw
+    top = int(2700 - ph * sc - 40); bg = Image.new('RGB', (2160, 2700), '#F4EAD2'); bg.paste(shot.crop((0, top, 2160, int(top + ph * sc))).resize((pw, ph), Image.LANCZOS), (M * 2, y0 * 2))
+    b = ln(M, 58, M + W, 58, 1.6, 1) + t('墨尔本公共网球场', M, 86, 15.5, 500, 3) + t('第二期', 540, 86, 15.5, 500, 3, 'middle') + t('PART II', M + W, 86, 13, 500, 2.5, 'end', SAN) + ln(M, 102, M + W, 102)
+    b += t('山外青山', M - 4, 196, 74, 500, 10) + t('场外场', M - 4, 288, 74, 500, 10) + t(N, M + W + 4, 288, 196, 200, -8, 'end') + t('处公共球场', M + W - 236, 286, 15.5, 500, 3, 'end')
+    b += f'<rect x="{M}" y="{y0}" width="{W}" height="{y1 - y0}" fill="none" stroke="{INK}" stroke-width=".9" opacity=".55"/>'
+    for i, (k, s) in enumerate(FOUR): x = M + i * W / 4; b += ln(x, 1130, x + W / 4 - 22, 1130) + t(k, x, 1176, 34, 500) + t(s, x, 1204, 15.5, 400, 1.2)
+    b += t('城东城西，城南城北。楼台之外，处处有场。', M, 1276, 15.5, 400, 2) + t(CRED, M, 1302, 9.5, 400, 0, 'start', SAN, o=.6) + C.logo(M + W - 58, 1272, 116, on='light')
+C.compose(bg, b, OUT)
