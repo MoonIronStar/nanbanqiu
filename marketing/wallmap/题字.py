@@ -1,12 +1,13 @@
 """把书法字体里的字取成 SVG 路径（字体来自 npm 的 @fontsource，OFL 开源授权，可商用）。
 备字体：npm pack @fontsource/ma-shan-zheng 等，解到 NBQ_FONTS 目录下同名文件夹。"""
-import glob, os
+import glob, json, os
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont, TTCollection
 DIR = os.environ.get('NBQ_FONTS', '/tmp/claude-0/s/508334223366/scratchpad/fonts')
 F = dict(楷='ma-shan-zheng', 行='zhi-mang-xing', 草='liu-jian-mao-cao', 逸='long-cang'); _c = {}
+SAVED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '素材', '题字轮廓.json')))
 
 
 def fonts(k):
@@ -19,6 +20,7 @@ def fonts(k):
 
 def contours(k, ch):
     """一个字的各条轮廓：[(路径, 外框)]，字面归一到 1000。"""
+    if ch in SAVED.get(k, {}): return SAVED[k][ch]          # 海报标题用过的字已存在仓库里，不用再下字体
     f = next(f for f in fonts(k) if ord(ch) in f.getBestCmap()); gs = f.getGlyphSet(); r = DecomposingRecordingPen(gs); gs[f.getBestCmap()[ord(ch)]].draw(r); s = 1000 / f['head'].unitsPerEm; out, cur = [], []
     for op in r.value:
         cur.append(op)

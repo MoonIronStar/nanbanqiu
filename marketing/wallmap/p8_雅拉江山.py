@@ -480,6 +480,12 @@ def put(B, p, r, sc_):
 if FAR:
     sun_only((1.5, 7, 4.6), 3.9, .68, SKY); q = np.clip(ndi.gaussian_filter(E_, 1.8) - 12, 0, None) / 1000; S6.Z = 3.9 * q ** .9; S6.Z[SEA] = 0; S6.Z = ndi.gaussian_filter(S6.Z, 2.2); PL = court_spots(); REUSE = '--reuse' in ARG; land(); o = bpy.data.objects['land']; o.scale = (FS,) * 3; fog(o.data.materials[0])
     REUSE or (city(), spire(), arenas(), station(ST + (-.02, -.06), math.radians(192), 1.9), '--nocourt' in ARG or outskirts()); camera(CAM, AT, LENS, SHIFT)
+    sv = next((a[7:] for a in ARG if a.startswith('--save=')), 0)
+    if sv:                                           # --save=场景.blend：整座城存成 Blender 文件（贴图打包在内），以后换机位直接开
+        for im in bpy.data.images:                   # 大贴图先转 JPG，免得文件上百兆
+            f = bpy.path.abspath(im.filepath)
+            if os.path.exists(f) and os.path.getsize(f) > 4e6 and Image.open(f).mode == 'RGB': g = f[:-4] + '_q.jpg'; Image.open(f).save(g, quality=90); im.filepath = g; im.reload()
+        bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(sv), compress=True); print('saved', sv); sys.exit()
     zm = next((a[7:] for a in ARG if a.startswith('--zoom=')), 0)
     if zm:                                           # --zoom=左,上,右,下（占画面几成）：只放大渲这一块自查
         x0, y0, x1, y1 = map(float, zm.split(',')); R_ = sc.render; R_.use_border = R_.use_crop_to_border = True; R_.border_min_x, R_.border_max_x, R_.border_min_y, R_.border_max_y = x0, x1, 1 - y1, 1 - y0
