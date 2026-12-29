@@ -277,6 +277,12 @@
 ### GET /api/me · 新增只读返回字段 `installed`（11-15，`api_me_installed()`，只加不改，ADR 0013）
 - `installed: boolean`：这个人有没有从主屏幕图标打开过（服务器记的 `sessions.standalone`）。前台读到 true 就永久记「已添加到桌面」；旧前台忽略。
 
+### GET /api/me · 新增只读返回字段 `played` / `hosted` / `kudos`（游戏化 P0a，只加不改，ADR 0013）
+- 全部历史（不受「我的球局」60 天限制），和球友卡片（`player_cards`）同一口径；前台缺这些字段时按本机数据算。
+
+### GET /api/me · 新增只读返回字段 `stats`，`level` 改为库里现算（游戏化 P0b，`api_my_stats()`，迁移 20270122；只加不改）
+`stats` = 场次 / 组局 / 早晚场 / 场地 / 球场 / 固定搭子 / 连续周 / 好评人数 / 爽约 / `level`(1–5)；读的同时写 `users.level`、`user_level_log`。库没跑迁移时不返回。
+
 ### PATCH /api/me · 直接 update users（行级权限只允许改资料类的列）
 - 可改：nickname（1–20 字）、last_initial、avatar_kind / avatar_animal / avatar_color / seal_roll、card_theme、wechat_id、main_club_id、invite_from（all / played / none）、email、email_prefs、analytics_opt_out
 - 不可改：status、level、member_no、手机号、utr / utr_estimated（11-07 起只走 PUT /api/me/utr）等 → 403 `forbidden`
@@ -297,6 +303,12 @@
 ### POST /api/me/pact · `api_pact_accept()`
 - 写入：pact_accepted_at = now()，pact_version = 1
 - 事件：pact_accept（前端）
+
+### GET /api/me/moments · POST /api/me/moments/seen `{ids[] ≤ 100}`（游戏化 P1b，`api_my_moments()` / `api_moments_seen(p_ids)`，迁移 20270123）
+打开时现扫，返回未看的全部 + 看过的最近 200 条；库没跑迁移时返回空。
+
+### GET /api/me/kindness · `api_my_kindness()`（游戏化 P2，迁移 20270124）
+「收下的好意」：`{people, kinds:[{k,n}]}`，只有人数和印象名，不含任何人；次日 9 点口径、屏蔽不计。
 
 ### GET /api/me/badges · POST /api/me/badges `{codes[] ≤ 20}` · POST /api/me/badges/seen `{code}`
 - 读：`{badges:[{code, earned_at, seen_at}]}`，只有自己的（RLS）
@@ -432,7 +444,7 @@
 - 通知：对方 removed；开打前 1 小时以上、非私人局 → reopen（同退出）
 - 之后对这一场的加入 / 申请 → 409 `removed_from_game`（数据库 gp_guard）
 
-### 本周球局单（#2125，迁移 20270216_host_board，`pg/board`）
+### 本周球局单（#2125，迁移 20270221_host_board，`pg/board`）
 - `POST /api/me/board` · `api_board_mine()` → `{code}`：自己的清单码（12 位小写字母数字，一人一张，没有就生成）
 - `GET /api/board?code=[&j=球局码.球员编号]`（可匿名）→ `{host, own, joiner, games:[球局卡片 + players:[昵称], direct]}`。只列发起人今天起 7 天（墨尔本日期）里没开打、已开放 / 已满的公开球局；匿名不列女生局；`direct = false` = 看的人这里按「需要确认」走；`j` 对得上（此人确在那一场）才回 `joiner`。码格式不对 400 `bad_code`；不存在 / 停用 / 发起人注销封禁 / `off_board` → 404
 - `POST /api/board/:code/join {game_id}` · `api_board_join(code, game_id)` → `{status:'approved'}`：和 `api_join` 同一套检查，唯一区别是不要求发起人开「不用我确认」；场次不属于这张清单 → 404；水平不在区间 409 `level_mismatch`（前台转申请）

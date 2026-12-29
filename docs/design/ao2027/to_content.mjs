@@ -17,11 +17,13 @@ const dayAfter = d => new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString
 // 日历：赛期每天一个日场、正赛每天一个夜场（官方对阵没发布，不写 matches），阶段来自 daily_schedule，活动全部进「当天还有」。
 // reported（媒体转述）也列出但标「待官方确认」；推算的轮次写「预计」；多日活动每天都出现。
 const kindOf = t => /演出|AO LIVE/.test(t) ? '音乐' : /慈善赛|Showdown|Slam|斯维托丽娜|传奇赛|Challenge/.test(t) ? '表演' : /开幕式|抽签/.test(t) ? '仪式' : /Day|儿童/.test(t) ? '主题日' : /青少年|轮椅|双打|混双/.test(t) ? '赛事' : '活动';
+// 首版看球内容是 12-17 按当时的数据发布的：这天之后才加进来的活动（added_at），自动更新第一次跑也要补上页面
+const PUBLISHED = '2026-12-17';
 // 某一天「当天还有」的条目（带来源编号，自动更新按编号认）
 export function extrasOf(events, d) {
   const clock = e => e.start_time ? e.start_time + (e.end_time ? '–' + e.end_time : '') + ' ' : '';
   const out = events.items.filter(e => e.date <= d.date && (e.end_date || e.date) >= d.date).map(e => ({
-    id: e.id, date: d.date, kind: kindOf(e.title), title: (clock(e) + e.title + (e.confidence === 'confirmed' ? '' : '（待官方确认）')).slice(0, 60),
+    id: e.id, date: d.date, fresh: e.added_at > PUBLISHED, kind: kindOf(e.title), title: (clock(e) + e.title + (e.confidence === 'confirmed' ? '' : '（待官方确认）')).slice(0, 60),
   }));
   if (d.other_events_inferred) out.push({ id: 'inferred', date: d.date, kind: '赛事', title: d.other_events_inferred.replace('(推算)', '') + '（预计）' });
   return out;

@@ -1,114 +1,54 @@
+-- 游戏化合并列车（#1862）：按当前代码重建两个函数（迁移 20270220）。
+--   20270122–20270210 在测试库早先记过、这次跳过，测试库停在旧定义（api_export_me 还可能被后来的迁移覆盖），db-parity 报两库不一致。
+--   定义与 20270123（nbq_scan_play）、20270210（api_export_me）一字不差；可重复执行，不改任何数据。
 
--- ============ 本周球局单（迁移 20270216_host_board，内容与迁移文件一致） ============
--- 本周球局单第 ② 步（Issue #2125）：清单链接、从清单直接加入、发局上限 5 → 10、埋点。只增不删，可重复运行。
---   · host_boards：一人一张清单（随机码）。前台账号不能直接读写，只走下面的函数。停用：update host_boards set active = false where host_id = …
---   · api_board_join：清单里的场次直接加入；屏蔽、女生局、满员、「少遇到」、水平区间和原来一样，只是不要求发起人开「不用我确认」。
---   · 撤回：后台开 off_board（清单接口 404、前台入口收起）；表和函数留着无害；上限改回：rate_rules.max_hits 与 api_game_create 里的 10。
-
-create table if not exists host_boards (
-  host_id    uuid primary key references users(id) on delete cascade,
-  code       text not null unique check (code ~ '^[a-z0-9]{12}$'),
-  active     boolean not null default true,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-alter table host_boards enable row level security;
-drop policy if exists svc_all on host_boards; create policy svc_all on host_boards to nbq_service using (true) with check (true);
-drop policy if exists admin_read on host_boards; create policy admin_read on host_boards for select to nbq_admin using (true);
-revoke all on host_boards from public, anon, authenticated, nbq_viewer, nbq_user;
-grant all on host_boards to nbq_service;
-grant select on host_boards to nbq_admin;
-
--- 取自己的清单码，没有就生成
-create or replace function api_board_mine() returns text language plpgsql security definer set search_path = public as $$
-declare u uuid := nbq_me(); c text;
+create or replace function nbq_scan_play(p_uid uuid) returns void language plpgsql security definer set search_path = public as $$
+declare first_run boolean := not exists (select 1 from user_moments where user_id = p_uid and kind = 'init' and key = 'play');
+        old timestamptz := now() - interval '2 days'; st jsonb := nbq_user_stats(p_uid); r record; n_quiet int := 0; fresh boolean;
 begin
-  insert into host_boards(host_id, code) values (u, substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)) on conflict (host_id) do nothing;
-  select code into c from host_boards where host_id = u;
-  return c;
+  -- 结束不满 48 小时的场次先不庆祝（这期间还能反馈没来 / 撤场，和 NBQ_CEL48_ON 同口径）；由全部场次推出的徽章和等级也等它过了再算
+  fresh := exists (select 1 from v_counted_games v join games g on g.id = v.game_id where v.user_id = p_uid and g.starts_at + make_interval(mins => g.duration_min) > now() - interval '48 hours');
+  for r in
+    with c as (
+      select v.game_id, v.role, v.venue_id, ve.short_name as venue, v.starts_at, v.starts_at at time zone city_tz(ve.city) as wall,
+             row_number() over (order by v.starts_at, v.game_id) as n,
+             row_number() over (partition by v.role = 'host' order by v.starts_at, v.game_id) as nh
+      from v_counted_games v join venues ve on ve.id = v.venue_id join games g on g.id = v.game_id
+      where v.user_id = p_uid and g.starts_at + make_interval(mins => g.duration_min) <= now() - interval '48 hours'),
+    night as (select starts_at, row_number() over (order by starts_at) as i from c where extract(hour from wall) * 60 + extract(minute from wall) >= 19 * 60),
+    early as (select starts_at, row_number() over (order by starts_at) as i from c where extract(hour from wall) * 60 + extract(minute from wall) <= 8 * 60),
+    last as (select max(starts_at) as at from c)
+    select 'first_game' as kind, '' as key, jsonb_build_object('venue', venue) as data, starts_at as at from c where n = 1
+    union all select 'games', c.n::text, jsonb_build_object('n', c.n, 'venue', venue, 'mates',
+             (select count(distinct p.user_id) from c c2 join game_participants p on p.game_id = c2.game_id and p.user_id <> p_uid and p.status = 'approved' where c2.n <= c.n)), starts_at
+      from c where c.n in (5, 10, 25, 50, 100, 200, 300, 400, 500)
+    union all select 'first_host', '', jsonb_build_object('venue', venue), starts_at from c where role = 'host' and nh = 1
+    union all select 'host10', '', '{}', starts_at from c where role = 'host' and nh = 10
+    union all select 'night', '', '{}', starts_at from night where i = 5
+    union all select 'early', '', '{}', starts_at from early where i = 5
+    union all select 'surface', '', '{}', at from last where (st->>'surfaces')::int >= 3 and (first_run or not fresh)
+    union all select 'explorer', '', '{}', at from last where (st->>'clubs')::int >= 5 and (first_run or not fresh)
+    union all select 'streak', '', '{}', at from last where (st->>'streak')::int >= 4 and (first_run or not fresh)
+    union all select 'accepted', '', jsonb_build_object('venue', ve.short_name), x.approved_at
+      from (select game_id, approved_at from game_participants where user_id = p_uid and role = 'player' and status = 'approved' and approved_at is not null order by approved_at limit 1) x
+      join games g on g.id = x.game_id join venues ve on ve.id = g.venue_id
+  loop
+    if not exists (select 1 from user_moments where user_id = p_uid and kind = r.kind and key = r.key) then
+      perform nbq_moment_put(p_uid, r.kind, r.key, r.data, r.at, first_run and r.at < old);
+      if first_run and r.at < old then n_quiet := n_quiet + 1; end if;
+    end if;
+  end loop;
+  -- 等级：第一次扫时库里刚算出来的级别是历史，静默
+  for r in select level, reached_at from user_level_log where user_id = p_uid and level > 1 and (first_run or not fresh) loop
+    perform nbq_moment_put(p_uid, 'level', r.level::text, jsonb_build_object('level', r.level), r.reached_at, first_run);
+  end loop;
+  if first_run then
+    if n_quiet > 0 then perform nbq_moment_put(p_uid, 'recap', 'play', jsonb_build_object('games', st->'played', 'mates', st->'mates', 'clubs', st->'clubs'), now(), false); end if;
+    perform nbq_moment_put(p_uid, 'init', 'play', '{}', now(), true);
+  end if;
 end $$;
+revoke execute on function nbq_scan_play(uuid) from public, anon, authenticated, nbq_user, nbq_viewer, nbq_admin;
 
--- 清单码 → 发起人。停用、发起人注销 / 封禁 = 没有
-create or replace function nbq_board_host(p_code text) returns uuid language sql stable security definer set search_path = public as $$
-  select b.host_id from host_boards b join users u on u.id = b.host_id where b.code = p_code and b.active and u.status not in ('deleted','banned')
-$$;
-
--- 清单只列今天起 7 天（墨尔本日期）里还没开打的场次
-create or replace function nbq_board_until() returns timestamptz language sql stable set search_path = public as $$
-  select (mel_today() + 7)::timestamp at time zone 'Australia/Melbourne'
-$$;
-
-create or replace function api_board_join(p_code text, p_game uuid) returns text language plpgsql security definer set search_path = public as $$
-declare u uuid := nbq_me(); h uuid := nbq_board_host(p_code); g games; r numeric;
-begin
-  if h is null or not exists (select 1 from games where id = p_game and host_id = h and starts_at < nbq_board_until()) then perform nbq_err('not_found'); end if;
-  g := nbq_join_checks(p_game, 'join');
-  if g.starts_at <= now() then perform nbq_err('join_not_allowed', 'started'); end if;
-  select utr into r from users where id = u;
-  if r not between g.utr_min and g.utr_max then perform nbq_err('level_mismatch'); end if;
-  if exists (select 1 from player_prefs where user_id = g.host_id and target_id = u and pref = 'less') then perform nbq_err('join_not_allowed', 'less'); end if;
-  perform nbq_rate(u::text, 'apply', p_game::text);
-  insert into game_participants(game_id, user_id, role, status, via, approved_at, decided_at, created_at)
-  values (p_game, u, 'player', 'approved', 'instant', now(), now(), now())
-  on conflict (game_id, user_id) do update set status = 'approved', via = 'instant', approved_at = now(), decided_at = now(), created_at = now(),
-     left_at = null, expired_at = null, decline_reason = null, decline_note = null, message = null
-   where game_participants.status in ('withdrawn','left','rejected','expired');
-  perform nbq_notify(g.host_id, 'joined', p_game, u);
-  return 'approved';
-end $$;
-
-revoke all on function api_board_mine(), api_board_join(text, uuid), nbq_board_host(text), nbq_board_until() from public, anon, authenticated, nbq_viewer;
-grant execute on function api_board_mine(), api_board_join(text, uuid) to nbq_user, nbq_service;
-grant execute on function nbq_board_host(text), nbq_board_until() to nbq_user, nbq_service;
-
--- 注销满 30 天匿名化时，清单一起删（30 天内恢复账号，原链接照旧能用）
-create or replace function nbq_board_wipe() returns trigger language plpgsql security definer set search_path = public as $$
-begin delete from host_boards where host_id = new.id; return new; end $$;
-drop trigger if exists users_board_wipe on users;
-create trigger users_board_wipe after update of anonymized_at on users for each row when (new.anonymized_at is not null) execute function nbq_board_wipe();
-
--- 发局上限：进行中 10 场在下面的函数里；每天 10 场（rate_rules）单独走迁移 20270217（和建触发器同批会要求整库备份）
-
-create or replace function api_game_create(p jsonb) returns uuid language plpgsql security definer set search_path = public as $$
-declare u uuid := nbq_gate('create'); me users; g uuid; st timestamptz := (p->>'starts_at')::timestamptz; dur int := coalesce((p->>'duration_min')::int, 90);
-        typ text := p->>'game_type'; lo numeric := (p->>'utr_min')::numeric; hi numeric := (p->>'utr_max')::numeric; fl int := coalesce((p->>'filled')::int, 0);
-        tg text[] := coalesce(array(select jsonb_array_elements_text(p->'tags')), '{}'); jm text := coalesce(p->>'join_mode', 'approve');
-begin
-  select * into me from users where id = u;
-  perform nbq_check_slot(st, coalesce((select city from venues where id = (p->>'venue_id')::uuid), 'melb'));   -- 球场所在城市的当地时段
-  if typ is null or typ not in ('singles','doubles','rally') then perform nbq_err('invalid', 'game_type'); end if;
-  if dur not in (60, 90, 120) then perform nbq_err('invalid', 'duration_min'); end if;
-  if lo is null or hi is null or lo > hi or lo < 1 or hi > 16.5 then perform nbq_err('invalid', 'utr'); end if;
-  if (p->>'venue_id') is null or not exists (select 1 from venues where id = (p->>'venue_id')::uuid and status = 'active') then perform nbq_err('invalid', 'venue_id'); end if;
-  if fl not between 0 and 2 or (typ <> 'doubles' and fl <> 0) then perform nbq_err('invalid', 'filled'); end if;
-  if char_length(coalesce(p->>'note', '')) > 60 then perform nbq_err('invalid', 'note'); end if;
-  if 'women' = any(tg) and (me.gender is distinct from 'f' or me.gender_review) then perform nbq_err('women_only'); end if;
-  if jm not in ('approve','instant') or (jm = 'instant' and st - now() > interval '2 hours') then perform nbq_err('invalid', 'join_mode'); end if;
-  -- 频率（⑭）：进行中的球局最多 10 个；每天发 10 个（rate_rules）
-  if (select count(*) from games where host_id = u and status in ('open','full') and starts_at > now()) >= 10 then perform nbq_err('game_open_limit'); end if;
-  perform nbq_rate(u::text, 'game_create');
-  insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, note, created_device, visibility, filled, tags, join_mode, time_set_at)
-  values (substr(md5(random()::text || clock_timestamp()::text), 1, 6), u, (p->>'venue_id')::uuid, st, dur, typ::game_type, case typ when 'doubles' then 4 else 2 end,
-          lo, hi, nullif(p->>'note', ''), p->>'device', 'public', fl, tg, jm, now())
-  returning id into g;
-  -- 多遇到 TA 的人：TA 发了适合你的新局（水平相差 0.5 以内、女生局规则、未屏蔽、正常账号；同一人每 7 天最多 1 次）
-  -- M1 总量上限（球友偏好 S2）：每人每天最多 1 条、7 天最多 3 条这类提醒；被上限挡下的也记 follow_notify（suppressed=true），不发通知
-  with c as (select pp.user_id,
-                    exists (select 1 from follow_notices n where n.user_id = pp.user_id and n.last_at > now() - interval '1 day')
-                    or (select count(*) from follow_notices n where n.user_id = pp.user_id and n.last_at > now() - interval '7 days') >= 3 as capped
-               from player_prefs pp join users x on x.id = pp.user_id
-              where pp.target_id = u and pp.pref = 'more' and x.status = 'active' and x.utr between lo - 0.5 and hi + 0.5
-                and (not 'women' = any(tg) or (x.gender = 'f' and not x.gender_review)) and not is_blocked(pp.user_id, u)
-                and not exists (select 1 from follow_notices n where n.user_id = pp.user_id and n.target_id = u and n.last_at > now() - interval '7 days')),
-       up as (insert into follow_notices(user_id, target_id, last_at) select user_id, u, now() from c where not capped
-              on conflict (user_id, target_id) do update set last_at = excluded.last_at returning user_id),
-       nt as (insert into notifications(user_id, kind, game_id, actor_id) select user_id, 'follow_game', g, u from up returning user_id)
-  insert into server_events(event, user_id, game_id, props)
-  select 'follow_notify', c.user_id, g, jsonb_build_object('host_id', u, 'suppressed', c.capped) from c;
-  return g;
-end $$;
-
--- 下载我的数据：带上自己的清单（其余与上一版相同）
 create or replace function api_export_me() returns jsonb language plpgsql security definer set search_path = public as $$
 declare u uuid := nbq_me(); out jsonb;
 begin
@@ -119,7 +59,6 @@ begin
     'profile', (select to_jsonb(x) - 'auth_id' - 'email_unsub_token' from users x where x.id = u),
     'clubs', (select coalesce(jsonb_agg(jsonb_build_object('venue', v.name, 'since', c.created_at)), '[]') from user_clubs c join venues v on v.id = c.venue_id where c.user_id = u),
     'suburb_picks', (select coalesce(jsonb_agg(to_jsonb(s) - 'user_id'), '[]') from user_suburb_picks s where s.user_id = u),
-    'game_board', (select jsonb_build_object('code', code, 'active', active, 'created_at', created_at) from host_boards where host_id = u),
     'games_hosted', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'type', g.game_type, 'status', g.status, 'note', g.note) order by g.starts_at), '[]')
                       from games g join venues v on v.id = g.venue_id where g.host_id = u),
     'games_joined', (select coalesce(jsonb_agg(jsonb_build_object('share_code', g.share_code, 'starts_at', g.starts_at, 'venue', v.name, 'status', p.status, 'message', p.message,
@@ -134,6 +73,7 @@ begin
     'impressions_given', (select coalesce(jsonb_agg(jsonb_build_object('player', o.nickname, 'kinds', i.kinds, 'at', i.created_at)), '[]') from impressions i join users o on o.id = i.to_id where i.from_id = u),
     'impressions_received_count', (select count(*) from impressions i where i.to_id = u),
     'kudos_received_count', (select count(*) from kudos k where k.to_id = u),
+    'moments', (select coalesce(jsonb_agg(jsonb_build_object('kind', m.kind, 'key', m.key, 'data', m.data, 'at', m.happened_at, 'seen_at', m.seen_at) order by m.happened_at), '[]') from user_moments m where m.user_id = u and m.kind <> 'init'),
     'noshow_against_me', (select coalesce(jsonb_agg(jsonb_build_object('game', g.share_code, 'starts_at', g.starts_at)), '[]') from v_confirmed_noshow n join games g on g.id = n.game_id where n.user_id = u),
     'appeals', (select coalesce(jsonb_agg(to_jsonb(a) - 'user_id'), '[]') from noshow_appeals a where a.user_id = u),
     'reports_made', (select coalesce(jsonb_agg(jsonb_build_object('target_type', r.target_type, 'reason', r.reason, 'note', r.note, 'status', r.status, 'at', r.created_at)), '[]') from reports r where r.reporter_id = u),
@@ -183,23 +123,26 @@ begin
     'notifications', (select coalesce(jsonb_agg(jsonb_build_object('kind', n.kind, 'at', n.created_at, 'read_at', n.read_at) order by n.created_at), '[]') from notifications n where n.user_id = u),
     'devices', (select coalesce(jsonb_agg(jsonb_build_object('platform', d.platform, 'push_on', d.push_endpoint is not null, 'last_active_at', d.last_active_at, 'created_at', d.created_at)), '[]') from user_devices d where d.user_id = u),
     'emails_sent', (select coalesce(jsonb_agg(jsonb_build_object('subject', e.subject, 'status', e.status, 'sent_at', e.sent_at)), '[]') from email_outbox e where e.user_id = u),
-    -- 留个时间（#1676）：我留的时间、给过我的引荐和我自己的回答。不含对方的回答和时间表
-    'avail_slots', (select coalesce(jsonb_agg(jsonb_build_object('day', s.day, 'part', s.part, 'city', s.city, 'lat', s.lat, 'lng', s.lng, 'at', s.created_at) order by s.day, s.part), '[]') from avail_slots s where s.user_id = u),
-    'avail_intros', (select coalesce(jsonb_agg(jsonb_build_object('day', i.day, 'part', i.part, 'at', i.created_at,
-                       'my_answer', case when i.user_a = u then i.a_answer else i.b_answer end, 'made_game', i.game_id is not null) order by i.created_at), '[]')
-                     from avail_intros i where u in (i.user_a, i.user_b)),
     'growth', nbq_growth_export(u),   -- 我的网球手帐（#992）
     'usage_events', (select coalesce(jsonb_agg(jsonb_build_object('event', e.event, 'screen', e.screen, 'at', e.occurred_at) order by e.occurred_at), '[]') from events e where e.user_id = u),
     -- 服务端事件（球友偏好 S2）：只有记在我名下的；不带别人的 id（follow_notify 的 host_id 去掉）
     'server_events', (select coalesce(jsonb_agg(jsonb_build_object('event', e.event, 'props', e.props - 'host_id', 'at', e.occurred_at) order by e.occurred_at), '[]') from server_events e where e.user_id = u)
   ) into out;
+  -- 留个时间（#1676，迁移 20270202）：我留的时间、给过我的引荐和我自己的回答；不含对方的回答和时间表。
+  --   表由另一条链建：还没有这两张表的库跳过（plpgsql 到执行时才解析表名），所以两边谁先合都不会报错。
+  if to_regclass('public.avail_intros') is not null then
+    out := out || jsonb_build_object(
+      'avail_slots', (select coalesce(jsonb_agg(jsonb_build_object('day', s.day, 'part', s.part, 'city', s.city, 'lat', s.lat, 'lng', s.lng, 'at', s.created_at) order by s.day, s.part), '[]') from avail_slots s where s.user_id = u),
+      'avail_intros', (select coalesce(jsonb_agg(jsonb_build_object('day', i.day, 'part', i.part, 'at', i.created_at,
+                         'my_answer', case when i.user_a = u then i.a_answer else i.b_answer end, 'made_game', i.game_id is not null) order by i.created_at), '[]')
+                       from avail_intros i where u in (i.user_a, i.user_b)));
+  end if;
+  -- 「没打成 / 我没去」（迁移 20270132，另一列）：我自己标过的场次。那列还没进库就跳过（同上：执行到时才解析列名），两列谁先合都不会报错
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'game_participants' and column_name = 'optout') then
+    out := out || jsonb_build_object('optouts', (select coalesce(jsonb_agg(jsonb_build_object('game', g.share_code, 'starts_at', g.starts_at, 'kind', p.optout, 'at', p.optout_at) order by g.starts_at), '[]')
+      from game_participants p join games g on g.id = p.game_id where p.user_id = u and p.optout is not null));
+  end if;
   return out;
 end $$;
 
-insert into event_definitions(event, category, description, props, source, status, replaced_by) values
- ('board_open','分享','打开本周球局单','games, own(0/1)','client','active',null),
- ('board_join_tap','分享','在球局单里点「加入」','game_id','client','active',null),
- ('board_share','分享','分享本周球局单','from(list/joined), ch','client','active',null)
-on conflict (event) do update set status='active', category=excluded.category, description=excluded.description, props=excluded.props;
-
-insert into schema_migrations(version) values ('20270216_host_board') on conflict do nothing;
+insert into schema_migrations(version) values ('20270220_moments_resync') on conflict do nothing;

@@ -1,7 +1,7 @@
 // 活动 / 演出 / 大卡 / 练习场：仓库官方数据 → 线上看球内容，只动「自动放进去、之后没人手改过」的部分。
 // 账本 doc.auto = { ext: { "<条目>@<日期>": "类型|标题" }, cards: { "<卡编号>": 内容指纹 } } 记自动放过什么：
 //   现在的内容和账本一致 → 可以随来源改 / 删；对不上（后台改过或删过）→ 当手工内容，永不覆盖、永不补回。
-// 第一次跑（还没账本）只认领一模一样的、记下基线，不新增（练习场除外）。大卡只改 / 撤已经发过的，不新增（首发是后台的事）。
+// 第一次跑（还没账本）只认领一模一样的、记下基线，不新增（练习场和首版之后才收录的活动 `fresh` 除外）。大卡只改 / 撤已经发过的，不新增（首发是后台的事）。
 const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 // 官方球员名 → 配置里的球员键（姓氏和 latin 一致且只有一人才认），认不出就直接写全名
 export function sideName(team, players) {
@@ -29,7 +29,7 @@ export function practiceItems(practice, players = []) {
   });
 }
 
-// gen = { extras: [{ id, date, kind, title }], cards: [大卡] } → { doc, lines, stop, changed }
+// gen = { extras: [{ id, date, kind, title, fresh? }], cards: [大卡] } → { doc, lines, stop, changed }
 export function applyAuto(live, { extras = [], cards = [] }) {
   const doc = JSON.parse(JSON.stringify(live)), first = !doc.auto, lines = [], stop = [];
   const L = { ext: { ...(doc.auto?.ext || {}) }, cards: { ...(doc.auto?.cards || {}) } };
@@ -46,7 +46,7 @@ export function applyAuto(live, { extras = [], cards = [] }) {
     if (old === undefined) {
       if (!g) continue;
       L.ext[key] = text;
-      if (first && !practice) { lines.push(`${date} 保留现状，不补：${g.title}`); continue }
+      if (first && !practice && !g.fresh) { lines.push(`${date} 保留现状，不补：${g.title}`); continue }
       s.extra = [...list, { kind: g.kind, title: g.title }]; lines.push(`${date} 新增活动：${g.title}`);
     } else if (at(old) < 0) { if (!g) delete L.ext[key] }   // 后台改过 / 删过：不碰
     else if (!g) { list.splice(at(old), 1); delete L.ext[key]; if (!practice) removed++; lines.push(`${date} 撤下活动：${old.split('|')[1]}`) }

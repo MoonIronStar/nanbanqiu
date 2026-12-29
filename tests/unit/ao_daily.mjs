@@ -10,7 +10,8 @@ const pv = (prev, next) => verifyMatches({ matches: prev }, { matches: next }, s
 const ids = (n) => Array.from({ length: n }, (_, i) => m('M' + i));
 
 T('好数据通过', pv([], ids(10)).problems.length === 0);
-T('夜场 18:45（外部稿错误）被拦', pv([], [m('A', { session_start_iso: '2027-01-17T18:45:00+11:00' })]).problems.some((p) => p.includes('夜场')));
+T('RLA 夜场 18:45 合理（2027 官网公布提前）', pv([], [m('A', { session_start_iso: '2027-01-17T18:45:00+11:00' })]).problems.length === 0);
+T('夜场 18:30 被拦', pv([], [m('A', { session_start_iso: '2027-01-17T18:30:00+11:00' })]).problems.some((p) => p.includes('夜场')));
 T('JCA 夜场 17:00 合理', pv([], [m('A', { venue_id: 'JCA', session_start_iso: '2027-01-17T17:00:00+11:00' })]).problems.length === 0);
 T('日期不在赛期被拦', pv([], [m('A', { date: '2027-02-02' })]).problems.length === 1);
 T('时间格式不是 +11:00 被拦', pv([], [m('A', { session_start_iso: '2027-01-17T19:00:00Z' })]).problems.length === 1);
