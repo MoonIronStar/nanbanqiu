@@ -83,6 +83,7 @@ const line = job.split('\n').find(l => l.trim().startsWith('body="$(for f in stg
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')); fs.writeFileSync(path.join(tmp, 'stg.md'), '测试库摘要');
 let out = ''; try { out = execFileSync('bash', ['-e', '-c', line + '; printf %s "$body"'], { env: { ...process.env, RUNNER_TEMP: tmp, GITHUB_SERVER_URL: 'u', GITHUB_REPOSITORY: 'r', GITHUB_RUN_ID: '1' } }).toString() } catch (e) { out = 'EXIT ' + e.status }
 T('告警正文：只有一份摘要时不中途退出', out.includes('测试库摘要'), out);
+T('改页演练不碰正式库', /if: vars\.NBQ_SOCIAL_WATCH_PROD == '1' && [^\n]*inputs\.watch != 'social-change'\n/.test(job));
 T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) && (job.match(/watch\.mjs \|\| rc=\$\?/g) || []).length === 2);
 // 止血（ClubSocial_数据与运营方案 §1）
 const TA = ['https://play.tennis.com.au/x', 'https://www.tennis.com.au/y', 'https://TENNIS.com.au./z', 'https://clubspark.net/a'];

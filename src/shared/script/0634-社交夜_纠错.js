@@ -60,3 +60,6 @@ function snFixClick(e){const b=e.target.closest&&e.target.closest('#snForm [data
   const k=b.dataset.k,f=SNF.f;if(SNF.open[k]){delete SNF.open[k];if(k==='time'){f.time=null;f.when=''}else if(k==='fee')f.fee_member=f.fee_visitor='';else f[k]=''}else SNF.open[k]=true;snFixDraw()}
 function snFixStart(host){const el=document.createElement('div');el.id='snForm';el.className='csn-det csn-formbox';el.setAttribute('role','dialog');el.setAttribute('aria-label','更新活动信息');el.hidden=true;host.appendChild(el);
   document.addEventListener('click',snFixClick);document.addEventListener('input',snFixInput);document.addEventListener('change',snFixInput)}
+// 更正被采纳的通知（social_fixed，迁移 20270216；方案 §5.7 第二期）：文案 + 点开去那一场。开关关着时 0495 已经不收这种通知
+if(typeof ntfText==='function'){const _snNt=ntfText;ntfText=function(n){return n&&n.kind==='social_fixed'?['你提的更新已经改好了','下一位球友就不会白跑了，点开看看 ›']:_snNt.apply(this,arguments)}}
+if(typeof nrOpen==='function'){const _snNo=nrOpen;nrOpen=function(n){if(n&&n.kind==='social_fixed'){n.read=true;nrBadge();if(NBQ_SOCIAL_ON&&n.social_no)snOpen(n.social_no);return}return _snNo.apply(this,arguments)}}
