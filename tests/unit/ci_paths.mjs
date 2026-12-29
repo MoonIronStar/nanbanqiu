@@ -50,6 +50,7 @@ T('能列出已跟踪文件', ls.status === 0 && FILES.length > 100, { status: l
 const NO_TEST = [
   [/\.(md|txt)$/i, '文档'],
   [/\.(png|jpe?g|webp|gif|ico|svg|pdf|zip)$/i, '图片 / 压缩包：内容测不了；海报名字对得上由 tests/frontend/site.js 在改 posters.json / 脚本时检查'],
+  [/^marketing\/.*\.blend$/, '海报用的 3D 场景（Blender 二进制）：只有 marketing/wallmap/场景.py 打开，网站不引用'],
   [/^marketing\/icons\//, '小毛图标：没有测试或站点引用，由 icons-lint.yml 检查（下面第 ③ 项盯着）'],
   [/^src\/.*\.(css|list)$/, '拼进三个 html，生成的 html 随同一提交入库（提交前检查核对一致），那几个 html 会触发'],
   [/^\.gitignore$/, 'git 配置'],
