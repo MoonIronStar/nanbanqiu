@@ -113,7 +113,7 @@ function renderMine(){
   const b=$('#mineBody');
   if(!ME){b.innerHTML=authView({out:()=>`<div class="pv">${mineSampleHTML()}<div class="pv-cta">${loginCTA('登录后查看你的球局','i-cal',1)}</div></div>`});return}
   const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
-  if(!all.length){b.innerHTML=ivqHTML()+`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="sbtn p" style="flex:none" data-tab="disc">去发现</button></div>`+commHTML();return}
+  if(!all.length){b.innerHTML=bhEntry()+ivqHTML()+`<div class="empty"><div class="ic"><svg width="28" height="28"><use href="#i-cal"/></svg></div><b>还没有球局</b><br><button class="sbtn p" style="flex:none" data-tab="disc">去发现</button></div>`+commHTML();return}
   const thisMonth=past.filter(c=>cwOf(c.start).getMonth()===cwOf(NOW).getMonth()&&cwOf(c.start).getFullYear()===cwOf(NOW).getFullYear()).length;
   const item=c=>{const st=stateOf(c),o=dOff(c.start),cls=c.past||c.status==='cancelled'?'past':st==='pending'?'pending':'';
     return `<div class="ti ${cls}"><div class="ti-date${o===0?' today':''}"><b>${cwOf(c.start).getDate()}</b><span>${o===0?'今天':o===1?'明天':WD[cwOf(c.start).getDay()]}</span></div><div class="ti-rail"><i></i></div>
@@ -121,7 +121,7 @@ function renderMine(){
     <div class="ti-r3"><span>${TYPE[c.game_type]} · ${lvl(c)}</span><span class="stack">${stackAv(c)}</span></div></button></div>`};
   const mon=t=>{const d=cwOf(t);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'};
   let p='',lastM='';past.slice(0,UI.pastShown).forEach(c=>{const m=mon(c.start);if(m!==lastM){p+=`<div class="tmon">${m}<span>${past.filter(x=>mon(x.start)===m).length} 场</span></div>`;lastM=m}p+=item(c)});
-  b.innerHTML=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`+ivqHTML()
+  b.innerHTML=bhEntry()+`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`+ivqHTML()
     +(up.length?`<div class="tsec">即将开始</div>${up.map(item).join('')}`:'')+`<div class="nowmark">现在</div>`+p
     +(past.length>UI.pastShown?`<div class="sentinel" id="sentinel">更早的球局 · 还有 ${past.length-UI.pastShown} 场</div>`:past.length?`<div class="sentinel" style="border:0">已经到底了 · 共 ${past.length} 场</div>`:'')+commHTML();
   const s=$('#sentinel');if(s&&'IntersectionObserver'in window){const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();UI.pastShown+=20;renderMine()}},{root:$('#scr-mine'),rootMargin:'300px'});io.observe(s)}

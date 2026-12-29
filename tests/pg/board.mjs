@@ -82,6 +82,19 @@ try {
   T('进行中最多 10 场', open === 10 && last.j.error === 'game_open_limit', [open, last.j]);
   T('每天最多发 10 场', +(await q(`select max_hits from rate_rules where rule='game_day'`))[0].max_hits === 10);
 
+  // 批量发布（③）：整批成功 / 整批回滚
+  const n = async u => +(await q('select count(*) from games where host_id=$1', [uid[u]]))[0].count;
+  const bodies = async times => Promise.all(times.map(([d, t]) => NG(d, t)));
+  const n0 = await n('R'); r = await call('POST', '/api/games/batch', tok.R, { games: await bodies([[1, '09:00'], [2, '09:00'], [3, '09:00']]) });
+  T('批量发 3 场：返回 3 个分享码', r.s === 200 && r.j.games.length === 3 && r.j.games.every(g => g.share_code) && await n('R') === n0 + 3, r);
+  r = await call('POST', '/api/games/batch', tok.R, { games: [...await bodies([[4, '09:00']]), { ...(await NG(5, '09:00')), duration_min: 45 }] });
+  T('第二场不合格：整批不发，detail 指出第几场', r.s === 422 && r.j.detail === 'n1' && await n('R') === n0 + 3, r);
+  r = await call('POST', '/api/games/batch', tok.H, { games: await bodies([[6, '19:00']]) });
+  T('进行中已满 10 场：批量同样拒绝', r.j.error === 'game_open_limit' && r.j.detail === 'n0', r);
+  r = await call('POST', '/api/games/batch', tok.R, { games: [] }); const r8 = await call('POST', '/api/games/batch', tok.R, { games: Array(8).fill(await NG(1, '11:00')) });
+  T('空批 / 超过 7 场 → 422', r.s === 422 && r8.s === 422 && await n('R') === n0 + 3, [r.s, r8.s]);
+  T('没登录不能批量发', (await call('POST', '/api/games/batch', null, { games: [] })).s === 401);
+
   await q(`insert into app_switches(key, is_on) values ('off_board', true)`);
   r = await board(); const r2 = await join('R', g1.id); T('off_board：清单和清单加入都当不存在', r.s === 404 && r2.s === 404, [r.s, r2.s]);
   await q(`delete from app_switches where key='off_board'`);

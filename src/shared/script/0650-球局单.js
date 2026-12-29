@@ -24,7 +24,7 @@ function bdBoot(){if(!BD.code||BD.el)return;
 const bdName=()=>esc(BD.data.host.nickname.split(' ')[0]);
 const bdMD=t=>`${cwOf(t).getMonth()+1}/${cwOf(t).getDate()}`;
 // 分享卡片标题：和服务端 card.mjs 的 boardTitle 同一套（tests/unit/board_card 核对）
-function bdTitle(joinedId){const gs=BD.data.games,n=BD.data.host.nickname.split(' ')[0],base=`${n} 约球接龙`,g=joinedId&&gs.find(x=>x.id===joinedId);
+function bdTitle(joinedId,D=BD.data){const gs=D.games,n=D.host.nickname.split(' ')[0],base=`${n} 约球接龙`,g=joinedId&&gs.find(x=>x.id===joinedId);
   if(g&&ME)return `${ME.name.split(' ')[0]} 加入了 ${WD[cwOf(g.starts_at).getDay()]} ${hm(new Date(g.starts_at))}｜${base}`;
   if(!gs.length)return base;const a=bdMD(gs[0].starts_at),b=bdMD(gs[gs.length-1].starts_at);return `${base}｜${a===b?a:a+'–'+b}`}
 function bdRow(x){const g=GAMES.find(y=>y.id===x.id);if(!g)return'';const c=V(g),cap=g.capacity,full=c.spots<=0;
@@ -48,11 +48,11 @@ function bdOpenGame(id){const g=GAMES.find(x=>x.id===id);if(!g)return;
   BD.el.hidden=true;BD.el.style.display='none';history.pushState(null,'',location.pathname+'#/g/'+g.share_code);UI.landing=g.share_code;render();scrollTo(0,0)}   // 网页端：用分享落地页，浏览器「后退」回清单
 if(typeof window!=='undefined')window.addEventListener('popstate',()=>{if(BD.code&&BD.el&&BD.el.style.display==='none'&&!/#\/g\//.test(location.hash)){BD.el.hidden=false;BD.el.style.display='';bdLoad()}});
 /* 发到群里：微信里没有系统分享面板，先把地址换成清单链接（右上角 ··· 转发的就是它），再提示；别处走系统分享，没有就复制链接 */
-function bdShare(from,query,title){const path='/b/'+BD.code+query,url=shareURL('https://nanbanqiu.app'+path,'wx'),wx=/MicroMessenger/i.test(navigator.userAgent);
+function bdSend(from,useWx,code,query,title){const path='/b/'+code+query,url=shareURL('https://nanbanqiu.app'+path,'wx'),wx=useWx&&/MicroMessenger/i.test(navigator.userAgent);
   track('board_share',{from,ch:wx?'wx':navigator.share?'system':'copy'});
   const t0=document.title,u0=location.pathname+location.search+location.hash,back=()=>{document.title=t0;try{history.replaceState(history.state,'',u0)}catch(_){}};
   document.title=title;try{history.replaceState(history.state,'',path)}catch(_){}
-  if(wx&&typeof openWxShareGuide==='function'){if(typeof closeSheet==='function')closeSheet();openWxShareGuide();return}
+  if(wx&&typeof openWxShareGuide==='function'){if(typeof CX_CLOSE==='function')CX_CLOSE();openWxShareGuide();return}
   if(navigator.share){setTimeout(()=>navigator.share({title,url}).catch(e=>{if(!e||e.name!=='AbortError')copy(url,'链接已复制，去微信群粘贴')}).finally(back),350);return}
   back();copy(url,'链接已复制，去微信群粘贴')}
 const bdTellHTML=id=>bdGame(id)?`<button class="btn btn-s" data-bd="tell" data-g="${id}">告诉群里</button>`:'';
@@ -60,5 +60,5 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{if(!BD.co
   const j=e.target.closest('[data-a="apply"]');if(j){const id=j.dataset.g||UI.detail||UI.sel||((GAMES.find(x=>x.share_code===UI.landing)||{}).id);if(bdGame(id))track('board_join_tap',{game_id:id});return}
   const b=e.target.closest('[data-bd]');if(!b)return;e.stopPropagation();const k=b.dataset.bd;
   if(k==='home')bdLeave();else if(k==='retry'){BD.err='';bdRender();bdLoad()}else if(k==='open')bdOpenGame(b.dataset.g);
-  else if(k==='share')bdShare('list','',bdTitle());
-  else if(k==='tell'&&ME){const g=bdGame(b.dataset.g);if(typeof UF_CLOSE==='function')UF_CLOSE();if(g)bdShare('joined',`?j=${g.share_code}.${ME.no}`,bdTitle(g.id))}},true);
+  else if(k==='share')bdSend('list',true,BD.code,'',bdTitle());
+  else if(k==='tell'&&ME){const g=bdGame(b.dataset.g);if(typeof UF_CLOSE==='function')UF_CLOSE();if(g)bdSend('joined',true,BD.code,`?j=${g.share_code}.${ME.no}`,bdTitle(g.id))}},true);
