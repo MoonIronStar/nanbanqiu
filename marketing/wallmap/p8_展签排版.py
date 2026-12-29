@@ -27,10 +27,12 @@ def notes(tr, k, z=12):
     return o
 shot = Image.open(f'{T}/far_shot.png').convert('RGB')
 if K == 'V':                                         # 三竖行：按词断成 墨尔本 / 公共网球场 / 地图，右起、齐顶
-    b = ''.join(v(q, 974 - i * 86, 68, 66, 500, 1.13) for i, q in enumerate(('墨尔本', '公共网球场', '地图'))) + stamp(782, 244, 40)
-    b += t('山外青山场外场', 72, 92, 25, 500, 5) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 72, 120, 12.5, 400, 1.5, o=.8) + ln(72, 142, 384, 142, .8, .55)
-    for i, (k, s) in enumerate(FOUR): b += t(k, 72, 174 + i * 28, 16, 600) + t(s, 104, 174 + i * 28, 16, 400, .3, o=.9)
-    b += t(f'{cn(N)}处球场', 384, 258, 16, 500, 2, 'end') + ln(72, 280, 384, 280, .8, .55) + notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1284, 128, on='light')
+    # 字号 62 / 30 / 18 / 13；左块首行齐「墨」、末行齐「场」，左右两块一样高
+    b = ''.join(v(q, 977 - i * 84, 68, 62, 500, 1.16) for i, q in enumerate(('墨尔本', '公共网球场', '地图'))) + stamp(790, 232, 38)
+    b += t('山外青山场外场', 71, 98, 30, 500, 5) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 72, 128, 13, 400, 1.1, o=.8)
+    b += t(f'{cn(N)}处球场', 72, 272, 18, 500, 2) + ln(72, 290, 336, 290, .8, .5)
+    for i, (k, s) in enumerate(FOUR): b += t(k, 72, 322 + i * 31, 18, 500) + t(s, 110, 322 + i * 31, 18, 400, .4, o=.9)
+    b += notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1284, 128, on='light')
     b += t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
 elif K == 'A':
     # 四级字号：题 88 / 款 27 / 文 16 / 注 12.5；四边留 72；题和细线同宽，左右都齐
