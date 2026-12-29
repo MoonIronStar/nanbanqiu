@@ -23,8 +23,8 @@ function nbqAvailMeet(c){
   if(c.asked)return 'asked';if(c.marked)return 'marked';if(c.hasGame)return 'has_game';if(c.otherPrompt)return 'other_prompt';
   return c.openSlots?'show':'no_slot';
 }
-// 一点就存的两组时间：下班以后 = 周一至周五傍晚和晚上；周末白天 = 周六日清早、上午、下午。days = [{day,dow}]（dow 0 = 周日）
-const NBQ_AVAIL_PRESETS={after:['下班以后',d=>d>0&&d<6,[3,4]],weekend:['周末白天',d=>d===0||d===6,[0,1,2]]};
+// 一点就存的两组时间：[叫法, 哪几天, 哪几段, 按钮下写的时间]。下班以后 = 周一至周五傍晚和晚上；周末白天 = 周六日上午、下午（9–17，定稿 12-29）。days = [{day,dow}]（dow 0 = 周日）
+const NBQ_AVAIL_PRESETS={after:['下班以后',d=>d>0&&d<6,[3,4],'周一至周五 17–22 点'],weekend:['周末白天',d=>d===0||d===6,[1,2],'周六、周日 9–17 点']};
 function nbqAvailPreset(id,days,can){const[,isDay,parts]=NBQ_AVAIL_PRESETS[id];return days.filter(d=>isDay(d.dow)).flatMap(d=>parts.map(p=>nbqAvailKey(d.day,p))).filter(can)}
 /* 现成局优先：公开、有空位、水平合适、不是我的、开打时间落在我刚选的时段里。games = V() 过的球局；day(date) 给出当地日期串，hour(date) 给出当地钟点 */
 function nbqAvailFit(games,keys,me,now,day,hour){
