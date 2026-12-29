@@ -160,7 +160,7 @@ jobs:
         id: sync
         if: steps.when.outputs.go
         run: |
-          rc=0; AO_REPORT="$RUNNER_TEMP/ao_report.md" node docs/design/ao2027/daily_sync.mjs || rc=$?
+          rc=0; AO_REPORT="$RUNNER_TEMP/ao_report.md" AO_NEWS="$RUNNER_TEMP/ao_news.md" node docs/design/ao2027/daily_sync.mjs || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"; [ "$rc" = 0 ] || [ "$rc" = 2 ] || [ "$rc" = 1 ] || exit "$rc"
       - name: 有变化就提交（先过单测）
         if: steps.sync.outputs.rc == '0'
@@ -172,6 +172,13 @@ jobs:
           git push origin HEAD:main || {
             b="ao-sync/${{ steps.when.outputs.day }}-$GITHUB_RUN_ID"; git push origin "HEAD:refs/heads/$b"
             gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -f head="$b" -f base=main -f body="$(cat "$RUNNER_TEMP/ao_report.md")"$'\n\n（推 main 被规则拒绝，改开 PR；核对已过）'; }
+      - name: 官方有新公告 → 开 Issue 请管理员看
+        if: steps.sync.outputs.rc == '0'
+        run: |
+          [ -s "$RUNNER_TEMP/ao_news.md" ] || exit 0
+          t="看球：官方新公告待看 ${{ steps.when.outputs.day }}"
+          body="$(cat "$RUNNER_TEMP/ao_news.md")"$'\n\n要不要改页面由管理员决定（后台「看球内容」）。上面的标题是官网原文。@SMG562'
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
       - name: 核对不过 / 出错 → 开 Issue 告警
         if: ${{ !cancelled() && steps.when.outputs.go && (steps.sync.outputs.rc == '1' || steps.sync.outputs.rc == '2' || steps.sync.outcome == 'failure') }}
         run: |
@@ -183,7 +190,8 @@ jobs:
           exit 1
 
   watch-sync:
-    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.watch == 'dry' || inputs.watch == 'write' || startsWith(inputs.watch, 'rehearse')))) }}
+    needs: ao-sync   # 先等当晚数据进仓库；ao-sync 被跳过（手动只跑发布）时照样跑
+    if: ${{ !cancelled() && !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && (github.event.schedule == '0 13 * * *' || github.event.schedule == '0 7 * * *')) || (github.event_name == 'workflow_dispatch' && (inputs.watch == 'dry' || inputs.watch == 'write' || startsWith(inputs.watch, 'rehearse')))) }}
     concurrency: { group: watch-sync, cancel-in-progress: false }
     environment: staging   # NBQ_DB_URL_STAGING 在这个环境里；不声明就读不到、静默跳过
     permissions: { contents: read, issues: write }
@@ -192,11 +200,12 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}', DRY: "${{ github.event_name == 'workflow_dispatch' && inputs.watch != 'write' && inputs.watch != 'rehearse' && '1' || '' }}", REHEARSE: "${{ startsWith(inputs.watch, 'rehearse') && '2026' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main }
       - name: 今天要不要跑
         id: when
         run: |
           d=$(TZ=Australia/Melbourne date +%F); echo "day=$d" >> "$GITHUB_OUTPUT"
-          { [ "${{ github.event_name }}" = workflow_dispatch ] || { [[ "$d" > 2027-01-10 ]] && [[ "$d" < 2027-02-02 ]]; }; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::不在赛期，跳过"
+          { [ "${{ github.event_name }}" = workflow_dispatch ] || [[ "$d" < 2027-02-02 ]]; } && echo "go=1" >> "$GITHUB_OUTPUT" || echo "::notice::赛事结束，跳过"   # 赛前也跑：脚本只补预置场次和活动
       - name: 装依赖
         if: steps.when.outputs.go
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -204,7 +213,7 @@ jobs:
         id: stg
         if: steps.when.outputs.go
         continue-on-error: true
-        env: { NBQ_WATCH_DB: staging, NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_STAGING }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/stg.md', NBQ_WATCH_DRY: '${{ env.DRY }}',
+        env: { NBQ_WATCH_DB: staging, NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}', NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_STAGING }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/stg.md', NBQ_WATCH_DRY: '${{ env.DRY }}', NBQ_WATCH_PRACTICE: '${{ vars.NBQ_WATCH_PRACTICE }}',
                NBQ_WATCH_REHEARSE: '${{ env.REHEARSE }}', NBQ_WATCH_OFFLINE: "${{ inputs.watch == 'rehearse-size' && '1' || '' }}" }
         run: |   # 缺后台账号变量：赛期内退出 3（标红 + 下面开 Issue），赛期外只写进报告第一行（A4）。连接串在 staging 环境里一直有，读不到 = 环境没声明，任何时候都算失败
           [ -n "$NBQ_DB_URL" ] || { echo "❌ 跳过测试库：读不到 Secret NBQ_DB_URL_STAGING（staging 环境）" > "$NBQ_WATCH_REPORT"; echo "::error::读不到 NBQ_DB_URL_STAGING（staging 环境）"; exit 1; }
@@ -214,7 +223,7 @@ jobs:
         if: steps.when.outputs.go
         continue-on-error: true
         # 演练时正式库连接串直接给空（脚本也会拒绝演练正式库，这里再挡一层）
-        env: { NBQ_WATCH_DB: prod, NBQ_DB_URL: "${{ !env.REHEARSE && secrets.NBQ_WATCH_DB_URL_PROD || '' }}", NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_PROD }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/prod.md', NBQ_WATCH_DRY: '${{ env.DRY }}', NBQ_WATCH_REHEARSE: '${{ env.REHEARSE }}' }
+        env: { NBQ_WATCH_DB: prod, NBQ_DB_URL: "${{ !env.REHEARSE && secrets.NBQ_WATCH_DB_URL_PROD || '' }}", NBQ_WATCH_ADMIN: '${{ vars.NBQ_WATCH_ADMIN_PROD }}', NBQ_WATCH_REPORT: '${{ runner.temp }}/prod.md', NBQ_WATCH_DRY: '${{ env.DRY }}', NBQ_WATCH_REHEARSE: '${{ env.REHEARSE }}', NBQ_WATCH_PRACTICE: '${{ vars.NBQ_WATCH_PRACTICE }}' }
         run: node server/watch/sync_schedule.mjs
       - name: 报告（第一行：哪一库跳过了、为什么）
         if: ${{ !cancelled() && steps.when.outputs.go }}
