@@ -18,14 +18,14 @@ const CODE = 'abc123def456';
     const S = { now: Date.now(), joined: false, gone: false, log: [], me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() } };
     const iso = h => new Date(S.now + h * 3600e3).toISOString();
     const G = (id, code, h, extra = {}) => ({ id, share_code: code, host_id: HOST, host_nickname: 'Han Liu', host_utr: 5.5, venue_id: V1, venue_name: 'Test Tennis Club', short_name: 'Test TC', starts_at: iso(h), duration_min: 90, game_type: 'doubles', capacity: 4, utr_min: 4, utr_max: 6.5,
-      note: '', status: 'open', tags: [], visibility: 'public', filled: 0, join_mode: 'approve', city: 'melb', approved_count: 1, pending_count: 0, spots_left: 3, ...extra });
+      note: '', status: 'open', tags: [], visibility: 'public', filled: 0, join_mode: 'approve', city: 'melb', approved_count: 1, pending_count: 0, spots_left: 3, ...extra  });
     const g1 = () => G(G1, 'Ab3k', 30, S.joined ? { approved_count: 2, spots_left: 2 } : {}), g2 = () => G(G2, 'Cd4m', 56);
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(), body = pd ? JSON.parse(pd) : null; const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       if (m !== 'GET' && p !== '/api/events') S.log.push(m + ' ' + p + (body && body.game_id ? ' ' + (body.game_id === G1 ? 'G1' : 'G2') : ''));
       if (m === 'GET') {
-        if (p === '/api/board') return S.gone ? J(404, { error: 'not_found' }) : J(200, { host: { id: HOST, nickname: 'Han Liu', avatar_kind: 'letter', avatar_color: 'paper', avatar_animal: null, seal_roll: 3 }, own: false, joiner: null, games: [{ ...g1(), players: S.joined ? ['Sam'] : [], direct: true }, { ...g2(), players: [], direct: true }] });
-        if (p === '/api/venues') return J(200, { venues: VENUES });
+        if (p === '/api/board') return S.gone ? J(404, { error: 'not_found' }) : J(200, { host: { id: HOST, nickname: S.evil || 'Han Liu', avatar_kind: 'letter', avatar_color: 'paper', avatar_animal: null, seal_roll: 3 }, own: false, joiner: null, games: [{ ...g1(), players: S.evil ? [S.evil] : S.joined ? ['Sam'] : [], direct: true }, { ...g2(), players: [], direct: true }] });
+        if (p === '/api/venues') return J(200, { venues: S.evil ? VENUES.map(v => ({ ...v, name: S.evil, short_name: S.evil })) : VENUES });
         if (p === '/api/me') return J(200, { registered: true, user: S.me });
         if (p === '/api/games') return J(200, { games: [g1(), g2()] });
         if (p === '/api/games/mine') return J(200, { games: S.joined ? [g1()] : [], participants: S.joined ? [{ game_id: G1, user_id: HOST, role: 'host', status: 'approved', created_at: iso(-5), message: '' }, { game_id: G1, user_id: ME, role: 'player', status: 'approved', created_at: iso(-1), message: '' }] : [], profiles: { [HOST]: card(HOST, 'Han Liu', 1200), [ME]: S.me } });
@@ -66,6 +66,8 @@ const CODE = 'abc123def456';
     T(tag('再打开清单：名单里有我、缺位减一'), /Han、Sam/.test((await board()).txt) && /缺2/.test((await board()).txt), (await board()).txt);
     await pg.click('#board [data-bd="home"]'); await pg.settle(600);
     T(tag('回首页：清单收起、地址换成城市页、场次恢复原加入方式'), await pg.evaluate(id => !document.querySelector('#board') && /^\/melb/.test(location.pathname) && GAMES.find(x => x.id === id).join_mode === 'approve', G2), await pg.evaluate(() => location.pathname));
+    S.evil = '<img src=x onerror="window.__xss=1">'; await pg.goto('https://nanbanqiu.app/b/' + CODE); await until(async () => ((await board()) || {}).rows === 2); await pg.settle(400);
+    T(tag('昵称 / 球场名里的标签只当文字'), await pg.evaluate(() => !window.__xss && !document.querySelector('#board img') && /<img/.test(document.querySelector('#board').innerText)), await board()); S.evil = '';
     S.gone = true; await pg.goto('https://nanbanqiu.app/b/' + CODE); await until(async () => /打不开/.test(((await board()) || {}).txt || ''));
     T(tag('停用的清单：说明打不开'), /这张球局单打不开了/.test(((await board()) || {}).txt || ''), await board());
     T(tag('全程没有页面报错'), errs.length === 0, errs);
@@ -122,7 +124,7 @@ const CODE = 'abc123def456';
     S.reject = false; await pg.click('[data-ng="publish"]'); await until(async () => pg.evaluate(() => !!document.querySelector('[data-bh="wx"]')));
     const sent = S.bodies[S.bodies.length - 1].games;
     T(tag('整批发布：3 场同一时间同一球场，日期各一天'), sent.length === 3 && new Set(sent.map(g => g.venue_id)).size === 1 && new Set(sent.map(g => g.starts_at.slice(0, 10))).size === 3 && new Set(sent.map(g => g.starts_at.slice(11))).size === 1, sent);
-    const sheet = await pg.evaluate(() => document.querySelector('.bh-sheet')?.innerText);
+    const sheet = await pg.evaluate(() => document.querySelector('[data-bh-sheet]')?.innerText);
     T(tag('发布后直接给分享面板：标题和卡片一致'), /已发布 3 场/.test(sheet) && /Sam 约球接龙｜\d+\/\d+–\d+\/\d+/.test(sheet) && S.codes === 1, sheet);
     const got = await pg.evaluate(async () => { const out = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => out.push({ ...d, path: location.pathname }) }); document.querySelector('[data-bh="more"]').click(); await new Promise(r => setTimeout(r, 900)); return { out, after: location.pathname } });
     if (process.env.NBQ_SHOT) { await pg.screenshot({ path: path.join(process.env.NBQ_SHOT, (W ? 'hweb' : 'hpwa') + '.png') }); await pg.evaluate(() => { CX_CLOSE(); openCreate() }); await pg.settle(400); await pg.screenshot({ path: path.join(process.env.NBQ_SHOT, (W ? 'fweb' : 'fpwa') + '.png') }); await pg.evaluate(() => { CX_CLOSE(); bhOpen() }); await pg.settle(600) }

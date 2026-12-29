@@ -11,13 +11,13 @@ function ngPublishDays(f){const days=ngDays(f);if(days.some(o=>dayAt(o,f.t)<=NOW
   nbqCreateBatch(f,days).then(d=>{if(d){CX_CLOSE();if(typeof go==='function')go('mine',true);else{UI.tab='mine';render()}bhOpen(days.length)}else if(b&&b.isConnected)b.disabled=false})}
 // ---------- 入口和分享面板 ----------
 const bhMine=()=>api.mine().filter(c=>c.isHost&&!c.past&&c.status!=='cancelled'&&c.visibility!=='private'&&dOff(c.start)<=7).sort((a,b)=>a.start-b.start);
-const bhEntry=()=>NBQ_BOARD_ON&&ME&&NBQ_NET?'<div class="bh-entry" style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn btn-s" data-bh="open" style="width:auto;height:34px;padding:0 14px;font-size:13px">发本周球局到群</button></div>':'';
+const bhEntry=()=>NBQ_BOARD_ON&&ME&&NBQ_NET?'<div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn btn-s" data-bh="open" style="width:auto;height:34px;padding:0 14px;font-size:13px">发本周球局到群</button></div>':'';
 let BH=null;
 async function bhOpen(made){const gs=bhMine();
   if(!gs.length){toast('先发一场，再发到群里');openCreate();return}
   const r=await NBQ_NET.post('/api/me/board');if(!r.ok){toast(apiErrText(r.code));return}
   const D={host:{nickname:ME.name},games:gs.map(c=>({id:c.id,starts_at:c.starts_at}))};BH={code:r.data.code,title:bdTitle('',D),n:gs.length};
-  SOFT_OPEN(`<div class="bh-sheet"><div class="sh-t">${made?`已发布 ${made} 场`:'分享本周球局'}</div>
+  SOFT_OPEN(`<div data-bh-sheet><div class="sh-t">${made?`已发布 ${made} 场`:'分享本周球局'}</div>
     <div class="mini">${av(ME)}<div style="flex:1;min-width:0"><b>${esc(BH.title)}</b><span class="s">${BH.n} 场 · 点开看时间和空位</span></div></div>
     <button class="btn btn-p w100" data-bh="wx" style="margin-top:12px">发到微信群</button>
     <button class="btn btn-s w100" data-bh="more" style="margin-top:8px">更多</button>
