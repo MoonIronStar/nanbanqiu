@@ -26,11 +26,13 @@ def notes(tr, k, z=12):
     return o
 shot = Image.open(f'{T}/far_shot.png').convert('RGB')
 if K == 'A':
-    L_, R_ = 72, 1008; Z = 80; TT = '墨尔本公共网球场地图'      # 主标题一行通栏：不断句（竖排两列把「公共」和「网球场」拆开过，所有者说读着不舒服）
-    b = t('山外青山场外场', L_, 92, 21, 500, 6) + t('MELBOURNE PUBLIC TENNIS COURT MAP', R_ + 2, 90, 11, 400, 2.4, 'end', SAN, o=.75) + ln(L_, 112, R_, 112)
-    b += ''.join(t(q, round(L_ + Z / 2 + i * (R_ - L_ - Z) / (len(TT) - 1), 1), 214, Z, 600, 0, 'middle') for i, q in enumerate(TT)) + ln(L_, 250, R_, 250)
-    for i, (k, s) in enumerate(FOUR): x = L_ + i * 196; b += t(k, x, 284, 17, 600) + t(s, x + 27, 284, 15, 400, .8)
-    b += f'<rect x="{R_ - 92}" y="265" width="92" height="28" rx="3" fill="{RED}"/>' + t('二期上线', R_ - 44.5, 284.5, 16, 600, 3, 'middle', c='#F8EBD1') + t(f'城东城西，城南城北，{cn(N)}处球场。', L_, 322, 15, 400, 1.6, o=.85)
+    # 四级字号：题 88 / 款 27 / 文 16 / 注 12.5；四边留 72；题和细线同宽，左右都齐
+    L_, R_, Z = 72, 1008, 88; TT, EN = '墨尔本公共网球场地图', 'MELBOURNE PUBLIC TENNIS COURT MAP'
+    b = ''.join(t(q, round(L_ - 3 + Z / 2 + i * (R_ - L_ + 6 - Z) / (len(TT) - 1), 1), 149, Z, 500, 0, 'middle') for i, q in enumerate(TT))
+    b += t(EN, L_, 188, 16, 400, 3.2, o=.85) + t(f'{cn(N)}处球场', R_, 188, 16, 500, 3, 'end') + ln(L_, 212, R_, 212, .8, .55)
+    for i, (k, s) in enumerate(FOUR): x = L_ + i * 262; b += t(k, x, 244, 16, 600) + t(s, x + 26, 244, 16, 400, .3, o=.9)
+    b += v('山外青山', 994, 292, 27, 500, 1.26) + v('场外场', 952, 292, 27, 500, 1.26)                       # 题款：竖排、右起，按诗意断句
+    sx, sy, w = 934, 410, 36; b += f'<rect x="{sx}" y="{sy}" width="{w}" height="{w}" rx="2.5" fill="{RED}"/>' + ''.join(t(q, sx + w * (.735 if i < 2 else .265), sy + w * (.42 if i % 2 == 0 else .86), 14.5, 700, 0, 'middle', c='#F8EBD1') for i, q in enumerate('二期上线'))
     b += notes(lambda x, y: (x, y), 1.1, 12.5)
     b += C.logo(540, 1284, 128, on='light') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
 else:
