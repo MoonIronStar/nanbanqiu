@@ -2,6 +2,7 @@
 // 只上报：有变化进后台审核队列、把复核日提前；任何对外的值都不在这里改。
 //   环境变量：NBQ_DB_URL（必填）· NBQ_SOCIAL_DRY（只抓只看、不写库）· NBQ_SOCIAL_REPORT（摘要写到这个文件）· GITHUB_OUTPUT（写 alert=1）
 //   NBQ_SOCIAL_DRILL=1（告警演练）：抓 4 个不存在的 .invalid 网址，不连库不写库，按失败退出，让工作流真的开一次 Issue
+//   NBQ_SOCIAL_CHANGE=1（改页演练，工作流只给测试库）：挑一个有上线场次的来源，读真页面、多加一行假场次再上报；再跑一次 = 不加，改回去
 //   退出码：0 跑完 · 1 出错，或抓了 4 个以上、过半没读到（error / gone / blocked），或全部被拒
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +81,20 @@ export const broken = out => { if (out.tripped) return true; const f = fresh(out
 export const DRILL = [1, 2, 3, 4].map(n => ({ id: `drill-${n}`, url: `https://drill-${n}.invalid/`, kind: 'club_site', venue: `演练来源 ${n}`, hash: null }));
 export const drillRun = (opt = {}) => run({ query: async () => ({ rows: [{ r: DRILL }] }) }, { gap: 0, ...opt, dry: true, club: false });
 
+// 改页演练（§12.3「人为改一页走到前台」）：除了多出的这一行，抓取、抽取、上报都是平时那一套；停抓开关打开时同样不抓
+export const CHANGE_LINE = 'Club social drill Monday 6pm - 8pm visitors $1';
+export async function changeRun(db, { page = createFetcher(), ...opt } = {}) {
+  const x = (await db.query(`select x.id, x.url, x.kind, v.name as venue, x.content_hash as hash, x.facts <> '[]'::jsonb as had, x.facts::text like '%' || $1 || '%' as undo,
+      (select min(s.no)::int from venue_sessions s where s.venue_id = x.venue_id and s.status = 'active') as no
+    from venue_sources x join venues v on v.id = x.venue_id
+    where social_watchable(x) and x.fetch_status = 'ok' and x.content_hash is not null and exists (select 1 from venue_sessions s where s.venue_id = x.venue_id and s.status = 'active')
+    order by undo desc, x.id limit 1`, [CHANGE_LINE])).rows[0];
+  if (!x) return null;
+  const query = (sql, p) => sql.includes('svc_social_watch_due') ? Promise.resolve({ rows: [{ r: [x] }] }) : db.query(sql, p);
+  const real = async u => { const r = await page(u); return r.status === 'ok' && !x.undo ? { ...r, html: `<p>${CHANGE_LINE}</p>${r.html}` } : r };
+  return { ...x, out: await run({ query }, { gap: 0, ...opt, page: real, dry: false, club: false }) };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = (code, text) => { console.log(text); if (process.env.NBQ_SOCIAL_REPORT) fs.writeFileSync(process.env.NBQ_SOCIAL_REPORT, text + '\n'); process.exit(code) };
   if (process.env.NBQ_SOCIAL_DRILL) {
@@ -94,6 +109,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const has = async f => !(await db.query('select to_regprocedure($1) is null as x', [f])).rows[0].x;
       if (await has('svc_social_watch_off()') && (await db.query('select svc_social_watch_off() as r')).rows[0].r) out(0, '## Club Social 来源检查\n- ⏸ 开关 off_social_watch 开着，这次没抓');
       const dry = !!process.env.NBQ_SOCIAL_DRY, runId = await has('svc_social_watch_report_run(jsonb)') ? new Date().toISOString().slice(0, 19) + 'Z' : '';
+      if (process.env.NBQ_SOCIAL_CHANGE) {
+        const c = await changeRun(db, { runId }), ok = !!c?.out.changed.length;
+        await db.end();
+        out(ok ? 0 : 1, `## Club Social 改页演练（测试库）\n` + (!c ? '- ❌ 没有合适的来源（要有上线场次、上次读到过）' : `- 来源：${c.venue}（场次编号 ${c.no}）${c.url}\n- ${ok ? `✅ ${c.undo ? '去掉假场次一行，页面改回原样' : '多了一行假场次'}，已进待审核，抓取批次 ${runId}` : `❌ 没进待审核：${c.out.failed.join('、') || '和上次一样'}`}`));
+      }
       const r = await run(db, { dry, runId, club: await has('svc_social_club_report(jsonb)'), accept: !!process.env.NBQ_SOCIAL_ACCEPT });
       const h = (await db.query('select svc_social_health() as r')).rows[0].r, s = summary(r, h, dry);
       if (!dry && !(await db.query("select to_regprocedure('svc_collector_run(jsonb)') is null as x")).rows[0].x)   // 记账 = 心跳；迁移 20270172 没跑的库跳过
