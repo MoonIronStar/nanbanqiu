@@ -83,10 +83,14 @@ async function stopped(red) {
     'tools/lib/owner_todo.mjs': "console.log('  ⏳ stub-todo：卡在环境审批 ' + process.argv.slice(2).join(' '))\n" }, ['src/a.txt', 'x\n']);
   fs.writeFileSync(path.join(c.fake, 'gh'), `#!/bin/sh\ncase "$*" in *files*) echo src/a.txt;; *) echo "open false false feat ${c.sha}";; esac\n`, { mode: 0o755 });
   const r = await sh('bash', ['tools/land_pr.sh', '9'], { cwd: c.w, env: { ...c.env, RED: red } });
-  fs.rmSync(c.d, { recursive: true, force: true }); return { status: r.status, out: r.stdout + r.stderr };
+  const fl = path.join(c.w, '.git/nbq_land_fail.log'), failLog = fs.existsSync(fl) ? fs.readFileSync(fl, 'utf8') : '';
+  fs.rmSync(c.d, { recursive: true, force: true }); return { status: r.status, out: r.stdout + r.stderr, failLog };
 }
 for (const [name, red, code] of [['CI 红', '❌ tests：completed failure', 1], ['红线 / 要复核', '❌ 需要独立复核', 2]])
   later(() => stopped(red), r => T(`停下（${name}）→ 打印相关待办，退出码 ${code}`, r.status === code && /相关的未完成待办[\s\S]*stub-todo/.test(r.out) && /--brief --grep/.test(r.out), r));
+// 台账 R047：失败留一行记录，成功不记
+later(() => stopped('❌ tests：completed failure'), r => T('停下 → 本机记一行 PR 号、退出码、阶段', /^\S+ pr=9 rc=1 阶段=合并检查\n$/.test(r.failLog), r));
+later(() => stopped('✅ ok'), r => T('正常合并 → 不记失败', r.failLog === '', r));
 later(() => stopped('✅ ok'), r => T('正常合并 → 不打印待办', r.status === 0 && !/stub-todo/.test(r.out), r));
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
 async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '', listU = false, moved = false } = {}) {

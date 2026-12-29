@@ -208,14 +208,16 @@ if [ "$BOT_LIVE" = 1 ]; then
   files=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename') && LV=$(printf '%s\n' "$files" | node tools/decision_card.mjs --level) || { gh_stop; echo "❌ 判不出改动级别，没动"; exit 1; }
   echo "▶ 落地 #$N ：会话不合并，检查过了交出去（只想看检查用 --dry）"
 else echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"; fi
-review_early   # 12-25：要独立复核就开头说、留一句，复核和测试同时跑
+STAGE=转Ready; review_early   # 12-25：要独立复核就开头说、留一句，复核和测试同时跑
 if [ "$DR" = true ]; then
   bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7
   # 12-06：只缺「相关测试全绿」戳（退出 5）→ 在这里补跑一次再重试；判戳口径只在 pr_state，不另抄。绝不设 NBQ_UNTESTED
   if [ "$rc" = 5 ]; then presync; supplement; bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7; fi
   [ "$rc" = 0 ] || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }
 fi
+STAGE=交出
 [ "$BOT_LIVE" != 1 ] || [ "$LV" = owner ] || { handoff_bot; exit 0; }
+STAGE=合并检查
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 gh_stop
 git fetch -q origin main "$SHA"
@@ -237,7 +239,7 @@ while :; do
     SYNCS=$((SYNCS + 1)); git fetch -q origin main; sync_pr; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
   fi
   if [ "$MIGRATED" = 0 ] && printf '%s' "$BAD" | grep -q '改了数据库：需要' && [ -z "$(printf '%s\n' "$BAD" | grep -v '改了数据库：需要')" ]; then
-    MIGRATED=1; migrate_prod; mrc=$?; [ "$mrc" = 0 ] || { back; [ "$mrc" = 3 ] && echo "→ 正式库迁移停在环境审批（已 @），处理后再跑 land_pr.sh $N" || echo "→ 正式库迁移没完成，已在 PR 上 @ 所有者（见上）"; todo_hint; exit 2; }; continue
+    MIGRATED=1; STAGE=正式库迁移; migrate_prod; mrc=$?; [ "$mrc" = 0 ] || { back; [ "$mrc" = 3 ] && echo "→ 正式库迁移停在环境审批（已 @），处理后再跑 land_pr.sh $N" || echo "→ 正式库迁移没完成，已在 PR 上 @ 所有者（见上）"; todo_hint; exit 2; }; continue
   fi
   printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt "$MAX_WAITS" ] || break
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1
@@ -256,4 +258,7 @@ if printf '%s' "$BAD" | grep -qE '改了红线文件|需要独立复核'; then
 fi
 todo_hint; echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh（PR #$N 分支：${REF}）"; exit 1
 }
+# 12-29（台账 R047）：没成功就在本机记一行（各 worktree 共用一份），复盘时才数得出卡在哪一步
+STAGE=起步
+trap 'rc=$?; [ $rc = 0 ] || [ "$DRY" = 1 ] || echo "$(date +%FT%T) pr=$N rc=$rc 阶段=$STAGE" >>"$(git rev-parse --git-common-dir)/nbq_land_fail.log"' EXIT
 main "$@"
