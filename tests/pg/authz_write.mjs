@@ -113,7 +113,7 @@ try {
   const mine = await call('GET', '/api/threads', tok.B); T('B 的会话列表里没有 A 的私聊', mine.s === 200 && !JSON.stringify(mine.j).includes('私聊内容甲'), mine);
 
   // 守卫：新增带目标的写接口必须进上面的表；只写自己数据的才能进 SELF
-  const SELF = ['POST /api/session/handoff', 'POST /api/session/handoff/revoke', 'POST /api/session/handoff/check', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout',
+  const SELF = ['POST /api/me/moments/seen', 'POST /api/session/handoff', 'POST /api/session/handoff/revoke', 'POST /api/session/handoff/check', 'POST /api/session/redeem', 'POST /api/session/refresh', 'POST /api/session/logout',
     'POST /api/client-errors', 'POST /api/city-waitlist', 'POST /api/me/pact', 'POST /api/games', 'POST /api/invites', 'POST /api/threads', 'POST /api/reports', 'POST /api/blocks', 'POST /api/buddies/requests',
     'POST /api/me/push-diag', 'POST /api/events', 'PATCH /api/me', 'POST /api/me/badges', 'POST /api/me/a2hs', 'POST /api/me/badges/seen', 'PUT /api/me/rackets', 'POST /api/growth/open', 'POST /api/growth/assess',
     'POST /api/growth/skip', 'PUT /api/me/utr', 'PUT /api/me/clubs', 'PUT /api/me/suburb', 'POST /api/sideline/posts', 'POST /api/sideline/views', 'PUT /api/watch/follow', 'PUT /api/watch/attend', 'PUT /api/watch/vote',

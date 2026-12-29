@@ -4,7 +4,8 @@
 //   ② 新增文字字段在造数据里是空值又记成 safe → 加文字列时在 tests/pg/xss_fields.mjs 造数据处塞 XM。
 const OBJECTS = {
   top: { safe: 'registered user venues games anon game participants profiles invites player profile notifications blocks buddies incoming outgoing prefs feels impressions noshows appeals optouts badges rackets reports threads messages' },
-  user: { text: { nickname: 'name', last_initial: 'last', wechat_id: 'wechat' }, safe: 'id member_no utr utr_estimated avatar_kind avatar_animal avatar_color card_theme created_at seal_roll invite_from mail_set mail_prefs gender pact_accepted_at installed a2hs club_ids' },
+  user: { text: { nickname: 'name', last_initial: 'last', wechat_id: 'wechat' }, safe: 'id member_no utr utr_estimated avatar_kind avatar_animal avatar_color card_theme created_at seal_roll invite_from mail_set mail_prefs gender pact_accepted_at installed a2hs club_ids played hosted kudos level stats' },
+  stats: { safe: 'played hosted night early surfaces clubs top_venue_id partner mates streak kudos noshow noshow_recent late level' },   // 游戏化 P0b：只给本人的成就数字
   a2hs: { safe: 'confirmed dismiss_count passive_count' },
   venues: { text: { name: 'name', short_name: 'short', suburb: 'suburb', booking_url: 'booking_url' }, safe: 'id surfaces courts lights indoor aliases lat lng' },
   aliases: { text: { t: 't' }, safe: 'k' },
@@ -50,6 +51,7 @@ const SKIPPED = {
   ...Object.fromEntries(['map/:layer', 'map/:layer/:no'].map(p => ['GET /api/' + p, OTHER('地图')])),
   ...Object.fromEntries(['social', 'social/:no', 'venues/:id/social'].map(p => ['GET /api/' + p, OTHER('社交夜')])),
   'GET /api/growth': OTHER('手帐'),
+  ...Object.fromEntries(['me/moments', 'me/kindness'].map(p => ['GET /api/' + p, OTHER('游戏化时刻')])),
   'GET /api/avail': '留个时间只在真实模式渲染，xss.js 的演示数据投不到；对方昵称 / 区名的注入用例在 tests/frontend/avail.js',
 };
 module.exports = { OBJECTS, FRONT, KEYS, COVERED, SKIPPED };
