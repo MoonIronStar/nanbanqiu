@@ -30,7 +30,7 @@ async function loadCtx(db, n) {
     ctx.blocked = (await db.query(`select is_blocked($1,$2) b`, [n.user_id, n.actor_id])).rows[0].b;
   }
   if (n.game_id) {
-    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, case when g.note = '场地两人商量着定' then '场地待定' else v.short_name end venue, ct.tz,
+    ctx.game = (await db.query(`select g.id, g.status::text, to_jsonb(g)->>'called_off_at' called_off_at, g.starts_at, g.capacity, g.filled, case when g.note = '场地两人商量着定' then '场地待定' else v.short_name end venue, ct.tz,
         (select count(*)::int from game_participants p where p.game_id=g.id and p.status='approved') ap from games g left join venues v on v.id=g.venue_id left join cities ct on ct.key=g.city where g.id=$1`, [n.game_id])).rows[0];
     if (ctx.game) {
       ctx.spotsLeft = ctx.game.capacity - ctx.game.ap - ctx.game.filled;
@@ -43,7 +43,8 @@ async function loadCtx(db, n) {
   if (ctx.chat?.kind === 'watch') ctx.chat.left = !(await db.query(`select 1 from watch_post w join watch_member m on m.post_id=w.post_id where w.thread_id=$1 and m.user_id=$2 and m.left_at is null`, [n.thread_id, n.user_id])).rows.length;
   if (n.kind === 'watch_join') ctx.joinerLeft = !(await db.query(`select 1 from watch_member where post_id=$1 and user_id=$2 and left_at is null`, [n.sb_post_id, n.actor_id])).rows.length;
   if (n.kind === 'avail_intro' || n.kind === 'avail_hit') { const a = (await db.query(`select nbq_avail_notif($1, $2) as r`, [n.user_id, n.actor_id])).rows[0].r;   // 留个时间（#1676）：引荐还在不在、是哪个时间
-    ctx.avail = { muted: !!a.muted, stale: a.stale, utr: a.utr ?? null, when: a.day ? availWhen(a.day, a.part) : null } }
+    ctx.avail = { muted: !!a.muted, stale: a.stale, utr: a.utr ?? null, when: a.day ? availWhen(a.day, a.part) : null };
+    if (n.kind === 'avail_hit' && n.game_id) ctx.avail.barred = !(await db.query(`select nbq_avail_hit_ok($1, $2) as r`, [n.user_id, n.game_id])).rows[0].r }   // 排队期间举报 / 少遇到 / 账号受限：不推
   if (n.kind === 'watch_player') ctx.wp = (await db.query(`select watch_player_notif($1) r`, [n.id])).rows[0]?.r || null;   // 看球（E4）：推送前再查哪几位还算数
   if (n.invite_id) ctx.invite = (await db.query(`select status::text, expires_at from invites where id=$1`, [n.invite_id])).rows[0];
   if (n.sb_post_id && !MAP_KINDS.has(n.kind)) ctx.sb = (await db.query(`select p.body post_body, p.photo_count photos, r.body reply_body, sb_notif_stale($1) stale
