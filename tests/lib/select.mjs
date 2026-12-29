@@ -63,6 +63,7 @@ export const RULES = [
   [/^server\/og\/|^functions\/(g|p)\//, ['unit/og', 'unit/site_route', 'frontend/wx_share', 'frontend/site']],
   [/^server\/site_route\.mjs$|^functions\/_middleware\.js$/, ['unit/site_route', 'frontend/site']],
   [/^sw\.js$|^manifest\.webmanifest$/, ['frontend/a2hs', 'frontend/push_open_late', 'frontend/site', 'unit/site_route', 'unit/sw_offline']],
+  [/^tools\/(site\.mjs|lib\/strip_comments\.mjs)$/, ['unit/strip_comments', 'frontend/site']],   // 发布时删注释（ADR 0040）；frontend/site 也匹配 site_slim
   [/^tools\/(site|build|lint)\./, ['static/build', 'static/lint', 'frontend/site', 'unit/site_route']],
   [/^tools\/growth_metrics\.sql$/, ['pg/growth_metrics']],                                                 // #992：手帐指标查询
   [/^tools\/weekly_metrics\.mjs$/, ['unit/weekly_metrics']],                                              // 11-07：研发周报
