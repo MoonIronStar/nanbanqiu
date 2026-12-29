@@ -16,7 +16,7 @@
       "triggers": { "crons": ["* * * * *"] },
       "workers_dev": false,
       "r2_buckets": [{ "binding": "DIGESTS", "bucket_name": "nbq-digests" }],   // 测试库同一个桶，键前缀由 DIGEST_PREFIX=staging/ 隔开
-      "vars": { "DIGEST_PREFIX": "staging/", "DIGEST_ENABLED": "1", "DIGEST_SNAP_TIME": "9:00" }   // 11-24：测试库先开每日海报跑一周（#567 验收）；正式 12-15 起也开（见顶层 vars）
+      "vars": { "DIGEST_PREFIX": "staging/", "DIGEST_ENABLED": "1", "DIGEST_SNAP_TIME": "9:00", "AO_PLAYER_PUSH": "1" }   // 11-24：测试库先开每日海报跑一周（#567 验收）；正式 12-15 起也开（见顶层 vars）。12-27 测试库开看球关注球员上场提醒 AO_PLAYER_PUSH（澳网梳理 E4，演练用）；正式不写 = 不开，签表后演练过再在顶层 vars 加 "AO_PLAYER_PUSH": "1"
     }
   }
 }
