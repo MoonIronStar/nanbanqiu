@@ -7,13 +7,17 @@ INK, RED, SER, SAN = C.DEEP, '#A93B2A', f'font-family="{C.SERIF}"', f'font-famil
 def tx(s, x, y, z, w=500, sp=0, a='middle', c=INK, fam=SER, o=1): return f'<text x="{x}" y="{y}" {fam} font-size="{z}" font-weight="{w}" letter-spacing="{sp}" text-anchor="{a}" fill="{c}" opacity="{o}">{s}</text>'
 col = lambda s, x, y, z, k=1.2, w=500: ''.join(tx(q, x, y + z * (.88 + k * i), z, w) for i, q in enumerate(s))
 def ball(x, y, r): return f'<circle cx="{x}" cy="{y}" r="{r}" fill="#C8D23E"/><g fill="none" stroke="#FFFBEE" stroke-width="{r * .15}" stroke-linecap="round"><path d="M{x - r * .62} {y - r * .70}Q{x + r * .10} {y} {x - r * .62} {y + r * .70}"/><path d="M{x + r * .62} {y - r * .70}Q{x - r * .10} {y} {x + r * .62} {y + r * .70}"/></g>'
-def seal(x, y, w, k=.285):                           # 朱印：毛笔楷字（和「墨」同一路手写体）小而居中、四周留白；印边微微不齐、印泥略透纸（所有者 12-29：字小些、更自然）
-    R, r, n, P = random.Random(7), w * .09, 7, []
+def seal(x, y, w, k=.3):                             # 朱印：原来的宋体字、缩小居中；印边不齐、有磕缺和漏朱，像用旧了的石印（所有者 12-29：别太整齐、太新）
+    R, r, n, P = random.Random(7), w * .09, 9, []
     for a, b, c, d, nx, ny in ((x + r, y, x + w - r, y, 0, 1), (x + w, y + r, x + w, y + w - r, -1, 0), (x + w - r, y + w, x + r, y + w, 0, -1), (x, y + w - r, x, y + r, 1, 0)):
-        for i in range(n + 1): q = R.uniform(0, .024) * w; P.append((a + (c - a) * i / n + nx * q, b + (d - b) * i / n + ny * q))
+        for i in range(n + 1): q = R.uniform(0, .034) * w; P.append((a + (c - a) * i / n + nx * q, b + (d - b) * i / n + ny * q))
     m = [((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(P, P[1:] + P[:1])]
-    o = f'<path d="M{m[-1][0]:.2f} {m[-1][1]:.2f}' + ''.join(f'Q{p[0]:.2f} {p[1]:.2f} {q[0]:.2f} {q[1]:.2f}' for p, q in zip(P, m)) + f'Z" fill="{RED}" opacity=".9"/>'
-    return o + ''.join(Z.glyph('楷', q, x + w * (.67 if i < 2 else .33), y + w * (.32 if i % 2 == 0 else .68), w * k * (.88 if q == '二' else 1), '#F6E9CC')[0] for i, q in enumerate('二期上线'))
+    o = f'<path d="M{m[-1][0]:.2f} {m[-1][1]:.2f}' + ''.join(f'Q{p[0]:.2f} {p[1]:.2f} {q[0]:.2f} {q[1]:.2f}' for p, q in zip(P, m)) + 'Z" fill="#fff"/>'
+    dot = lambda u, v, s, a: f'<ellipse cx="{x + w * u:.2f}" cy="{y + w * v:.2f}" rx="{w * s:.2f}" ry="{w * s * R.uniform(.5, .9):.2f}" transform="rotate({R.randrange(180)} {x + w * u:.2f} {y + w * v:.2f})" fill="#000" opacity="{a}"/>'
+    o += ''.join(dot(*q, 1) for q in ((.985, .03, .05), (.0, .60, .026), (.03, .985, .04), (.62, 1.0, .028), (1.0, .70, .022), (.30, .0, .02)))                       # 磕缺：都在印边上，不碰字
+    o += ''.join(dot(R.random(), R.random(), R.uniform(.004, .013), round(R.uniform(.25, .75), 2)) for _ in range(70))                                            # 漏朱：细点
+    o += ''.join(tx(q, x + w * (.67 if i < 2 else .33), y + w * ((.32 if i % 2 == 0 else .68) + k * .36), w * k, 700, c='#000') for i, q in enumerate('二期上线'))      # 白文：字是镂空的，透出纸色
+    return f'<mask id="yin" maskUnits="userSpaceOnUse" x="{x - 2}" y="{y - 2}" width="{w + 4}" height="{w + 4}">{o}</mask><rect x="{x - 1}" y="{y - 1}" width="{w + 2}" height="{w + 2}" fill="{RED}" opacity=".9" mask="url(#yin)"/>'
 def qiu(k, x, y, z, r, dx=0, dy=0):                   # 「球」：右上那一点换成一颗网球
     CT = Z.contours(k, '球'); i = {'楷': 2, '行': 0}[k]; b = CT[i][1]; g, f = Z.glyph(k, '球', x, y, z, INK, drop=i); u, v, _ = f((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); return g + ball(round(u + dx, 1), round(v + dy, 1), r)
 g = lambda k, ch, x, y, z, rot=0: Z.glyph(k, ch, x, y, z, INK, rot=rot)[0]

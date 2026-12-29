@@ -3,6 +3,7 @@
 跑：python3 -B p8_展签排版.py M|A|B|V 输出（M 定稿）.png"""
 import json, os, sys
 import compose as C
+import numpy as np
 from PIL import Image
 K, OUT = sys.argv[1:3]; T, M_ = '/tmp/twm', os.path.join(os.path.dirname(os.path.abspath(__file__)), '素材')
 def src(tmp, kept): return p if os.path.exists(p := f'{T}/{tmp}') else os.path.join(M_, kept)      # 刚渲的优先；没有就用仓库里存的素材（新容器不用重渲）
@@ -27,6 +28,10 @@ def notes(tr, k, z=12):
         x, y = tr(*max(q, key=lambda a: a[1])[:2]); o += ln(round(x, 1), round(y - h * k, 1), round(x, 1), round(y, 1), .7, .5) + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" fill="#E2A62E"/>' + t(su, round(x + .6, 1), round(y - h * k - 8, 1), z, 400, 1.2, 'middle', o=.72)
     return o
 shot = Image.open(src('far_shot.png', '远眺_无字底图_2160x2700.jpg')).convert('RGB')
+def mist(im):                                        # 右下角楼脚隐进雾里（和别的楼一样），署名落在雾上才看得清；雾的颜色和颗粒取自同高度的空处
+    a = np.asarray(im).astype(float); H, X = 160, 1640; y0 = 2700 - H; src = a[y0:, 1240:1460]; fog = np.concatenate([src, src[:, ::-1]] * 3, 1)[:, :2160 - X]
+    s = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1)); yy, xx = np.mgrid[0:H, 0:fog.shape[1]]
+    al = (s((yy - 28) / 50) * s(xx / 110) * .93)[..., None]; a[y0:, X:] = a[y0:, X:] * (1 - al) + fog * al; return Image.fromarray(a.round().astype('uint8'))
 if K == 'V':                                         # 三竖行：按词断成 墨尔本 / 公共网球场 / 地图，右起、齐顶
     # 字号 62 / 30 / 18 / 13；左块首行齐「墨」、末行齐「场」，左右两块一样高
     b = ''.join(v(q, 977 - i * 84, 68, 62, 500, 1.16) for i, q in enumerate(('墨尔本', '公共网球场', '地图'))) + stamp(790, 232, 38)
@@ -40,7 +45,7 @@ elif K == 'M':                                       # 泼墨（所有者 12-29 
     b = four() + t('山外青山场外场', 72, 106, 24, 500, 6) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 73, 131, 11, 400, 2.75, fam=SAN, o=.75) + ln(72, 152, 392, 152)
     for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
     b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6) + notes(lambda x, y: (x, y), 1.1, 12.5) + C.logo(540, 1296, 92, on='light')
-    b += ''.join(t(s, 866, 1321 + i * 12, 8.5, 400, 0, 'end', SAN, o=.6) for i, s in enumerate(CRED.split(' · '))); bg = shot      # 署名只做小注：一层淡字、不描边；右边那几栋深色楼会吃字，所以收在楼左边的空处
+    b += ''.join(t(s, 1044, 1321 + i * 12, 8.5, 400, 0, 'end', SAN, o=.62) for i, s in enumerate(CRED.split(' · '))); bg = mist(shot)      # 署名只做小注：右下角两行淡字，不描边
 elif K == 'A':
     # 四级字号：题 88 / 款 27 / 文 16 / 注 12.5；四边留 72；题和细线同宽，左右都齐
     L_, R_, Z = 72, 1008, 88; TT, EN = '墨尔本公共网球场地图', 'MELBOURNE PUBLIC TENNIS COURT MAP'
