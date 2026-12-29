@@ -1,5 +1,5 @@
 // 免费公共网球场 · 自动核验（tools/lib/courts_verify.mjs + 生成器门槛 server/seed/courts/seed.mjs gate）：分区结论、都市区、点在面内、准确率、门槛。不联网。
-import { zoneVerdict, isMetro, inGeo, zoneOfFeatures, score, GATE, councilMatch, pageText, judgedNeed, crossCheck } from '../../tools/lib/courts_verify.mjs';
+import { zoneVerdict, isMetro, inGeo, zoneOfFeatures, score, GATE, quoteOk, councilMatch, pageText, judgedNeed, crossCheck } from '../../tools/lib/courts_verify.mjs';
 import { gate } from '../../server/seed/courts/seed.mjs'; import fs from 'fs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
 const V = (code, scheme, want, why) => { const r = zoneVerdict(code, scheme); T(`${code || '（空）'} @ ${scheme} → ${want}${why ? ' / ' + why : ''}`, r[0] === want && (!why || r[1] === why), r) };
@@ -56,7 +56,7 @@ T('区政府写明片数时带上（OSM 把别的场也算进去时）', cmOne([
 T('页面文字：去标签、脚本、转义，转小写', pageText('<p>H.V. Jones&nbsp;Reserve &amp; <b>FREE</b></p><script>x="carlson"</script>') === ' h.v. jones reserve & free ');
 { const S = JSON.parse(fs.readFileSync(new URL('../../server/seed/courts/council_sources.json', import.meta.url), 'utf8')).sources;
   T('官方名单：网址都是维州区政府域名（*.vic.gov.au，https）', S.every(s => /^https:\/\/[a-z0-9.-]+\.vic\.gov\.au\//.test(s.url)), S.map(s => s.url));
-  T('官方名单：每页有免费原话（小写、含 free；B 档含 public），每处有名字、关键词（小写）、预约方式', S.every(s => isMetro(s.council) && (s.tier === 'B' ? /\bpublic\b/ : /\bfree\b/).test(s.quote) && s.quote === s.quote.toLowerCase() && s.courts.every(c => c.name && c.match.length && c.match.every(w => w === w.toLowerCase()) && ['walkin', 'book'].includes(c.book))), S.filter(s => !isMetro(s.council)).map(s => s.council))
+  T('官方名单：每页有免费原话（小写、含 free；B 档含 public，或社区使用 + 无需预约），每处有名字、关键词（小写）、预约方式', S.every(s => isMetro(s.council) && quoteOk(s.tier, s.quote) && s.quote === s.quote.toLowerCase() && s.courts.every(c => c.name && c.match.length && c.match.every(w => w === w.toLowerCase()) && ['walkin', 'book'].includes(c.book))), S.filter(s => !isMetro(s.council)).map(s => s.council))
   T('官方名单：人工证据都写了核对日期和说明（不抓页面，超过 180 天要复核）', S.filter(s => s.verify === 'manual').every(s => /^\d{4}-\d{2}-\d{2}$/.test(s.checked) && s.note))
   T('官方名单：同一处区政府名字不会在两个来源里重复（重复会互相判成对上两处）', (() => { const k = S.flatMap(s => s.courts.map(c => s.council + '|' + c.name)); return k.length === new Set(k).size })()) }
 T('核对门槛：导入 12 处时核对 12 处就够、40 处时要 30 处', judgedNeed(12) === 12 && judgedNeed(40) === 30);
@@ -89,6 +89,10 @@ T('生成器门槛：一处都没对上 → 不出迁移', /没有要导入的�
   T('B 档：区政府写「public」也认，标 B', b.status === 'match' && b.tier === 'B', b);
   T('B 档：原话里没 public → 不认', councilMatch([site('w1', 'Banchory')], [{ ...B[0], quote: 'tennis courts' }], { u3: 'tennis courts: banchory' }, MZ2)[0].status === 'page_no_free');
   T('A 档：原话只有 public 没有 free → 不认（没写 tier 就按 A）', councilMatch([site('w1', 'Banchory')], [{ ...B[0], tier: undefined }], { u3: 'public tennis courts: banchory' }, MZ2)[0].status === 'page_no_free');
+  // 12-29 放宽：社区使用 + 无需预约 = B 档；两个缺一个都不算；A 档仍然只认 free
+  T('B 档：原话写社区使用且无需预约 → 认', quoteOk('B', 'available for community use and no bookings are required'));
+  T('B 档：只写社区使用 / 只写无需预约 → 不认', !quoteOk('B', 'available for community use') && !quoteOk('B', 'no bookings are required'));
+  T('A 档：社区使用 + 无需预约但没写 free → 不认', !quoteOk('A', 'available for community use and no bookings are required'));
   const P = { ref: 'osm:way/1', lat: -37.8, lng: 145 }, V = { ref: 'vicmap:foi/1', lat: -37.8003, lng: 145.0002 }, far = { ref: 'vicmap:foi/2', lat: -37.81, lng: 145 }, park = { zone: 'PPRZ', scheme: 'KNOX' };
   T('交叉验证：OSM + Vicmap 80 米内 + 公园分区 → 高', crossCheck(P, [P], [V], park).level === 'high');
   T('交叉验证：只有 OSM（Vicmap 远）→ 中', crossCheck(P, [P], [far], park).level === 'mid' && !crossCheck(P, [P], [far], park).vicmap);
@@ -99,4 +103,12 @@ T('生成器门槛：导入 12 处全核对、全对 → 放行', thr(() => gate
 T('生成器门槛：40 个错 3 个（92.5%）→ 不出迁移', /准确率没过门槛/.test(thr(() => gate(...mk(40, 3)))));
 T('生成器门槛：40 个错 2 个（95%）→ 放行', thr(() => gate(...mk(40, 2))) === null);
 T('生成器门槛：OSM 线索（L）不算进导入名单', (() => { const [c, t] = mk(40, 0); c.items.push({ lat: -36, lng: 145, tier: 'L' }); t.items.push({ lat: -36, lng: 145, ok: false }); return thr(() => gate(c, t)) === null })());
+// ⑥ 查全：答案集里核对过是免费公共场的点，不能悄悄漏掉（12-29 漏收 5 处：查全率写在报告里但没人处理）。
+//    要么在收集器导入名单（A / B），要么在某个导入迁移里，要么在答案集条目上写 skip 原因。20270107 那批 12-22 已整批撤回，不算。
+{ const read = f => JSON.parse(fs.readFileSync(new URL('../../server/seed/courts/' + f, import.meta.url), 'utf8')).items;
+  const dir = new URL('../../server/migrations/', import.meta.url), listed = read('candidates.json').filter(x => x.tier === 'A' || x.tier === 'B');
+  for (const f of fs.readdirSync(dir)) if (/_courts_/.test(f) && !f.startsWith('20270107_'))
+    for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/"lat":(-?[\d.]+),"lng":(-?[\d.]+)/g)) listed.push({ lat: +m[1], lng: +m[2] });
+  const lost = read('truth.json').filter(t => t.ok && !t.skip && !score(listed, [t]).found).map(t => t.name);
+  T('查全：答案集里的免费公共场都已导入或写了 skip 原因', lost.length === 0, lost) }
 console.log(`\ncourts_verify: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

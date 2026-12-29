@@ -9,7 +9,7 @@ export const LATE_KINDS = new Set(['request', 'joined', 'approved', 'rejected', 
 export const URGENT = new Set(['soon', 'game_cancelled', 'changed', 'postponed', 'unfilled', 'unfilled_end']);   // 推送的 Urgency: high（Web Push 头）+ 夜里照常发
 // 11-02 你定的：像短信一样，申请 / 同意 / 婉拒 / 邀约这类人对人的提醒夜里也立刻推（但不算 Urgency high）；只有 LOW（赛后回顾、徽章、等级…）夜里才顺延到 8 点
 export const ANYTIME = new Set(['request', 'approved', 'rejected', 'full', 'player_left', 'joined', 'expired', 'invite', 'invite_counter', 'invite_accepted', 'invite_declined', 'chat', 'buddy_request', 'buddy_accepted', 'watch_join', 'avail_game']);   // chat = 新消息：像短信一样夜里也立刻推（11-04 你定的：消息要及时推送）
-export const LOW = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen', 'invite_expired', 'noshow', 'noshow_result', 'account_status', 'sb_ball', 'sb_reply', 'sb_reply_to', 'map_ok', 'map_no', 'avail_hit', 'avail_intro']);   // 场边互动（第七批 S2b+）、地图审核结果（ADR 0033）：夜里顺延到 8 点
+export const LOW = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen', 'invite_expired', 'noshow', 'noshow_result', 'account_status', 'sb_ball', 'sb_reply', 'sb_reply_to', 'map_ok', 'map_no', 'avail_hit', 'avail_intro', 'watch_player']);   // watch_player = 关注的球员明天有比赛（澳网梳理 E4）；场边互动（第七批 S2b+）、地图审核结果（ADR 0033）：夜里顺延到 8 点
 export const GO = new Set(['soon', 'game_cancelled', 'changed', 'postponed']);
 // 邮件只发三类
 export const EMAIL_KIND = { request: 'request', avail_game: 'result', approved: 'result', rejected: 'result', full: 'result', expired: 'result', changed: 'change', game_cancelled: 'change', postponed: 'change' };
@@ -20,7 +20,7 @@ export const ttlFor = kind => TTL_BY_KIND[kind] || TTL_DEFAULT;
 // 发送程序停摆 / 积压后恢复：到期时间已过这么久的提醒不再推（收件箱照常保留）。账号状态、爽约反馈这类「有后果」的不受限
 // 表态：这些通知种类除通用规则（注销/封禁 user_gone、超 24 小时 too_old、球局取消 / 已开打）外没有按状态作废的规则（事实陈述，过了就过了）。新增种类必须进 staleReason、这里或 STALE_BY_CTX（tests/static/notif_kind_cover 会拦）
 // 应用自己想叫你回来的几种（不是别人对你做了什么、也不是球局有变）：可设每人每天推送上限（发送端默认不限）
-export const PROACTIVE = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen']);
+export const PROACTIVE = new Set(['recap', 'follow_game', 'badge', 'levelup', 'reopen', 'watch_player']);
 export const NO_STATE_STALE = new Set(['avail_game', 'invite_accepted', 'invite_declined', 'invite_expired', 'postponed', 'buddy_request', 'buddy_accepted', 'map_ok', 'map_no', 'noshow_result']);
 // 地图审核结果（ADR 0033）：sb_post_id 只是「点开去哪」，不按那条感受的状态作废（驳回时感受本来就藏着），发送端不查场边上下文
 export const MAP_KINDS = new Set(['map_ok', 'map_no']);
@@ -70,6 +70,8 @@ export function staleReason(n, ctx, now) {
   if (ctx.sb && ctx.sb.stale) return ctx.sb.stale;   // 场边：发布 / 回复被删或被隐藏（数据库 sb_notif_stale）
   if (ctx.avail && ctx.avail.muted) return 'avail_off';   // 熄灭了 / 本人关了推荐提醒：排着队的也不推
   if (n.kind === 'avail_intro' && ctx.avail && ctx.avail.stale) return 'intro_ended';
+  if (n.kind === 'avail_hit' && ctx.avail && ctx.avail.barred) return 'avail_barred';
+  if (n.kind === 'watch_player' && !(ctx.wp && ctx.wp.players && ctx.wp.players.length)) return (ctx.wp && ctx.wp.stale) || 'removed';   // 看球（E4）：取消关注 / 比赛撤了或改天 / 场次已结束 / off_ao（数据库 watch_player_notif）
   const g = ctx.game;
   if (g) {
     if (g.status === 'cancelled' && n.kind !== 'game_cancelled') return 'cancelled';
@@ -117,15 +119,23 @@ export function emailPlan(n, user, game, firstChannel, now) {
 export const availWhen = (day, part) => `${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(String(day).slice(0, 10) + 'T00:00:00Z').getUTCDay()]}${['清早', '上午', '下午', '傍晚', '晚上'][part] || ''}`;
 // 开打时间按球局城市当地时间；收件人常用城市的时区不同时标「当地」（例：墨尔本的人收到珀斯的局 → 「当地 10/24 07:30」）
 const when = (g, userTz) => { if (!g) return ''; const p = localParts(+new Date(g.starts_at), g.tz); return `${g.tz && userTz && g.tz !== userTz ? '当地 ' : ''}${p.mo}/${p.d} ${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}${g.venue ? ' · ' + g.venue : ''}` };
+// 看球（E4）：「郑钦文 明天有比赛」「郑钦文、辛纳 等 3 位 今天有比赛」；正文：一位写日期 · 日夜场 · 球场，几位写各自的日夜场。不分性别
+const aoRel = (day, now) => { const t = melDay(now || Date.now()), x = Date.parse(day + 'T00:00:00Z'), d = Math.round((x - Date.parse(t + 'T00:00:00Z')) / 864e5); return d === 0 ? '今天' : d === 1 ? '明天' : `${+day.slice(5, 7)}月${+day.slice(8, 10)}日` };
+function aoPlayerText(wp, now) {
+  const ps = (wp && wp.players) || [], dn = p => String(p.session || '').endsWith(':n') ? '夜场' : '日场', names = ps.map(p => p.name || p.key);
+  if (!ps.length) return ['你关注的球员有比赛', ''];
+  const title = `${names.slice(0, 2).join('、')}${names.length > 2 ? ` 等 ${names.length} 位` : ''} ${aoRel(ps[0].day, now)}有比赛`;
+  return [title, ps.length === 1 ? `${+ps[0].day.slice(5, 7)}月${+ps[0].day.slice(8, 10)}日 ${dn(ps[0])}${ps[0].court ? ' · ' + ps[0].court : ''}` : cut(ps.map(p => `${p.name || p.key} ${dn(p)}`).join('；'), 40)];
+}
 // 场边：引用文字最多 24 个字
 const cut = (t, k = 24) => { const a = [...String(t || '').trim()]; return a.length > k ? a.slice(0, k).join('') + '…' : a.join('') };
 export function pushText(n, ctx) {
   const a = ctx.actorName || '球友', w = when(ctx.game, ctx.userTz), sb = ctx.sb || {}, k = n.sb_count || 1;
   const T = {
     request: [ctx.applicantEta && ctx.game && +new Date(ctx.game.starts_at) <= (ctx.now || Date.now()) ? `${a} 想加入，预计 ${ctx.applicantEta} 分钟到` : `${a} 申请加入你的球局`, w], joined: [`${a} 加入了你的球局`, w], approved: [`${a} 接受了你的申请 🎾`, w], rejected: ['这局没排上', w], full: ['这局已经满员啦', w],
-    expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
+    expired: ['发起人没来得及确认', w], player_left: [`${a} 取消了参加`, `${w} · 名额已重新开放`], game_cancelled: [n.actor_id && n.actor_id === n.user_id ? '你的球局被平台取消了' : ctx.game?.called_off_at ? `${a} 说这场没打成` : `${a} 取消了球局`, w],   // 后台取消时发起人自己也收一条（actor = 发起人本人）：不能写成「自己取消了球局」
      changed: ['球局有改动', w], postponed: ['球局顺延了 1 小时', w],
-    avail_intro: [`匹配到一位球友 · ${ctx.avail?.when || '有个时间'}`, `${a}这个时间有空${ctx.avail?.utr ? ' · UTR ' + ctx.avail.utr : ''}`], avail_game: [`已约好：${w}`, `与${a}单打 · 场地待定`], avail_hit: ['有可加入的球局', w],
+    avail_intro: ['有个小惊喜', '点击查看'], avail_game: [`已约好：${w}`, `与${a}单打 · 场地待定`], avail_hit: ['有可加入的球局', w],
     soon: ['30 分钟后开打', w], unfilled: ['还缺人', w], unfilled_end: ['这局没有凑齐', w], reopen: ['又有空位了', w], follow_game: [`${a} 发了新球局`, w], recap: ['打得怎么样？', w],
     invite: [`${a} 约你打球`, ''], invite_counter: [`${a} 想换个时间`, ''], invite_accepted: [`${a} 接受了你的邀约`, w], invite_declined: [`${a} 这次不方便`, ''], invite_expired: ['邀约已失效', ''],
     buddy_request: [`${a} 想加你为球友`, '点开确认'], buddy_accepted: [`你和 ${a} 成为球友了`, ''], watch_join: [`${a} 加入了你的约看`, '点开看搭子组'],   // 球友（#110）：当面扫码，像邀约一样立刻推
@@ -137,6 +147,7 @@ export function pushText(n, ctx) {
     sb_reply: [k > 1 ? `${a} 等 ${k} 人回复了你` : `${a} 回复了你`, cut(sb.reply_body, 40)],
     sb_reply_to: [`${a} 回复了你`, cut(sb.reply_body, 40)],
     map_ok: ['你标的地点通过审核了', '已经在地图上，点开看看'], map_no: ['你标的地点这次没通过', '点开看原因'],   // 地图审核结果（ADR 0033）
+    watch_player: aoPlayerText(ctx.wp, ctx.aoNow),
   };
   const [title, body] = T[n.kind] || ['南伴球', ''];
   return { title, body, data: { notif_id: String(n.id), kind: n.kind, game_id: n.game_id, invite_id: n.invite_id, ...(n.thread_id ? { thread_id: n.thread_id } : {}) } };
@@ -146,5 +157,5 @@ export function emailSubject(kind, items, ctx) {
   if (kind === 'request') return n > 1 ? `又有 ${n} 位球友申请加入你 ${w} 的球局` : `${ctx.actorName || '有球友'} 申请加入你 ${w} 的球局`;
   if (kind === 'result' && items.some(x => x.kind === 'avail_game')) return `已约好：${w}`;
   if (kind === 'result') return items.some(x => x.kind === 'approved') ? `你的申请通过了：${w}` : `这局没排上：${w}`;
-  return items.some(x => x.kind === 'game_cancelled') ? `球局取消了：${w}` : items.some(x => x.kind === 'postponed') ? `球局顺延了 1 小时：${w}` : `球局有改动：${w}`;
+  return items.some(x => x.kind === 'game_cancelled') ? `${ctx.game?.called_off_at ? '这场没打成' : '球局取消了'}：${w}` : items.some(x => x.kind === 'postponed') ? `球局顺延了 1 小时：${w}` : `球局有改动：${w}`;
 }

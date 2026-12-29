@@ -103,7 +103,11 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     // —— 删除球友：先确认 → DELETE → 不再是球友 → 重读 → 还是不是
     await noFx(); await pg.click(W ? '#modal [data-act="bdDel"]' : '#sheet [data-act="bdDel"]'); await pg.settle(300);
     T(tag('删除前确认：写明 TA 不会收到通知'), /删除球友 Yan.*TA 不会收到通知/.test(await layerText()), await layerText());
-    await noFx(); await pg.click(W ? '#modal [data-act="bdDelYes"]' : '#sheet [data-act="bdDelYes"]');
+    T(tag('删除是红色危险按钮（nbqConfirm，ADR 0037）'), await pg.evaluate(() => !!document.querySelector('.nbq-cf [data-nbqcf="1"].btn-d')));
+    await pg.click(W ? '#modal .nbq-cf [data-nbqcf="0"]' : '#sheet .nbq-cf [data-nbqcf="0"]'); await pg.settle(300);
+    T(tag('先不删：回到球员卡，还是球友'), await until(async () => { const c = await cardBtns() || {}; return c.buddy && c.del }), await cardBtns());
+    await noFx(); await pg.click(W ? '#modal [data-act="bdDel"]' : '#sheet [data-act="bdDel"]'); await pg.settle(300);
+    await noFx(); await pg.click(W ? '#modal .nbq-cf [data-nbqcf="1"]' : '#sheet .nbq-cf [data-nbqcf="1"]');
     T(tag('DELETE /api/buddies/:uid'), await until(async () => S.dels.join() === Y), S.dels);
     T(tag('删除后：提示「TA 不会收到通知」'), await until(async () => /已删除，TA 不会收到通知/.test(await toastTxt())), await toastTxt());   // 提示在埋点之后，等到它再断言埋点（不抢跑）
     T(tag('删除后：卡片不再显示「你们是球友」'), await until(async () => { const c = await cardBtns() || {}; return !c.buddy && !c.del }), await cardBtns());
@@ -114,7 +118,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     S.buddies.push(Y); await pg.evaluate(async Y => { BD_LAND = null; BUDDY = { ok: false, list: [], incoming: [], outgoing: [] }; await nbqRefresh(); openCard(Y) }, Y); await pg.settle(300);
     T(tag('非扫码卡：显示「你们是球友 · 删除球友」'), await until(async () => { const c = await cardBtns() || {}; return c.buddy && c.del }), await cardBtns());
     const e0 = errs.length; await noFx(); await pg.click(W ? '#modal [data-act="bdDel"]' : '#sheet [data-act="bdDel"]'); await pg.settle(300);
-    await noFx(); await pg.click(W ? '#modal [data-act="bdDelYes"]' : '#sheet [data-act="bdDelYes"]');
+    await noFx(); await pg.click(W ? '#modal .nbq-cf [data-nbqcf="1"]' : '#sheet .nbq-cf [data-nbqcf="1"]');
     T(tag('非扫码卡删除：DELETE 发出、弹层关掉、不报错'), await until(async () => S.dels.length === 2) && await until(async () => !(await layerText())) && errs.length === e0, [S.dels, await layerText(), errs.slice(e0)]);
 
     // —— 等卡的这几秒里用户已经去别处：不自动弹卡盖住人家，留一个可点的入口（11-29：点了「球局」，约 4 秒后球员卡盖在「我的球局」上）

@@ -73,6 +73,8 @@ try {
     ['POST /api/games/:id/noshow', `/api/games/${GE}/noshow`, { target_id: uid.P }],
     ['DELETE /api/games/:id/noshow', `/api/games/${GE}/noshow`, { target_id: uid.P }],
     ['POST /api/games/:id/appeal', `/api/games/${GE}/appeal`, { reason: 'came' }],
+    ['POST /api/games/:id/optout', `/api/games/${GE}/optout`, { kind: 'off' }],
+    ['DELETE /api/games/:id/optout', `/api/games/${GE}/optout`],
     ['POST /api/players/:id/kudos', `/api/players/${uid.P}/kudos`, { game_id: GE }],
     ['POST /api/invites/:id/accept', `/api/invites/${IV}/accept`, {}],
     ['POST /api/invites/:id/counter', `/api/invites/${IV}/counter`, { starts_at: await at(5), ends_at: await plus(5), venue_id: V }],
@@ -115,7 +117,7 @@ try {
     'POST /api/me/push-diag', 'POST /api/events', 'PATCH /api/me', 'POST /api/me/badges', 'POST /api/me/a2hs', 'POST /api/me/badges/seen', 'PUT /api/me/rackets', 'POST /api/growth/open', 'POST /api/growth/assess',
     'POST /api/growth/skip', 'PUT /api/me/utr', 'PUT /api/me/clubs', 'PUT /api/me/suburb', 'POST /api/sideline/posts', 'POST /api/sideline/views', 'PUT /api/watch/follow', 'PUT /api/watch/attend', 'PUT /api/watch/vote',
     'POST /api/watch/posts', 'PUT /api/sideline/photos/:name', 'DELETE /api/me', 'POST /api/me/restore', 'POST /api/push/subscriptions', 'POST /api/me/register', 'POST /api/venues/suggest',
-    'PUT /api/avail', 'PUT /api/avail/notify', 'POST /api/avail/peers'];
+    'PUT /api/avail', 'PUT /api/avail/notify', 'PUT /api/avail/women', 'POST /api/avail/peers'];
   // 别人公开内容上的互动（加入、申请、送球、回复、分享……）：本来就允许任何人做，规则由各自的测试守
   const OPEN = ['POST /api/games/:id/requests', 'POST /api/games/:id/join', 'PUT /api/players/:id/pref', 'POST /api/sideline/posts/:id/replies', 'PUT /api/sideline/posts/:id/ball', 'DELETE /api/sideline/posts/:id/ball',
     'POST /api/sideline/posts/:id/hide', 'POST /api/sideline/posts/:id/share', 'POST /api/watch/posts/:id/join', 'POST /api/map/:layer', 'POST /api/map/:layer/nearby', 'POST /api/map/place/:no/feel'];
