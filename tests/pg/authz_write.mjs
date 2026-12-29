@@ -65,6 +65,7 @@ try {
     ['POST /api/games/:id/cancel', `/api/games/${G}/cancel`, {}],
     ['POST /api/games/:id/requests/:uid/approve', `/api/games/${G}/requests/${uid.P}/approve`, {}],
     ['POST /api/games/:id/requests/:uid/decline', `/api/games/${G}/requests/${uid.P}/decline`, {}],
+    ['POST /api/games/:id/players/:uid/remove', `/api/games/${G}/players/${uid.P}/remove`, {}],
     ['DELETE /api/games/:id/requests/me', `/api/games/${G}/requests/me`],
     ['POST /api/games/:id/change-ack', `/api/games/${G}/change-ack`, { choice: 'out' }],
     ['PATCH /api/games/:id/me', `/api/games/${GE}/me`, { show_wechat: true }],

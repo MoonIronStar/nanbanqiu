@@ -62,7 +62,7 @@ done | grep . || echo "  无"
   # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
   ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
   node tools/weekly_metrics.mjs --drill 2>/dev/null   # 发布工程 T2：演练超期才打一行
-  node tools/doc_budget.mjs --brief 2>/dev/null   # ADR 0020：文档超软线才打一行（没事不出声）
+  node tools/doc_budget.mjs --brief 2>/dev/null   # ADR 0020：文档超硬线才打一行（软线只进每周汇总）
   node tools/lib/owner_todo.mjs --brief 2>/dev/null || echo "── 待所有者事项：读不到（gh 未登录 / 被拦）；别从旧交接抄待办，先修好 gh"   # ADR 0019：机器核对，别抄清单
   echo "（要全貌：不带 --brief 再跑一次）"; exit 0
 fi
