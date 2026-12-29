@@ -26,7 +26,7 @@ def four():                                          # 墨：一个大字当画�
 
 
 def sheet():
-    shot = Image.open('/tmp/twm/far_shot.png').convert('RGB'); OUT = sys.argv[1]; W = Image.new('RGB', (2040, 2190), '#E9E1CF')
+    shot = Image.open(C.far_files()[0]).convert('RGB'); OUT = sys.argv[1]; W = Image.new('RGB', (2040, 2190), '#E9E1CF')
     for i, (n, f) in enumerate((('一　点睛', one), ('二　主次', two), ('三　行书题款', three), ('四　泼墨', four))):
         C.compose(shot, f(), '/tmp/twm/_c.png'); im = Image.open('/tmp/twm/_c.png').crop((1200, 0, 2160, 1000)); W.paste(im, (40 + i % 2 * 1000, 80 + i // 2 * 1080))
     from PIL import ImageDraw
