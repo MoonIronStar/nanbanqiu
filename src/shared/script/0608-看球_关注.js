@@ -42,6 +42,6 @@ aoClicks.unundo=b=>{const e=document.getElementById('aoUndo');if(e)e.hidden=true
 aoAfter.push(()=>{aoMine().catch(e=>console.error(e))});
 /* 关注球员有比赛（E4）：消息列表的字、点开去场次页 */
 if(typeof ntfText==='function'){const _t=ntfText;ntfText=function(n){if(!n||n.kind!=='watch_player')return _t.apply(this,arguments);const a=n.aop||[],s=(a[0]||{}).s||'';
-  return[a.slice(0,2).map(x=>x.n).join('、')+(a.length>2?' 等 '+a.length+' 位 ':' ')+(s?+s.slice(5,7)+'月'+ +s.slice(8,10)+'日':'')+'有比赛','看这一场 ›']}}
+  return[a.slice(0,2).map(x=>x.n).join('、')+(a.length>3?' 等 '+a.length+' 位 ':' ')+(s?+s.slice(5,7)+'月'+ +s.slice(8,10)+'日':'')+'有比赛','看这一场 ›']}}
 if(typeof nrOpen==='function'){const _o=nrOpen;nrOpen=function(n){if(!n||n.kind!=='watch_player')return _o.apply(this,arguments);n.read=true;nrBadge();const s=((n.aop||[])[0]||{}).s;
   if(NBQ_AO_ON&&s){nbqPushShut();try{closeModal()}catch(_){}document.getElementById('pop')?.classList.remove('show');location.hash='#/ao/s/'+s;AOV.depth++}};if(NR_PLAT==='mobile')ntfOpen=nrOpen}
