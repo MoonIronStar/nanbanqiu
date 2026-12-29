@@ -3,6 +3,7 @@
 // 纯函数 planSync(live, official, courts) → { doc, lines } | { skip } | { stop }：
 //   skip = 不用发布（没数据 / 没变化）；stop = 护栏没过，只存草稿并转人工，stop 是原因列表。
 import { checkContent, diffContent, releaseProblems } from './content.mjs';
+import { applyAuto, practiceItems, sideName } from './auto_events.mjs';
 
 const SOURCE = 'https://ausopen.com/match-schedule', KEY = /[^a-z0-9_-]/g, NOTE_MAX = 60, DOC_MAX = 250_000;   // 库里整份文档上限 262144 字节，留余量
 const EVENT = { "Men's Singles": '男单', "Women's Singles": '女单', "Men's Doubles": '男双', "Women's Doubles": '女双', 'Mixed Doubles': '混双' };
@@ -11,18 +12,13 @@ const clock = s => { const m = /(\d{1,2})(?::(\d\d))?\s*([ap]m)/i.exec(s || '');
 const night = m => /night/i.test(m.session || '') || (!/day/i.test(m.session || '') && hhmm(m.session_start_iso) >= '17:00');
 export const sessionKey = m => `${m.date}:${night(m) ? 'n' : 'd'}`;
 export const matchId = m => String(m.match_id || '').toLowerCase().replace(KEY, '').replace(/^[^a-z]+/, '').slice(0, 32);
-const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 
-// 官方球员名 → 配置里的球员键（姓氏和 latin 一致且只有一人才认），认不出就直接写全名
-function sideName(team, players) {
-  const names = (team?.players || []).map(p => p.name).filter(Boolean);
-  if (!names.length) return '待定';
-  const hit = names.length === 1 ? players.filter(p => p.latin && fold(names[0]).split(/\s+/).pop() === fold(p.latin)) : [];
-  return hit.length === 1 ? hit[0].key : names.join(' / ');
-}
 // 原时间文字（前台「原 01-18 19:00」）：旧场次所在日期 + 不早于 / 场次开场时间
 const was = (o, sess) => `${o.session.slice(5, 10)} ${o.notBefore || (o.session.endsWith(':n') ? sess?.nightTime : sess?.dayTime) || ''}`.trim();
+
+// 和数据库一个量法：octet_length(doc::text)，jsonb 的文本在冒号、逗号后带空格，中文按字节算（按字符量会放行、写库时才被拒）
+export const dbBytes = v => v && typeof v === 'object' ? 2 + Object.entries(v).filter(([, x]) => x !== undefined).reduce((n, [k, x], i) => n + (i ? 2 : 0) + (Array.isArray(v) ? 0 : Buffer.byteLength(JSON.stringify(k)) + 2) + dbBytes(x), 0) : Buffer.byteLength(JSON.stringify(v) ?? 'null');
 
 export function planSync(live, official, courts = [], { today = '', max = DOC_MAX } = {}) {
   const list = (official?.matches || []).filter(m => m.match_id && m.date && m.session_start_iso !== undefined);
@@ -67,7 +63,7 @@ export function planSync(live, official, courts = [], { today = '', max = DOC_MA
   if (same && !stop.length) return { skip: '没有变化' };
   const used = { players: (live.players || []).map(p => p.key), sessions: (live.sessions || []).map(s => s.key) };
   stop.push(...checkContent(doc, used), ...releaseProblems(live.matches ? live : null, doc));
-  if (JSON.stringify(doc).length > max) stop.push(`文档 ${JSON.stringify(doc).length} 字节，接近库里 256KB 上限`);
+  if (dbBytes(doc) > max) stop.push(`文档 ${dbBytes(doc)} 字节，接近库里 256KB 上限`);
   const { lines } = diffContent(live.matches ? live : null, doc);
   return stop.length ? { stop, doc, lines } : { doc, lines, note: `自动同步 ${today}`.slice(0, NOTE_MAX), moved };
 }
@@ -115,6 +111,7 @@ export function withPreset(live, preset = []) {
 }
 
 // ---------- 命令行（metrics.yml 的 watch-sync 每天跑）----------
+// 活动 / 演出 / 大卡也跟着仓库里的官方数据走（auto_events.mjs，只动自动放进去、没人手改过的）；NBQ_WATCH_PRACTICE=1 才带练习场（默认关）
 // 环境变量：NBQ_DB_URL（库连接串，Secret）· NBQ_WATCH_ADMIN（后台账号 id，需有 watch.publish 权限，留审计）· NBQ_WATCH_REPORT（报告文件）· NBQ_WATCH_DRY=1（只算不写）
 // NBQ_WATCH_DB=staging | prod（是哪个库，报告第一行用）· NBQ_WATCH_REHEARSE=2026（只对测试库：往年数据平移到今年演练，见上）
 // 赛期外（非演练）：不抓官方，只把候选里新增的预置场次补进线上版（没有要补的就不动）。
@@ -149,7 +146,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { verifyMatches } = await import(pathToFileURL(path.join(AO, 'daily_sync.mjs')).href), v = verifyMatches(rd(AO, 'matches.json'), official, sched);
     if (v.problems.length) out(2, '❌ 官方场次核对不过，没有写库：', ...v.problems.map(p => '- ' + p));
     }
-    const sizeLine = doc => `- 文档 ${(JSON.stringify(doc).length / 1024).toFixed(1)}KB（目标 < 230KB，库里上限 256KB），计算用时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`;
+    const sizeLine = doc => `- 文档 ${(dbBytes(doc) / 1024).toFixed(1)}KB（目标 < 244KB，库里上限 256KB），计算用时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`;
     if (offline) { const p = planSync(rd(AO, 'content_candidate.json'), official, courts, { today }); out(p.stop ? 2 : 0, ...(p.doc ? [sizeLine(p.doc)] : [`- ${p.skip}`]), ...(p.stop || []).map(x => '- ❌ ' + x)) }
     // 2. 读库、算、写库（同一个事务；后台账号身份留审计）
     const { default: pg } = await import('pg'), db = new pg.Client({ connectionString: process.env.NBQ_DB_URL });
@@ -159,12 +156,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const d = (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
       if (!d.version || !d.doc) out(2, '❌ 看球内容还没发布过首版，自动同步不发首版（先在后台发布）');
       if (d.has_draft) out(2, `❌ 后台有未发布草稿（${d.updated_by || '?'} ${d.updated_at}）：先在后台发布或丢弃，再重跑`);
-      const pre = withPreset(d.doc, (await import(pathToFileURL(path.join(AO, 'to_content.mjs')).href)).buildSessions());
-      const tag = pre.added.length ? `补预置场次 ${pre.added.length} 个` : '';
-      let p = presetOnly ? { skip: `不在赛期（${sched.start}–${sched.end}），不抓官方` } : planSync(pre.doc, official, courts, { today });
-      if (p.skip && pre.added.length) p = { doc: pre.doc, note: `${tag}（${today}）`.slice(0, NOTE_MAX), moved: [] };
+      const tc = await import(pathToFileURL(path.join(AO, 'to_content.mjs')).href), events = rd(AO, 'events.json'), pre = withPreset(d.doc, tc.buildSessions());
+      const au = applyAuto(pre.doc, { cards: tc.buildContent(undefined, events, '0000-00-00').cards.filter(c => c.id.startsWith('e')),
+        extras: [...sched.days.flatMap(x => tc.extrasOf(events, x)), ...(process.env.NBQ_WATCH_PRACTICE === '1' ? practiceItems(rd(AO, 'practice.json'), pre.doc.players) : [])] });
+      say.push(...au.lines.map(l => '- ' + l));
+      const tag = [pre.added.length && `补预置场次 ${pre.added.length} 个`, au.lines.length && `活动 ${au.lines.length} 处`].filter(Boolean).join(' · ');
+      let p = presetOnly ? { skip: `不在赛期（${sched.start}–${sched.end}），不抓官方` } : planSync(au.doc, official, courts, { today });
+      if (p.skip && (pre.added.length || au.changed)) {   // 场次没变，只有预置场次 / 活动 / 账本要写
+        const bad = [...checkContent(au.doc, { players: (d.doc.players || []).map(x => x.key), sessions: (d.doc.sessions || []).map(x => x.key) }), ...(dbBytes(au.doc) > DOC_MAX ? ['文档接近库里 256KB 上限'] : [])];
+        p = { doc: au.doc, note: `${tag || '自动内容记账'}（${today}）`.slice(0, NOTE_MAX), moved: [], ...(bad.length ? { stop: bad } : {}) };
+      }
       else if (p.doc && tag) p.note = `${p.note} · ${tag}`.slice(0, NOTE_MAX);
       if (p.skip) { await db.query('rollback'); out(0, `无需发布：${p.skip}${presetOnly ? '，预置场次都在' : ''}`) }
+      if (au.stop.length) p.stop = [...(p.stop || []), ...au.stop];
       p.lines = diffContent(d.doc, p.doc).lines;
       say.push(...p.lines.map(l => '- ' + l));
       if (p.doc) say.push(sizeLine(p.doc));

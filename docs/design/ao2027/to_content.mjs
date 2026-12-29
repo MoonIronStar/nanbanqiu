@@ -17,14 +17,19 @@ const dayAfter = d => new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString
 // 日历：赛期每天一个日场、正赛每天一个夜场（官方对阵没发布，不写 matches），阶段来自 daily_schedule，活动全部进「当天还有」。
 // reported（媒体转述）也列出但标「待官方确认」；推算的轮次写「预计」；多日活动每天都出现。
 const kindOf = t => /演出|AO LIVE/.test(t) ? '音乐' : /慈善赛|Showdown|Slam|斯维托丽娜|传奇赛|Challenge/.test(t) ? '表演' : /开幕式|抽签/.test(t) ? '仪式' : /Day|儿童/.test(t) ? '主题日' : /青少年|轮椅|双打|混双/.test(t) ? '赛事' : '活动';
-export function buildSessions(events = rd('events.json'), sched = rd('daily_schedule.json')) {
+// 某一天「当天还有」的条目（带来源编号，自动更新按编号认）
+export function extrasOf(events, d) {
   const clock = e => e.start_time ? e.start_time + (e.end_time ? '–' + e.end_time : '') + ' ' : '';
+  const out = events.items.filter(e => e.date <= d.date && (e.end_date || e.date) >= d.date).map(e => ({
+    id: e.id, date: d.date, kind: kindOf(e.title), title: (clock(e) + e.title + (e.confidence === 'confirmed' ? '' : '（待官方确认）')).slice(0, 60),
+  }));
+  if (d.other_events_inferred) out.push({ id: 'inferred', date: d.date, kind: '赛事', title: d.other_events_inferred.replace('(推算)', '') + '（预计）' });
+  return out;
+}
+export function buildSessions(events = rd('events.json'), sched = rd('daily_schedule.json')) {
   return sched.days.map(d => {
     const stage = d.qualifying_round ? '资格赛 ' + d.qualifying_round.replace('(决胜轮)', '') : d.phase === 'main_draw' || /^正赛/.test(d.phase_cn || '') ? '正赛' + (d.round_cn ? ' · 预计' + d.round_cn : '') : d.phase_cn.includes('儿童') ? '儿童网球日' : '热身周';
-    const extra = events.items.filter(e => e.date <= d.date && (e.end_date || e.date) >= d.date).map(e => ({
-      kind: kindOf(e.title), title: (clock(e) + e.title + (e.confidence === 'confirmed' ? '' : '（待官方确认）')).slice(0, 60),
-    }));
-    if (d.other_events_inferred) extra.push({ kind: '赛事', title: d.other_events_inferred.replace('(推算)', '') + '（预计）' });
+    const extra = extrasOf(events, d).map(({ kind, title }) => ({ kind, title }));
     const day = { key: d.date + ':d', stage, ...(extra.length ? { extra } : {}) };
     // 正赛每天加一个夜场（2026 官方结构：第 1–15 天都有夜场，女单 / 男单决赛都在夜场）。2027 时间没公布 → 不写 nightTime，前台写「待官方公布」；
     // 赛期自动同步（server/watch/sync_schedule.mjs）按同一个键补时间，不会多出一个。附加活动只挂日场，免得「当天还有」列两遍。
