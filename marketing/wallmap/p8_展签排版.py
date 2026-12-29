@@ -26,10 +26,12 @@ def notes(tr, k, z=12):
     return o
 shot = Image.open(f'{T}/far_shot.png').convert('RGB')
 if K == 'A':
-    b = v('墨尔本公共', 976, 80, 62, 600, 1.16) + v('网球场地图', 888, 80, 62, 600, 1.16) + seal(806, 319, '二期上线', 32)
-    b += t('山外青山场外场', 72, 106, 24, 500, 6) + t('MELBOURNE PUBLIC TENNIS COURT MAP', 73, 131, 11, 400, 2.75, fam=SAN, o=.75) + ln(72, 152, 392, 152) + notes(lambda x, y: (x, y), 1.1, 12.5)
-    for i, (k, s) in enumerate(FOUR): b += t(k, 72, 186 + i * 29, 16, 500) + t(s, 108, 186 + i * 29, 15.5, 400, 1.2)
-    b += ln(72, 292, 392, 292) + t(f'城东城西，城南城北，{cn(N)}处球场。', 72, 322, 15.5, 400, 1.6)
+    L_, R_ = 72, 1008; Z = 80; TT = '墨尔本公共网球场地图'      # 主标题一行通栏：不断句（竖排两列把「公共」和「网球场」拆开过，所有者说读着不舒服）
+    b = t('山外青山场外场', L_, 92, 21, 500, 6) + t('MELBOURNE PUBLIC TENNIS COURT MAP', R_ + 2, 90, 11, 400, 2.4, 'end', SAN, o=.75) + ln(L_, 112, R_, 112)
+    b += ''.join(t(q, round(L_ + Z / 2 + i * (R_ - L_ - Z) / (len(TT) - 1), 1), 214, Z, 600, 0, 'middle') for i, q in enumerate(TT)) + ln(L_, 250, R_, 250)
+    for i, (k, s) in enumerate(FOUR): x = L_ + i * 196; b += t(k, x, 284, 17, 600) + t(s, x + 27, 284, 15, 400, .8)
+    b += f'<rect x="{R_ - 92}" y="265" width="92" height="28" rx="3" fill="{RED}"/>' + t('二期上线', R_ - 44.5, 284.5, 16, 600, 3, 'middle', c='#F8EBD1') + t(f'城东城西，城南城北，{cn(N)}处球场。', L_, 322, 15, 400, 1.6, o=.85)
+    b += notes(lambda x, y: (x, y), 1.1, 12.5)
     b += C.logo(540, 1284, 128, on='light') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN).replace('fill=', 'stroke="#F6E7C6" stroke-width="4" stroke-linejoin="round" fill=') + t(CRED, 1044, 1330, 10, 400, 0, 'end', SAN, o=.85); bg = shot
 else:
     M, W = 64, 952; y0, y1 = 322, 1106; pw = W * 2; ph = (y1 - y0) * 2; sc = 2160 / pw
