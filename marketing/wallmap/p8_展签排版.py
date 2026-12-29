@@ -1,11 +1,11 @@
-"""方向 4「远眺」的文字排版（只排字，2 秒一张）。画面用 p8_雅拉江山.py far 渲好的 /tmp/twm/far_shot.png。
+"""方向 4「远眺」的文字排版（只排字，2 秒一张）。画面用 p8_雅拉江山.py far 刚渲好的；没渲过就用 素材/ 里存的定稿底图（compose.far_files）。
 题目化用林升「山外青山楼外楼」。四至地名和处数都从正式站数据算出来，不写死。
-跑：python3 -B p8_展签排版.py M|A|B|V 输出（M 定稿）.png"""
+跑：python3 -B p8_展签排版.py M|A|B|V 输出.png（M = 泼墨，最新一版）"""
 import json, sys
 import compose as C
 from PIL import Image
-K, OUT = sys.argv[1:3]; T = '/tmp/twm'
-d = json.load(open(f'{T}/court.json')); P = d.get('places') or d['data']['places']; N = len(P); p = [q for q in P if q.get('suburb')]
+K, OUT = sys.argv[1:3]; SHOT, COURT, SPOTS = C.far_files()
+d = json.load(open(COURT)); P = d.get('places') or d['data']['places']; N = len(P); p = [q for q in P if q.get('suburb')]
 f = lambda k, s: max(p, key=lambda q: s * float(q[k]))['suburb']
 FOUR = [('东', f('lng', 1)), ('南', f('lat', -1)), ('西', f('lng', -1)), ('北', f('lat', 1))]; print(N, FOUR)
 cn = lambda n: ('' if n < 20 else '二三四五六七八九'[n // 10 - 2]) + ('十' if n > 9 else '') + ('' if n % 10 == 0 else '〇一二三四五六七八九'[n % 10])
@@ -19,13 +19,13 @@ CRED = '地图 © OpenStreetMap contributors · 地形 Terrain Tiles, © Geoscie
 # 引线注释：只标三处（所有者 12-29：六处还是多，要小、要不显眼）；数字是引线高度
 MARK = {'Bulleen': 38, 'Croydon': 66, 'Clayton': 60}
 def notes(tr, k, z=12):
-    o = ''; Q = json.load(open(f'{T}/far_spots.json'))
+    o = ''; Q = json.load(open(SPOTS))
     for su, h in MARK.items():
         q = [a for a in Q if a[2] == su]
         if not q: print('画面里没有这个区，换一个：', su); continue
         x, y = tr(*max(q, key=lambda a: a[1])[:2]); o += ln(round(x, 1), round(y - h * k, 1), round(x, 1), round(y, 1), .7, .5) + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.8" fill="#E2A62E"/>' + t(su, round(x + .6, 1), round(y - h * k - 8, 1), z, 400, 1.2, 'middle', o=.72)
     return o
-shot = Image.open(f'{T}/far_shot.png').convert('RGB')
+shot = Image.open(SHOT).convert('RGB')
 if K == 'V':                                         # 三竖行：按词断成 墨尔本 / 公共网球场 / 地图，右起、齐顶
     # 字号 62 / 30 / 18 / 13；左块首行齐「墨」、末行齐「场」，左右两块一样高
     b = ''.join(v(q, 977 - i * 84, 68, 62, 500, 1.16) for i, q in enumerate(('墨尔本', '公共网球场', '地图'))) + stamp(790, 232, 38)

@@ -100,6 +100,7 @@ DEV.addEventListener('click',e=>{
     case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
     case'create':closeDetail();openCreate(a.dataset.ngday);break;
+    case'reload':location.reload();break;   // 球局没读到时的「重试」（G1）
   }
 });
 function copy(t,m){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(m),()=>toast(m))}

@@ -3,14 +3,15 @@
 地图 © OpenStreetMap contributors；地形 Terrain Tiles（含 © Commonwealth of Australia, Geoscience Australia）——画面角落必须留。
 球场位置取自正式站 /api/map/court（55 处）；太挤的互相推开一点，画面是示意。
 跑：python3 p6_江山图卷.py vista 输出.png [宽] [采样]"""
-import io, json, math, os, subprocess, sys
+import io, json, math, os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 ARG = sys.argv[:]; sys.argv = ['p5', 'lib'] + ARG[2:]
 import p5_玻璃球场 as G
 from p5_玻璃球场 import *
 from PIL import ImageDraw
 from scipy import ndimage as ndi
-KIND = G.KIND = ARG[1]; T = '/tmp/twm'
+KIND = G.KIND = ARG[1]; T = '/tmp/twm'; os.makedirs(T, exist_ok=True)
+SRC = os.path.join(HERE, '素材')                     # 重建要用的原始数据都在仓库里（#2149）：同一份数据才复原得出同一座城
 LO0, LO1, LA0, LA1 = 144.42, 145.78, -38.42, -37.34
 KX, KY = 111.32 * math.cos(math.radians(-37.814)), 110.57
 XY = lambda lo, la: ((lo - 144.9625) * KX, (la + 37.814) * KY)      # 公里，原点 CBD
@@ -19,25 +20,25 @@ PK = 44; TWd, THt = int((X1 - X0) * PK), int((Y1 - Y0) * PK)
 hx = lambda s: np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
 
 
-def get(u, f):
-    if not os.path.exists(f): subprocess.run(['curl', '-sSf', '-m', '40', '-o', f, u], check=True)
+def get(u, f, src):
+    """优先用仓库里的 src（每次覆盖缓存，免得读到旧的）；没有才联网取。"""
+    if os.path.exists(src): shutil.copyfile(src, f)
+    elif not os.path.exists(f): subprocess.run(['curl', '-sSf', '-m', '40', '-o', f, u], check=True)
     return f
 
 
 def dem(z=10):
-    f = f'{T}/dem.npy'
-    if os.path.exists(f): return np.load(f)
     n = 2 ** z; tx = lambda lo: (lo + 180) / 360 * n
     ty = lambda la: (1 - np.arcsinh(np.tan(np.radians(la))) / math.pi) / 2 * n
     xs, ys = range(int(tx(LO0)), int(tx(LO1)) + 1), range(int(ty(LA1)), int(ty(LA0)) + 1)
-    job = lambda p: (p, np.asarray(Image.open(get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{p[0]}/{p[1]}.png', f'{T}/e_{z}_{p[0]}_{p[1]}.png')).convert('RGB')).astype(np.float32))
+    job = lambda p: (p, np.asarray(Image.open(get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{p[0]}/{p[1]}.png', f'{T}/e_{z}_{p[0]}_{p[1]}.png', f'{SRC}/地形/e_{z}_{p[0]}_{p[1]}.png')).convert('RGB')).astype(np.float32))
     big = np.zeros((len(ys) * 256, len(xs) * 256), np.float32)
     with ThreadPoolExecutor(8) as ex:
         for (x, y), a in ex.map(job, [(x, y) for x in xs for y in ys]):
             j, i = (y - ys[0]) * 256, (x - xs[0]) * 256; big[j:j + 256, i:i + 256] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
     lo, la = np.linspace(LO0, LO1, 1200), np.linspace(LA1, LA0, 1200)
     gx, gy = np.meshgrid((tx(lo) - xs[0]) * 256, (ty(la) - ys[0]) * 256)
-    e = ndi.map_coordinates(big, [gy, gx], order=1); np.save(f, e); return e
+    return ndi.map_coordinates(big, [gy, gx], order=1)
 
 
 E_ = dem()                                           # 行 0 = 北
@@ -109,7 +110,7 @@ def land(clip=None, edge=0):
 
 
 def places(gap, keep=lambda x, y: True):
-    d = json.load(open(get('https://www.nanbanqiu.app/api/map/court', f'{T}/court.json'))); ps = d.get('places') or d['data']['places']
+    d = json.load(open(get('https://www.nanbanqiu.app/api/map/court', f'{T}/court.json', f'{SRC}/球场位置_1229.json'))); ps = d.get('places') or d['data']['places']
     p = np.array([XY(float(q['lng']), float(q['lat'])) for q in ps]); p = p[[keep(*q) for q in p]]
     for _ in range(300):                               # 互相推开，免得叠成一团
         v = p[:, None] - p[None]; r = np.hypot(v[..., 0], v[..., 1]) + np.eye(len(p)) * 99

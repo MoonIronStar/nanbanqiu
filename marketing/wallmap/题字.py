@@ -1,11 +1,13 @@
 """把书法字体里的字取成 SVG 路径（字体来自 npm 的 @fontsource，OFL 开源授权，可商用）。
-备字体：npm pack @fontsource/ma-shan-zheng 等，解到 NBQ_FONTS 目录下同名文件夹。"""
+用过的字已存在 素材/题字轮廓.json，不用备字体；要写新字才备：
+  mkdir -p /tmp/twm/fonts/ma-shan-zheng && cd $_ && npm pack @fontsource/ma-shan-zheng && tar xzf *.tgz
+放别处就设环境变量 NBQ_FONTS。宋体（方案二）用系统 Noto Serif CJK（apt fonts-noto-cjk fonts-noto-cjk-extra）。"""
 import glob, json, os
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont, TTCollection
-DIR = os.environ.get('NBQ_FONTS', '/tmp/claude-0/s/508334223366/scratchpad/fonts')
+DIR = os.environ.get('NBQ_FONTS', '/tmp/twm/fonts')
 F = dict(楷='ma-shan-zheng', 行='zhi-mang-xing', 草='liu-jian-mao-cao', 逸='long-cang'); _c = {}
 SAVED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '素材', '题字轮廓.json')))
 
