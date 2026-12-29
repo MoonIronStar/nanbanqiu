@@ -9,6 +9,7 @@ try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270172_venue_social_monitor.sql')));
+  again.push(...loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270211_social_dup_rule.sql')));   // 上一行把函数换回了旧版
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   T('迁移可重复运行，占位记录只有一条', !again.length && +(await one(`select count(*)::int n from collector_runs`)).n === 1, again);
@@ -29,6 +30,12 @@ try {
   const n = await mk('No Time');
   const p = (await inv()).problems;
   T('不变量逐项认得出', p.no_source?.length === 3 && p.no_start?.join() === String(n.no) && p.stale?.length === 3 && p.outside_city?.length === 3 && p.duplicate?.length === 1, p);
+  // #2013：中高级要预约 / 所有水平直接来是两个组；只差一样、或有一样没写清，仍算重复
+  const dup = async (lv, ac) => { await q(`update venue_sessions set level_band = $2, access = $3 where id = $1`, [b.id, lv, ac]); return (await inv()).problems.duplicate?.length || 0 };
+  await q(`update venue_sessions set level_band = 'all' where id = $1`, [a.id]);
+  T('水平和参加方式都不同：不算重复', await dup('advanced', 'booking') === 0);
+  T('只差一样或没写清：仍算重复', await dup('advanced', 'drop_in') === 1 && await dup('all', 'booking') === 1 && await dup('unknown', 'booking') === 1);
+  T('20270211 可重复运行、函数与 schema 一致', await (async () => { const d = async () => (await one(`select prosrc from pg_proc where proname = 'svc_social_invariants'`)).prosrc, x = await d(); const e = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270211_social_dup_rule.sql'))); return !e.length && x === await d() })());
   const as = async (sql, args) => { const cl = await pool.connect(); try { await cl.query('set role nbq_collector'); return { ok: true, r: (await cl.query(sql, args)).rows } } catch (x) { return { ok: false, m: x.message } } finally { await cl.query('reset role'); cl.release() } };
   for (const f of ['svc_social_watch_due(10)', 'svc_social_health()', 'svc_social_invariants()']) T(`采集角色能调 ${f}`, (await as(`select ${f}`)).ok, await as(`select ${f}`));
   T('采集角色能记账', (await as(`select svc_collector_run('{"collector":"social_watch","status":"ok"}')`)).ok);
