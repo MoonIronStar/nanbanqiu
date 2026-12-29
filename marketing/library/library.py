@@ -2,10 +2,11 @@
 """南伴球海报图库（本机）：把散落各处的海报按内容去重，复制进一个库，生成可搜索的页面。只复制，不移动、不删除原文件。
   python3 marketing/library/library.py scan            扫描 → 复制进库 → 写 目录.json 和 图库.html
   python3 marketing/library/library.py find 澳网 定稿   找图（词都要包含），加 --reveal 在访达显示、--open 打开
-  python3 marketing/library/library.py install         在桌面放「海报图库」
+  python3 marketing/library/library.py install         装桌面入口、文字识别、每日扫描（程序复制到 库/.程序/，改了代码要重装）
+  python3 marketing/library/library.py hook            Claude 会话钩子用：后台补扫当前目录（见 .claude/settings.json）
 说明见同目录 README.md。库位置默认 ~/Pictures/南伴球海报库（NBQ_POSTER_LIB 可改）。
 """
-import glob, hashlib, json, os, re, shutil, struct, subprocess, sys, time
+import fcntl, glob, hashlib, json, os, plistlib, re, shutil, struct, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser('~')
@@ -107,13 +108,44 @@ def thumb(src, sha):
     return f'thumb/{sha}.jpg' if os.path.exists(out) else ''
 
 
-def scan():
+OCR = r'''// 图上的字（macOS 自带 Vision）：stdin 每行一个图片路径，逐行输出 JSON 字符串（认不出给空串）
+import Foundation
+import Vision
+
+while let path = readLine() {
+    let req = VNRecognizeTextRequest()
+    req.recognitionLanguages = ["zh-Hans", "en-US"]
+    try? VNImageRequestHandler(url: URL(fileURLWithPath: path)).perform([req])
+    let text = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+    let data = try! JSONSerialization.data(withJSONObject: text, options: .fragmentsAllowed)
+    print(String(data: data, encoding: .utf8)!)
+    fflush(stdout)
+}
+'''
+
+
+def ocr_pending(items):
+    """还没认过字的图认一遍（程序没装就跳过）；每 50 张存一次，中断了不白做。"""
+    tool = os.path.join(LIB, '.程序', 'ocr')
+    todo = [i for i in items.values() if 'ocr' not in i]
+    if not todo or not os.access(tool, os.X_OK): return
+    for k in range(0, len(todo), 50):
+        part = todo[k:k + 50]
+        r = subprocess.run([tool], input=''.join(os.path.join(LIB, i['file']) + '\n' for i in part), capture_output=True, text=True)
+        for i, line in zip(part, r.stdout.splitlines()): i['ocr'] = json.loads(line)
+        write(items)
+
+
+def scan(only=None, origin=None):
+    """only = 只扫这些目录（会话钩子用）；origin = 本次新图记下的会话号。"""
     os.makedirs(os.path.join(LIB, 'thumb'), exist_ok=True)
+    lock = open(os.path.join(LIB, '.lock'), 'w'); fcntl.flock(lock, fcntl.LOCK_EX)   # 钩子和定时任务可能同时跑
+    where = only or roots()
     cache, items = load('.cache.json', {}), {i['id']: i for i in load('目录.json', [])}
     reg, dates, found = {}, {}, {}
-    for root in roots():
+    for root in where:
         if os.path.exists(os.path.join(root, '.git')): dates.update(git_dates(root))
-    for root in roots():
+    for root in where:
         for d, dirs, files in os.walk(root):
             dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
             if os.path.basename(d) == 'marketing' and 'posters.json' in files: reg.update(registry(os.path.dirname(d)))   # 分支工作区里新登记的也认
@@ -132,6 +164,7 @@ def scan():
         paths.sort(key=lambda p: ('/.claude/' in p, p not in reg, len(p)))   # 主目录优先：分支工作区里的可能是旧的
         meta, src = next((reg[p] for p in paths if p in reg), None), paths[0]
         it = items.get(sha)
+        if it and only: meta = None   # 局部扫描可能来自旧分支，不改已有条目
         if not it:
             added = [dates[p[k + 1:]] for p in paths for k in [p.find('/marketing/')] if k >= 0 and p[k + 1:] in dates]
             date = min(added or [time.strftime('%Y-%m-%d', time.localtime(os.path.getmtime(p))) for p in paths])
@@ -142,11 +175,15 @@ def scan():
             w, h = dims(src)
             it = items[sha] = dict(id=sha, file=rel, date=date, w=w, h=h, name=stem, no='', title=stem, text='', group=group_of(src), tags=[], status='', note='')
             new += 1
+            if origin:
+                made = sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(src)), '*.py')) + glob.glob(os.path.join(glob.escape(os.path.dirname(src)), '*.mjs')))
+                it['note'] = f'会话 {origin}' + (' 同目录脚本 ' + ' '.join(os.path.basename(m) for m in made[:3]) if made else '')
         if meta: it.update(meta)
         it['thumb'] = it.get('thumb') or thumb(os.path.join(LIB, it['file']), sha)
         it['src'] = [p.replace(HOME, '~', 1) for p in paths[:4]]
     write(items)
     save('.cache.json', json.dumps(cache, ensure_ascii=False))
+    ocr_pending(items)
     print(f'库里 {len(items)} 张（本次新增 {new}）：{LIB}')
 
 
@@ -155,6 +192,32 @@ def write(items):
     save('目录.json', json.dumps(out, ensure_ascii=False, indent=0))
     page = open(os.path.join(HERE, 'page.html'), encoding='utf-8').read()
     save('图库.html', page.replace('/*DATA*/[]', json.dumps(out, ensure_ascii=False).replace('<', '\\u003c')))
+
+
+def hook():
+    """Claude 的 Stop 钩子：读事件里的会话号和目录，10 分钟内扫过就算了，否则后台补扫（不让会话等）。"""
+    try: ev = json.load(sys.stdin)
+    except ValueError: ev = {}
+    cwd = ev.get('cwd') or os.getcwd()
+    stamp = os.path.join(LIB, '.hook-' + hashlib.sha1(cwd.encode()).hexdigest()[:8])
+    if os.path.exists(stamp) and time.time() - os.path.getmtime(stamp) < 600: return
+    open(stamp, 'w').close()
+    docs = os.path.join(HOME, 'Documents') + os.sep
+    dirs = [d for d in (cwd, docs + 'nbq-drafts') if os.path.isdir(d) and d.startswith(docs)]
+    if dirs: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'scan', '--session', str(ev.get('session_id', ''))[:8], *dirs],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def schedule(prog):
+    """每天 9:30 扫一次（LaunchAgent；电脑睡着会在醒来时补跑）。"""
+    plist = os.path.join(HOME, 'Library', 'LaunchAgents', 'app.nanbanqiu.posters.plist')
+    os.makedirs(os.path.dirname(plist), exist_ok=True)
+    log = os.path.join(LIB, '.程序', 'scan.log')
+    with open(plist, 'wb') as f:
+        plistlib.dump({'Label': 'app.nanbanqiu.posters', 'ProgramArguments': ['/usr/bin/python3', prog, 'scan'],
+                       'StartCalendarInterval': {'Hour': 9, 'Minute': 30}, 'StandardOutPath': log, 'StandardErrorPath': log}, f)
+    subprocess.run(['launchctl', 'bootout', f'gui/{os.getuid()}', plist], capture_output=True)
+    subprocess.run(['launchctl', 'bootstrap', f'gui/{os.getuid()}', plist], check=True)
 
 
 def search(items, words):
@@ -186,7 +249,14 @@ end open location
 
 
 def install():
-    """桌面放一个「海报图库」小应用：双击打开图库页；页面里的「在访达显示」经 nbqposter:// 回到它。"""
+    """桌面放一个「海报图库」小应用：双击打开图库页；页面里的「在访达显示」经 nbqposter:// 回到它。
+    同时把程序复制进库、编译文字识别、排每日扫描（钩子和定时任务只跑这份副本，不受仓库切分支影响）。"""
+    bin_ = os.path.join(LIB, '.程序'); os.makedirs(bin_, exist_ok=True)
+    for n in ('library.py', 'page.html'):
+        if os.path.abspath(HERE) != os.path.abspath(bin_): shutil.copy2(os.path.join(HERE, n), bin_)
+    swift = os.path.join(bin_, 'ocr.swift'); open(swift, 'w', encoding='utf-8').write(OCR)
+    subprocess.run(['swiftc', '-O', swift, '-o', os.path.join(bin_, 'ocr')], check=True)
+    if not os.environ.get('NBQ_POSTER_LIB'): schedule(os.path.join(bin_, 'library.py'))
     app = os.path.join(os.environ.get('NBQ_DESKTOP') or os.path.join(HOME, 'Desktop'), '海报图库.app')
     code = APP.replace('__LIB__', LIB.replace('\\', '\\\\').replace('"', '\\"'))
     tmp = os.path.join(LIB, '.app.applescript'); os.makedirs(LIB, exist_ok=True); open(tmp, 'w', encoding='utf-8').write(code)
@@ -202,7 +272,10 @@ def install():
 
 if __name__ == '__main__':
     cmd, rest = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ('', [])
-    if cmd == 'scan': scan()
+    if cmd == 'scan':
+        origin = rest[rest.index('--session') + 1] if '--session' in rest else None
+        scan([a for a in rest if a not in ('--session', origin)] or None, origin)
+    elif cmd == 'hook': hook()
     elif cmd == 'find': find(rest)
     elif cmd == 'install': install()
     else: sys.exit(__doc__)
