@@ -413,6 +413,7 @@ MARK = {'Bulleen': 74, 'Croydon': 96, 'Clayton': 84}      # 只标三处（近�
 def labels():
     """区名注释：一根极细的引线，顶端一个区名（正式站数据的 suburb）。同区只标离得最近的一处，其余留白。"""
     Q = [(*shot(x * FS, y * FS, zat(x, y) * FS + .02)[:2], su) for (x, y, _), su in zip(PL, SUB)]; o = ''
+    json.dump([[float(a), float(b), c] for a, b, c in Q], open(f'{T}/far_spots.json', 'w'))          # 给 p8_展签排版.py 用
     for su, h in MARK.items():
         q = [p for p in Q if p[2] == su]
         if not q: print('没有这个区了，换一个：', su); continue

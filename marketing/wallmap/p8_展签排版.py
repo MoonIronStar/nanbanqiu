@@ -15,6 +15,15 @@ def v(s, x, y, z, w=400, k=1.18, c=INK, o=1): return ''.join(t(q, x, y + z * (.8
 def ln(x0, y0, x1, y1, w=.9, o=.7): return f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y1}" stroke="{INK}" stroke-width="{w}" opacity="{o}"/>'
 def seal(x, y, s='二期', w=34): return f'<rect x="{x}" y="{y}" width="{w}" height="{w * 1.8}" rx="3" fill="{RED}"/>' + v(s, x + w / 2, y + w * .16, w * .68, 600, 1.12, '#F8EBD1')
 CRED = '地图 © OpenStreetMap contributors · 地形 Terrain Tiles, © Geoscience Australia'
+# 引线注释：画面里挑六处疏开标，同区只标最近的一处（全标过一版，所有者嫌乱）；数字是引线高度
+MARK = {'Bulleen': 62, 'Blackburn North': 78, 'Croydon': 70, 'Bayswater North': 54, 'Rowville': 104, 'Clayton': 66}
+def notes(tr, k):
+    o = ''; Q = json.load(open(f'{T}/far_spots.json'))
+    for su, h in MARK.items():
+        q = [a for a in Q if a[2] == su]
+        if not q: print('画面里没有这个区，换一个：', su); continue
+        x, y = tr(*max(q, key=lambda a: a[1])[:2]); o += ln(round(x, 1), round(y - h * k, 1), round(x, 1), round(y, 1), .9, .7) + f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.3" fill="#E2A62E"/>' + t(su, round(x + .6, 1), round(y - h * k - 8, 1), 14, 500, 1.2, 'middle', o=.92)
+    return o
 shot = Image.open(f'{T}/far_shot.png').convert('RGB')
 if K == 'A':
     b = v('山外青山', 978, 84, 66, 500) + v('场外场', 880, 162, 66, 500) + seal(863, 424)
@@ -25,9 +34,10 @@ if K == 'A':
 else:
     M, W = 64, 952; y0, y1 = 322, 1106; pw = W * 2; ph = (y1 - y0) * 2; sc = 2160 / pw
     top = int(2700 - ph * sc - 40); bg = Image.new('RGB', (2160, 2700), '#F4EAD2'); bg.paste(shot.crop((0, top, 2160, int(top + ph * sc))).resize((pw, ph), Image.LANCZOS), (M * 2, y0 * 2))
-    b = ln(M, 58, M + W, 58, 1.6, 1) + t('墨尔本公共网球场', M, 86, 15.5, 500, 3) + t('第二期', 540, 86, 15.5, 500, 3, 'middle') + t('PART II', M + W, 86, 13, 500, 2.5, 'end', SAN) + ln(M, 102, M + W, 102)
-    b += t('山外青山', M - 4, 196, 74, 500, 10) + t('场外场', M - 4, 288, 74, 500, 10) + t(N, M + W + 4, 288, 196, 200, -8, 'end') + t('处公共球场', M + W - 236, 286, 15.5, 500, 3, 'end')
+    b = ln(M, 56, M + W, 56, 1.6, 1) + t('墨尔本公共网球场地图', M, 88, 20, 600, 3) + f'<rect x="{M + 246}" y="69" width="66" height="25" rx="3" fill="{RED}"/>' + t('新上线', M + 280, 87, 15, 600, 2, 'middle', c='#F8EBD1') + t('MELBOURNE PUBLIC TENNIS COURT MAP', M + W, 86, 11, 400, 2.4, 'end', SAN, o=.8) + ln(M, 106, M + W, 106)
+    b += t('山外青山', M - 4, 199, 74, 500, 10) + t('场外场', M - 4, 291, 74, 500, 10) + t(N, M + W + 4, 291, 196, 200, -8, 'end') + t('处公共球场', M + W - 236, 289, 16, 500, 3, 'end')
     b += f'<rect x="{M}" y="{y0}" width="{W}" height="{y1 - y0}" fill="none" stroke="{INK}" stroke-width=".9" opacity=".55"/>'
-    for i, (k, s) in enumerate(FOUR): x = M + i * W / 4; b += ln(x, 1130, x + W / 4 - 22, 1130) + t(k, x, 1176, 34, 500) + t(s, x, 1204, 15.5, 400, 1.2)
+    for i, (k, s) in enumerate(FOUR): x = M + i * (W + 24) / 4; b += ln(x, 1130, x + (W + 24) / 4 - 24, 1130) + t(k, x, 1176, 34, 500) + t(s, x, 1204, 15.5, 400, 1.2)
+    b += notes(lambda x, y: (M + x * W / 1080, y0 + (y - top / 2) * W / 1080), W / 1080)
     b += t('城东城西，城南城北。楼台之外，处处有场。', M, 1276, 15.5, 400, 2) + t(CRED, M, 1302, 9.5, 400, 0, 'start', SAN, o=.6) + C.logo(M + W - 58, 1272, 116, on='light')
 C.compose(bg, b, OUT)
