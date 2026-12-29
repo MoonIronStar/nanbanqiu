@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """南伴球海报图库（本机）：把散落各处的海报按内容去重，复制进一个库，生成可搜索的页面。只复制，不移动、不删除原文件。
   python3 marketing/library/library.py scan            扫描 → 复制进库 → 写 目录.json 和 图库.html
-  python3 marketing/library/library.py find 澳网 定稿   找图（词都要包含），加 --reveal 在访达显示、--open 打开
+  python3 marketing/library/library.py find 澳网 定稿   找图（词都要包含），加 --reveal 在访达显示、--open 打开、--all 列出旧版本
+  python3 marketing/library/library.py mark 网球墙 定稿   标状态：定稿 / 已发布 / 停用 / 草稿
   python3 marketing/library/library.py install         装桌面入口和文字识别（程序复制到 库/.程序/，改了代码要重装）
   python3 marketing/library/library.py hook            Claude 会话钩子用：后台补扫当前目录（见 .claude/settings.json）
 说明见同目录 README.md。库位置默认 ~/Pictures/南伴球海报库（NBQ_POSTER_LIB 可改）。
@@ -190,8 +191,37 @@ def scan(only=None, origin=None):
     print(f'库里 {len(items)} 张（本次新增 {new}）：{LIB}')
 
 
+# 同一张的版本：目录和文件名里去掉版本号、尺寸、高清 / 预览这些记号后相同
+VERSION_DIR = re.compile(r'v\d+(\.\d+)?|hires|img|高清|低清|成图|出图')
+VERSION_TAG = re.compile(r'[_ -]?(\d{3,4}x\d{3,4}|hires|高清|低清|看|v\d+(\.\d+)?)(?![0-9a-z])', re.I)
+KEEP = ('定稿', '已发布', '主推')   # 标了这些的旧版照样显示
+MARKS = ('定稿', '已发布', '停用', '草稿')
+
+
+def family(i, numbered):
+    if i['no']: return f"no:{i['group']}/{i['no']}"   # 专题里的编号只在本专题内唯一
+    if i['name'] in numbered or VERSION_TAG.sub('', i['name']) in numbered: return numbered.get(i['name']) or numbered[VERSION_TAG.sub('', i['name'])]   # 编号海报的高清原图
+    src = (i.get('src') or [i['file']])[0]
+    dirs = [d for d in re.sub(r'.*/\.claude/worktrees/[^/]+/|^~/Documents/[^/]+/', '', os.path.dirname(src)).split('/') if not VERSION_DIR.fullmatch(d)]
+    return '/'.join(dirs) + '/' + (VERSION_TAG.sub('', i['name']).strip('_- ') or i['name'])
+
+
+def fold(out):
+    """每组版本只留最新的一张（版本号大、像素多优先），定稿 / 已发布的也留；其余记 old。"""
+    rank = lambda i: (i['date'], [float(v) for v in re.findall(r'(?<![a-z])v(\d+(?:\.\d+)?)', ' '.join(i.get('src', [])[:1]) + i['name'])], i['w'] * i['h'])
+    best, numbered = {}, {i['name']: f"no:{i['group']}/{i['no']}" for i in out if i['no'] and re.match(r'\d+-', i['name'])}
+    for i in out:
+        i['fam'] = family(i, numbered)
+        if i['status'] != '停用' and (i['fam'] not in best or rank(i) > rank(best[i['fam']])): best[i['fam']] = i
+    for i in out: i['old'] = i['status'] == '停用' or (i is not best.get(i['fam']) and i['status'] not in KEEP)
+
+
 def write(items):
+    marks = load('标记.json', {})
+    for k, v in marks.items():
+        if k in items: items[k]['status'] = '' if v == '草稿' else v
     out = sorted(items.values(), key=lambda i: (i['date'], i['no']), reverse=True)
+    fold(out)
     save('目录.json', json.dumps(out, ensure_ascii=False, indent=0))
     page = open(os.path.join(HERE, 'page.html'), encoding='utf-8').read()
     save('图库.html', page.replace('/*DATA*/[]', json.dumps(out, ensure_ascii=False).replace('<', '\\u003c')))
@@ -226,9 +256,30 @@ def search(items, words):
     return [i for i in items if all(w.lower() in hay(i) for w in words)]
 
 
+def folded(items, words):
+    """任一版本命中就算命中，只列没被折叠的；停用的整组不列（除非词里写了停用）。"""
+    fams = {i['fam'] for i in search(items, words)}
+    return [i for i in items if i['fam'] in fams and not i['old']] if '停用' not in words else search(items, words)
+
+
+def mark(args):
+    """mark <词或 id…> <定稿|已发布|停用|草稿>：只认唯一一张，认不准就列出 id。"""
+    if len(args) < 2 or args[-1] not in MARKS: sys.exit('用法：library.py mark <词或 id> ' + '|'.join(MARKS))
+    items = load('目录.json', []); words, to = args[:-1], args[-1]
+    hit = [i for i in items if [i['id']] == words] or folded(items, words) or search(items, words)
+    if len(hit) != 1:
+        for i in hit[:20]: print(f"{i['id']}  {i['date']}  {i['title']}  {i['src'][0]}")
+        sys.exit(f'命中 {len(hit)} 张，用上面的 id 指定')
+    save('标记.json', json.dumps({**load('标记.json', {}), hit[0]['id']: to}, ensure_ascii=False))
+    write({i['id']: i for i in items})
+    print(f"已标「{to}」：{hit[0]['title']}")
+
+
 def find(args):
     words = ' '.join(a for a in args if not a.startswith('--')).split()
-    hit = search(load('目录.json', []), words)
+    items = load('目录.json', [])
+    if items and 'fam' not in items[0]: fold(items)
+    hit = search(items, words) if '--all' in args else folded(items, words)
     for i in hit[:20]:
         print(f"{i['date']}  {i['no'] or '-':<8} {i['status'] or '草稿':<4} {i['title']}\n    {os.path.join(LIB, i['file'])}")
     print(f'共 {len(hit)} 张' + ('（只列前 20）' if len(hit) > 20 else ''))
@@ -277,5 +328,6 @@ if __name__ == '__main__':
         scan([a for a in rest if a not in ('--session', origin)] or None, origin)
     elif cmd == 'hook': hook()
     elif cmd == 'find': find(rest)
+    elif cmd == 'mark': mark(rest)
     elif cmd == 'install': install()
     else: sys.exit(__doc__)

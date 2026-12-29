@@ -1,12 +1,12 @@
 <!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>南伴球海报图库</title>
 <style>body{margin:0;background:#f4f3ee;color:#1b2620;font:14px/1.5 -apple-system,"PingFang SC",sans-serif}
 header{position:sticky;top:0;background:#f4f3ee;padding:14px 20px;border-bottom:1px solid #e2e0d8}
-input,select,button,a.b{font:inherit;padding:8px 12px;border:1px solid #cfccc2;border-radius:8px;background:#fff;color:inherit;text-decoration:none}#q{width:min(420px,100%)}
+input:not([type=checkbox]),select,button,a.b{font:inherit;padding:8px 12px;border:1px solid #cfccc2;border-radius:8px;background:#fff;color:inherit;text-decoration:none}#q{width:min(420px,100%)}
 #g{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;padding:20px}
 figure{margin:0;background:#fff;border-radius:10px;overflow:hidden;cursor:pointer}
 figure img{width:100%;aspect-ratio:4/5;object-fit:contain;background:#e9e7e0;display:block}figcaption{padding:8px 10px}small{color:#6b746e;display:block}
 dialog{border:0;border-radius:12px;padding:16px;max-width:min(900px,94vw)}dialog img{max-width:100%;max-height:70vh;display:block;margin:0 auto 12px}</style>
-<header><input id="q" placeholder="搜图上的字、编号、主题、日期，如：网球墙 / 澳网 定稿 / 雷达" autofocus> <select id="gr"></select> <select id="st"></select> <span id="n"></span> <button id="more" hidden>再看一些</button></header>
+<header><input id="q" placeholder="搜图上的字、编号、主题、日期，如：网球墙 / 澳网 定稿 / 雷达" autofocus> <select id="gr"></select> <select id="st"></select> <label><input type="checkbox" id="all"> 旧版本</label> <span id="n"></span> <button id="more" hidden>再看一些</button></header>
 <div id="g"></div><dialog id="d"></dialog>
 <script>const D=/*DATA*/[];
 const $=id=>document.getElementById(id),el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e},url=p=>p.split('/').map(encodeURIComponent).join('/');
@@ -17,9 +17,11 @@ let L=[],shown=0;
 function card(x){const f=el('figure'),i=el('img');i.loading='lazy';i.src=url(x.thumb||x.file);const c=el('figcaption'),b=el('b',(x.no?x.no+' · ':'')+x.title);c.append(b,el('small',[x.group,x.status,x.date].filter(Boolean).join(' · ')));f.append(i,c);f.onclick=()=>show(x);return f}
 function more(){$('g').append(...L.slice(shown,shown+=200).map(card));$('more').hidden=shown>=L.length}
 function draw(){const w=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),g=$('gr').value,s=$('st').value;
-L=D.filter((x,i)=>(!g||x.group===g)&&(!s||(x.status||'草稿')===s)&&w.every(k=>hay[i].includes(k)));$('n').textContent=L.length+' 张';$('g').textContent='';shown=0;more()}
+const hit=D.filter((x,i)=>(!g||x.group===g)&&(!s||(x.status||'草稿')===s)&&w.every(k=>hay[i].includes(k))),f=new Set(hit.map(x=>x.fam));
+L=s||$('all').checked?hit:D.filter(x=>!x.old&&f.has(x.fam));$('n').textContent=L.length+' 张';$('g').textContent='';shown=0;more()}
 function show(x){const d=$('d');d.textContent='';const i=el('img');i.src=url(x.file);
 const a=el('a','在访达显示高清图');a.className='b';a.href='nbqposter://reveal/'+x.id;const o=el('a','打开原图');o.className='b';o.href=url(x.file);o.target='_blank';
 const c=el('button','关闭');c.onclick=()=>d.close();
-d.append(i,el('b',(x.no?x.no+' · ':'')+x.title),el('small',[x.text,x.note,x.w+'×'+x.h,x.date].filter(Boolean).join('　')),el('small','原文件：'+x.src.join('　')),a,' ',o,' ',c);d.showModal()}
-$('q').oninput=$('gr').onchange=$('st').onchange=draw;$('more').onclick=more;$('d').onclick=e=>{if(e.target===$('d'))$('d').close()};draw();</script>
+const v=el('div');for(const y of D.filter(y=>y.fam===x.fam&&y!==x)){const t=el('img');t.src=url(y.thumb||y.file);t.title=[y.name,y.status,y.date].filter(Boolean).join(' · ');t.style.cssText='height:90px;margin:0 6px 8px 0;cursor:pointer';t.onclick=()=>{d.close();show(y)};v.append(t)}
+d.append(i,v,el('b',(x.no?x.no+' · ':'')+x.title),el('small',[x.text,x.note,x.w+'×'+x.h,x.date].filter(Boolean).join('　')),el('small','原文件：'+x.src.join('　')),a,' ',o,' ',c);d.showModal()}
+$('q').oninput=$('gr').onchange=$('st').onchange=$('all').onchange=draw;$('more').onclick=more;$('d').onclick=e=>{if(e.target===$('d'))$('d').close()};draw();</script>

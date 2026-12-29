@@ -40,5 +40,16 @@ for (let i = 0; i < 100 && fs.statSync(path.join(lib, '.full')).mtimeMs < 1000; 
 T('超过一天没全量扫就补一次全量', fs.statSync(path.join(lib, '.full')).mtimeMs > 1000);
 const miss = spawnSync('python3', [LIBPY, 'scan', path.join(tmp, '没有')], { encoding: 'utf8', env: { ...process.env, NBQ_POSTER_LIB: lib } });
 T('读不到的目录会说出来', miss.stderr.includes('读不到'), miss.stderr);
+// 三期：版本折叠、状态标记
+png('marketing/hires/07-demo_720x900.png', 720, 900, 10); run('scan');
+T('编号海报的高清原图并进同一组', new Set(items().filter(i => /07-demo/.test(i.name)).map(i => i.fam)).size === 1 && /07-demo_720x900/.test(run('find', '球场见').stdout), run('find', '球场见').stdout);
+png('系列/v1/主图.png', 800, 1000, 11); png('系列/v2/主图_1600x2000.png', 1600, 2000, 12); run('scan');
+const vers = a => (run('find', '主图', ...a).stdout.match(/共 (\d+) 张/) || [])[1];
+T('各版只列最新一张，--all 看全部', vers([]) === '1' && /主图_1600x2000/.test(run('find', '主图').stdout) && vers(['--all']) === '2', run('find', '主图').stdout);
+const v1 = items().find(i => i.name === '主图').id;
+T('标定稿后旧版也列出', run('mark', v1, '定稿').status === 0 && vers([]) === '2');
+run('scan'); T('重扫不丢标记', items().find(i => i.id === v1).status === '定稿');
+T('停用的不再列出', run('mark', v1, '停用').status === 0 && vers([]) === '1' && vers(['--all']) === '2');
+T('认不准不标', run('mark', '图', '定稿').status !== 0);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`poster_library: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
