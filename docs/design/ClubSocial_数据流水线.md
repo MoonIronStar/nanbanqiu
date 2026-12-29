@@ -43,6 +43,7 @@
 | 手动跑一次抓取 | Actions → metrics → Run workflow → watch 选 `social-dry`（只看不写）或 `social-write`。只能从 main 跑 |
 | 正式库开启抓取 | 仓库变量 `NBQ_SOCIAL_WATCH_PROD=1`（另需已有的 `NBQ_SOCIAL_DB_URL_PROD`）。没设 = 只跑测试库 |
 | 独立来源比对（不改数据） | Actions → metrics → `watch: social-verify`；每月 1 号自动跑；报告贴到 #1988。来源清单 `server/social/independent.json`（`ClubSocial_收尾方案.md` §3） |
+| 来源深读（不改数据） | 每周日那次定时跑，手动同 `watch: social-verify`；报告贴到 #1988，含读到页数和周波动（过关：连续 2 周 < 20%）（`ClubSocial_数据自动化方案.md` §6） |
 | 整个停抓 / 恢复 | 后台开关页「Club Social 停抓取」（`off_social_watch`，按库分开拨；迁移 20270192）。打开期间作业照跑、只报「没抓」 |
 | 某一次抓取结果明显是错的 | 待审核页任一条该批提醒点「整批驳回」：撤掉这次运行的全部待审提醒。来源指纹和提早的复核日不回退；已通过的座机单条「撤回」 |
 | 某来源不想再抓 | `update venue_sources set next_fetch_at='9999-01-01' where id=…` |

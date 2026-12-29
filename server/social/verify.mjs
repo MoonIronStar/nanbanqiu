@@ -32,7 +32,7 @@ export function lineStarts(l) {
     let h = +m[1]; const min = m[2] || '00', ap = m[3] || m[6];
     if (!m[2] && !ap) continue;   // 光一个数字不是时间
     if (h > 23) continue;
-    if (ap) { const pm = /^p/i.test(ap) && !(!m[3] && m[4] && h > +m[4] % 12); h = h % 12 + (pm ? 12 : 0) }
+    if (ap) { const pm = /^p/i.test(ap) && !(!m[3] && m[4] && h % 12 > +m[4] % 12); h = h % 12 + (pm ? 12 : 0) }
     out.add(`${String(h).padStart(2, '0')}:${min}`);
   }
   return out;

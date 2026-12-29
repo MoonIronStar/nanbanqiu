@@ -1,5 +1,5 @@
 {
- "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。quote = 页面上逐字核对过的免费原话（小写），每次跑都要在页面上找到这句才算（12-22：页面别处的 free 不算，比如「free barbecues」）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。 12-23 二期（方案_二期.md）：verify=manual + checked = 人工逐字核对过的 PDF / Actions 打不开的页面（不抓，超过 180 天没复核就不导入）；free_courts = 和俱乐部共用时区政府写明的免费场号（名字带上，俱乐部类排除原因放行）；exact = OSM 片数必须等于 courts（在俱乐部旁认公共那几片）；light = 区政府写的灯；exclude = 区政府写明已拆 / 停用 / 收费，OSM 线索里也划掉。OSM 没找到的再用 Vicmap 网球场面按公园名找。 tier=B（所有者 12-23「导入，费用留空」）= 区政府自己的页面 / 文件写明公共球场（原话要有 public）但没写免费：导入、费用留空。只写「社区使用 / 先到先得」、只有第三方说、学校管的都不收（理由见 handoff/public-courts-collector/方案_二期.md §6）。",
+ "_说明": "区政府官网写明「免费 / 公共使用、不用付费」的网球场（12-22 逐页读过；只收区政府自己域名的页面）。收集器每次运行都会重新抓页面，名字不在页面上了就不导入。match = 在 OSM 名字 / 所在公园名里必须都出现的词；book = walkin（不用约）/ book（要在区政府系统免费预约）。quote = 页面上逐字核对过的免费原话（小写），每次跑都要在页面上找到这句才算（12-22：页面别处的 free 不算，比如「free barbecues」）。hold = 区政府写了免费、但这次不自动导入的原因（和俱乐部共用分不出哪几片、正在搬迁等），要人工；courts = 区政府写明的片数（OSM 把俱乐部场也算进去时用）。改这份要写明来源页。12-22 逐个人工核对见 truth.json。 12-23 二期（方案_二期.md）：verify=manual + checked = 人工逐字核对过的 PDF / Actions 打不开的页面（不抓，超过 180 天没复核就不导入）；free_courts = 和俱乐部共用时区政府写明的免费场号（名字带上，俱乐部类排除原因放行）；exact = OSM 片数必须等于 courts（在俱乐部旁认公共那几片）；light = 区政府写的灯；exclude = 区政府写明已拆 / 停用 / 收费，OSM 线索里也划掉。OSM 没找到的再用 Vicmap 网球场面按公园名找。 tier=B（所有者 12-23「导入，费用留空」）= 区政府自己的页面 / 文件写明公共球场（原话要有 public）但没写免费：导入、费用留空。12-29 所有者放宽：原话同时写明社区使用（community use）和无需预约（no bookings）的也算 B 档。只写「社区使用」或只写「先到先得」、只有第三方说、学校管的仍不收（理由见 handoff/public-courts-collector/方案_二期.md §6）。",
  "sources": [
   {
    "council": "KNOX",
@@ -100,6 +100,24 @@
      ],
      "book": "walkin",
      "courts": 2
+    }
+   ]
+  },
+  {
+   "council": "MANNINGHAM",
+   "tier": "B",
+   "verify": "manual",
+   "checked": "2026-12-29",
+   "url": "https://www.manningham.vic.gov.au/arts-venues-and-recreation/places-and-spaces/find-recreation-facility-or-leisure-centre",
+   "quote": "available for community use and no bookings are required",
+   "note": "设施页「Outdoor community recreation facilities」表里 Sheahans Reserve（Bulleen）列了 tennis court；页面对脚本返回 403，12-29 用浏览器核对",
+   "courts": [
+    {
+     "name": "Sheahans Reserve",
+     "match": [
+      "sheahans"
+     ],
+     "book": "walkin"
     }
    ]
   },
