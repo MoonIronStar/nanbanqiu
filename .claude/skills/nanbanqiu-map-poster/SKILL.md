@@ -43,7 +43,7 @@ description: 给一批球局数据要「出一张地图图 / 寻宝图」、公�
 `python3 marketing/osm_base.py`：OpenFreeMap（`tiles.openfreemap.org/planet` 的 TileJSON → z12 瓦片，gzip pbf）→ 解码 → 合并裁剪 → `marketing/digest/osm_melb.json`。换悉尼：改 `BB`/`KEEP` 两个范围。需要环境放行 `tiles.openfreemap.org`（`update_environment`，所有者已授权）；`pip install mapbox-vector-tile shapely`。
 
 ## 纸地图海报（公共球场 286）
-做法、重出：`纸地图海报.md`。3D 远眺：`../nanbanqiu-poster/案例_远眺公共球场.md`。
+做法：`纸地图海报.md`。3D 远眺：`../nanbanqiu-poster/案例_远眺公共球场.md`。
 
 ## 详细经验和坑
 `经验教训.md`（本目录）：技术坑、流程坑、设计决策、改进清单。草稿库索引：`marketing/digest/proto/map_poster/README.md`（编号 R<轮>-<序>，预览站「专题」tab）。
