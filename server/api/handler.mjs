@@ -179,11 +179,12 @@ const CONTENT_MEMO = new WeakMap();   // 看球配置（C5）：内容人人一�
 const HEAD_MEMO = new WeakMap();   // 每个实例内缓存 10 秒：几百个页面同时轮询也只查约一次库（head 不含任何人的内容）
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
-// 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
+// 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to；12-27 起看球 watch_player 带 ao_players = 哪几位球员 · 哪个场次，澳网梳理 E4）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
 //   看不到 = 正文为空、sb_gone = true（前台点开时显示「这条已经不在了」，不引用已删 / 被隐藏的内容）；profiles 只给场边通知里触发的人（名字 + 头像色）
 export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.invite_id, n.actor_id, n.read_at, n.created_at,
    n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, n.social_no::float8 as social_no, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
-   (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone
+   (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone,
+   case when n.kind = 'watch_player' then (select jsonb_agg(jsonb_build_object('k', w.player_key, 'n', w.player_name, 's', w.session_key) order by w.session_key, w.created_at) from watch_player_notice w where w.notif_id = n.id) end as ao_players
    from notifications n
    left join sb_posts p on p.id = n.sb_post_id and p.deleted_at is null and p.status = 'visible'
    left join sb_replies r on r.id = n.sb_reply_id and r.deleted_at is null and r.status = 'visible'
@@ -339,7 +340,12 @@ const ROUTES = {
   'GET /api/me': async (req, d) => {
     const w = await whoIs(req, d); if (w.err) return w.err;
     if (!w.uid) return send(200, { registered: false });
-    const user = await d.db.asUser(w.uid, async q => (await q(`select ${ME_SEL} from users where id = nbq_uid()`)).rows[0] || null);
+    const user = await d.db.asUser(w.uid, async q => { const me = (await q(`select ${ME_SEL} from users where id = nbq_uid()`)).rows[0]; if (!me) return null;
+      // 自己的场次 / 组局 / 好评人数（全部历史），和球友卡片同一口径（只加不改，ADR 0013）
+      const c = (await cardsOf(q, [w.uid]))[w.uid], out = c ? { ...me, played: c.played, hosted: c.hosted, kudos: c.kudos } : me;
+      // 游戏化 P0b：成就数字和等级由库算（顺带写 users.level）；还没跑过迁移 20270122 的库照旧
+      if ((await q(`select to_regprocedure('api_my_stats()') is not null as ok`)).rows[0].ok) { const st = (await q('select api_my_stats() as v')).rows[0].v; if (st) { out.stats = st; out.level = st.level } }
+      return out });
     return send(200, user ? { registered: true, user } : { registered: false });
   },
   // ---- 第 2 步：只读接口（球场 / 球局 / 球友公开资料）----
@@ -374,7 +380,7 @@ const ROUTES = {
     const p = await d.db.asUser(w.uid, async q => (await q(`select id, member_no, nickname, last_initial, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, seal_roll, card_theme, level, gone from public_profiles where id = $1`, [id])).rows[0] || null);
     return p ? send(200, { profile: p }) : send(404, { error: 'not_found' });
   },
-  // ---- 本周球局单（#2125 ②，迁移 20270216_host_board）：拿到链接的人不登录也能看；女生局、私人局的规则和 /api/games 一样。off_board = 整套按不存在 ----
+  // ---- 本周球局单（#2125 ②，迁移 20270221_host_board）：拿到链接的人不登录也能看；女生局、私人局的规则和 /api/games 一样。off_board = 整套按不存在 ----
   //   清单只给发起人昵称头像、场次、已加入球友的昵称（不给 id、手机号、全名）。j=球局码.球员编号：核对此人确在那一场，才回昵称（分享卡片标题用）
   'GET /api/board': async (req, d) => {
     const u = new URL(req.url).searchParams, code = u.get('code') || ''; if (!/^[a-z0-9]{12}$/.test(code)) return send(400, { error: 'bad_code' });
@@ -577,6 +583,12 @@ const ROUTES = {
   'POST /api/me/badges': (req, d, p) => act(req, d, p, async (q, b) => {
     const c = b.codes; if (!Array.isArray(c) || c.length > 20 || !c.every(x => typeof x === 'string' && x.length <= 20)) throw bad();
     await q('select api_badges_claim($1::text[])', [c]); return { ok: true } }),
+  // 游戏化 P1b：时刻队列（规则全在 api_my_moments / api_moments_seen）；库还没跑迁移 20270123 时返回空
+  'GET /api/me/moments': (req, d, p) => act(req, d, p, async q => ({ moments: (await q(`select to_regprocedure('api_my_moments()') is not null as ok`)).rows[0].ok ? (await one(q, 'select api_my_moments() as v')).v : [] }), { body: false }),
+  'GET /api/me/kindness': (req, d, p) => act(req, d, p, async q => ({ kindness: (await q(`select to_regprocedure('api_my_kindness()') is not null as ok`)).rows[0].ok ? (await one(q, 'select api_my_kindness() as v')).v : null }), { body: false }),
+  'POST /api/me/moments/seen': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!Array.isArray(b.ids) || b.ids.length > 100 || !b.ids.every(x => Number.isSafeInteger(x) && x > 0)) throw bad();
+    await q('select api_moments_seen($1::bigint[])', [b.ids]); return { ok: true } }),
   // 添加到桌面提示状态（#307）：只收白名单事件，时间用服务器的；返回最新状态（和 GET /api/me 的 a2hs 同形）
   'POST /api/me/a2hs': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.event !== 'string' || b.event.length > 12) throw bad();

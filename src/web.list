@@ -89,6 +89,7 @@ shared/style/0382-看球_墙.css
 shared/style/0383-看球_票根.css
 web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
+shared/style/0392-时刻.css
 shared/style/0398-留个时间.css
 web/style/0391-地图_外壳.css
 shared/style/0392-社交夜.css
@@ -205,6 +206,10 @@ shared/script/0508-手帐_足迹.js
 shared/script/0509-我的页重排_开关.js
 shared/script/0510-我的页行清单.js
 shared/script/0511-我的页行画法.js
+shared/script/0512-时刻动效.js
+shared/script/0513-时刻.js
+shared/script/0514-徽章墙.js
+shared/script/0515-时刻回看.js
 shared/script/0544-庆祝延后48小时.js
 shared/script/0543-赛后过期提示.js
 shared/script/0542-申诉页.js

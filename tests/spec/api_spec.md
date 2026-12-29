@@ -277,6 +277,12 @@
 ### GET /api/me · 新增只读返回字段 `installed`（11-15，`api_me_installed()`，只加不改，ADR 0013）
 - `installed: boolean`：这个人有没有从主屏幕图标打开过（服务器记的 `sessions.standalone`）。前台读到 true 就永久记「已添加到桌面」；旧前台忽略。
 
+### GET /api/me · 新增只读返回字段 `played` / `hosted` / `kudos`（游戏化 P0a，只加不改，ADR 0013）
+- 全部历史（不受「我的球局」60 天限制），和球友卡片（`player_cards`）同一口径；前台缺这些字段时按本机数据算。
+
+### GET /api/me · 新增只读返回字段 `stats`，`level` 改为库里现算（游戏化 P0b，`api_my_stats()`，迁移 20270122；只加不改）
+`stats` = 场次 / 组局 / 早晚场 / 场地 / 球场 / 固定搭子 / 连续周 / 好评人数 / 爽约 / `level`(1–5)；读的同时写 `users.level`、`user_level_log`。库没跑迁移时不返回。
+
 ### PATCH /api/me · 直接 update users（行级权限只允许改资料类的列）
 - 可改：nickname（1–20 字）、last_initial、avatar_kind / avatar_animal / avatar_color / seal_roll、card_theme、wechat_id、main_club_id、invite_from（all / played / none）、email、email_prefs、analytics_opt_out
 - 不可改：status、level、member_no、手机号、utr / utr_estimated（11-07 起只走 PUT /api/me/utr）等 → 403 `forbidden`
@@ -297,6 +303,12 @@
 ### POST /api/me/pact · `api_pact_accept()`
 - 写入：pact_accepted_at = now()，pact_version = 1
 - 事件：pact_accept（前端）
+
+### GET /api/me/moments · POST /api/me/moments/seen `{ids[] ≤ 100}`（游戏化 P1b，`api_my_moments()` / `api_moments_seen(p_ids)`，迁移 20270123）
+打开时现扫，返回未看的全部 + 看过的最近 200 条；库没跑迁移时返回空。
+
+### GET /api/me/kindness · `api_my_kindness()`（游戏化 P2，迁移 20270124）
+「收下的好意」：`{people, kinds:[{k,n}]}`，只有人数和印象名，不含任何人；次日 9 点口径、屏蔽不计。
 
 ### GET /api/me/badges · POST /api/me/badges `{codes[] ≤ 20}` · POST /api/me/badges/seen `{code}`
 - 读：`{badges:[{code, earned_at, seen_at}]}`，只有自己的（RLS）
@@ -435,7 +447,7 @@
 - 通知：对方 removed；开打前 1 小时以上、非私人局 → reopen（同退出）
 - 之后对这一场的加入 / 申请 → 409 `removed_from_game`（数据库 gp_guard）
 
-### 本周球局单（#2125，迁移 20270216_host_board，`pg/board`）
+### 本周球局单（#2125，迁移 20270221_host_board，`pg/board`）
 - `POST /api/me/board` · `api_board_mine()` → `{code}`：自己的清单码（12 位小写字母数字，一人一张，没有就生成）
 - `GET /api/board?code=[&j=球局码.球员编号]`（可匿名）→ `{host, own, joiner, games:[球局卡片 + players:[昵称], direct]}`。只列发起人今天起 7 天（墨尔本日期）里没开打、已开放 / 已满的公开球局；匿名不列女生局；`direct = false` = 看的人这里按「需要确认」走；`j` 对得上（此人确在那一场）才回 `joiner`。码格式不对 400 `bad_code`；不存在 / 停用 / 发起人注销封禁 / `off_board` → 404
 - `POST /api/board/:code/join {game_id}` · `api_board_join(code, game_id)` → `{status:'approved'}`：和 `api_join` 同一套检查，唯一区别是不要求发起人开「不用我确认」；场次不属于这张清单 → 404；水平不在区间 409 `level_mismatch`（前台转申请）
@@ -905,7 +917,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /admin/api/social/health` 另带 `channels {auto, club, manual, none, none_nos}`（`admin_social_channels`，迁移 `20270193_venue_social_channels`）：上线场次各靠什么保鲜。有未结束活动的球场，改官网 / social 页会自动登记为来源。
 - 俱乐部资料建议（迁移 `20270194_venue_social_club`）：抓取作业把俱乐部官网上的座机、公共邮箱（职务地址）、社交链接交给 `svc_social_club_report`，和库里不同才进待审队列；开关 `off_social_club` 停。没有单独的心跳（和场次抓取是同一次运行）。
 - `GET /admin/api/social/health` 另带 `info_due {total, items[{venue_id, name, fields[{grp, value, checked_at}]}]}`；`POST /admin/api/social/info_check {venue_id, grp: website|phone|email|social}` 记今天核对过（迁移 `20270195_venue_social_info_due`，权限 `venue.review`；超过 180 天再列）。
-- 后台「俱乐部活动待核对」：`GET /admin/api/social/sessions?status=draft|active|paused|seasonal_off|ended&limit=1–200` → `{total, items}`（`admin_social_sessions`，带球场、时间规则、来源、把握、备注；权限 `venue.review`）；`POST /admin/api/social/verify {no, status, next?: YYYY-MM-DD, rev?, force?}` → `{no, status, rev}`（带 `rev` 且和库里不一样 → 409 `venue_stale`，页面确认后带 `force`，#1621）（`admin_social_verify`）：上线要知道怎么参加、有写了开始时间的规则、有能回头查的来源（俱乐部 / 市政自己的网页，或电话 / 邮件 / 实地；第三方汇总站和总会首页不算），否则 422 `invalid`（迁移 `20270171_venue_social_gate`）；`POST /admin/api/social/source {no, kind, url?}` → `admin_social_source` 补来源；`geo_source=suburb_centroid` 的球场对外不给坐标和距离；下次核对默认 90 天后。
+- 后台「俱乐部活动待核对」：`GET /admin/api/social/sessions?status=draft|active|paused|seasonal_off|ended&limit=1–200` → `{total, items}`（`admin_social_sessions`，带球场、时间规则、来源、把握、备注；权限 `venue.review`）；`POST /admin/api/social/verify {no, status, next?: YYYY-MM-DD, rev?, force?, seen?, read?}` → `{no, status, rev}`（带 `rev` 且和库里不一样 → 409 `venue_stale`，页面确认后带 `force`，#1621）（`admin_social_verify`）：上线要知道怎么参加、有写了开始时间的规则、有能回头查的来源（俱乐部 / 市政自己的网页，或电话 / 邮件 / 实地；第三方汇总站和总会首页不算），否则 422 `invalid`（迁移 `20270171_venue_social_gate`）；Tennis Australia / ClubSpark 网址默认也拦，只有带 `seen: true`（核对人声明打开过原页，后台弹确认框）才放行并记操作记录 `social_seen_source`（迁移 `20270217_social_source_no_ta`）；`read: true` = 程序读过原页（记 `social_read_source`，不算人工核对，迁移 `20270218_social_program_read`）；`POST /admin/api/social/source {no, kind, url?}` → `admin_social_source` 补来源；`geo_source=suburb_centroid` 的球场对外不给坐标和距离；下次核对默认 90 天后。
 - 保鲜与维护（迁移 `20270151_venue_social_pipeline`，ADR 0036）：`GET /admin/api/social/sessions?status=due` 列 14 天内该复核的；`POST /admin/api/social/date {no, date, change: cancel|moved|extra|remove, start?, end?, note?}` → `admin_social_date`（今天起 180 天内）；`POST /admin/api/social/venue {venue_id, changes}` → `admin_social_venue_set`（走审核队列、可撤回）；`GET /admin/api/social/health` → `admin_social_health` 质量指标（`20270181` 起另带 `verified_45d`、`fixes{total,applied,rejected,median_hours}`）。公开列表超过 120 天没核对的活动不列；`/api/social/:no` 仍能打开。`POST /admin/api/social/session {no, rev, changes, verified?}` → `admin_social_session_set`（迁移 `20270190`）：直接改场次（草稿和上线；不含来源、状态），记成后台来源的修改当场通过、可撤回；版本对不上 409 `venue_stale`。
 - 发布闸门（迁移 `20270171_venue_social_gate`）：上线要有可回查的官方来源和开始时间（`invalid` `source` / `start`）；不给下次核对日时按编号错开在 75–105 天。`POST /admin/api/social/source {no, kind, url?}` 补来源。
 - 读（没登录也能看）：`api_social_list({city?, date?, days? 1–14, lat?, lng?, km? 1–60, all?, access?, audience?})` → `{city, from, days, items:[{no, title, kind, access, visitors, audience, fee_*, fresh, date, start, end, change, venue, km}]}`：只列上线的活动，默认只列外人能去的（`visitors` = yes / trial），按日期、开始时间、距离排；三个读接口里的 `venue` = `{id, name, short_name, suburb, lat, lng, surfaces, courts, lights}`（后三项迁移 `20270141_venue_social_brief_court`；`courts` 没填 = null，`lights:false` = 不知道，不等于没灯）；`api_social_get(no)` → `{session, venue_social}`（上线 / 暂停 / 季节停的能打开，草稿和已结束 = 404）；`api_venue_social(venue_id)` → 球场档案 + 对外的活动。

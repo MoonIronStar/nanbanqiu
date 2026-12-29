@@ -17,6 +17,9 @@ function bdgSync(claim,seen){if(!bdgOn()||!BDG_SRV)return;
   if(claim&&claim.length)BDG_Q=BDG_Q.then(()=>nbqBadgeClaim(claim)).catch(()=>{});
   (seen||[]).forEach(c=>{BDG_Q=BDG_Q.then(()=>nbqBadgeSeen(c)).catch(()=>{})})}
 const bdgSeenKey=uid=>'nbq_bdg_seen_'+uid;
+// 每台设备每个账号做一次「历史达成静默记为已看」（游戏化 P0a 起场次 / 组局 / 好评改用服务器全部历史，会一次多出好几枚）
+const bdgBaseKey=(uid,full)=>'nbq_bdg_srvbase'+(full?'2':'')+'_'+uid;   // 2 = 库里算全量成就之后（P0b 又会多出几枚）
+function bdgBased(uid,full){try{return !!localStorage.getItem(bdgBaseKey(uid,full))}catch(_){return false}}
 function bdgSeenList(uid){try{const a=JSON.parse(localStorage.getItem(bdgSeenKey(uid))||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}}
 const bdgSeenHas=(uid,code)=>bdgSeenList(uid).includes(code);
 function bdgSeenAdd(uid,code){try{const a=bdgSeenList(uid);if(!a.includes(code)){a.push(code);localStorage.setItem(bdgSeenKey(uid),JSON.stringify(a))}}catch(_){}}
@@ -27,7 +30,7 @@ function bdgStreak(uid){const W=7*864e5,mon=t=>+cwDayStart(t,-((cwOf(t).getDay()
   const wk=new Set(GAMES.filter(g=>g.status!=='cancelled'&&rcEnd(g)<=Date.now()&&PARTS.some(p=>p.game_id===g.id&&p.user_id===uid&&p.status==='approved')).map(g=>mon(new Date(g.starts_at))));
   let w=mon(Date.now());if(!wk.has(w))w=mon(w-W+36e5);let n=0;while(wk.has(w)){n++;w=mon(w-W+36e5)}return n}
 const _bdgStats=stats;stats=function(uid){const s=_bdgStats(uid);s.streak=Math.max(s.streak||0,bdgStreak(uid));const rec=BDG[uid]||{};
-  s.badges=BADGES.map(b=>{const v=b[5](s),cur=v>=b[4],r=rec[b[0]];return {code:b[0],name:b[1],desc:b[2],icon:b[3],glyph:bdgHex(b[3],cur||!!r),mini:bdgMini(b[3]),target:b[4],val:Math.min(b[4],v),cur,got:cur||!!r,at:r&&r.at||null}});return s};
+  s.badges=BADGES.map(b=>{const v=b[5](s,uid),cur=v>=b[4],r=rec[b[0]];return {code:b[0],name:b[1],desc:b[2],icon:b[3],glyph:bdgHex(b[3],cur||!!r),mini:bdgMini(b[3]),target:b[4],val:Math.min(b[4],v),cur,got:cur||!!r,at:r&&r.at||null}});return s};
 // 第一次运行（以及重置演示数据）：已经达到的都算「早就获得」，不补发庆祝
 function bdgInit(){BDG={};BDG_SHOWN=new Set();Object.keys(USERS).forEach(uid=>{const s=stats(uid);BDG[uid]={};s.badges.filter(b=>b.cur).forEach(b=>BDG[uid][b.code]={at:null,seen:true})})}
 function bdgCheck(force){const now=Date.now();if(!force&&now-BDG_T<2000)return;BDG_T=now;
@@ -36,16 +39,21 @@ function bdgCheck(force){const now=Date.now();if(!force&&now-BDG_T<2000)return;B
       if(!ME||uid!==ME.id){s.badges.filter(b=>b.cur&&!r[b.code]).forEach(b=>{r[b.code]={at:null,seen:true}});return}   // 真实模式：别人的徽章只用来显示，不庆祝、不记录
       if(!BDG_SRV&&!BDG_FAIL)return}   // 还没读到服务器上的记录：先不判断，否则会把「早就庆祝过」的当成新获得
     const claim=[],seen=[];
+    // 只有服务器数字才达到、本机数据达不到的 = 早就达成：不庆祝。本机也达到的照常（新球友的第一场不能被吞）
+    const base=bdgOn()&&s.srv&&!bdgBased(uid,s.srvStats),local=base?new Set(stats(uid,true).badges.filter(b=>b.cur).map(b=>b.code)):null;
     s.badges.filter(b=>b.cur&&!r[b.code]).forEach(b=>{
       if(bdgOn()&&bdgSeenHas(uid,b.code)){r[b.code]={at:null,seen:true};claim.push(b.code);seen.push(b.code);return}   // 这台设备以前庆祝过（服务器还没有记录）：补记
+      if(base&&!local.has(b.code)){r[b.code]={at:null,seen:true};if(BDG_SRV){bdgSeenAdd(uid,b.code);claim.push(b.code);seen.push(b.code)}return}
       r[b.code]={at:now,seen:false};if(bdgOn())claim.push(b.code);rcQueue(uid,'badge',null,b.code,now)});
+    if(base&&BDG_SRV)try{localStorage.setItem(bdgBaseKey(uid,s.srvStats),'1')}catch(_){}
     if(claim.length)bdgSync(claim,seen)})}
 function bdgNotify(uid,code){const b=BADGES.find(x=>x[0]===code);if(!b)return;const n={id:++NID,user_id:uid,kind:'badge',game_id:null,from:uid,badge:code,at:Date.now(),read:false};NOTIFS.unshift(n);
   nrDeliver(n)}
 const bdgPending=()=>ME?Object.entries(BDG[ME.id]||{}).filter(([c,r])=>!r.seen).map(x=>x[0]):[];
 let BDG_RARE={t:0,m:{}};
 // 稀有度 = 拥有的人 ÷ 打过至少 1 场的人（和后台、schema 同一口径）
-function bdgRarity(code){if(Date.now()-BDG_RARE.t>6e4){const m={};let n=0;Object.keys(USERS).forEach(u=>{const s=stats(u);if(s.played<1)return;n++;s.badges.forEach(b=>{if(b.got)m[b.code]=(m[b.code]||0)+1})});BDG_RARE={t:Date.now(),m,n}}
+function bdgRarity(code){if(bdgOn())return 100;   // 真实模式只装得下一部分人，算出来不是真的：返回 100 = 各处都不显示
+  if(Date.now()-BDG_RARE.t>6e4){const m={};let n=0;Object.keys(USERS).forEach(u=>{const s=stats(u);if(s.played<1)return;n++;s.badges.forEach(b=>{if(b.got)m[b.code]=(m[b.code]||0)+1})});BDG_RARE={t:Date.now(),m,n}}
   return Math.max(1,Math.round((BDG_RARE.m[code]||0)/Math.max(1,BDG_RARE.n)*100))}
 function bdgNext(s,code){const ch=BDG_CHAIN.find(c=>c.includes(code));if(!ch)return null;const i=ch.indexOf(code);const nx=s.badges.find(b=>b.code===ch[i+1]);return nx&&!nx.got?nx:null}
 const bdgDate=t=>{const d=cwOf(t);return `${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`};
@@ -118,6 +126,12 @@ const _bdgSeed=seed;seed=function(){const r=_bdgSeed.apply(this,arguments);bdgIn
 /* ---------- 徽章图标：一套极简线性图标（同一笔画粗细、圆角端点），代替彩色 emoji ---------- */
 const BDG_ICON={
  early:'M3.5 13.4c2.7-.2 4.5-1.7 5.7-3.7C10.7 7.3 12.9 6 15.4 6c2.2 0 3.9 1.3 4.5 3.1l1.6.4-1.5 1.2c-.3 4.6-4 7.8-8.7 7.8-3.3 0-6.1-1.6-7.8-5.1z M8.8 14.5c1.8.5 3.5.3 5-.7 M16 9.6h.01',
+ first_kind:'M12 3.5l1.9 6.6 6.6 1.9-6.6 1.9-1.9 6.6-1.9-6.6-6.6-1.9 6.6-1.9z',
+ newbie_friend:'M12 20v-8 M12 12c0-3.5-2.4-6-6.5-6 0 3.5 2.4 6 6.5 6z M12 10c0-3 2-5.2 5.8-5.2 0 3-2 5.2-5.8 5.2z',
+ first_pin:'M12 20.5s-6.2-5.6-6.2-10.3a6.2 6.2 0 0 1 12.4 0c0 4.7-6.2 10.3-6.2 10.3z M12 8.2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+ first_host:'M6.5 21V3.5 M6.5 4.5h11l-2.6 3.7 2.6 3.8h-11',
+ warm:'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z M12 2.8v2.4 M12 18.8v2.4 M2.8 12h2.4 M18.8 12h2.4 M5.5 5.5l1.7 1.7 M16.8 16.8l1.7 1.7 M5.5 18.5l1.7-1.7 M16.8 7.2l1.7-1.7',
+ mapper:'M9 5.2L3.8 7v11.8L9 17l6 1.8 5.2-1.8V5.2L15 7z M9 5.2V17 M15 7v11.8',
  night:'M19.5 14.8A7.8 7.8 0 0 1 9.2 4.5a7.8 7.8 0 1 0 10.3 10.3z',
  host10:'M4 10.2v3.6c0 .5.4.9.9.9h2.4l6.2 3.9V5.4L7.3 9.3H4.9c-.5 0-.9.4-.9.9z M17.2 9.2a4 4 0 0 1 0 5.6 M19.6 7a7.2 7.2 0 0 1 0 10',
  surface:'M12 4.5l8 4-8 4-8-4z M4 12.5l8 4 8-4 M4 16.5l8 4 8-4',
@@ -125,7 +139,7 @@ const BDG_ICON={
  streak:'M12 3.2c.6 2.6 2.4 4.1 3.8 5.6 1.3 1.4 2.2 3 2.2 5a6 6 0 0 1-12 0c0-2.2 1.1-3.9 2.5-5 .2 1.6 1 2.7 2.2 3.2-.4-3.2.1-6.2 1.3-8.8z',
  kudos:'M12 19.6s-7.5-4.4-7.5-10.1A4.2 4.2 0 0 1 12 6.9a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.1-7.5 10.1z',
  partner:'M9.2 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M14.8 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z'};
-const BDG_EMO={'📣':'host10','🌙':'night','🐦':'early','🎾':'surface','🧭':'explorer','🔥':'streak','👍':'kudos','🤝':'partner'};
+const BDG_EMO={'🏓':'first_host','🌤️':'warm','🗺️':'mapper','✨':'first_kind','🌱':'newbie_friend','📍':'first_pin','📣':'host10','🌙':'night','🐦':'early','🎾':'surface','🧭':'explorer','🔥':'streak','👍':'kudos','🤝':'partner'};
 const bdgSvg=(icon,cls)=>{const d=BDG_ICON[BDG_EMO[icon]];return d?`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`:`<span class="bg-e">${icon}</span>`};
 // 徽章墙 / 详情 / 获得动画：彩色 emoji（有激情）；早起鸟用一只彩色的极简小鸟代替原来的黑鸟
 const BDG_BIRD=`<svg class="bg-bird" viewBox="0 0 24 24"><defs><linearGradient id="bgBirdG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3A6"/><stop offset="1" stop-color="#F7A46F"/></linearGradient></defs><path d="M3.5 13.4c2.7-.2 4.5-1.7 5.7-3.7C10.7 7.3 12.9 6 15.4 6c2.2 0 3.9 1.3 4.5 3.1l1.6.4-1.5 1.2c-.3 4.6-4 7.8-8.7 7.8-3.3 0-6.1-1.6-7.8-5.1z" fill="url(#bgBirdG)"/><path d="M8.8 14.5c1.8.5 3.5.3 5-.7" fill="none" stroke="#D97A4E" stroke-width="1.3" stroke-linecap="round"/><circle cx="16" cy="9.6" r=".95" fill="#4B2C1E"/></svg>`;

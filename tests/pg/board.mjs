@@ -12,7 +12,7 @@ try {
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 2 });
   await admin.query(`create role nbq_api login in role nbq_user, nbq_service`);
   const q = async (s, p) => (await admin.query(s, p)).rows;
-  const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20270216_host_board.sql'), 'utf8');
+  const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20270221_host_board.sql'), 'utf8');
   let e1 = null; try { await admin.query(mig); await admin.query(mig) } catch (e) { e1 = e.message } T('迁移连跑两次不报错', !e1, e1);
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), alg: 'ES256', kid: 'k1' }, U = 'https://t.supabase.co';

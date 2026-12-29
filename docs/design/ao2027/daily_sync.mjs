@@ -5,13 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkNews, newsBody } from './news.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SOURCES = { whatson: 'https://ausopen.com/whats-on', aolive: 'https://ausopen.com/aolive', practice: 'https://prod-practice-api.ausopen.com/practice-schedule',
   pdf: 'https://ausopen.com/sites/default/files/2026-08/ao27-provisional-schedule_final.pdf' };
 const VENUES = new Set(['RLA', 'MCA', 'JCA', 'KIA', '1573', 'OUTER']);
 // 2026 官方实测：夜场开始 JCA 17:00、RLA/MCA 19:00 或 19:30；日场都在 09:00–12:00 之间
-const NIGHT = { JCA: ['17:00'], RLA: ['19:00', '19:30'], MCA: ['19:00', '19:30'] };
+// 2027 官网 12-22 公布：RLA 夜场提前到 18:45（articles/news/eight-fan-friendly-changes-australian-open-2027）；MCA 没说，一并放行，免得一个球场挡住整晚发布
+const NIGHT = { JCA: ['17:00'], RLA: ['18:45', '19:00', '19:30'], MCA: ['18:45', '19:00', '19:30'] };
 
 // ---------- 纯函数（单测直接用） ----------
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -63,7 +65,7 @@ export function verifyMatches(prev, next, sched) {
   bad(0, `日期不在赛期 ${sched.start}–${sched.end} 内`, (m) => !(m.date >= sched.start && m.date <= sched.end));
   bad(0, '场馆不在已知列表', (m) => !VENUES.has(m.venue_id));
   bad(0, '开始时间格式不是 ISO +11:00', (m) => m.session_start_iso && !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+11:00$/.test(m.session_start_iso));
-  bad(0, '夜场开始时间不合理（往年 JCA 17:00、RLA/MCA 19:00/19:30）', (m) => /night/i.test(m.session || '') && NIGHT[m.venue_id] && m.session_start_iso && !NIGHT[m.venue_id].includes(m.session_start_iso.slice(11, 16)));
+  bad(0, '夜场开始时间不合理（JCA 17:00、RLA/MCA 18:45/19:00/19:30）', (m) => /night/i.test(m.session || '') && NIGHT[m.venue_id] && m.session_start_iso && !NIGHT[m.venue_id].includes(m.session_start_iso.slice(11, 16)));
   bad(0, '日场开始时间不在 09:00–12:00', (m) => /day/i.test(m.session || '') && m.session_start_iso && !(m.session_start_iso.slice(11, 16) >= '09:00' && m.session_start_iso.slice(11, 16) <= '12:00'));
   bad(0, 'match_id 缺失', (m) => !m.match_id);
   if (new Set(list.map((m) => m.match_id)).size !== list.length) problems.push('match_id 重复');
@@ -115,8 +117,13 @@ export async function run(dir) {
     if (!same(prev.matches, next.matches) && !v.problems.length) { writes.push(['matches.json', next], ['courts.json', read(tmp, 'courts.json')]); rep.push(`matches.json → ${next.version}：${next.count} 场（来源 ${SOURCES.whatson.split('/')[2]} 官方接口，confirmed）`); }
   }
   fs.rmSync(tmp, { recursive: true, force: true });
+  // 6. 官方公告：只提醒管理员看（工作流按 AO_NEWS 开 Issue），不改页面内容
+  const news = await checkNews(dir, get);
+  if (news.warn) rep.push('⚠ ' + news.warn);
+  if (news.fresh.length) { writes.push(['news.json', news.next]); rep.push(`官方新公告 ${news.fresh.length} 条（要人看）`); }
   if (problems.length) return { code: 2, text: `❌ 核对不过，没有写任何文件，需要人工：\n${problems.map((p) => '- ' + p).join('\n')}` };
   for (const [f, data] of writes) fs.writeFileSync(`${dir}/${f}`, JSON.stringify(data, null, 1) + '\n');
+  if (news.fresh.length && process.env.AO_NEWS) fs.writeFileSync(process.env.AO_NEWS, newsBody(news.fresh) + '\n');
   return { code: 0, text: writes.length ? `✅ 有更新：\n${rep.map((x) => '- ' + x).join('\n')}` : '无变化（官方还没发布新内容）' };
 }
 const bump = (v = '0.0.0') => { const [x, y, z] = v.split('.').map(Number); return `${x}.${y}.${z + 1}`; };
