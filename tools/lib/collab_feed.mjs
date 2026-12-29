@@ -32,9 +32,10 @@ export function buildPush(ev, actor, co) {
 export function buildRun(run, jobs, co) {
   if (!run || run.conclusion !== 'success') return null;
   const ok = (j, step) => j && j.conclusion === 'success' && (!step || (j.steps || []).some(s => s.name.startsWith(step) && s.conclusion === 'success'));
+  const wf = String(run.path || '').split('@')[0].replace(/^\.github\/workflows\/|\.yml$/g, '');   // 按文件认工作流：run.name 是运行标题（run-name）
   let what = null;
-  if (run.name === 'deploy-notify') { const j = jobs.find(x => x.name === 'deploy'); if (ok(j, '部署')) what = `发送程序已部署（${/staging/.test(run.display_title || '') ? '测试库' : '正式'}）`; }
-  if (run.name === 'staging-migrate' && jobs.some(j => ['auto-prod', 'apply'].includes(j.name) && ok(j))) what = '正式库迁移已执行';
+  if (wf === 'deploy-notify') { const j = jobs.find(x => x.name === 'deploy'); if (ok(j, '部署')) what = `发送程序已部署（${/staging/.test(run.display_title || '') ? '测试库' : '正式'}）`; }
+  if (wf === 'staging-migrate' && jobs.some(j => ['auto-prod', 'apply'].includes(j.name) && ok(j))) what = '正式库迁移已执行';
   if (!what) return null;
   const h = head(run.triggering_actor?.login || run.actor?.login || '', co);
   return `【主干动态 ${String(run.head_sha || '').slice(0, 7)}】${h.at}已完成：${what}（${h.who} 触发，run ${run.id}）\n${tag('run:' + run.id)}`;
