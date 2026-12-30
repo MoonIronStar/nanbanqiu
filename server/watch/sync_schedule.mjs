@@ -173,7 +173,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       await db.query('begin');
       const admin = process.env.NBQ_WATCH_ADMIN || (await db.query(`select id from admin_users where role = 'owner' and not disabled order by last_login_at desc nulls last, email limit 1`)).rows[0]?.id;
       if (!admin) out(2, '❌ 库里没有可用的所有者后台账号，发布记不到谁名下，没有写库');
-      await db.query('set local role nbq_admin'); await db.query(`select set_config('nbq.admin', $1, true)`, [String(admin)]);
+      // 迁移账号（Supabase 的 postgres）不是 nbq_admin 成员，切不过去（12-30 运行 52674021107）：它是这些 security definer 函数的属主，直接调就行，门禁只认 nbq.admin 里的后台账号
+      if ((await db.query(`select pg_has_role(current_user, 'nbq_admin', 'member') as m`)).rows[0].m) await db.query('set local role nbq_admin');
+      await db.query(`select set_config('nbq.admin', $1, true)`, [String(admin)]);
       const d = (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
       if (!d.version || !d.doc) out(2, '❌ 看球内容还没发布过首版，自动同步不发首版（先在后台发布）');
       if (d.has_draft) out(2, `❌ 后台有未发布草稿（${d.updated_by || '?'} ${d.updated_at}）：先在后台发布或丢弃，再重跑`);
