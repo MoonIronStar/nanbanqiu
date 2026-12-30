@@ -1,6 +1,6 @@
 ---
 name: nanbanqiu-poster
-description: 做南伴球的宣传海报、朋友圈 / 小红书配图、分享图、品牌视觉、宣传物料时使用。已有 220 张海报和一套出图流程（marketing/），新设计不用重新摸索品牌、不用通读旧代码。每日球局海报用 nanbanqiu-daily-digest，地图海报用 nanbanqiu-map-poster。
+description: 做南伴球的宣传海报、小红书信息图（多张干货）、朋友圈配图、分享图、品牌视觉、宣传物料时使用。先读 marketing/出图流程.md（一页）。已有 220 张海报和一套出图流程（marketing/），新设计不用重新摸索品牌、不用通读旧代码。每日球局海报用 nanbanqiu-daily-digest，地图海报用 nanbanqiu-map-poster。
 ---
 
 # 南伴球宣传物料（海报 · 球局推广图 · 分享图 · 空状态插画）
@@ -11,7 +11,8 @@ description: 做南伴球的宣传海报、朋友圈 / 小红书配图、分享�
 
 | 要做什么 | 先读 |
 |---|---|
-| **做新图或改旧图的完整流程**（先读，按步走） | `设计流程.md` |
+| **先读这页**：选工具、7 步、口味、教训、省 token | `marketing/出图流程.md`；海报每步细则在 `设计流程.md` |
+| **信息图**：小红书多张 3:4 干货（攻略、手册） | `marketing/cards/README.md`：只改内容 YAML，`make.py` 一条命令出总览 / 高清 / 自查 |
 | 找做过的图 / 元素 | `python3 marketing/find.py <词或编号>`（`--sheet` 拼图）；网球点睛读 `小球_崭新网球.md`；链接查 `marketing/资源索引.md`；没登记的图 / 高清原图：`python3 marketing/library/library.py find 词`（`marketing/library/README.md`） |
 | **新功能推广图：手机实屏 + 一句话**（小红书 3:4，如网球手帐） | `实屏功能推广图.md`（定版骨架、被否文案表、截图坑）+ `实屏工具/`（截图 / 出图 / 拼条脚本和模板） |
 | **任何新图**（必读，约 3k token） | `设计总纲.md`：性格、十条原则、颜色、字号、版式、文案、自检、迭代机制 |
