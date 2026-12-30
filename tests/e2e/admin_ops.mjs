@@ -198,6 +198,9 @@ try {
     const V = (await one(`insert into venues(name,short_name,suburb,postcode,location,surfaces,status,city) values ('E2E Court','E2E','Brighton','3186','POINT(145 -37.9)','{hard}','active','melb') returning id`)).id;
     await q(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max,status,visibility) values ('E2E01',$1,$2,now()-interval '1 day',90,'singles',2,3,6,'open','public')`, [H.id, V]);
     const { p, pe, ctx } = await session('ops@x.com'); await goPage(p, 'overview');
+    // 12-30：每次打开默认「24 小时」（顶栏第一个、已选中，范围文案写近 24 小时）；下面的种子数据（前天 + 昨天）按 30 天核对
+    T('6.0 打开后台默认「24 小时」', await until(async () => (await p.evaluate(() => { const b = document.querySelector('#rng button'); return !!b && b.dataset.rg === '0' && b.classList.contains('on') && /24 小时/.test(b.textContent) })) && /近 24 小时/.test(await txt(p, '#page'))));
+    await p.click('#rng [data-rg="30"]');
     T('6.1 概览：真数据卡片（活跃、人齐、今天、每天、最活跃的球友），新注册合计 9', await until(async () => { const t = await txt(p, '#page'); return /活跃球友/.test(t) && /开打时人齐/.test(t) && /今天还没开打/.test(t) && /最活跃的球友/.test(t) && /新注册\s*9\b/.test(t) && !/还没接真数据/.test(t) }));
     T('6.2 概览里出现前面几节建的真球友（最活跃的球友表）或「还没有数据」，没有「读不出来」', !/暂时读不出来|读不出来/.test(await txt(p, '#page')));
     for (const k of ['cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb', 'map_wall', 'map_court']) {
