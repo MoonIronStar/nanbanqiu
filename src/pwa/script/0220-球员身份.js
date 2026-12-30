@@ -16,7 +16,8 @@ const ME2_NR_KEY='nbq_me2_nr_x',ME2_NR_DAYS=7;
 function me2NrHidden(){try{const t=+localStorage.getItem(ME2_NR_KEY);return !!t&&Date.now()-t<ME2_NR_DAYS*864e5}catch(_){return false}}
 // 开关 NBQ_NR_ENV_ON（0496）开：显示什么、写什么、点了去哪只照 0494 的表（列 me）；关 = 与原来一字不差
 function me2Strip(){const v=nrView('me');if(v!==undefined)return!v||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="${v.a}"><svg><use href="#i-bell"/></svg><span>${v.t}</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`;
-  return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="enablePush"><svg><use href="#i-bell"/></svg><span>打开通知，不错过球友消息</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
+  const nr=NBQ_PUSH_HELP_ON&&pushState()==='unsupported'?['这台手机收不到通知，看看怎么办','pushHelp']:['打开通知，不错过球友消息','enablePush'];   // 开关 NBQ_PUSH_HELP_ON（0496）：收不到推送的手机不再写「打开通知」
+  return PUSH.enabled||ENV==='wechat'||me2NrHidden()?'':`<div class="me2-strip"><button class="me2-sb" data-a="${nr[1]}"><svg><use href="#i-bell"/></svg><span>${nr[0]}</span></button><button class="me2-x" data-a="me2NrX" aria-label="关闭，7 天后再提醒"><svg><use href="#i-plus"/></svg></button></div>`}
 function me2HTML(){const m=meRowsModel('pwa',me2Input());
   return `${me2Strip()}${me2Card()}<div class="me2">${m.groups.map(g=>`<div class="me2-g">${g.map(me2RowHTML).join('')}</div>`).join('')}</div>`}
 function renderMe(){

@@ -21,6 +21,10 @@ function nbqEnvDiagHTML(){if(!NBQ_ENVDIAG_ON)return'';const t=nbqEnvDiag().repla
 //   开 = 手机端 PWA 包里各通知入口（「我的」细条 / 旧版底部行、设置「提醒方式」、提醒方式浮层手机行、通知页卡片、申请后浮层）只照 0494 的表画；
 //   关 = 各入口原来的写法一字不差。测试库预览站默认开、正式站默认关（改正式站默认要所有者定）；本机 nbq_ff_nr_env=1 / 0 强制开 / 关
 const NBQ_NR_ENV_ON=nbqFF('NBQ_NR_ENV_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_nr_env');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+// 开关 NBQ_PUSH_HELP_ON（12-30 iPhone SE 真机：桌面 App 点「打开通知」只闪一句「可以在系统设置里打开」，设置里却没有南伴球）：
+//   开 = 桌面 App 里开不了通知时（没有推送接口 / 系统窗口没点允许）弹分步说明（0494 nbqPushHelp + openPushHelp），「我的」页细条在收不到推送的手机上改说原因；
+//   关 = 原来的一闪提示一字不差。测试库预览站默认开、正式站默认关；本机 nbq_ff_push_help=1 / 0 强制开 / 关
+const NBQ_PUSH_HELP_ON=nbqFF('NBQ_PUSH_HELP_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_push_help');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 // 入口查表：开关关或不是手机端 → undefined（入口走原来的写法）；否则 null（不显示）或格子（0494 nbqNotifCell）
 function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return undefined;return nbqNotifCell(pushState(),entry,{oldIos:!iosPushOk(),ios26:typeof a2vIos26==='function'&&a2vIos26()})}   // ios26：iOS 26 Safari 给书签图标的引导（a2vIos26 在 pwa/0265，用到时才取）
 // 新引导（开关 NBQ_A2HS2_ON）的统一说法：按钮和标题用「放到桌面」，只有引用 iOS 菜单原文时才写「添加到主屏幕」；开关关时一个字都不变
@@ -71,6 +75,11 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
   openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
   <ol class="pdsteps">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>
   <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`)}
+// 开不了通知的说明弹层（开关 NBQ_PUSH_HELP_ON）：标题 + 为什么 + 分步，最底下一行环境诊断（只有枚举，用户截图发来就知道是哪种手机、哪个系统）
+function openPushHelp(why){const h=nbqPushHelp(why,navigator.userAgent||'',location.host),d=nbqEnvDiag().replace(/[&<>"']/g,'');
+  nbqLayer.open(`<div class="a2v" data-pushhelp="${h.k}"><h2 class="a2v-t sm">${h.t}</h2><p class="a2v-s">${h.s}</p></div>${h.steps.length?`<ol class="pdsteps">${h.steps.map(t=>`<li>${t}</li>`).join('')}</ol>`:''}
+  ${h.b?`<button class="btn btn-p" data-a="${h.b[1]}">${h.b[0]}</button><div style="height:8px"></div>`:''}<button class="btn ${h.b?'btn-s':'btn-p'}" data-a="close">知道了</button>
+  <p class="fine" data-envdiag style="margin:12px 0 0;text-align:center;user-select:all;-webkit-user-select:all">${d}</p>`)}
 // 用户从系统设置回到页面：权限已经是「允许」就直接接着开（订阅 + 提示），不用他再找按钮。只在「被拒指引」弹层开着时检查
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!pnV2())return;
   const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;

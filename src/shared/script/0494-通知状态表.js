@@ -52,3 +52,16 @@ const NBQ_NOTIF_ENVS=[
   {id:'app_noapi',name:'桌面 App，系统太旧没有推送',snap:{env:'pwa',api:false,perm:'none'},st:'unsupported'},
   {id:'wechat',name:'微信内置浏览器',snap:{env:'wechat',api:false,perm:'none'},st:'wechat'},
   {id:'wechat_stale_push',name:'微信内置浏览器（本地还记着订阅）',snap:{env:'wechat',push:true,api:true,perm:'granted'},st:'wechat'}];
+// 开不了通知时的说明（开关 NBQ_PUSH_HELP_ON，0496 openPushHelp 画）：12-30 iPhone SE 真机，桌面 App 里点「打开通知」只闪一句「可以在系统设置里打开」，
+//   系统设置里却找不到南伴球——iOS 只有在网页 App 真正弹过系统授权窗口之后，才在「设置 → 通知」里列出它；没有推送接口时代码根本没弹，所以设置里没有。
+//   why：noapi = 桌面 App 里没有推送接口（iOS 16.4 以下，或这个图标不是网页 App）· asked = 弹过系统窗口但没点「允许」也没点「不允许」
+//   返回 {k 类别, t 标题, s 说明, steps 分步, b [按钮字, data-a] 或 null}；纯文字，不含用户数据（host 只留域名字符）
+function nbqPushHelp(why,ua,host){ua=String(ua||'');host=String(host||'').replace(/[^a-z0-9.-]/gi,'')||'南伴球网站';
+  const m=/(?:iPhone|iPad|iPod).*? OS (\d+)_(\d+)/.exec(ua),ios=!!m||/iPhone|iPad|iPod/.test(ua),v=m?[+m[1],+m[2]]:null,old=!!v&&(v[0]<16||(v[0]===16&&v[1]<4));
+  if(why==='noapi'){
+    if(old)return{k:'old_ios',t:'这台 iPhone 的系统收不到通知',s:`南伴球的通知需要 iOS 16.4 或更新，这台手机现在是 iOS ${v[0]}.${v[1]}。不升级也能照常约球，只是收不到推送。`,
+      steps:['打开 iPhone 的「设置」，点「通用」→「软件更新」','升级到 iOS 16.4 或更新的版本','升级后从桌面图标打开南伴球，再点「打开通知」，在弹出的窗口里点「允许」'],b:null};
+    if(ios)return{k:'ios_not_webapp',t:'这个桌面图标收不到通知',s:'系统没有把它当成网页 App，所以没法申请通知。用 Safari 重新放一次桌面就好。',
+      steps:['长按桌面上的南伴球图标，点「移除 App」→「从主屏幕移除」',`用 Safari 打开 ${host}，点「分享」→「添加到主屏幕」`,'看到「作为网页 App 打开」就保持打开，再点「添加」','从新的桌面图标打开，点「打开通知」，在弹出的窗口里点「允许」'],b:null};
+    return{k:'noapi',t:'这个浏览器收不到通知',s:'把浏览器更新到最新版，再从桌面图标打开南伴球，点「打开通知」。',steps:[],b:null}}
+  return{k:'not_allowed',t:'还没开启通知',s:'刚才的系统窗口没有点「允许」。再点一次下面的按钮，在弹出的窗口里点「允许」。',steps:[],b:['开启通知','enablePush']}}
