@@ -72,13 +72,14 @@ export function planSync(live, official, courts = [], { today = '', max = DOC_MA
 // 赛期窗口：开赛日到决赛次日（墨尔本日期，和 metrics.yml「今天要不要跑」一致）
 export const inWindow = (today, sched) => today >= sched.start && today <= new Date(Date.parse(sched.end + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
 // 这个库缺没缺配置 → null（不缺）| { fail, line }：line 是报告第一行；赛期内跳过算失败（工作流标红并开 Issue），赛期外只提示。
-const DB = { staging: ['测试库', 'NBQ_DB_URL_STAGING', 'NBQ_WATCH_ADMIN_STAGING'], prod: ['正式库', 'NBQ_WATCH_DB_URL_PROD', 'NBQ_WATCH_ADMIN_PROD'] };
+// 连接串用 GitHub 里已有的迁移账号（测试库 staging 环境、正式库 production-migrate 环境的 NBQ_DB_URL_*），不另设；后台账号 id 不设时自动取所有者账号（见命令行）。
+// 正式库多一道开关：metrics.yml 的 WATCH_PROD_ON 是 '1'（所有者点头，方案 D3）才把连接串交给这一步。
+const DB = { staging: ['测试库', 'Secret NBQ_DB_URL_STAGING（staging 环境）'], prod: ['正式库', '正式库自动发布开关（metrics.yml 的 WATCH_PROD_ON，所有者点头后打开）或 production-migrate 环境的 NBQ_DB_URL_PROD'] };
 export function configGap(env, which, inSeason) {   // inSeason 也可以是一句话（如「演练要用」）：同样算失败，括号里写这句
   const d = DB[which];
   if (!d) return { fail: true, line: `❌ 没说是哪个库（NBQ_WATCH_DB=${which || '空'}，应为 staging / prod），不跑` };
-  const miss = [!env.NBQ_DB_URL && `Secret ${d[1]}`, !env.NBQ_WATCH_ADMIN && `仓库变量 ${d[2]}`].filter(Boolean);
-  if (!miss.length) return null;
-  return { fail: !!inSeason, line: `${inSeason ? '❌' : '⏭️'} 跳过${d[0]}：没设 ${miss.join('、')}（${typeof inSeason === 'string' ? inSeason : inSeason ? '赛期内跳过算失败' : '不在赛期，不算失败'}）` };
+  if (env.NBQ_DB_URL) return null;
+  return { fail: !!inSeason, line: `${inSeason ? '❌' : '⏭️'} 跳过${d[0]}：没有 ${d[1]}（${typeof inSeason === 'string' ? inSeason : inSeason ? '赛期内跳过算失败' : '不在赛期，不算失败'}）` };
 }
 
 // ---------- 测试库演练（A3）----------
@@ -127,7 +128,7 @@ export function withPreset(live, preset = []) {
 
 // ---------- 命令行（metrics.yml 的 watch-sync 每天跑）----------
 // 活动 / 演出 / 大卡也跟着仓库里的官方数据走（auto_events.mjs，只动自动放进去、没人手改过的）；NBQ_WATCH_PRACTICE=1 才带练习场（默认关）
-// 环境变量：NBQ_DB_URL（库连接串，Secret）· NBQ_WATCH_ADMIN（后台账号 id，需有 watch.publish 权限，留审计）· NBQ_WATCH_REPORT（报告文件）· NBQ_WATCH_DRY=1（只算不写）
+// 环境变量：NBQ_DB_URL（库连接串，Secret）· NBQ_WATCH_ADMIN（可不设：后台账号 id，留审计；不设就用最近登录过的所有者账号）· NBQ_WATCH_REPORT（报告文件）· NBQ_WATCH_DRY=1（只算不写）
 // NBQ_WATCH_DB=staging | prod（是哪个库，报告第一行用）· NBQ_WATCH_REHEARSE=2026（只对测试库：往年数据平移到今年演练，见上）
 // 赛期外（非演练）：不抓官方，只把候选里新增的预置场次补进线上版（没有要补的就不动）。
 // 退出码：0 = 发布了 / 没变化 / 不在赛期 / 暂停中 / 赛期外缺配置；2 = 护栏没过或后台有未发布草稿，需要人工；3 = 赛期内缺配置（跳过算失败）；其余 = 脚本出错
@@ -169,7 +170,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { default: pg } = await import('pg'), db = new pg.Client({ connectionString: process.env.NBQ_DB_URL });
     await db.connect();
     try {
-      await db.query('begin'); await db.query('set local role nbq_admin'); await db.query(`select set_config('nbq.admin', $1, true)`, [process.env.NBQ_WATCH_ADMIN || '']);
+      await db.query('begin');
+      const admin = process.env.NBQ_WATCH_ADMIN || (await db.query(`select id from admin_users where role = 'owner' and not disabled order by last_login_at desc nulls last, email limit 1`)).rows[0]?.id;
+      if (!admin) out(2, '❌ 库里没有可用的所有者后台账号，发布记不到谁名下，没有写库');
+      await db.query('set local role nbq_admin'); await db.query(`select set_config('nbq.admin', $1, true)`, [String(admin)]);
       const d = (await db.query(`select admin_watch_content_draft('ao27') as d`)).rows[0].d;
       if (!d.version || !d.doc) out(2, '❌ 看球内容还没发布过首版，自动同步不发首版（先在后台发布）');
       if (d.has_draft) out(2, `❌ 后台有未发布草稿（${d.updated_by || '?'} ${d.updated_at}）：先在后台发布或丢弃，再重跑`);
