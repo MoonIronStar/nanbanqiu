@@ -92,4 +92,6 @@ T('非 iPhone 没有推送接口 → 更新浏览器', H('noapi', 'Mozilla/5.0 (
 { const h = H('asked', UA('18_6'));
   T('弹过系统窗口但没选 → 再试一次按钮去 enablePush', h.k === 'not_allowed' && h.b && h.b[1] === 'enablePush', h); }
 T('每种说明都有标题和说明，按钮不写「怎么」问句', ['noapi', 'asked'].flatMap(w => [UA('15_7'), UA('18_6'), 'X'].map(u => H(w, u))).every(h => h.t && h.s && !(h.b && /怎么/.test(h.b[0]))));
+{ const a = C('unsupported', 'nrmob', {}), b = C('unsupported', 'nrmob', { help: true });
+  T('系统太旧：开关关时浮层手机行没有按钮（原样）；开关开时加「查看原因」→ pushHelp，「我的」页照旧不催', !a.a && !a.help && b.a === 'pushHelp' && b.b === '查看原因' && C('unsupported', 'me', { help: true }) === null && !b.help, [a, b]); }
 console.log(`notif_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

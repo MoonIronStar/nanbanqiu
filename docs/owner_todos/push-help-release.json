@@ -1,0 +1,1 @@
+{"id":"push-help-release","title":"开不了通知的分步说明（#2160，开关 NBQ_PUSH_HELP_ON，预览站已开）：① 用 iOS 16.4 或更新的 iPhone 在预览站从桌面图标打开 →「我的」页点「打开通知」→ 系统窗口点「不允许」→ 应弹「开启通知」分步指引，之后在「设置 → 通知」里能找到南伴球（MDD1102 的 iOS 16.2 测不了这条）；② 定正式站 NBQ_PUSH_HELP_ON 改默认开（改 tests/spec/release_contract.json flags）。做完在对话里说一声，AI 记回执","blocks":"正式站 NBQ_PUSH_HELP_ON 默认开"}
