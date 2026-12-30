@@ -58,6 +58,7 @@ const NO_TEST = [
   [/^\.github\/zizmor\.yml$/, 'zizmor 例外清单：只被 workflow-lint 读取，改动由它自己在 PR 上跑出结果'],
   [/^\.claude\/(?!.*\.json$)/, '助手说明文档（.claude 里的 json 配置仍会触发）'],
   [/^server\/seed\/social\/[^/]+\.csv$/, '球场 social 采集数据（ADR 0034）：只给 server/seed/social_seed.mjs 生成导入迁移；改数据要重新生成迁移（.sql 会触发），pg/venue_social_seed 用 --check 核对数据和迁移一致'],
+  [/^marketing\/cards\/content\/[^/]+\.ya?ml$/, '信息图卡片内容数据（信息图卡片流程.md）：只有 marketing/cards/make.py 读，出图时它自己逐张自查；改出图代码会触发 unit/cards_make（用 ao-guide-2.yaml 当夹具）'],
   [/^docs\/design\/[^/]+\.csv$/, '给人工核对用的清单快照（Club Social 核对清单）：只有只读比对脚本 server/social/verify.mjs 读'],
 ];
 const unclassified = FILES.filter(f => !triggers(FAST, f) && !NO_TEST.some(([r]) => r.test(f)));

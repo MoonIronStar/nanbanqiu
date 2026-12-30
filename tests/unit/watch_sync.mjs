@@ -52,12 +52,11 @@ T(':n 合并：只有日场比赛 → 预置夜场不动、不补时间', run(pr
 // A4：跳过要看得见。哪个库没设变量 → 报告第一行写明跳过了哪一库、缺什么；赛期内算失败（工作流标红 + 开 Issue），赛期外只是提示
 const sched = { start: '2027-01-10', end: '2027-01-31' };
 T('赛期窗口：01-10 到决赛次日 02-01', !inWindow('2027-01-09', sched) && inWindow('2027-01-10', sched) && inWindow('2027-02-01', sched) && !inWindow('2027-02-02', sched) && !inWindow('2026-12-24', sched));
-T('都设了 → 不跳过', configGap({ NBQ_DB_URL: 'postgres://x', NBQ_WATCH_ADMIN: '7' }, 'prod', true) === null);
-let g = configGap({ NBQ_DB_URL: '', NBQ_WATCH_ADMIN: '' }, 'prod', true);
-T('赛期内正式库两样都没设 → 失败，写明库名和两个变量名', g?.fail === true && /^❌ 跳过正式库：没设 Secret NBQ_WATCH_DB_URL_PROD、仓库变量 NBQ_WATCH_ADMIN_PROD/.test(g.line) && /赛期内/.test(g.line), g);
-g = configGap({ NBQ_DB_URL: 'postgres://x' }, 'staging', false);
-T('赛期外测试库没设后台账号 → 不算失败，照样写明', g?.fail === false && /^⏭️ 跳过测试库：没设 仓库变量 NBQ_WATCH_ADMIN_STAGING/.test(g.line) && !/NBQ_DB_URL/.test(g.line), g);
-T('只缺连接串 → 只点名连接串', /^❌ 跳过测试库：没设 Secret NBQ_DB_URL_STAGING（/.test(configGap({ NBQ_WATCH_ADMIN: '7' }, 'staging', true)?.line || ''));
+T('有连接串就不跳过（后台账号 id 不设，命令行自动取所有者账号）', configGap({ NBQ_DB_URL: 'postgres://x' }, 'prod', true) === null && configGap({ NBQ_DB_URL: 'postgres://x' }, 'staging', true) === null);
+let g = configGap({ NBQ_DB_URL: '' }, 'prod', true);
+T('赛期内正式库没连接串（开关没开）→ 失败，写明是开关还是环境', g?.fail === true && /^❌ 跳过正式库：没有 正式库自动发布开关（metrics\.yml 的 WATCH_PROD_ON/.test(g.line) && /production-migrate/.test(g.line) && /赛期内/.test(g.line), g);
+g = configGap({}, 'staging', false);
+T('赛期外测试库没连接串 → 不算失败，照样写明', g?.fail === false && /^⏭️ 跳过测试库：没有 Secret NBQ_DB_URL_STAGING/.test(g.line) && /不在赛期/.test(g.line), g);
 T('认不出是哪个库 → 当失败，不静默跑', configGap({ NBQ_DB_URL: 'x', NBQ_WATCH_ADMIN: '7' }, '', false)?.fail === true);
 // A3：演练参数（NBQ_WATCH_REHEARSE=往年年份）——只对测试库生效：把往年官方真数据平移到今年日期写测试库，量文档大小与用时
 T('没设演练 → 照常', rehearseGate({ NBQ_WATCH_DB: 'staging' }) === null && rehearseGate({ NBQ_WATCH_DB: 'prod' }) === null);
