@@ -237,7 +237,7 @@ jobs:
           exit 1
 
   # 正式库那一步单独一个作业：连接串用 production-migrate 环境里已有的 NBQ_DB_URL_PROD（自动迁移也用它），不另设 Secret；后台账号 id 不设就自动取所有者账号。
-  #   WATCH_PROD_ON：所有者点头（方案 D3，每天用官网公开只读接口更新正式站）后改成 '1'；是 '0' 时连接串不交给脚本，报告写「跳过正式库」，赛期内标红开 Issue。
+  #   WATCH_PROD_ON：'1' = 所有者 12-30 05:19 UTC 在对话里回「开正式库」（方案 D3，每天用官网公开只读接口更新正式站）；是 '0' 时连接串不交给脚本，报告写「跳过正式库」，赛期内标红开 Issue。
   #   停掉正式库自动发布：把 WATCH_PROD_ON 改回 '0' 推 main。
   watch-sync-prod:
     needs: watch-sync
@@ -247,7 +247,7 @@ jobs:
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env: { GH_TOKEN: '${{ github.token }}', WATCH_PROD_ON: '0', DRY: "${{ github.event_name == 'workflow_dispatch' && inputs.watch != 'write' && inputs.watch != 'rehearse' && '1' || '' }}", REHEARSE: "${{ startsWith(inputs.watch, 'rehearse') && '2026' || '' }}" }
+    env: { GH_TOKEN: '${{ github.token }}', WATCH_PROD_ON: '1', DRY: "${{ github.event_name == 'workflow_dispatch' && inputs.watch != 'write' && inputs.watch != 'rehearse' && '1' || '' }}", REHEARSE: "${{ startsWith(inputs.watch, 'rehearse') && '2026' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: main }
