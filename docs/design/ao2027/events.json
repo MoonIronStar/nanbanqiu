@@ -17,7 +17,7 @@
     "Kids Tennis Day",
     "Sunday 10 January"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0111",
@@ -32,7 +32,7 @@
    "evidence": [
     "qualifying, player practice"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0112a",
@@ -48,7 +48,7 @@
     "Alcaraz",
     "Ruud"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0112b",
@@ -64,7 +64,7 @@
     "Zverev",
     "Shelton"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0112c",
@@ -90,7 +90,7 @@
     "Rybakina",
     "Eala"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0113b",
@@ -106,7 +106,7 @@
     "1 Point Slam",
     "Wednesday's"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0114a",
@@ -132,7 +132,7 @@
     "Minaur",
     "Alcaraz"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0114c",
@@ -148,7 +148,7 @@
     "Tsitsipas",
     "Cobolli"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0115a",
@@ -164,7 +164,7 @@
     "Fils",
     "Tiafoe"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0115b",
@@ -220,7 +220,7 @@
     "Kids Go Free Day",
     "Monday 11 January"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ev-0120",
@@ -236,7 +236,7 @@
     "Evonne Goolagong Cawley Day",
     "Wednesday 20 January"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ev-0121",
@@ -252,7 +252,7 @@
     "Swisse Hot Shots Day",
     "Thursday 21 January"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ev-0125",
@@ -268,7 +268,7 @@
     "All Abilities Day",
     "Monday 25 January"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ev-0129",
@@ -284,7 +284,7 @@
     "Pride Day",
     "Friday 29 January"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "live-0117",
@@ -299,7 +299,7 @@
    "evidence": [
     "AO LIVE brings peak summer energy"
    ],
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-0116o",
@@ -316,7 +316,7 @@
    ],
    "note": "官网原文 Saturday 16 Jan「on the eve of the main draw」，写作 night of sports and entertainment；开始时间与场馆官网未写（页面出现 Rod Laver Arena，待票务页核）",
    "fetched_at": "2026-12-17",
-   "checked_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "ow-juniors",
@@ -332,85 +332,7 @@
    ],
    "note": "官网卡片无日期文字，日期取自其票务链接 dateInc=jan23…jan31（与 2026 D7–15 平移一致）",
    "fetched_at": "2026-12-17",
-   "checked_at": "2026-12-17"
-  },
-  {
-   "id": "live-0131",
-   "date": "2027-01-31",
-   "title": "AO LIVE 演出（John Cain Arena）",
-   "location": "John Cain Arena",
-   "start_time": "14:00",
-   "end_time": "19:00",
-   "source_url": "https://ausopen.com/aolive",
-   "confidence": "confirmed",
-   "lineup_en": "After 16 years, Benny Benassi returns to Australia alongside Fedde Le Grand and a stacked lineup of dance favourites for an unforgettable AO LIVE finale.",
-   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
-   "fetched_at": "2026-12-17"
-  },
-  {
-   "id": "live-0129",
-   "date": "2027-01-29",
-   "title": "AO LIVE 演出（TOPCOURT）",
-   "location": "TOPCOURT",
-   "start_time": "17:30",
-   "end_time": "23:00",
-   "source_url": "https://ausopen.com/aolive",
-   "confidence": "confirmed",
-   "lineup_en": "Celebrate AO Pride Day with global icon RuPaul's special DJ set, joined by Mothafunk, Activator and Lexï for a vibrant night of music and self-expression.",
-   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
-   "fetched_at": "2026-12-17"
-  },
-  {
-   "id": "live-0128",
-   "date": "2027-01-28",
-   "title": "AO LIVE 演出（TOPCOURT）",
-   "location": "TOPCOURT",
-   "start_time": "17:30",
-   "end_time": "23:00",
-   "source_url": "https://ausopen.com/aolive",
-   "confidence": "confirmed",
-   "lineup_en": "Global icon RuPaul brings a special DJ set to TOPCOURT, joined by DJ JNETT, DAWS and Danny Issues for an unforgettable night of feel-good dancefloor energy.",
-   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
-   "fetched_at": "2026-12-17"
-  },
-  {
-   "id": "live-0125",
-   "date": "2027-01-25",
-   "title": "AO LIVE 演出（TOPCOURT）",
-   "location": "TOPCOURT",
-   "start_time": "17:30",
-   "end_time": "23:00",
-   "source_url": "https://ausopen.com/aolive",
-   "confidence": "confirmed",
-   "lineup_en": "Hayden James returns to TOPCOURT with his signature blend of house, dance and electronic pop, joined by Loods, Scarlett O'Malley and With Ess.",
-   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
-   "fetched_at": "2026-12-17"
-  },
-  {
-   "id": "live-0115",
-   "date": "2027-01-15",
-   "title": "AO LIVE 演出（TOPCOURT）",
-   "location": "TOPCOURT",
-   "start_time": "17:30",
-   "end_time": "23:00",
-   "source_url": "https://ausopen.com/aolive",
-   "confidence": "confirmed",
-   "lineup_en": "Liverpool collective Girls Don't Sync bring their high-energy mix of house, UK garage and bass-heavy beats to TOPCOURT, joined by Lady Shaka, Soul Wun and 2LUBLY.",
-   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
-   "fetched_at": "2026-12-17"
-  },
-  {
-   "id": "live-0114",
-   "date": "2027-01-14",
-   "title": "AO LIVE 演出（TOPCOURT）",
-   "location": "TOPCOURT",
-   "start_time": "17:30",
-   "end_time": "22:00",
-   "source_url": "https://ausopen.com/aolive",
-   "confidence": "confirmed",
-   "lineup_en": "8x ARIA nominee Genesis Owusu brings his genre-defying blend of funk, soul, punk and alternative pop to TOPCOURT, alongside Skeleten, DEVAURA and Erika Ever.",
-   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
-   "fetched_at": "2026-12-17"
+   "checked_at": "2026-12-31"
   },
   {
    "id": "rla-preshow",
@@ -462,6 +384,84 @@
    "confidence": "confirmed",
    "fetched_at": "2026-12-29",
    "added_at": "2026-12-29"
+  },
+  {
+   "id": "live-0131",
+   "date": "2027-01-31",
+   "title": "AO LIVE 演出（John Cain Arena）",
+   "location": "John Cain Arena",
+   "start_time": "14:00",
+   "end_time": "19:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "After 16 years, Benny Benassi returns to Australia alongside Fedde Le Grand and a stacked lineup of dance favourites for an unforgettable AO LIVE finale.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-31"
+  },
+  {
+   "id": "live-0129",
+   "date": "2027-01-29",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Celebrate AO Pride Day with global icon RuPaul's special DJ set, joined by Mothafunk, Activator and Lexï for a vibrant night of music and self-expression.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-31"
+  },
+  {
+   "id": "live-0128",
+   "date": "2027-01-28",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Global icon RuPaul brings a special DJ set to TOPCOURT, joined by DJ JNETT, DAWS and Danny Issues for an unforgettable night of feel-good dancefloor energy.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-31"
+  },
+  {
+   "id": "live-0125",
+   "date": "2027-01-25",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Hayden James returns to TOPCOURT with his signature blend of house, dance and electronic pop, joined by Loods, Scarlett O'Malley and With Ess.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-31"
+  },
+  {
+   "id": "live-0115",
+   "date": "2027-01-15",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "23:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "Liverpool collective Girls Don't Sync bring their high-energy mix of house, UK garage and bass-heavy beats to TOPCOURT, joined by Lady Shaka, Soul Wun and 2LUBLY.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-31"
+  },
+  {
+   "id": "live-0114",
+   "date": "2027-01-14",
+   "title": "AO LIVE 演出（TOPCOURT）",
+   "location": "TOPCOURT",
+   "start_time": "17:30",
+   "end_time": "22:00",
+   "source_url": "https://ausopen.com/aolive",
+   "confidence": "confirmed",
+   "lineup_en": "8x ARIA nominee Genesis Owusu brings his genre-defying blend of funk, soul, punk and alternative pop to TOPCOURT, alongside Skeleten, DEVAURA and Erika Ever.",
+   "note": "官网 aolive 页（时间为 AEDT）；Tickets from 价格页面可变，不入库",
+   "fetched_at": "2026-12-31"
   }
  ],
  "item_fields": [
@@ -479,7 +479,7 @@
   "evidence",
   "checked_at"
  ],
- "version": "0.4.2",
+ "version": "0.4.3",
  "changelog": [
   {
    "version": "0.1.0",
@@ -510,6 +510,11 @@
    "version": "0.4.2",
    "date": "2026-12-29",
    "change": "官网 12-22 公告：RLA 夜场开场演出（含三位艺人日期）、夜场 18:45、正赛 9:00 开门"
+  },
+  {
+   "version": "0.4.3",
+   "date": "2026-12-31",
+   "change": "每日同步：AO LIVE 官方页 6 场"
   }
  ]
 }
