@@ -1,13 +1,13 @@
-# marketing/cards：信息图（小红书多张 3:4）出图工具
+# marketing/cards：信息图卡片组出图工具（小红书多张 3:4）
 
-内容文件（YAML）+ 模板 → 一条命令出整期。不用浏览器，只要 Python 3.9+、Pillow、pyyaml、字体。流程和规矩见 `marketing/出图流程.md`。
+内容文件（YAML）+ 模板 → 一条命令出整期。不用浏览器，只要 Python 3.9+、Pillow、pyyaml、字体。流程和规矩见 `marketing/信息图卡片流程.md`。
 
 ```bash
 bash marketing/cards/get_fonts.sh                               # 一次：思源黑体 SC + Inter
 python3 marketing/cards/make.py marketing/cards/content/ao-guide-2.yaml           # 低清 + 0_总览.jpg + 自查
 python3 marketing/cards/make.py <内容> --only 3,5 | --hires | --check | --out 目录
 ```
-输出默认：云端 `/mnt/project-files/posters/<内容名>/`，Mac `~/Desktop/南伴球出图/<内容名>/`。
+输出默认：云端 `/mnt/project-files/info-cards/<内容名>/`，Mac `~/Desktop/南伴球信息图卡片/<内容名>/`。
 
 **出新一期**：复制 `content/ao-guide-2.yaml` 改字。每张是 `type: cover` 或 `kicker + title + blocks + tip`。
 

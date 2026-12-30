@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 try:
     from PIL import Image, ImageDraw
 except ImportError:
-    sys.exit('缺 Pillow：python3 -m pip install Pillow pyyaml（Mac 见 marketing/出图流程.md「本机准备」）')
+    sys.exit('缺 Pillow：python3 -m pip install Pillow pyyaml（Mac 见 marketing/信息图卡片流程.md「本机准备」）')
 import blocks
 from kit import Canvas
 
@@ -28,7 +28,7 @@ def load(path):
 
 
 def default_out(stem):
-    for base in ('/mnt/project-files/posters', os.path.expanduser('~/Desktop/南伴球出图')):
+    for base in ('/mnt/project-files/info-cards', os.path.expanduser('~/Desktop/南伴球信息图卡片')):
         if os.path.isdir(os.path.dirname(base)): return os.path.join(base, stem)
     return os.path.join('cards_out', stem)
 

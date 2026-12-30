@@ -1,4 +1,4 @@
-// 信息图出图工具（marketing/cards，出图流程.md）：示例内容自查全绿；坏内容被自查拦下（退出码 1、说清哪张哪里）。
+// 信息图卡片工具（marketing/cards，信息图卡片流程.md）：示例内容自查全绿；坏内容被自查拦下（退出码 1、说清哪张哪里）。
 //   缺 Pillow / pyyaml / 字体（CI 没装 Inter）时跳过，不算失败。
 import { spawnSync } from 'child_process'; import { mkdtempSync, writeFileSync } from 'fs'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
