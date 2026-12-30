@@ -75,11 +75,6 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
   openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
   <ol class="pdsteps">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>
   <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`)}
-// 开不了通知的说明弹层（开关 NBQ_PUSH_HELP_ON）：标题 + 为什么 + 分步，最底下一行环境诊断（只有枚举，用户截图发来就知道是哪种手机、哪个系统）
-function openPushHelp(why){const h=nbqPushHelp(why,navigator.userAgent||'',location.host),d=nbqEnvDiag().replace(/[&<>"']/g,'');
-  nbqLayer.open(`<div class="a2v" data-pushhelp="${h.k}"><h2 class="a2v-t sm">${h.t}</h2><p class="a2v-s">${h.s}</p></div>${h.steps.length?`<ol class="pdsteps">${h.steps.map(t=>`<li>${t}</li>`).join('')}</ol>`:''}
-  ${h.b?`<button class="btn btn-p" data-a="${h.b[1]}">${h.b[0]}</button><div style="height:8px"></div>`:''}<button class="btn ${h.b?'btn-s':'btn-p'}" data-a="close">知道了</button>
-  <p class="fine" data-envdiag style="margin:12px 0 0;text-align:center;user-select:all;-webkit-user-select:all">${d}</p>`)}
 // 用户从系统设置回到页面：权限已经是「允许」就直接接着开（订阅 + 提示），不用他再找按钮。只在「被拒指引」弹层开着时检查
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!pnV2())return;
   const e=document.getElementById('sheet');if(!e||!e.classList.contains('show')||!e.querySelector('[data-a="pushRecheck"]'))return;

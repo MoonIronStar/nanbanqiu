@@ -37,9 +37,9 @@ const IOS = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWe
       T('「我的」页细条不再写「打开通知」，改说收不到、点了看原因', s && /收不到通知/.test(s.t) && s.a === 'pushHelp', s);
       await pg.click('.me2-strip .me2-sb'); await pg.settle(500);
       const h = await sheet(pg);
-      T('点细条：弹分步说明（系统太旧），写出 iOS 15.7、16.4 和「软件更新」', h && h.k === 'old_ios' && /iOS 15\.7/.test(h.text) && /16\.4/.test(h.text) && /软件更新/.test(h.text), h);
-      T('说明最底下有一行环境诊断（截图就知道系统版本）', h && /pwa · .*perm none · unsupported · os 15\.7/.test(h.text), h && h.text);
-      T('有「知道了」可以关', h && h.btns.includes('close'), h);
+      T('点细条：弹说明（升级系统），写出 16.4、当前 15.7，路径胶囊「设置 › 通用 › 软件更新」', h && h.k === 'old_ios' && /16\.4/.test(h.text) && /15\.7/.test(h.text) && await pg.evaluate(() => [...document.querySelectorAll('#sheet .ph-path b')].map(b => b.innerText).join('/')) === '设置/通用/软件更新', h);
+      T('字少：说明整屏文字不超过 50 个字（12-30 用户：字太多太吓人）', h && [...h.text.replace(/\s/g, '')].length <= 50, h && h.text);
+      T('主按钮「知道了」可以关', h && h.btns.includes('close'), h);
       await pg.evaluate(() => closeSheet()); await pg.settle(300);
       await pg.evaluate(() => enablePush()); await pg.settle(500);
       T('别的入口点「开启通知」（enablePush）也弹同一份说明，不闪一句去设置', (await sheet(pg) || {}).k === 'old_ios' && !(await toasts(pg)).some(m => /系统设置/.test(m)), await toasts(pg));
@@ -48,7 +48,7 @@ const IOS = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWe
     // ② iOS 18 桌面图标却没有推送接口 → 重新用 Safari 放到桌面
     { const { ctx, pg } = await open({ flag: '1', ua: IOS('18_6'), api: false });
       await pg.evaluate(() => enablePush()); await pg.settle(500); const h = await sheet(pg);
-      T('iOS 18 没有推送接口：说用 Safari 重新放到桌面（作为网页 App 打开）', h && h.k === 'ios_not_webapp' && /作为网页 App 打开/.test(h.text), h);
+      T('iOS 18 没有推送接口：说重新放到桌面，主按钮「查看步骤」去放到桌面图解（a2hs）', h && h.k === 'ios_not_webapp' && /重新放到桌面/.test(h.text) && h.btns.includes('a2hs'), h);
       await ctx.close(); }
     // ③ 有接口，系统窗口没选
     { const { ctx, pg } = await open({ flag: '1', ua: IOS('18_6'), ask: 'default' });
@@ -56,7 +56,7 @@ const IOS = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWe
       await pg.click('.me2-strip .me2-sb'); await pg.settle(600);
       const h = await sheet(pg);
       T('点了真的弹系统授权窗口（requestPermission 被调）', await pg.evaluate(() => window.__asked) === 1);
-      T('窗口没点允许：弹「还没开启通知」，按钮再试一次去 enablePush，不闪一句去设置', h && h.k === 'not_allowed' && h.btns.includes('enablePush') && !(await toasts(pg)).some(m => /系统设置/.test(m)), [h, await toasts(pg)]);
+      T('窗口没点允许：弹「还没开启通知」，主按钮「再试一次」去 enablePush，不闪一句去设置', h && h.k === 'not_allowed' && h.btns.includes('enablePush') && !(await toasts(pg)).some(m => /系统设置/.test(m)), [h, await toasts(pg)]);
       await ctx.close(); }
     // ④ 点了「不允许」
     { const { ctx, pg } = await open({ flag: '1', ua: IOS('18_6'), ask: 'denied' });
@@ -79,7 +79,7 @@ const IOS = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWe
       T('提醒方式浮层手机行：写「系统太旧」并有「查看原因」按钮', !!btn && /系统太旧/.test(await pg.evaluate(() => document.getElementById('sheet').innerText)) && (await btn.innerText()).trim() === '查看原因');
       if (btn) { await btn.click(); await pg.settle(500) }
       const h = await sheet(pg);
-      T('点「查看原因」：弹系统太旧的分步说明，写出 iOS 16.2', h && h.k === 'old_ios' && /iOS 16\.2/.test(h.text), h);
+      T('点「查看原因」：弹升级系统的说明，写出 16.2', h && h.k === 'old_ios' && /16\.2/.test(h.text), h);
       T('没有页面报错（照表画）', errs.length === 0, errs);
       await ctx.close(); }
     { const { ctx, pg } = await open({ flag: '0', nr: '1', ua: IOS('16_2'), api: false });

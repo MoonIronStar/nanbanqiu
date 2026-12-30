@@ -79,19 +79,20 @@ const IOS26 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKi
 T('诊断：iOS 26 Safari 标签 → safari · browser · perm none · need_install · os 18.6 · ver 26 · b 构建号前 7 位', diag({ env: 'safari', push: false, added: false, api: false, perm: 'none' }, IOS26, 0, 'abc1234def') === 'safari · browser · perm none · need_install · os 18.6 · ver 26 · b abc1234', diag({ env: 'safari', push: false, added: false, api: false, perm: 'none' }, IOS26, 0, 'abc1234def'));
 T('诊断：桌面 App 已订阅、没有构建号、读不到版本 → 只列读到的', diag({ env: 'pwa', push: true, added: false, api: true, perm: 'granted' }, 'X', 1) === 'pwa · standalone · perm granted · on');
 T('诊断：构建号里的尖括号、引号被去掉，不进页面', !/[<>"']/.test(diag({ env: '', push: false, added: false, api: true, perm: 'default' }, 'X', 0, '<img"x')));
-// ⑦ 开不了通知的说明 nbqPushHelp（开关 NBQ_PUSH_HELP_ON，12-30 iPhone SE 真机：点了只闪「可以在系统设置里打开」，设置里却没有南伴球）
+// ⑦ 开不了通知的说明 nbqPushHelp（开关 NBQ_PUSH_HELP_ON，12-30 iPhone SE iOS 16.2 真机：点了只闪「可以在系统设置里打开」，设置里却没有南伴球；用户又说说明字太多）
 const UA = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148`;
-const all = h => [h.t, h.s, ...h.steps].join(' ');
-{ const h = H('noapi', UA('15_7'), 'nanbanqiu.com');
-  T('iOS 15.7 桌面 App 没有推送接口 → 说系统太旧、写出当前版本和 16.4、给「软件更新」路径，不叫人去「设置 → 通知」找南伴球', h.k === 'old_ios' && /iOS 15\.7/.test(h.s) && /16\.4/.test(h.s) && /软件更新/.test(all(h)) && !/找到「南伴球」/.test(all(h)), h); }
+const words = h => [h.t, h.s, ...h.path].join('');
+{ const h = H('noapi', UA('16_2'));
+  T('iOS 16.2 没有推送接口 → 升级系统：小字写 16.4 和当前 16.2，路径「设置 › 通用 › 软件更新」，不叫人去「设置 → 通知」找南伴球', h.k === 'old_ios' && /16\.4/.test(h.s) && /16\.2/.test(h.s) && h.path.join('/') === '设置/通用/软件更新' && !/南伴球/.test(words(h)), h); }
 T('iOS 16.3 → 仍算太旧；16.4 → 不算', H('noapi', UA('16_3')).k === 'old_ios' && H('noapi', UA('16_4')).k === 'ios_not_webapp');
-{ const h = H('noapi', UA('18_6'), 'nanbanqiu.com');
-  T('iOS 16.4 以上却没有推送接口 → 重新用 Safari 放到桌面（带「作为网页 App 打开」），步骤里写出网站域名', h.k === 'ios_not_webapp' && /作为网页 App 打开/.test(all(h)) && /nanbanqiu\.com/.test(all(h)) && h.steps.length >= 3, h); }
-T('域名里的怪字符去掉，不进页面', !/[<>"']/.test(all(H('noapi', UA('18_6'), 'a<b>"c'))));
+{ const h = H('noapi', UA('18_6'));
+  T('iOS 16.4 以上却没有推送接口 → 重新放到桌面，主按钮去已有的图解（a2hs），不在这里写长步骤', h.k === 'ios_not_webapp' && h.b[1] === 'a2hs' && h.path.length === 0, h); }
 T('非 iPhone 没有推送接口 → 更新浏览器', H('noapi', 'Mozilla/5.0 (Linux; Android 9)').k === 'noapi');
 { const h = H('asked', UA('18_6'));
-  T('弹过系统窗口但没选 → 再试一次按钮去 enablePush', h.k === 'not_allowed' && h.b && h.b[1] === 'enablePush', h); }
-T('每种说明都有标题和说明，按钮不写「怎么」问句', ['noapi', 'asked'].flatMap(w => [UA('15_7'), UA('18_6'), 'X'].map(u => H(w, u))).every(h => h.t && h.s && !(h.b && /怎么/.test(h.b[0]))));
+  T('弹过系统窗口但没选 → 再试一次（enablePush）+ 以后再说', h.k === 'not_allowed' && h.b[1] === 'enablePush' && h.later, h); }
+{ const all = ['noapi', 'asked'].flatMap(w => [UA('16_2'), UA('18_6'), 'X'].map(u => H(w, u)));
+  T('字少（12-30 用户：字太多太吓人）：标题 ≤ 12 字、小字 ≤ 20 字、路径 ≤ 3 段，没有分步长句', all.every(h => [...h.t].length <= 12 && [...h.s].length <= 20 && h.path.length <= 3 && !h.steps), all.map(h => [h.t, h.s]));
+  T('每种都有一个主按钮，按钮不写「怎么」问句', all.every(h => h.b && h.b[0] && !/怎么/.test(h.b[0]))); }
 { const a = C('unsupported', 'nrmob', {}), b = C('unsupported', 'nrmob', { help: true });
   T('系统太旧：开关关时浮层手机行没有按钮（原样）；开关开时加「查看原因」→ pushHelp，「我的」页照旧不催', !a.a && !a.help && b.a === 'pushHelp' && b.b === '查看原因' && C('unsupported', 'me', { help: true }) === null && !b.help, [a, b]); }
 console.log(`notif_state: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
