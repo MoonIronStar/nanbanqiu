@@ -62,7 +62,8 @@ const IOS = v => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWe
     { const { ctx, pg } = await open({ flag: '1', ua: IOS('18_6'), ask: 'denied' });
       await pg.click('.me2-strip .me2-sb'); await pg.settle(600);
       const txt = await pg.evaluate(() => { const s = document.getElementById('sheet'); return s.classList.contains('show') && s.querySelector('[data-a="pushRecheck"]') ? s.innerText : '' });
-      T('点了「不允许」：走被拒分步指引（设置 → 通知 → 南伴球），不闪一句', /通知/.test(txt) && /南伴球/.test(txt) && !(await toasts(pg)).some(m => /系统设置/.test(m)), [txt, await toasts(pg)]);
+      T('点了「不允许」：同一版式的说明（data-pushhelp=denied），路径胶囊「设置 › 通知 › 南伴球 › 允许通知」', await pg.evaluate(() => !!document.querySelector('#sheet [data-pushhelp="denied"]') && [...document.querySelectorAll('#sheet .ph-path b')].map(b => b.innerText).join('/') === '设置/通知/南伴球/允许通知'));
+      T('点了「不允许」：走被拒指引（设置 → 通知 → 南伴球），不闪一句', /通知/.test(txt) && /南伴球/.test(txt) && !(await toasts(pg)).some(m => /系统设置/.test(m)), [txt, await toasts(pg)]);
       await ctx.close(); }
     // ⑤ 开关关：原样
     { const { ctx, pg } = await open({ flag: '0', ua: IOS('15_7'), api: false });

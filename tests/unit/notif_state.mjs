@@ -90,8 +90,10 @@ T('iOS 16.3 → 仍算太旧；16.4 → 不算', H('noapi', UA('16_3')).k === 'o
 T('非 iPhone 没有推送接口 → 更新浏览器', H('noapi', 'Mozilla/5.0 (Linux; Android 9)').k === 'noapi');
 { const h = H('asked', UA('18_6'));
   T('弹过系统窗口但没选 → 再试一次（enablePush）+ 以后再说', h.k === 'not_allowed' && h.b[1] === 'enablePush' && h.later, h); }
-{ const all = ['noapi', 'asked'].flatMap(w => [UA('16_2'), UA('18_6'), 'X'].map(u => H(w, u)));
-  T('字少（12-30 用户：字太多太吓人）：标题 ≤ 12 字、小字 ≤ 20 字、路径 ≤ 3 段，没有分步长句', all.every(h => [...h.t].length <= 12 && [...h.s].length <= 20 && h.path.length <= 3 && !h.steps), all.map(h => [h.t, h.s]));
+{ const i = H('denied', UA('18_6')), a = H('denied', 'Mozilla/5.0 (Linux; Android 14)');
+  T('点过「不允许」→ iPhone 路径「设置 › 通知 › 南伴球 › 允许通知」、安卓「长按图标 › 应用信息 › 通知」，主按钮「我已打开」去 pushRecheck，并提示完全关闭再重新打开（11-30 iOS 读数要重启才更新）', i.path.join('/') === '设置/通知/南伴球/允许通知' && a.path[0] === '长按图标' && i.b[1] === 'pushRecheck' && /完全关闭/.test(i.s) && /重新打开/.test(i.s), [i, a]); }
+{ const all = ['noapi', 'asked', 'denied'].flatMap(w => [UA('16_2'), UA('18_6'), 'X'].map(u => H(w, u)));
+  T('字少（12-30 用户：字太多太吓人）：标题 ≤ 12 字、小字 ≤ 20 字、路径 ≤ 4 段，没有分步长句', all.every(h => [...h.t].length <= 12 && [...h.s].length <= 20 && h.path.length <= 4 && !h.steps), all.map(h => [h.t, h.s]));
   T('每种都有一个主按钮，按钮不写「怎么」问句', all.every(h => h.b && h.b[0] && !/怎么/.test(h.b[0]))); }
 { const a = C('unsupported', 'nrmob', {}), b = C('unsupported', 'nrmob', { help: true });
   T('系统太旧：开关关时浮层手机行没有按钮（原样）；开关开时加「查看原因」→ pushHelp，「我的」页照旧不催', !a.a && !a.help && b.a === 'pushHelp' && b.b === '查看原因' && C('unsupported', 'me', { help: true }) === null && !b.help, [a, b]); }

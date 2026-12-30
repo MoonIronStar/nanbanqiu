@@ -56,7 +56,7 @@ const NBQ_NOTIF_ENVS=[
 // 开不了通知时的说明（开关 NBQ_PUSH_HELP_ON，0496 openPushHelp 画）：12-30 iPhone SE（iOS 16.2）真机，桌面 App 里点「打开通知」只闪一句「可以在系统设置里打开」，
 //   系统设置里却找不到南伴球——iOS 只有在网页 App 真正弹过系统授权窗口之后，才在「设置 → 通知」里列出它；没有推送接口时代码根本没弹，所以设置里没有。
 //   版式（12-30 用户：字太多太吓人）：一句标题 + 一行小字 + 至多一条路径（几个短词），长步骤交给已有的图解（放到桌面 a2hs）
-//   why：noapi = 桌面 App 里没有推送接口（iOS 16.4 以下，或这个图标不是网页 App）· asked = 弹过系统窗口但没点「允许」也没点「不允许」
+//   why：noapi = 桌面 App 里没有推送接口（iOS 16.4 以下，或这个图标不是网页 App）· asked = 弹过系统窗口但没点「允许」也没点「不允许」· denied = 点过「不允许」（只能去系统设置）
 //   返回 {k 类别, t 标题, s 小字, path 路径词, b [主按钮字, data-a], later 有没有「以后再说」}；纯文字，不含用户数据
 function nbqPushHelp(why,ua){ua=String(ua||'');
   const m=/(?:iPhone|iPad|iPod).*? OS (\d+)_(\d+)/.exec(ua),ios=!!m||/iPhone|iPad|iPod/.test(ua),v=m?[+m[1],+m[2]]:null,old=!!v&&(v[0]<16||(v[0]===16&&v[1]<4));
@@ -64,4 +64,6 @@ function nbqPushHelp(why,ua){ua=String(ua||'');
     if(old)return{k:'old_ios',t:'升级系统才能收通知',s:`需要 iOS 16.4，这台是 ${v[0]}.${v[1]}`,path:['设置','通用','软件更新'],b:['知道了','close'],later:false};
     if(ios)return{k:'ios_not_webapp',t:'重新放到桌面才能收通知',s:'这个图标不是网页 App',path:[],b:['查看步骤','a2hs'],later:true};
     return{k:'noapi',t:'更新浏览器才能收通知',s:'',path:[],b:['知道了','close'],later:false}}
+  if(why==='denied')return ios?{k:'denied',t:'在设置里打开通知',s:'打开后，完全关闭南伴球再重新打开',path:['设置','通知','南伴球','允许通知'],b:['我已打开','pushRecheck'],later:true}
+    :{k:'denied',t:'在设置里打开通知',s:'打开后，完全关闭南伴球再重新打开',path:['长按图标','应用信息','通知'],b:['我已打开','pushRecheck'],later:true};   // 网页没有办法直接跳到「设置」里自己那一页，也不能再弹系统窗口：只能把路径说短
   return{k:'not_allowed',t:'还没开启通知',s:'弹窗里点「允许」就好',path:[],b:['再试一次','enablePush'],later:true}}
