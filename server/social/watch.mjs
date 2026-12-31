@@ -17,10 +17,12 @@ const fresh = out => { const r = out.retry || { n: 0, ok: 0, bad: 0, blocked: 0 
 export const beat = out => { const f = fresh(out); return broken(out) || (f.n > 0 && f.ok === 0) ? 'failed' : 'ok' };
 // 熔断：比得出变化的来源里超过两成「变了」（至少 10 个）= 多半是改版或解析坏了，这一批的变化整批不入队
 export const TRIP_MIN = 10, TRIP_RATE = 0.2;
+// Tennis Australia / ClubSpark 平台页（12-31 起也读，#2186）：报告里单独计数，看对方让不让程序读
+export const PLATFORM = /(^|\.)(tennis\.com\.au|clubspark\.[a-z.]+)$/i;
 export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep, runId = '', club = false } = {}) {
   const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
   const due = await call('select svc_social_watch_due($1) as r', [limit]);
-  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, club: 0, changed: [], failed: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 } }, hit = new Map();
+  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, club: 0, changed: [], failed: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 }, ta: { due: 0, ok: 0, gone: 0, blocked: 0, error: 0, excluded: 0 } }, hit = new Map();
   const reps = [], info = new Map();   // info: 来源 id → 页面上的俱乐部资料（库里有 20270194 才交）
   for (const s of due) {
     let host = ''; try { host = new URL(s.url).host } catch { /* 抓取时记 error */ }
@@ -28,6 +30,7 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
     hit.set(host, true);
     const r = await page(s.url), rep = { id: s.id, status: r.status };
     out[r.status]++;
+    if (PLATFORM.test(host.replace(/:\d+$/, ''))) { out.ta.due++; out.ta[r.status]++ }
     if (r.status === 'excluded') continue;   // 禁止抓的站：不请求、不上报
     if (s.retry) { out.retry.n++; out.retry[r.status === 'ok' ? 'ok' : 'bad']++; if (r.status === 'blocked') out.retry.blocked++ }
     if (r.status === 'ok') {
@@ -64,6 +67,7 @@ export function summary(out, h, dry) {
   const lines = [
     `## Club Social 来源检查${dry ? '（试跑，没写库）' : ''}`,
     `- 抓取：到期 ${out.due} 个，读到 ${out.ok}（其中读不出事实 ${out.empty}）、打不开 ${out.gone}、不让抓 ${out.blocked}、出错 ${out.error}、禁抓站点跳过 ${out.excluded || 0}${out.retry?.n ? `（其中失败重试 ${out.retry.n} 个）` : ''}`,
+    out.ta?.due ? `- 其中 Tennis Australia / ClubSpark 页面：到期 ${out.ta.due}，读到 ${out.ta.ok}、不让抓 ${out.ta.blocked}、打不开 ${out.ta.gone}、出错 ${out.ta.error}` : '',
     out.club ? `- 俱乐部资料建议：${out.club} 条（电话 / 邮箱 / 社交链接）` : '',
     `- 页面有变化：${out.changed.length ? [...new Set(out.changed)].join('、') : '无'}`,
     out.tripped ? `- ❌ 熔断：${out.tripped} 个来源同时「变了」，超过两成，整批没有入队（先看是不是网站改版或解析坏了；确认是真的批量改动，手动运行 watch 选 social-accept 放行）` : '',

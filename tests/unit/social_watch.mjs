@@ -86,6 +86,10 @@ T('告警正文：只有一份摘要时不中途退出', out.includes('测试库
 T('改页演练不碰正式库', /if: vars\.NBQ_SOCIAL_WATCH_PROD == '1' && [^\n]*inputs\.watch != 'social-change'\n/.test(job));
 T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) && (job.match(/watch\.mjs \|\| rc=\$\?/g) || []).length === 2);
 // 12-31 起 TA / ClubSpark 页面默认照常抓（#2123 程序读过原页可放行；守 robots）
+{ const tdb = fakeDb([{ id: 't1', url: 'https://play.tennis.com.au/x/social', venue: 'Ta', hash: null }, { id: 't2', url: 'https://ta2.clubspark.com.au:443/y', venue: 'Tb', hash: null }, { id: 't3', url: 'https://club.example.org/s', venue: 'C', hash: null }]);
+  const to = await run(tdb, { page: createFetcher({ fetchImpl: net_({ 'https://play.tennis.com.au/x/social': res(200, HTML), 'https://ta2.clubspark.com.au/y': res(403, ''), 'https://club.example.org/s': res(200, HTML) }), resolve: pub }), wait: async () => {}, dry: true });
+  T('TA / ClubSpark 页面单独计数（官网不算进去）', to.ta.due === 2 && to.ta.ok === 1 && to.ta.blocked === 1, to.ta);
+  T('摘要里有 TA 一行；没有 TA 来源时不出这一行', summary(to, H, true).text.includes('Tennis Australia / ClubSpark 页面：到期 2，读到 1、不让抓 1') && !summary({ ...to, ta: { due: 0 } }, H, true).text.includes('Tennis Australia'), summary(to, H, true).text) }
 T('TA 页面默认照常抓', (await st({ 'https://play.tennis.com.au/x': res(200, HTML) }, 'https://play.tennis.com.au/x')) === 'ok');
 // 停读名单（仓库变量 NBQ_SOCIAL_DENY_HOSTS）：下面几条在名单写了 TA 站名时跑，止血机制照旧
 process.env.NBQ_SOCIAL_DENY_HOSTS = 'tennis.com.au, clubspark.net';
