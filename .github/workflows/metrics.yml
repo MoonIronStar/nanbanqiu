@@ -140,7 +140,7 @@ jobs:
 
   # 12-17 一月看球（澳网 2027）数据每日同步（#1419；流程、核对规则、失败处理见 docs/design/ao2027/赛期同步.md）
   #   每天墨尔本 00:00 一次，赛期（01-11 至 01-31）18:00 再加一次；02-01 起自动停。核对不过 / 出错 = 不写文件 + 开 Issue 告警（同一天不重复）。
-  #   核对过且有变化：跑两个单测 → 只提交 docs/design/ao2027/ → 推 main（被规则拒就开 PR）。只在 main 上跑；永不写 editorial.json。
+  #   核对过且有变化：跑两个单测 → 只提交 docs/design/ao2027/ → 推 main（被规则拒就用 NBQ_MERGE_TOKEN 开 PR、贴「自动合并」，12-31）。只在 main 上跑；永不写 editorial.json。
   ao-sync:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && (github.event.schedule == '0 13 * * *' || github.event.schedule == '0 7 * * *')) || (github.event_name == 'workflow_dispatch' && inputs.ao)) }}
     concurrency: { group: ao-sync, cancel-in-progress: false }
@@ -165,14 +165,24 @@ jobs:
           echo "rc=$rc" >> "$GITHUB_OUTPUT"; [ "$rc" = 0 ] || [ "$rc" = 2 ] || [ "$rc" = 1 ] || exit "$rc"
       - name: 有变化就提交（先过单测）
         if: steps.sync.outputs.rc == '0'
+        env: { MERGE_TOKEN: "${{ secrets.NBQ_MERGE_TOKEN }}" }
         run: |
           git diff --quiet -- docs/design/ao2027 && { echo "无变化"; exit 0; }
           node tests/unit/ao_sync.mjs && node tests/unit/ao_daily.mjs
           git config user.name "nbq-ao-sync"; git config user.email "actions@users.noreply.github.com"
           git add docs/design/ao2027 && git commit -q -m "chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -m "$(cat "$RUNNER_TEMP/ao_report.md")"
-          git push origin HEAD:main || {
-            b="ao-sync/${{ steps.when.outputs.day }}-$GITHUB_RUN_ID"; git push origin "HEAD:refs/heads/$b"
-            gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -f head="$b" -f base=main -f body="$(cat "$RUNNER_TEMP/ao_report.md")"$'\n\n（推 main 被规则拒绝，改开 PR；核对已过）'; }
+          git push origin HEAD:main && exit 0
+          # 12-31（所有者回「用令牌开 PR」）：main 只收 PR，Actions 自己开不了 PR（403），用 GITHUB_TOKEN 开的 PR 也不会触发 tests。
+          #   改用合并机器人的人令牌 NBQ_MERGE_TOKEN 开 PR、贴「自动合并」，过测试由合并机器人合；旧的没合的同步 PR 关掉（新的是从最新 main 整份算的）
+          b="ao-sync/${{ steps.when.outputs.day }}-$GITHUB_RUN_ID"; git push origin "HEAD:refs/heads/$b"
+          [ -n "$MERGE_TOKEN" ] || { echo "::error::推 main 被拒，又没有 NBQ_MERGE_TOKEN 开 PR：数据留在分支 $b"; exit 1; }
+          old=$(GH_TOKEN="$MERGE_TOKEN" gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f per_page=100 --jq '.[] | select(.head.ref | startswith("ao-sync/")) | .number')
+          n=$(GH_TOKEN="$MERGE_TOKEN" gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -f head="$b" -f base=main \
+            -f body="$(cat "$RUNNER_TEMP/ao_report.md")"$'\n\n数据每日同步自动开的 PR（metrics.yml ao-sync）：只改 docs/design/ao2027/，单测已过，贴「自动合并」由合并机器人合。' --jq .number)
+          GH_TOKEN="$MERGE_TOKEN" gh api "repos/$GITHUB_REPOSITORY/issues/$n/labels" -f 'labels[]=自动合并' >/dev/null
+          for o in $old; do GH_TOKEN="$MERGE_TOKEN" gh api "repos/$GITHUB_REPOSITORY/issues/$o/comments" -f body="被 #$n 取代（新的从最新 main 整份算）" >/dev/null
+            GH_TOKEN="$MERGE_TOKEN" gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$o" -f state=closed >/dev/null; done
+          echo "开了 PR #$n（自动合并）${old:+，关掉旧的 $old}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: 官方有新公告 → 开 Issue 请管理员看
         if: steps.sync.outputs.rc == '0'
         run: |
