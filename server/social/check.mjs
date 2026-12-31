@@ -1,4 +1,5 @@
 // Club Social 每日检查（metrics.yml social-check）：上线数据的不变量 + 抓取心跳 + 去后一问「没开」自动暂停（20270185，开关默认关）。独立于抓取作业：抓取没跑或空跑也能发现。
+//   俱乐部资料盘点（20270223）：库里有 svc_club_audit 就在报告末尾加一节，只盘点不报错。
 //   上线后探测（20270186）：设了 NBQ_SOCIAL_PROBE_BASE 就用公开接口读今天的场次，和库里该有的数对照；库里该有、接口却读不到 → 有问题。
 //   环境变量：NBQ_DB_URL · NBQ_SOCIAL_REPORT · NBQ_SOCIAL_PROBE_BASE（如 https://nanbanqiu.app）。退出码：0 正常（含库里还没有迁移 20270172）· 1 有问题或出错
 import fs from 'node:fs';
@@ -23,6 +24,21 @@ export function judge(x) {
   return { bad, text: [`## Club Social 每日检查`, `- 上线 ${x.live} 场`, ...(pr && !pr.bad ? [`- ${pr.line}`] : []), ...(bad.length ? bad.map(b => `- ❌ ${b}`) : ['- 正常'])].join('\n') };
 }
 
+// 俱乐部资料盘点（20270223，执行计划 A1）→ 报告一节。只是盘点，不算问题、不影响退出码
+export const AUDIT_FIELDS = { geo: '坐标', address: '地址', courts: '场地数', surfaces: '场地类型', visitor: '外来球友', booking: '订场方式', website: '官网', contact: '联系方式' };
+export function audit(a) {
+  if (!a) return '';
+  const keys = Object.keys(AUDIT_FIELDS), n = k => (a.summary?.[k] || {});
+  const rows = keys.map(k => `| ${AUDIT_FIELDS[k]} | ${n(k).ok ?? 0} | ${n(k).check ?? 0} | ${n(k).missing ?? 0} |`);
+  const gaps = (a.items || []).map(it => {
+    const by = st => keys.filter(k => it.fields?.[k] === st).map(k => AUDIT_FIELDS[k]);
+    const parts = [by('missing').length && `缺 ${by('missing').join('、')}`, by('check').length && `待核 ${by('check').join('、')}`].filter(Boolean);
+    return parts.length ? `- ${it.name}（${it.sessions} 场）：${parts.join('；')}` : null;
+  }).filter(Boolean);
+  return ['', `## 俱乐部资料盘点`, `- 有活动的俱乐部 ${a.clubs} 家，资料齐全 ${a.clubs - gaps.length} 家`, '', '| 项 | 有 | 待核 | 缺 |', '| --- | --- | --- | --- |', ...rows,
+    ...(gaps.length ? ['', `缺口清单（坐标「待核」= 区中心估值；官网、联系方式「待核」= 没核对过或超过 180 天）：`, ...gaps] : [])].join('\n');
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = (code, text) => { console.log(text); if (process.env.NBQ_SOCIAL_REPORT) fs.writeFileSync(process.env.NBQ_SOCIAL_REPORT, text + '\n'); process.exit(code) };
   try {
@@ -43,8 +59,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         } catch (e) { pb = { want: t.n, err: e.name === 'TimeoutError' ? '超时' : e.message } }
       }
       const j = judge({ ...(await db.query('select svc_social_invariants() as r')).rows[0].r, probe: pb, autopaused: ap?.paused || [] });
+      const au = (await db.query("select to_regprocedure('svc_club_audit()') is not null as x")).rows[0].x ? audit((await db.query('select svc_club_audit() as r')).rows[0].r) : '';
       await db.end();
-      out(j.bad.length ? 1 : 0, j.text);
+      out(j.bad.length ? 1 : 0, j.text + au);
     } finally { await db.end().catch(() => {}) }
   } catch (e) { out(1, `❌ Club Social 每日检查出错：${e.message}`) }
 }
