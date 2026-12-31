@@ -153,7 +153,7 @@
   {
    "id": "ow-0115a",
    "date": "2027-01-15",
-   "title": "慈善赛 & Future Stars Showdown：菲尔斯（世界第6）vs 蒂亚福（世界第8）",
+   "title": "慈善赛：菲尔斯（世界第6）vs 蒂亚福（世界第8）",
    "location": "Rod Laver Arena",
    "source_url": "https://ausopen.com/whats-on",
    "confidence": "reported",
@@ -169,12 +169,14 @@
   {
    "id": "ow-0115b",
    "date": "2027-01-15",
-   "title": "Future Stars Showdown（若达尔、埃拉）",
+   "title": "Future Stars Showdown：埃拉、若达尔等新星",
    "location": "Rod Laver Arena",
-   "source_url": "https://ticotimes.net/2026/12/07/australian-open-2027-opening-week",
-   "confidence": "reported",
+   "source_url": "https://ausopen.com/articles/news/alexandra-eala-headlines-future-stars-showdown-ao-opening-week",
+   "confidence": "confirmed",
    "time": null,
-   "note": null
+   "note": "官网 12-31 新闻原文：Friday 15 January，5pm 起 Rod Laver Arena 周五晚场；Alexandra Eala、Rafael Jodar，更多新星待公布；Ticketmaster 售票（票价可变，不入库），门票收入捐 Australian Tennis Foundation",
+   "start_time": "17:00",
+   "fetched_at": "2026-12-31"
   },
   {
    "id": "ow-0116a",
@@ -479,7 +481,7 @@
   "evidence",
   "checked_at"
  ],
- "version": "0.4.2",
+ "version": "0.4.3",
  "changelog": [
   {
    "version": "0.1.0",
@@ -510,6 +512,11 @@
    "version": "0.4.2",
    "date": "2026-12-29",
    "change": "官网 12-22 公告：RLA 夜场开场演出（含三位艺人日期）、夜场 18:45、正赛 9:00 开门"
+  },
+  {
+   "version": "0.4.3",
+   "date": "2026-12-31",
+   "change": "官网 12-31 新闻：15 日 Future Stars Showdown 改为官方确认、17:00 起；15 日慈善赛标题去掉混进来的 Future Stars Showdown"
   }
  ]
 }
