@@ -27,6 +27,10 @@ T('官网页面已无原文 → 降为 reported，重新出现 → 升回 confir
 
 const live = parseAoLive('<p>FRI 29 JAN 2027</p><p>TOPCOURT | 5:30-11:00pm AEDT Tickets from $69*</p><p>RuPaul DJ set</p><p>SUN 31 JAN 2027</p><p>ohn Cain Arena | 2:00-7:00pm AEDT</p><p>Benassi</p>');
 T('AO LIVE 官方页：日期、场馆（含官网笔误）、24 小时制', live.length === 2 && live[0].start_time === '17:30' && live[0].end_time === '23:00' && live[1].location === 'John Cain Arena' && live[1].start_time === '14:00' && live[1].date === '2027-01-31', live);
+{ const { mergeLive, SOURCES: S } = await import('../../docs/design/ao2027/daily_sync.mjs');
+  const L = (id, t) => ({ id, title: t, source_url: S.aolive }), base = [L('live-0117', 'a'), { id: 'rla', title: 'x' }, L('live-0118', 'b'), L('live-0120', 'gone')];
+  const m = mergeLive(base, [L('live-0118', 'B'), L('live-0117', 'A'), L('live-0125', 'new')], '2026-12-31');
+  T('AO LIVE 原位更新：顺序不变、新的接最后、官网撤掉的删掉', m.map(x => x.id + ':' + x.title).join(',') === 'live-0117:A,rla:x,live-0118:B,live-0125:new' && m[0].fetched_at === '2026-12-31', m.map(x => x.id)); }
 const pr = parsePractice({ timeblocks: [{ sessions: [{ court: { court_id: '9', uuid: 'u', name: 'Court 19' }, session_label: '9:30am - 10:00am', session_start_time: 1, session_end_time: 2, players: [{ full_name: 'A B', nationality: { iso_code: 'CHN' } }] }] }] }, '2027-01-11');
 T('练习场解析', pr.length === 1 && pr[0].players[0].ioc === 'CHN' && pr[0].confidence === 'confirmed' && parsePractice({ timeblocks: [] }, 'x').length === 0, pr);
 

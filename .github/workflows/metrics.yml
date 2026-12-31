@@ -168,7 +168,8 @@ jobs:
         env: { MERGE_TOKEN: "${{ secrets.NBQ_MERGE_TOKEN }}" }
         run: |
           git diff --quiet -- docs/design/ao2027 && { echo "无变化"; exit 0; }
-          node tests/unit/ao_sync.mjs && node tests/unit/ao_daily.mjs
+          node docs/design/ao2027/to_content.mjs >/dev/null   # 12-31：候选内容由数据生成，数据变了要一起重新生成，否则 unit/ao_content 红（#2173）
+          node tests/unit/ao_sync.mjs && node tests/unit/ao_daily.mjs && node tests/unit/ao_content.mjs
           git config user.name "nbq-ao-sync"; git config user.email "actions@users.noreply.github.com"
           git add docs/design/ao2027 && git commit -q -m "chore(看球): 澳网 2027 数据每日同步 ${{ steps.when.outputs.day }}" -m "$(cat "$RUNNER_TEMP/ao_report.md")"
           git push origin HEAD:main && exit 0
