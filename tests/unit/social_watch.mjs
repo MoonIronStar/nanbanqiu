@@ -90,6 +90,20 @@ T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) &&
   const to = await run(tdb, { page: createFetcher({ fetchImpl: net_({ 'https://play.tennis.com.au/x/social': res(200, HTML), 'https://ta2.clubspark.com.au/y': res(403, ''), 'https://club.example.org/s': res(200, HTML) }), resolve: pub }), wait: async () => {}, dry: true });
   T('TA / ClubSpark 页面单独计数（官网不算进去）', to.ta.due === 2 && to.ta.ok === 1 && to.ta.blocked === 1, to.ta);
   T('摘要里有 TA 一行；没有 TA 来源时不出这一行', summary(to, H, true).text.includes('Tennis Australia / ClubSpark 页面：到期 2，读到 1、不让抓 1') && !summary({ ...to, ta: { due: 0 } }, H, true).text.includes('Tennis Australia'), summary(to, H, true).text) }
+{ // 逐场比对（20270225）：读到的来源下的草稿和页面事实比对，上报给后台整批通过当证据；试跑不写
+  const mkDb = () => { const sent = []; return { sent, query: async (sql, p) => {
+    if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'm1', url: 'https://m.example.org/s', venue: 'M', hash: null }, { id: 'm2', url: 'https://m.example.org/gone', venue: 'N', hash: null }] }] };
+    if (sql.includes('session_times')) return { rows: [{ r: [{ session: 's1', source: 'm1', rev: 3, when: '每周三 19:00' }, { session: 's2', source: 'm1', rev: 1, when: '每周三 20:30' }] }] };
+    sent.push([sql.includes('session_reads') ? 'reads' : 'report', JSON.parse(p[0])]); return { rows: [{ r: { changed: false } }] } } } };
+  const mp = async u => u.endsWith('/s') ? { status: 'ok', html: HTML } : { status: 'gone' };
+  let mdb = mkDb(), mo = await run(mdb, { page: mp, wait: async () => {}, reads: true });
+  const rr = (mdb.sent.find(x => x[0] === 'reads') || [])[1] || [];
+  T('逐场比对：时间对上算吻合、对不上算时间不同，带版本和原文；只问读到的来源', rr.length === 2 && rr[0].level === 'match' && rr[0].rev === 3 && /Wednesday/i.test(rr[0].line) && rr[1].level === 'differs' && mo.matched === 1 && mo.compared === 2, rr);
+  T('摘要里有逐场比对一行', summary(mo, H, false).text.includes('逐场比对：草稿 2 场，和原页吻合 1 场'));
+  mdb = mkDb(); mo = await run(mdb, { page: mp, wait: async () => {}, reads: true, dry: true });
+  T('试跑：比对照算，不上报', !mdb.sent.length && mo.matched === 1);
+  mdb = mkDb(); await run(mdb, { page: mp, wait: async () => {} });
+  T('库里没有 20270225（reads 关）：不比对不上报', !mdb.sent.some(x => x[0] === 'reads')); }
 T('TA 页面默认照常抓', (await st({ 'https://play.tennis.com.au/x': res(200, HTML) }, 'https://play.tennis.com.au/x')) === 'ok');
 // 停读名单（仓库变量 NBQ_SOCIAL_DENY_HOSTS）：下面几条在名单写了 TA 站名时跑，止血机制照旧
 process.env.NBQ_SOCIAL_DENY_HOSTS = 'tennis.com.au, clubspark.net';

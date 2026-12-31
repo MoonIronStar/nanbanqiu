@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { facts, factsHash, landline, contacts } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
+import { compare } from './verify.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const govHost = h => /(^|\.)gov\.au\.?(:\d+)?$/i.test(h)
@@ -19,7 +20,7 @@ export const beat = out => { const f = fresh(out); return broken(out) || (f.n > 
 export const TRIP_MIN = 10, TRIP_RATE = 0.2;
 // Tennis Australia / ClubSpark 平台页（12-31 起也读，#2186）：报告里单独计数，看对方让不让程序读
 export const PLATFORM = /(^|\.)(tennis\.com\.au|clubspark\.[a-z.]+)$/i;
-export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep, runId = '', club = false } = {}) {
+export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep, runId = '', club = false, reads = false } = {}) {
   const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
   const due = await call('select svc_social_watch_due($1) as r', [limit]);
   const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, club: 0, changed: [], failed: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 }, ta: { due: 0, ok: 0, gone: 0, blocked: 0, error: 0, excluded: 0 } }, hit = new Map();
@@ -55,6 +56,16 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
     if (info.has(s.id) && !out.tripped) try { out.club += (await call('select svc_social_club_report($1::jsonb) as r', [JSON.stringify(info.get(s.id))])).proposed }
     catch (e) { out.failed.push(`${s.venue}（资料上报失败：${String(e.message).slice(0, 60)}）`) }
   }
+  // 逐场比对（库里有 20270225 才做）：读到的来源下的草稿，和页面事实比星期和开始时间，上报给后台「整批通过」当证据（人点，ADR 0036 不变）
+  if (reads && !out.tripped) {
+    const okSrc = reps.filter(x => x.rep.status === 'ok' && x.rep.facts?.length), lines = new Map(okSrc.map(x => [x.s.id, x.rep.facts]));
+    try {
+      const times = okSrc.length ? await call('select svc_social_session_times($1::uuid[]) as r', [okSrc.map(x => x.s.id)]) : [];
+      const rows = times.map(t => { const c = compare(t.when, lines.get(t.source) || []); return { session: t.session, source: t.source, rev: t.rev, level: c.level, line: String(c.text || '').slice(0, 200) } });
+      out.compared = rows.length; out.matched = rows.filter(r => r.level === 'match').length;
+      if (!dry) for (let i = 0; i < rows.length; i += 500) await call('select svc_social_session_reads($1::jsonb) as r', [JSON.stringify(rows.slice(i, i + 500))]);
+    } catch (e) { out.failed.push(`逐场比对上报失败：${String(e.message).slice(0, 60)}`) }
+  }
   return out;
 }
 
@@ -68,6 +79,7 @@ export function summary(out, h, dry) {
     `## Club Social 来源检查${dry ? '（试跑，没写库）' : ''}`,
     `- 抓取：到期 ${out.due} 个，读到 ${out.ok}（其中读不出事实 ${out.empty}）、打不开 ${out.gone}、不让抓 ${out.blocked}、出错 ${out.error}、禁抓站点跳过 ${out.excluded || 0}${out.retry?.n ? `（其中失败重试 ${out.retry.n} 个）` : ''}`,
     out.ta?.due ? `- 其中 Tennis Australia / ClubSpark 页面：到期 ${out.ta.due}，读到 ${out.ta.ok}、不让抓 ${out.ta.blocked}、打不开 ${out.ta.gone}、出错 ${out.ta.error}` : '',
+    out.compared ? `- 逐场比对：草稿 ${out.compared} 场，和原页吻合 ${out.matched} 场（后台「程序读到一致」可整批上线）` : '',
     out.club ? `- 俱乐部资料建议：${out.club} 条（电话 / 邮箱 / 社交链接）` : '',
     `- 页面有变化：${out.changed.length ? [...new Set(out.changed)].join('、') : '无'}`,
     out.tripped ? `- ❌ 熔断：${out.tripped} 个来源同时「变了」，超过两成，整批没有入队（先看是不是网站改版或解析坏了；确认是真的批量改动，手动运行 watch 选 social-accept 放行）` : '',
@@ -118,7 +130,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         await db.end();
         out(ok ? 0 : 1, `## Club Social 改页演练（测试库）\n` + (!c ? '- ❌ 没有合适的来源（要有上线场次、上次读到过）' : `- 来源：${c.venue}（场次编号 ${c.no}）${c.url}\n- ${ok ? `✅ ${c.undo ? '去掉假场次一行，页面改回原样' : '多了一行假场次'}，已进待审核，抓取批次 ${runId}` : `❌ 没进待审核：${c.out.failed.join('、') || '和上次一样'}`}`));
       }
-      const r = await run(db, { dry, runId, club: await has('svc_social_club_report(jsonb)'), accept: !!process.env.NBQ_SOCIAL_ACCEPT });
+      const r = await run(db, { dry, runId, club: await has('svc_social_club_report(jsonb)'), reads: await has('svc_social_session_reads(jsonb)'), accept: !!process.env.NBQ_SOCIAL_ACCEPT });
       const h = (await db.query('select svc_social_health() as r')).rows[0].r, s = summary(r, h, dry);
       if (!dry && !(await db.query("select to_regprocedure('svc_collector_run(jsonb)') is null as x")).rows[0].x)   // 记账 = 心跳；迁移 20270172 没跑的库跳过
         await db.query('select svc_collector_run($1::jsonb)', [JSON.stringify({ collector: 'social_watch', status: beat(r), counts: { due: r.due, ok: r.ok, gone: r.gone, blocked: r.blocked, error: r.error, excluded: r.excluded, changed: r.changed.length, tripped: r.tripped } })]);
