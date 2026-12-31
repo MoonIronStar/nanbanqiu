@@ -85,7 +85,10 @@ let out = ''; try { out = execFileSync('bash', ['-e', '-c', line + '; printf %s 
 T('告警正文：只有一份摘要时不中途退出', out.includes('测试库摘要'), out);
 T('改页演练不碰正式库', /if: vars\.NBQ_SOCIAL_WATCH_PROD == '1' && [^\n]*inputs\.watch != 'social-change'\n/.test(job));
 T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) && (job.match(/watch\.mjs \|\| rc=\$\?/g) || []).length === 2);
-// 止血（ClubSocial_数据与运营方案 §1）
+// 12-31 起 TA / ClubSpark 页面默认照常抓（#2123 程序读过原页可放行；守 robots）
+T('TA 页面默认照常抓', (await st({ 'https://play.tennis.com.au/x': res(200, HTML) }, 'https://play.tennis.com.au/x')) === 'ok');
+// 停读名单（仓库变量 NBQ_SOCIAL_DENY_HOSTS）：下面几条在名单写了 TA 站名时跑，止血机制照旧
+process.env.NBQ_SOCIAL_DENY_HOSTS = 'tennis.com.au, clubspark.net';
 const TA = ['https://play.tennis.com.au/x', 'https://www.tennis.com.au/y', 'https://TENNIS.com.au./z', 'https://clubspark.net/a'];
 const denyNet = net_({ 'https://a.example.org/s': res(302, '', { location: 'https://play.tennis.com.au/x' }) }), denyPage = createFetcher({ fetchImpl: denyNet, resolve: pub });
 T('禁抓站点：直接和跳转过去都不请求；跳过去的算不让抓（会提醒后台）', (await Promise.all(TA.map(u => denyPage(u)))).every(x => x.status === 'excluded') && (await denyPage('https://a.example.org/s')).status === 'blocked' && !denyNet.seen.some(u => /tennis\.com\.au|clubspark/.test(u)), denyNet.seen);
@@ -95,6 +98,7 @@ T('禁抓站点：不上报、单独计数、不算失败', db.sent.length === 0
 T('全部被拒算失败；过半被拒也算', broken({ due: 1, error: 0, gone: 0, blocked: 1 }) && broken({ due: 4, error: 0, gone: 0, blocked: 3 }) && !broken({ due: 4, error: 0, gone: 0, blocked: 1 }));
 const rn = net_({ 'https://a.example.org/robots.txt': res(301, '', { location: 'https://play.tennis.com.au/robots.txt' }), 'https://a.example.org/s': res(200, HTML) });
 T('robots.txt 跳到禁抓站：不请求那边，也不抓', (await createFetcher({ fetchImpl: rn, resolve: pub })('https://a.example.org/s')).status === 'error' && rn.seen.length === 1, rn.seen);
+delete process.env.NBQ_SOCIAL_DENY_HOSTS;
 const slow = net_({ 'https://a.example.org/robots.txt': () => { throw new DOMException('timeout', 'TimeoutError') }, 'https://a.example.org/s': res(200, HTML) });
 T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolve: pub })('https://a.example.org/s')).status === 'error' && !slow.seen.includes('https://a.example.org/s'), slow.seen);
 // 用环境级 Secret 的作业必须声明环境，读不到连接串要失败

@@ -4,9 +4,10 @@ import net from 'node:net';
 export const UA = 'NanbanqiuBot/1.0 (club session checker)';
 const MAX = 1_500_000, HOPS = 3;
 
-// Tennis Australia 平台拒绝自动访问、条款限制复制建库：不抓、不绕（跳转过去的也不抓）。拿到书面许可才从这里移除
-export const DENY_HOSTS = ['tennis.com.au', 'clubspark.net', 'clubspark.co.uk', 'clubspark.lta.org.uk'];
-export const denied = u => { try { const h = new URL(u).hostname.toLowerCase().replace(/\.$/, ''); return DENY_HOSTS.some(d => h === d || h.endsWith('.' + d)) } catch { return false } };
+// 不抓的站：默认没有。Tennis Australia / ClubSpark 页面 12-31 起也读（所有者「可以」；12-29 程序读过原页可放行，#2123），仍守 robots、不换 UA、被拦不绕。
+// 停读：仓库变量 NBQ_SOCIAL_DENY_HOSTS 写站名（逗号分隔，如 tennis.com.au,clubspark.net），从下一次作业起不请求（跳转过去的也不抓），不用改代码
+export const denyHosts = () => (process.env.NBQ_SOCIAL_DENY_HOSTS || '').split(',').map(s => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
+export const denied = u => { try { const h = new URL(u).hostname.toLowerCase().replace(/\.$/, ''); return denyHosts().some(d => h === d || h.endsWith('.' + d)) } catch { return false } };
 
 export function privateIp(ip) {
   if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) }
