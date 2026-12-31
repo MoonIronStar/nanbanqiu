@@ -189,6 +189,10 @@ jobs:
         run: |
           [ -s "$RUNNER_TEMP/ao_news.md" ] || exit 0
           t="看球：官方新公告待看 ${{ steps.when.outputs.day }}"
+          # 12-31：每条公告的官网链接都在以前的 Issue 里出现过就不再开（数据 PR 没合之前 news.json 的「看过」没进 main，下一次运行会把同一条再报一遍：#2174 / #2178 重复）
+          new=0; for u in $(grep -o 'https://ausopen\.com/[^ )]*' "$RUNNER_TEMP/ao_news.md" | sort -u); do
+            [ "$(gh api -X GET "search/issues" -f q="repo:$GITHUB_REPOSITORY is:issue in:body \"$u\"" --jq .total_count)" = 0 ] && new=1; done
+          [ "$new" = 1 ] || { echo "这些公告以前的 Issue 都报过了"; exit 0; }
           body="$(cat "$RUNNER_TEMP/ao_news.md")"$'\n\n要不要改页面由管理员决定（后台「看球内容」）。上面的标题是官网原文。@SMG562'
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
       - name: 核对不过 / 出错 → 开 Issue 告警
