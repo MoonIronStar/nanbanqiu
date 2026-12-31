@@ -64,6 +64,21 @@ try {
   await q(`update venue_sessions set status = 'draft' where id = $1`, [TA.id]);
   T('TA 页面来源：带 read（程序读原页）→ 放行', (r = await call('POST', SV, { body: { no: TA.no, status: 'active', read: true }, cookie: as.operator })).s === 200, r);
   await q(`delete from venue_sessions where id = $1`, [TA.id]);
+  // 程序读到一致 + 整批通过（20270225）
+  const RM = '/admin/api/social/read_matches', VB = '/admin/api/social/verify_batch';
+  const RD = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors, status) values ($1, 'Read Batch', 'social', 'drop_in', 'yes', 'draft') returning id, no::int, rev`, [V]);
+  await q(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, 'https://play.tennis.com.au/demo/batch', 'clubspark') returning id) update venue_sessions set source_id = x.id from x where venue_sessions.id = $2`, [V, RD.id]);
+  await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{4}', '19:00')`, [RD.id]);
+  await q(`insert into venue_session_reads(session_id, source_id, rev, level, line) select id, source_id, rev, 'match', 'Thursday 7pm social' from venue_sessions where id = $1`, [RD.id]);
+  await K.guards('GET', RM); await K.guards('POST', VB, { nos: [1] });
+  r = await call('GET', RM, { cookie: as.operator });
+  T('程序读到一致：列出读到且吻合的草稿', r.s === 200 && r.j.some(x => x.no === RD.no && x.line === 'Thursday 7pm social' && x.when === '每周四 19:00'), r);
+  T('整批通过：参数不对 → 422', (await call('POST', VB, { body: { nos: [] }, cookie: as.operator })).s === 422 && (await call('POST', VB, { body: { nos: ['1'] }, cookie: as.operator })).s === 422);
+  T('只读管理员不能整批通过 → 403', (await call('POST', VB, { body: { nos: [RD.no] }, cookie: as.viewer })).s === 403);
+  r = await call('POST', VB, { body: { nos: [RD.no, 999999] }, cookie: as.operator });
+  T('整批通过 → 200，证据成立的上线、不存在的跳过', r.s === 200 && r.j.applied.includes(RD.no) && !r.j.applied.includes(999999), r);
+  T('上线了', (await one(`select status from venue_sessions where id = $1`, [RD.id])).status === 'active');
+  await q(`delete from venue_sessions where id = $1`, [RD.id]);
   const SR = '/admin/api/social/source';
   await K.guards('POST', SR, { no: 1, kind: 'phone' });
   T('补来源：第三方网址 → 422', (await call('POST', SR, { body: { no: D.no, kind: 'club_site', url: 'https://www.playsport.com/x' }, cookie: as.operator })).s === 422);
