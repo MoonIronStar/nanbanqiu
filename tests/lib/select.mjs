@@ -54,6 +54,7 @@ export const RULES = [
   [/^server\/migrations\/20261202_venue_aliases\.sql$/, ['pg/venue_aliases', 'pg/venues_seed']],   // ADR 0022 第 2 步：别名表 + 改名迁移
   [/^server\/migrations\/20261203_admin_venue_alias\.sql$/, ['pg/admin_venues', 'pg/venue_aliases']],   // ADR 0022 第 2 步后半：后台增删别名函数
   [/^server\/social\/check\.mjs$|^server\/migrations\/20270223_club_audit\.sql$/, ['pg/club_audit', 'pg/venue_social_monitor']],   // 俱乐部 A1：每日检查与资料盘点
+  [/^server\/social\/fetch\.mjs$|^server\/migrations\/20270224_social_watch_ta\.sql$/, ['pg/social_watch_ta', 'unit/social_watch', 'unit/social_verify', 'unit/social_discover']],   // 读页程序与抓取范围对账（12-31 读 TA 页面）
   [/^src\/shared\/script\/(0080-数据|0185-球场别名|0186-球场搜索)\.js$/, ['unit/venue_search', 'unit/ven_map_url']],                  // ADR 0022：球场搜索引擎 + 别名
   [/^src\/shared\/script\/(0150|0185|0186|0180)-|^src\/(pwa|web)\/script\/0260-/, ['frontend/venue_pick']],   // 三处球场搜索框
   [/^src\/shared\/script\/(0150|0180|0495)-|^src\/shared\/side\/0070-|^src\/(pwa|web)\/script\/0260-|^tests\/frontend\/venue_add_real\.js$/, ['frontend/venue_add_real', 'unit/custom_venue_writes']],   // 真实模式自填球场闸门（方案 11-30 P1）

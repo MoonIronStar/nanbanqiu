@@ -300,7 +300,7 @@ jobs:
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env: { GH_TOKEN: '${{ github.token }}', NBQ_SOCIAL_DRY: "${{ inputs.watch == 'social-dry' && '1' || '' }}", NBQ_SOCIAL_ACCEPT: "${{ inputs.watch == 'social-accept' && '1' || '' }}", NBQ_SOCIAL_DRILL: "${{ inputs.watch == 'social-drill' && '1' || '' }}", NBQ_SOCIAL_CHANGE: "${{ inputs.watch == 'social-change' && '1' || '' }}" }
+    env: { NBQ_SOCIAL_DENY_HOSTS: '${{ vars.NBQ_SOCIAL_DENY_HOSTS }}', GH_TOKEN: '${{ github.token }}', NBQ_SOCIAL_DRY: "${{ inputs.watch == 'social-dry' && '1' || '' }}", NBQ_SOCIAL_ACCEPT: "${{ inputs.watch == 'social-accept' && '1' || '' }}", NBQ_SOCIAL_DRILL: "${{ inputs.watch == 'social-drill' && '1' || '' }}", NBQ_SOCIAL_CHANGE: "${{ inputs.watch == 'social-change' && '1' || '' }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -345,7 +345,7 @@ jobs:
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
     timeout-minutes: 60   # 深读一轮约 20 分钟
-    env: { GH_TOKEN: '${{ github.token }}' }
+    env: { NBQ_SOCIAL_DENY_HOSTS: '${{ vars.NBQ_SOCIAL_DENY_HOSTS }}', GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
