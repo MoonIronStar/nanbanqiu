@@ -1,0 +1,1 @@
+{"id": "group-board-migration", "title": "批准正式库执行 20270224_group_board.sql（一个群一个链接的 5 张新表，#2181）。只建新表和新函数，不碰已有数据；这个 PR 一合并就会自动在正式库执行，所以先等你同意再合", "blocks": "#2181 第 1 步的库和接口合并", "verify": {"kind": "migration", "file": "20270224_group_board.sql"}, "who": "owner"}

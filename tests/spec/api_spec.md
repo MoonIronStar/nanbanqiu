@@ -173,6 +173,7 @@
 | recap_closed | 409 | 这局已经过了可以填写的时间 | 数据库 |
 | noshow_window_closed | 409 | 结束 48 小时后不能再反馈 | 数据库 |
 | removed_from_game | 409 | 发起人已把你移出这一场，不能再加入 | 数据库 gp_guard |
+| name_taken | 409 | 群名单里已有这个名字：detail `ask` = 问「是你吗」；`locked` = 留过手机号，认领不了 | 数据库 api_gb_signup |
 | not_in_game | 403 | 已不在这局 | 数据库 |
 | report_duplicate | 409 | 你已经举报过，我们正在处理 | 数据库 reports_one_open |
 | idempotency_key_reused | 409 | 这次操作已经提交过了，刷新看看 | 数据库 idem_begin（同一个 Idempotency-Key 用在了别的接口上；#276） |
@@ -451,6 +452,11 @@
 - `POST /api/me/board` · `api_board_mine()` → `{code}`：自己的清单码（12 位小写字母数字，一人一张，没有就生成）
 - `GET /api/board?code=[&j=球局码.球员编号]`（可匿名）→ `{host, own, joiner, games:[球局卡片 + players:[昵称], direct]}`。只列发起人今天起 7 天（墨尔本日期）里没开打、已开放 / 已满的公开球局；匿名不列女生局；`direct = false` = 看的人这里按「需要确认」走；`j` 对得上（此人确在那一场）才回 `joiner`。码格式不对 400 `bad_code`；不存在 / 停用 / 发起人注销封禁 / `off_board` → 404
 - `POST /api/board/:code/join {game_id}` · `api_board_join(code, game_id)` → `{status:'approved'}`：和 `api_join` 同一套检查，唯一区别是不要求发起人开「不用我确认」；场次不属于这张清单 → 404；水平不在区间 409 `level_mismatch`（前台转申请）
+
+### 一个群一个链接（#2181 第 1 步，ADR 0041，迁移 20270224_group_board，`pg/group_board`）
+接口路由在下一个 PR 接上；这里先定数据库函数（都可匿名；`key` = 手机里存的随机码 22–64 位，库里只存 sha256；登录过的认账号）。
+- `api_gb_signup(code, game_id, key, name?, claim?)` → `in` 报上 / `wait` 候补（已在名单里原样返回）。`name_taken`：detail `ask` = 名单里有同名，前台问「是你吗」，点「是我」带 `claim=true` 重发；`locked` = 那个名字留过手机号，只能换名字。另有 `join_not_allowed`（detail `paused`）、`removed_from_game`、`game_full`（候补满 30 人）、`rate_limited`、`game_closed`、`game_started`、`nickname_not_allowed`
+- `api_gb_self(code, game_id, key, action)`：`leave` 退出（候补自动顶上）· `undo` 1 分钟内撤销刚才的报名，不留退出记录 · `accept` 当天补位本人点「我能来」（`hold` → `in`）。不在名单里 → `not_in_game`
 
 ### DELETE /api/games/:id/requests/me · `api_leave(game_id)`
 - 撤回申请（pending → withdrawn）或退出（approved → left），都写 left_at；发起人 → 409 `host_cannot_leave`
