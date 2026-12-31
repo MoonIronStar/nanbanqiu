@@ -82,6 +82,12 @@ const read = (dir, f) => (fs.existsSync(`${dir}/${f}`) ? JSON.parse(fs.readFileS
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const get = async (url, opt = {}) => { const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(30000), ...opt }); if (!r.ok && !opt.allow) throw new Error(`${url} → HTTP ${r.status}`); return r; };
 
+// AO LIVE 条目按 id 原位更新、新的接在最后、官网撤掉的删掉（12-31：以前每次都挪到最后，顺序天天变 → 每天一个只换顺序的数据 PR，候选内容跟着变）
+export function mergeLive(items, live, today) {
+  const fresh = new Map(live.map((x) => [x.id, { ...x, fetched_at: today }]));
+  const out = items.filter((x) => x.source_url !== SOURCES.aolive || fresh.has(x.id)).map((x) => { const n = fresh.get(x.id); if (!n) return x; fresh.delete(x.id); return n; });
+  return [...out, ...fresh.values()];
+}
 export async function run(dir) {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Australia/Melbourne' });
   const rep = [], problems = [], writes = [];
@@ -94,7 +100,7 @@ export async function run(dir) {
   const log = applyEvidence(ev.items, corpus, today);
   // 2. AO LIVE 官方页：按 id 更新（只动 source_url 是 aolive 的条目）
   const live = parseAoLive(await (await get(SOURCES.aolive)).text());
-  if (live.length) { const ids = new Set(live.map((x) => x.id)); ev.items = ev.items.filter((x) => x.source_url !== SOURCES.aolive && !ids.has(x.id)); ev.items.push(...live.map((x) => ({ ...x, fetched_at: today }))); log.push(`AO LIVE 官方页 ${live.length} 场`); }
+  if (live.length) { ev.items = mergeLive(ev.items, live, today); log.push(`AO LIVE 官方页 ${live.length} 场`); }
   const evItems = (x) => x.items.map(({ checked_at, fetched_at, ...r }) => r);
   if (!same(evItems(ev), evItems(events))) { const v = bump(events.version); ev.version = v; ev.changelog.push({ version: v, date: today, change: `每日同步：${log.join('；') || '更新'}` }); writes.push(['events.json', ev]); rep.push(`events.json → ${v}：${log.join('；')}`); }
   // 3. 练习场（热身周 01-04 起；官方一般开赛前一周公布，空 = pending_official）
