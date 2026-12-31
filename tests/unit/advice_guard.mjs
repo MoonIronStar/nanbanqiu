@@ -12,6 +12,7 @@ T('和删除无关的「清楚」不算', !riskyLines('我把方案梳理清楚�
 T('没查过决定 → 退回，理由里带查法', /decision_refs\.mjs --find/.test(decide({ said: BAD, cmds: [] }) || ''));
 T('这一轮跑过 --find → 放行', decide({ said: BAD, cmds: ['node tools/lib/decision_refs.mjs --find TA 草稿'] }) === null);
 T('正文写了依据的决定编号 → 放行', decide({ said: BAD + '（依据 D:ta-program-read）', cmds: [] }) === null);
+T('本机命令用 find | head 找仓库 → 退回；固定路径放行', /Documents\/nanbanqiu/.test(decide({ said: 'cd "$(dirname "$(find ~ -maxdepth 4 -type d -path \'*/nanbanqiu/.git\' | head -1)")" && bash tools/pr_merge.sh 1', cmds: [] }) || '') && decide({ said: 'cd ~/Documents/nanbanqiu && bash tools/pr_merge.sh 1', cmds: [] }) === null);
 T('同一次停止不再拦（不卡死）', decide({ said: BAD, cmds: [], stopActive: true }) === null);
 
 const row = (type, content, extra = {}) => JSON.stringify({ type, message: { content }, ...extra });
