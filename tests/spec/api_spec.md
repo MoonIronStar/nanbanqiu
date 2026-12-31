@@ -173,7 +173,7 @@
 | recap_closed | 409 | 这局已经过了可以填写的时间 | 数据库 |
 | noshow_window_closed | 409 | 结束 48 小时后不能再反馈 | 数据库 |
 | removed_from_game | 409 | 发起人已把你移出这一场，不能再加入 | 数据库 gp_guard |
-| name_taken | 409 | 群名单里已有这个名字：detail `ask` = 问「是你吗」；`locked` = 留过手机号，认领不了 | 数据库 api_gb_signup |
+| name_taken | 409 | 名单里已有这个名字（detail `ask` = 前台问「是你吗」；`locked` = 留过手机号，认领不了） | 数据库 api_gb_signup |
 | not_in_game | 403 | 已不在这局 | 数据库 |
 | report_duplicate | 409 | 你已经举报过，我们正在处理 | 数据库 reports_one_open |
 | idempotency_key_reused | 409 | 这次操作已经提交过了，刷新看看 | 数据库 idem_begin（同一个 Idempotency-Key 用在了别的接口上；#276） |
