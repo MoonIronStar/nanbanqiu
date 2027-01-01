@@ -11,6 +11,7 @@ const has = (b, re) => new RegExp(`- \\[[ xX]\\][^\\n]*${re}`).test(b);
 //   规则类文档（ADR / 技能 / CLAUDE.md / 历史 / 台账）本来就要讨论这个词，整份豁免；单行含 owner-todo / owner_todos 的也放行
 const OT = /待\s*@?SMG562|待所有者(?![：:]\s*无)|需要所有者(做|操作|手动)/;
 const OT_EXEMPT = /^(docs\/adr\/|\.claude\/|docs\/历史\/|CLAUDE\.md|AGENTS\.md|逃逸缺陷\.md|docs\/escapes\/|进度记录_历史\.md|docs\/决定台账\.md|docs\/变更记录\.md)/;
+export const DECIDED = /\d{1,2}-\d{1,2}[^\n。]{0,20}(共同)?所有者[^\n。]{0,8}(决定|拍板|定了)|(共同)?所有者[^\n。]{0,6}\d{1,2}-\d{1,2}[^\n。]{0,8}(决定|拍板|定了)/;
 export const addedLines = patch => String(patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1));
 export const mdOwnerList = (md = {}) => Object.entries(md).filter(([f]) => /\.md$/.test(f) && !OT_EXEMPT.test(f))
   .filter(([, t]) => (Array.isArray(t) ? t : String(t).split('\n')).some(l => OT.test(l) && !/owner[-_]todo/.test(l))).map(([f]) => f);
@@ -75,6 +76,10 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   if ((files || []).some(f => !POSTER_MD.test(f) && /^(\.claude\/|逃逸缺陷\.md|docs\/adr\/|tools\/lib\/(token_guard|token_report|lessons_digest))/.test(f)) && !/@(SMG562|MDD1102)\b/.test(b)) bad.push('改了经验 / 技能 / 钩子 / ADR：描述里要写 @SMG562 或 @MDD1102 其一（一句话说改了什么、为什么），GitHub 会自动通知，不用人转告');
   // 11-19（#397 E）：改了业务规则 / ADR / 路线图（= 规则或范围变了）的 PR，必须同时在 docs/决定台账.md 或 docs/变更记录.md 追加一行，或描述里写「台账：无（理由）」；缺了 CI 变红
   if ((files || []).some(f => /^(业务规则\.md|docs\/adr\/|docs\/roadmap\.md)/.test(f)) && !(files || []).some(f => /^docs\/(决定台账|变更记录)\.md$/.test(f)) && !/台账\s*[:：]\s*无[（(][^）)]{4,}[）)]/.test(b)) bad.push('改了业务规则 / ADR / 路线图：要在 docs/决定台账.md 或 docs/变更记录.md 追加一行（谁定的、不做什么、来源链接）；确实不用就在描述写「台账：无（理由）」');
+  // 12-31（逃逸缺陷「照旧决定建议删数据」：12-29 共同所有者的决定只写在 PR 描述里，没进台账，后来的会话照旧前提下结论）：
+  //   描述里写了「<日期> 所有者 / 共同所有者 决定 / 拍板」，就要同时追加台账一行，或写「台账：已有（日期）」/「台账：无（理由）」
+  if (DECIDED.test(b) && !(files || []).includes('docs/决定台账.md') && !/台账\s*[:：]\s*(已有[（(][^）)]{2,}[）)]|无[（(][^）)]{4,}[）)])/.test(b))
+    bad.push('描述写了所有者 / 共同所有者的决定，决定台账没有对应行：在 docs/决定台账.md 追加一行（决定格开头带 D:编号），或写「台账：已有（日期）」/「台账：无（理由）」');
   // 11-05（逃逸：用户照「你来做」去电脑上找迁移文件，没有）：「你来做」里提到的、本 PR 才有的文件，main 的同步不会带到用户电脑 →
   //   必须先 sync_files.sh --branch=<分支> <文件…> 写过去并回读核对，再在描述里写一行「已同步到电脑：…」
   const todo = /##+[^\n]*你来做[^\n]*\n([\s\S]*?)(?=\n##+ |$)/.exec(b);
