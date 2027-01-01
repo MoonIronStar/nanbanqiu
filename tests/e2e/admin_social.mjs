@@ -167,6 +167,13 @@ try {
   await q(`update venue_sessions set rev = rev + 1 where id = $1`, [sid]);
   await p.fill(f('fee_visitor'), '20'); await p.click('[data-svr="save"]');
   T('别人刚改过：不覆盖，提示并收起重读', await until(async () => !(await has(f('fee_visitor'))) && /刚被别人改过/.test(await txt(p, 'body'))) && (await cur()).fee === 18, await cur());
+  // 程序读到一致（#1988）：整批上线会发出全部，所以全部列出、每场带原文
+  await q(`with s as (insert into venue_sessions(venue_id, title, kind, access, visitors, source_id) select $1, 'Batch ' || g, 'social', 'drop_in', 'yes', (select source_id from venue_sessions where id = $2) from generate_series(1, 35) g returning id, source_id, rev, title),
+    t as (insert into venue_session_times(session_id, repeat, dow, start_time) select id, 'weekly', '{3}', '19:00' from s)
+    insert into venue_session_reads(session_id, source_id, rev, rule, level, line) select id, source_id, rev, social_read_rule(), 'match', 'Wed 7pm line of ' || title from s`, [V, sid]);
+  await reload(p); await goPage(p, 'review');
+  const lines = async () => new Set((await txt(p, '#page')).match(/原文：Wed 7pm line of Batch \d+/g) || []).size;
+  T('程序读到一致：35 场全部列出、带原文，按钮说的场数和列出的一样', await until(async () => await lines() === 35) && /35 场草稿/.test(await txt(p, '#page')), await lines());
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
 
   // 开关页「开放新功能」（ADR 0017 修订 1，#1988）：未开放 → 开放 → 被远程关闭 → 恢复 → 收回；理由必填；失败有提示

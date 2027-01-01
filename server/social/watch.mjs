@@ -6,9 +6,9 @@
 //   退出码：0 跑完 · 1 出错，或抓了 4 个以上、过半没读到（error / gone / blocked），或全部被拒
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { facts, factsHash, landline, contacts } from './extract.mjs';
+import { facts, notices, factsHash, landline, contacts } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
-import { compare } from './verify.mjs';
+import { compare, RULE } from './verify.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const govHost = h => /(^|\.)gov\.au\.?(:\d+)?$/i.test(h)
@@ -23,13 +23,13 @@ export const PLATFORM = /(^|\.)(tennis\.com\.au|clubspark\.[a-z.]+)$/i;
 export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep, runId = '', club = false, reads = false, web = false } = {}) {
   const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
   const due = await call('select svc_social_watch_due($1) as r', [limit]);
-  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, club: 0, changed: [], failed: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 }, ta: { due: 0, ok: 0, gone: 0, blocked: 0, error: 0, excluded: 0 } }, hit = new Map();
+  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, club: 0, changed: [], failed: [], conflict: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 }, ta: { due: 0, ok: 0, gone: 0, blocked: 0, error: 0, excluded: 0 } }, hit = new Map();
   const reps = [], info = new Map();   // info: 来源 id → 页面上的俱乐部资料（库里有 20270194 才交）
   for (const s of due) {
     let host = ''; try { host = new URL(s.url).host } catch { /* 抓取时记 error */ }
     if (hit.has(host)) await wait(gap);
     hit.set(host, true);
-    const r = await page(s.url), rep = { id: s.id, status: r.status };
+    const r = await page(s.url), rep = { id: s.id, status: r.status }; let notes = [];
     out[r.status]++;
     if (PLATFORM.test(host.replace(/:\d+$/, ''))) { out.ta.due++; out.ta[r.status]++ }
     if (r.status === 'excluded') continue;   // 禁止抓的站：不请求、不上报
@@ -37,11 +37,12 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
     if (r.status === 'ok') {
       // 市政 / 政府网页上的电话、邮箱是市政的，不是俱乐部的：只看活动事实
       const gov = s.kind === 'council' || govHost(host), f = facts(r.html), ph = gov ? null : landline(r.html);
+      notes = notices(r.html);
       if (!f.length) out.empty++;
       Object.assign(rep, { facts: f }, f.length ? { hash: factsHash(f) } : {}, ph ? { phone: ph } : {});
       if (club && !gov && s.kind === 'club_site') { const c = contacts(r.html); if (c.email || c.social || ph) info.set(s.id, { id: s.id, ...c, ...(ph ? { phone: ph } : {}), ...(runId ? { run: runId } : {}) }) }
     } else out.failed.push(`${s.venue}（${r.status}）`);
-    reps.push({ s, rep });
+    reps.push({ s, rep, notes });
   }
   // 原来有事实、现在一条抽不到也算「变了」（熔断要看得见；s.had = 库里还记着事实）
   const compared = reps.filter(x => x.s.hash && x.rep.status === 'ok' && (x.rep.hash || x.s.had)), differs = compared.filter(x => x.s.hash !== x.rep.hash);
@@ -59,12 +60,14 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
   // 官网候选（库里有 20270227 才做）：官网空着、俱乐部自己的网页读得到 → 进后台待审核；熔断时不提
   if (web && !dry && !out.tripped) try { out.web = await call('select svc_social_website_candidates($1) as r', [runId || null]) }
   catch (e) { out.failed.push(`官网建议上报失败：${String(e.message).slice(0, 60)}`) }
-  // 逐场比对（库里有 20270225 才做）：读到的来源下的草稿，和页面事实比星期和开始时间，上报给后台「整批通过」当证据（人点，ADR 0036 不变）
+  // 逐场比对（库里有 20270225 才做）：读到的来源下的草稿，比星期和开始时间，再看有没有停办 / 仅限会员 / 结束时间或价格不同（verify.mjs compare），上报给后台「整批通过」当证据（人点，ADR 0036 不变）
   if (reads && !out.tripped) {
-    const okSrc = reps.filter(x => x.rep.status === 'ok' && x.rep.facts?.length), lines = new Map(okSrc.map(x => [x.s.id, x.rep.facts]));
+    const okSrc = reps.filter(x => x.rep.status === 'ok' && x.rep.facts?.length), lines = new Map(okSrc.map(x => [x.s.id, [...new Set([...x.rep.facts, ...x.notes])]]));
     try {
       const times = okSrc.length ? await call('select svc_social_session_times($1::uuid[]) as r', [okSrc.map(x => x.s.id)]) : [];
-      const rows = times.map(t => { const c = compare(t.when, lines.get(t.source) || []); return { session: t.session, source: t.source, rev: t.rev, level: c.level, line: String(c.text || '').slice(0, 200) } });
+      const rows = times.map(t => { const c = compare(t.when, lines.get(t.source) || [], t);
+        if (c.why) out.conflict.push(`#${t.no ?? '?'}（${c.why}）`);
+        return { session: t.session, source: t.source, rev: t.rev, rule: RULE, level: c.level, line: String(c.text || '').slice(0, 400) } });
       out.compared = rows.length; out.matched = rows.filter(r => r.level === 'match').length;
       if (!dry) for (let i = 0; i < rows.length; i += 500) await call('select svc_social_session_reads($1::jsonb) as r', [JSON.stringify(rows.slice(i, i + 500))]);
     } catch (e) { out.failed.push(`逐场比对上报失败：${String(e.message).slice(0, 60)}`) }
@@ -83,6 +86,7 @@ export function summary(out, h, dry) {
     `- 抓取：到期 ${out.due} 个，读到 ${out.ok}（其中读不出事实 ${out.empty}）、打不开 ${out.gone}、不让抓 ${out.blocked}、出错 ${out.error}、禁抓站点跳过 ${out.excluded || 0}${out.retry?.n ? `（其中失败重试 ${out.retry.n} 个）` : ''}`,
     out.ta?.due ? `- 其中 Tennis Australia / ClubSpark 页面：到期 ${out.ta.due}，读到 ${out.ta.ok}、不让抓 ${out.ta.blocked}、打不开 ${out.ta.gone}、出错 ${out.ta.error}` : '',
     out.compared ? `- 逐场比对：草稿 ${out.compared} 场，和原页吻合 ${out.matched} 场（后台「程序读到一致」可整批上线）` : '',
+    out.conflict?.length ? `- 时间对上但页面有矛盾，留在草稿等人核对：${out.conflict.join('、')}` : '',
     out.club ? `- 俱乐部资料建议：${out.club} 条（电话 / 邮箱 / 社交链接）` : '',
     out.web ? `- 官网建议：${out.web} 条（库里官网空着、俱乐部自己的网页读得到）` : '',
     `- 页面有变化：${out.changed.length ? [...new Set(out.changed)].join('、') : '无'}`,

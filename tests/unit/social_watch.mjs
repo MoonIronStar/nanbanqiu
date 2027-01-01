@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const mod = f => import(pathToFileURL(path.join(DIR, 'server/social', f)).href);
-const { facts, factsHash, landline, textLines, contacts } = await mod('extract.mjs'), { privateIp, safeUrl, allowed, createFetcher } = await mod('fetch.mjs'), { run, summary, broken } = await mod('watch.mjs');
+const { facts, factsHash, landline, textLines, contacts } = await mod('extract.mjs'), { privateIp, safeUrl, allowed, createFetcher } = await mod('fetch.mjs'), { run, summary, broken } = await mod('watch.mjs'), { RULE } = await import('../../server/social/verify.mjs');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const HTML = fs.readFileSync(path.join(DIR, 'tests/fixtures/social/club.html'), 'utf8');
 
@@ -91,15 +91,20 @@ T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) &&
   T('TA / ClubSpark 页面单独计数（官网不算进去）', to.ta.due === 2 && to.ta.ok === 1 && to.ta.blocked === 1, to.ta);
   T('摘要里有 TA 一行；没有 TA 来源时不出这一行', summary(to, H, true).text.includes('Tennis Australia / ClubSpark 页面：到期 2，读到 1、不让抓 1') && !summary({ ...to, ta: { due: 0 } }, H, true).text.includes('Tennis Australia'), summary(to, H, true).text) }
 { // 逐场比对（20270225）：读到的来源下的草稿和页面事实比对，上报给后台整批通过当证据；试跑不写
-  const mkDb = () => { const sent = []; return { sent, query: async (sql, p) => {
+  const mkDb = (extra = []) => { const sent = []; return { sent, query: async (sql, p) => {
     if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'm1', url: 'https://m.example.org/s', venue: 'M', hash: null }, { id: 'm2', url: 'https://m.example.org/gone', venue: 'N', hash: null }] }] };
-    if (sql.includes('session_times')) return { rows: [{ r: [{ session: 's1', source: 'm1', rev: 3, when: '每周三 19:00' }, { session: 's2', source: 'm1', rev: 1, when: '每周三 20:30' }] }] };
+    if (sql.includes('session_times')) return { rows: [{ r: [{ session: 's1', source: 'm1', rev: 3, when: '每周三 19:00' }, { session: 's2', source: 'm1', rev: 1, when: '每周三 20:30' }, ...extra] }] };
     sent.push([sql.includes('session_reads') ? 'reads' : 'report', JSON.parse(p[0])]); return { rows: [{ r: { changed: false } }] } } } };
-  const mp = async u => u.endsWith('/s') ? { status: 'ok', html: HTML } : { status: 'gone' };
+  const OPEN = HTML.replace(/No social over the Christmas break[^<]*/, '');   // 夹具写着圣诞停办：新规则下不算吻合（#1988）
+  const mp = async u => u.endsWith('/s') ? { status: 'ok', html: OPEN } : { status: 'gone' };
   let mdb = mkDb(), mo = await run(mdb, { page: mp, wait: async () => {}, reads: true });
   const rr = (mdb.sent.find(x => x[0] === 'reads') || [])[1] || [];
-  T('逐场比对：时间对上算吻合、对不上算时间不同，带版本和原文；只问读到的来源', rr.length === 2 && rr[0].level === 'match' && rr[0].rev === 3 && /Wednesday/i.test(rr[0].line) && rr[1].level === 'differs' && mo.matched === 1 && mo.compared === 2, rr);
+  T('逐场比对：时间对上算吻合、对不上算时间不同，带版本和原文；只问读到的来源', rr.length === 2 && rr[0].level === 'match' && rr[0].rev === 3 && rr[0].rule === RULE && /Wednesday/i.test(rr[0].line) && rr[1].level === 'differs' && mo.matched === 1 && mo.compared === 2, rr);
   T('摘要里有逐场比对一行', summary(mo, H, false).text.includes('逐场比对：草稿 2 场，和原页吻合 1 场'));
+  { const cdb = mkDb([{ session: 's3', source: 'm1', no: 9, rev: 1, when: '每周三 19:00', visitors: 'yes' }]), far = '<p>Closed from 20 December</p>' + '<p>x</p>'.repeat(9);
+    const co = await run(cdb, { page: async u => { const r = await mp(u); return r.html ? { ...r, html: far + r.html } : r }, wait: async () => {}, reads: true });
+    const cr = cdb.sent.find(x => x[0] === 'reads')[1], f = cdb.sent.find(x => x[0] === 'report')[1].facts;
+    T('页头写着停办：不算吻合，摘要点名；指纹用的事实行不变（不会触发熔断）', co.matched === 0 && cr[2].level === 'conflict' && /Closed from 20/.test(cr[2].line) && summary(co, H, false).text.includes('#9（停办）') && !f.some(x => /Closed from 20/.test(x)), [cr, f]); }
   mdb = mkDb(); mo = await run(mdb, { page: mp, wait: async () => {}, reads: true, dry: true });
   T('试跑：比对照算，不上报', !mdb.sent.length && mo.matched === 1);
   mdb = mkDb(); await run(mdb, { page: mp, wait: async () => {} });
