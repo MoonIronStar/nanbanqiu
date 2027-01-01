@@ -39,7 +39,7 @@ async function open(day) {
     ({ b, pg, errs, load, txt, tap } = await open(true));
     await pg.evaluate(() => { UI.day = 1; AV.woke = 0; localStorage.removeItem('nbq_avail') }); await load();
     const first = await txt('.av-day');
-    t('第一眼就完整：标题、一句话、这天的时段、发起一局', /明天暂无球局点亮你有空的时段，有人也空着就告诉你/.test(first || '') && /上午.*下午.*傍晚.*晚上/.test(first) && /发起一局$/.test(first), first);
+    t('第一眼就完整：标题、一句话、这天的时段、发起一局', /明天还没有球局点亮你有空的时段，有人也空着就告诉你/.test(first || '') && /上午.*下午.*傍晚.*晚上/.test(first) && /发起一局$/.test(first), first);
     t('明天四个时段都能选', await pg.evaluate(() => document.querySelectorAll('.av-day .av-row').length) === 4);
     t('没有「还有一种遇见方式」、没有预设按钮', !/还有一种遇见方式|下班以后|周末白天/.test(first || ''));
     t('第一次打开：灯依次醒来', await pg.evaluate(() => document.querySelector('.av-day').classList.contains('wake') && getComputedStyle(document.querySelector('.av-day .av-dot')).animationName === 'av-wake'));
@@ -53,6 +53,7 @@ async function open(day) {
     t('点亮：存的正是这一格', JSON.stringify(await pg.evaluate(() => FAKE.log.at(-1))) === JSON.stringify([{ day: await pg.evaluate(() => avDay(1)), part: 2 }]), await pg.evaluate(() => FAKE.log));
     t('点亮：不弹层、不出提示条', !(await pg.$('#sheet.show,#mbg.show')) && (await pg.evaluate(() => TOASTS.length)) === 0, await pg.evaluate(() => TOASTS));
     t('点亮：灯有亮起动画', await pg.evaluate(k => getComputedStyle(document.querySelector(`.av-row[data-k="${k}"] .av-dot`)).animationName.startsWith('av-on'), k));
+    t('第一次点亮：只教一次「只有你自己看得到 · 再点一下取消」', /只有你自己看得到 · 再点一下取消/.test(await txt('.av-day') || '') && await pg.evaluate(() => avMem().taught === 1), await txt('.av-day'));
     t('日期条：明天的小点换成小绿环', await pg.evaluate(() => !!document.querySelector('.wd[data-day="1"].av-ring') && !document.querySelector('.wd[data-day="2"].av-ring')));
     await pg.emulateMedia({ reducedMotion: 'reduce' });
     t('减少动态效果：灯静止', await pg.evaluate(k => getComputedStyle(document.querySelector(`.av-row[data-k="${k}"] .av-dot`)).animationName === 'none', k));
@@ -74,7 +75,7 @@ async function open(day) {
     // —— 没存上：退回原样，卡里一行小字 ——
     await pg.evaluate(() => { FAKE.fail = true });
     const k3 = await pg.evaluate(() => nbqAvailKey(avDay(1), 4));
-    await tap(k3);
+    await tap(k3); await pg.settle(700);
     t('没存上：那一格退回、写「没存上，再点一下」', await pg.evaluate(k => !document.querySelector(`.av-row[data-k="${k}"]`).classList.contains('on'), k3) && /没存上，再点一下/.test(await txt('.av-day') || ''), await txt('.av-day'));
     t('没存上：已经存上的两格还亮着', await pg.evaluate(() => document.querySelectorAll('.av-row.on').length === 2));
     await pg.evaluate(() => { FAKE.fail = false }); await tap(k3);

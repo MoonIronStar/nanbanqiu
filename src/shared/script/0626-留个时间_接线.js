@@ -51,8 +51,8 @@ function avPaintEmpty(){
   const day=avDay(UI.day),ok=avInviteOk(),over=none.textContent.includes('已结束'),o=UI.day;
   const title=over?'今天的球局已结束':`${o===0?'今天':o===1?'明天':avDayName(day)}暂无${none.classList.contains('csn-nogame')?'球友局':'球局'}`;
   none.classList.add('av-hidden');
-  if(NBQ_AVAIL_DAY_ON&&!over&&avDayParts(o).length&&(!AV.st||avReady())){clearTimeout(AV_LIT.timer);AV_LIT.day='';
-    none.insertAdjacentHTML('afterend',`<div class="av-host">${avDayHTML(title,o,!AV.woke)}</div>`);AV.woke=1;return}
+  if(NBQ_AVAIL_DAY_ON&&!over&&avDayParts(o).length&&(!AV.st||avReady())){clearTimeout(AV_LIT.timer);AV_LIT.day='';   // 「还没有」比「暂无」更贴切：这天还可能有人发起
+    none.insertAdjacentHTML('afterend',`<div class="av-host">${avDayHTML(title.replace('暂无','还没有'),o,!AV.woke)}</div>`);AV.woke=1;return}
   none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
   if(AV_LIT.on||!ok||AV_LIT.day===day)return;
   clearTimeout(AV_LIT.timer);AV_LIT.day=day;AV_LIT.days.add(day);
@@ -64,14 +64,16 @@ function avLight(day){
 /* 点亮 / 熄灭一格：先改画面，再存整组；存的时候又点了就接着存最新的；没存上退回原样，卡里一行小字 */
 function avLamp(b){if(AV.st&&AV.st.off)return;const k=b.dataset.k,set=new Set(avLitSet()),on=!set.has(k);on?set.add(k):set.delete(k);AV.want=set;AV.dayErr=false;
   b.classList.toggle('on',on);b.classList.toggle('lit-now',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'已留':'';b.closest('.av-day')?.querySelector('.av-err')?.remove();avRing();
-  if(!ME){openAuth(()=>avDayAfterLogin(set),'登录后为你留着这些时间');return}
+  if(on)try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}   // 安卓轻轻一下；iPhone 网页没有震动接口
+  if(!ME){openAuth(()=>avDayAfterLogin(set),on?`登录后为你留着${avSlotName(k)}`:'登录后保存这些时间');return}
   on?pactGate(avDaySave):avDaySave()}
 async function avDayAfterLogin(set){const r=await AV.net.get('/api/avail',{city:CITY.key});   // 和账号里原来留着的合在一起，读不到就不写（G4）
   if(!r.ok){AV.want=null;AV.dayErr=true;avPaint();return}AV.want=new Set([...avKeys(r.data.slots),...set]);avDaySave()}
 async function avDaySave(){const set=AV.want;if(AV.daySaving||!set||!ME)return;AV.daySaving=true;
   const r=await AV.net.put('/api/avail',{city:CITY.key,slots:avSlots(set),...avLoc()});AV.daySaving=false;
-  if(!r.ok){AV.want=null;AV.dayErr=true;avPaint();return}
+  if(!r.ok){AV.want=null;AV.dayErr=true;document.querySelectorAll('.av-row.lit-now').forEach(e=>{e.classList.remove('lit-now');e.classList.add('fail')});setTimeout(avPaint,500);return}   // 灯像接触不良闪两下再退回
   AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0,from:'day'});
+  {const m=avMem();if(set.size&&!m.taught){m.taught=1;avMemSave(m);AV.teach=1;const box=document.querySelector('.av-day .av-rows');box&&!box.parentNode.querySelector('.av-note')&&box.insertAdjacentHTML('afterend','<p class="av-note">只有你自己看得到 · 再点一下取消</p>')}}   // 只教一次：谁看得到、怎么取消
   if(AV.want&&[...AV.want].join()!==[...set].join()){avDaySave();return}
   AV.want=null;if(AV.st)avTake({...AV.st,slots:avSlots(set)});   // 不重画：刚亮起的灯正在呼吸
   if(!r.data.matched)return;AV.at=0;await avLoad(true);

@@ -121,26 +121,41 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-again{display:block;margin:12px 0 0;min-height:36px;border:1px solid var(--line);border-radius:18px;padding:6px 14px;background:#fff;color:var(--g);font:600 13px/1.4 inherit;cursor:pointer;text-align:left}
 
 
-/* 方向 B「点亮这一天」（NBQ_AVAIL_DAY_ON）：这天的时段一行一格，点亮 = 留下。只有灯动，字不动 */
+/* 方向 B「点亮这一天」（NBQ_AVAIL_DAY_ON，细节分镜 B4）：字一次到齐、之后不换，只让灯动；点亮时浅绿从灯向左铺开 */
 .av-empty.av-day{align-items:stretch;text-align:left;padding:20px 16px 8px}
 .av-day>b{padding:0 4px}
 .av-day>p{margin:4px 4px 14px}
 .av-rows{display:flex;flex-direction:column;gap:8px}
-.av-row{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:background-color .2s,border-color .2s,transform .1s}
+.av-row{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .32s,transform .12s}
+.av-row::before{content:'';position:absolute;inset:0;background:var(--gs);clip-path:circle(0 at calc(100% - 23px) 50%);transition:clip-path .32s cubic-bezier(.3,0,.2,1)}
+.av-row>*{position:relative}
 .av-row:active{transform:scale(.98)}
-.av-row b{font-size:15px;font-weight:600}
-.av-row small{font-size:12px;color:var(--dim)}
+.av-row b{font-size:15px;font-weight:600;transition:color .2s .1s}
+.av-row small{font-size:12px;color:var(--dim);transition:color .2s .1s}
 .av-row em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--g)}
 .av-dot{flex:none;width:14px;height:14px;border-radius:5px;background:var(--gs)}
-.av-row.on{background:var(--gs);border-color:var(--gs)}
+.av-dot::after{content:'';position:absolute;inset:0;border-radius:5px;border:2px solid #2BA878;opacity:0}
+.av-row.on{border-color:var(--gs)}
+.av-row.on::before{clip-path:circle(150% at calc(100% - 23px) 50%)}
 .av-row.on :is(b,small){color:var(--g)}
 .av-row.on .av-dot{background:#2BA878;outline:4px solid color-mix(in srgb,#2BA878 14%,transparent)}
-/* 醒来只在第一次画出时演；写在点亮前面，刚醒来就点也照样有亮起动画 */
-.av-day.wake .av-dot{animation:av-wake .5s calc(var(--i)*80ms) both}
-.av-row.lit-now .av-dot{animation:av-on .28s ease-out,av-breathe 6s .3s 2 ease-in-out}
-@keyframes av-on{from{transform:scale(.6)}}
-@keyframes av-breathe{50%{outline-width:7px;outline-color:color-mix(in srgb,#2BA878 8%,transparent)}}
+/* 第一次画出：一句话和时段依次浮上来，灯随后一盏盏醒来 */
+.av-day.wake>p,.av-day.wake .av-row{animation:av-up .36s calc(var(--i,0)*40ms + 80ms) cubic-bezier(.2,.7,.2,1) both}
+.av-day.wake .av-row{--i:calc(var(--n) + 1)}
+.av-day.wake .av-dot{animation:av-wake .5s calc(var(--n)*80ms + 400ms) both}
+/* 点亮：灯亮起稍微过冲、一圈光散开，之后慢呼吸两个来回；写在醒来后面，刚醒来就点也有动画 */
+.av-row.lit-now .av-dot{animation:av-on .32s cubic-bezier(.3,1.6,.5,1),av-breathe 6s .4s 2 ease-in-out}
+.av-row.lit-now .av-dot::after{animation:av-glow .6s ease-out}
+.av-row.lit-now em{animation:av-in .2s .2s both}
+.av-row.fail .av-dot{animation:av-flicker .5s linear}
+@keyframes av-up{from{opacity:0;transform:translateY(8px)}}
 @keyframes av-wake{from{opacity:0;transform:scale(.7)}}
-.av-day .av-err{margin:10px 4px 0;font-size:12px;color:var(--mut)}
+@keyframes av-on{from{transform:scale(.6)}}
+@keyframes av-glow{from{opacity:.6;transform:scale(1)}to{opacity:0;transform:scale(2.4)}}
+@keyframes av-in{from{opacity:0}}
+@keyframes av-breathe{50%{outline-width:7px;outline-color:color-mix(in srgb,#2BA878 8%,transparent)}}
+@keyframes av-flicker{0%,40%,80%{opacity:1}20%,60%,100%{opacity:.25}}
+.av-day .av-note,.av-day .av-err{margin:10px 4px 0;font-size:12px;color:var(--mut)}
+.av-day .av-note{animation:av-in .3s .3s both}
 .wd.av-ring i span.z{box-sizing:border-box;background:none;border:1.5px solid var(--g)}
-@media(prefers-reduced-motion:reduce){.av-row,.av-row .av-dot,.av-day .av-dot{animation:none!important;transition:none}}
+@media(prefers-reduced-motion:reduce){.av-row,.av-row::before,.av-row *,.av-row .av-dot::after,.av-day>p,.av-day .av-note{animation:none!important;transition:none!important}}
