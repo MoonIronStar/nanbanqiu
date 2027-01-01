@@ -1,6 +1,6 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
 // 协作看板（tools/collab_board.mjs，11-11）：「球在谁手里」的判定、复核留言解析、提醒去重和标签。纯函数，不碰网络。
-import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
+import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, setBall, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-11T10:00:00Z'), SHA = 'abcdef1234567890';
 const base = (o = {}) => ({ number: 7, title: 't', author: 'MDD1102', draft: false, sha: SHA, mergeable: 'clean', behind: 0, updated: '2026-11-11T09:00:00Z', level: 'self', ci: { tests: 'ok', fast: 'ok' }, review: 'none', ...o });
@@ -69,9 +69,22 @@ T('提醒 @ 作者并写明下一步', /^<!-- nbq-ball/.test(pingText(P, cl)) &&
 T('isoWeek 同一周相同、跨周不同', isoWeek('2026-11-09T01:00:00Z') === isoWeek('2026-11-15T20:00:00Z') && isoWeek('2026-11-09T01:00:00Z') !== isoWeek('2026-11-16T01:00:00Z'));
 
 // ④ 标签：只换球标签，别的标签原样保留，且不重复
-const L = labelsFor(['协作体系', BALL.ci, '要你定'], 'merge');
-T('标签：去掉旧的球标签、保留其它、加上新的', L.includes('协作体系') && L.includes('要你定') && L.includes(BALL.merge) && !L.includes(BALL.ci) && L.length === 3, L);
-T('标签：已经是这个球 → 不变（不会重复添加）', labelsFor([BALL.merge, 'x'], 'merge').filter(l => l === BALL.merge).length === 1);
+// 01-02（#2207 实例）：看板读完标签、写回之前别人贴 / 摘了标签，整组覆盖会冲掉。用一份「线上标签」模拟，快照故意是旧的
+{
+  const run = (snapshot, live, b, err) => { const now = new Set(live), calls = [];
+    const call = (...a) => { calls.push(a.join(' ')); const m = a[1], del = a[2].split('/labels/')[1], ls = a.filter(x => x.startsWith('labels[]=')).map(x => x.slice(9));
+      if (m === 'PUT') { now.clear(); ls.forEach(l => now.add(l)) } else if (m === 'POST') ls.forEach(l => now.add(l));
+      else if (m === 'DELETE') { if (err) throw Object.assign(new Error('x'), { stderr: err }); const l = decodeURIComponent(del); if (!now.delete(l)) throw Object.assign(new Error('x'), { stderr: 'gh: Label does not exist (HTTP 404)' }) } };
+    setBall('repos/o/r/issues/7/labels', snapshot, b, call); return { now: [...now].sort().join(), calls } };
+  const is = (r, ...l) => r.now === l.sort().join();
+  let r = run([], ['自动合并'], 'author'); T('标签：快照之后才贴上的「自动合并」不被冲掉', is(r, '自动合并', BALL.author), r);
+  r = run(['自动合并', BALL.ci], [BALL.ci], 'merge'); T('标签：快照之后人摘掉的「自动合并」（暂缓）不被贴回', is(r, BALL.merge), r);
+  r = run([BALL.ci, BALL.author, 'x'], [BALL.ci, BALL.author, 'x'], 'merge'); T('标签：旧的球标签都去掉、别的不动', is(r, 'x', BALL.merge), r);
+  r = run([BALL.ci], [], 'merge'); T('标签：旧球标签已经不在（404）→ 照常，不报错', is(r, BALL.merge), r);
+  r = run([BALL.merge, 'x'], [BALL.merge, 'x'], 'merge'); T('标签：球没换 → 一次都不写', !r.calls.length, r);
+  let threw = 0; try { run([BALL.ci], [BALL.ci], 'merge', 'gh: HTTP 403') } catch { threw = 1 } T('标签：去不掉（非 404）→ 报错，不吞掉', threw === 1);
+  T('标签：脚本里没有整组覆盖标签的写法', !/'PUT'[^\n]*\/labels/.test(fs.readFileSync(new URL('../../tools/collab_board.mjs', import.meta.url), 'utf8')));
+}
 
 // ⑤ 看板与所有者提醒
 const rows = [{ p: base({ number: 95, level: 'owner' }), c: classify(base({ number: 95, level: 'owner' }), NOW) }, { p: base({ number: 12, level: 'owner' }), c: classify(base({ number: 12, level: 'owner' }), NOW) }, { p: base({ number: 5, draft: true }), c: classify(base({ number: 5, draft: true }), NOW) }];
