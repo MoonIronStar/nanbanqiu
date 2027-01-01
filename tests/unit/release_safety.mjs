@@ -45,7 +45,7 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
     { NBQ_ENV: env, localStorage: { getItem: k => k === 'nbq_ff_social' ? local : k === 'nbq_off' ? JSON.stringify(sw.filter(x => x.startsWith('off_'))) : k === 'nbq_on' ? JSON.stringify(sw.filter(x => x.startsWith('on_'))) : null } });
   for (const env of ['prod', 'staging']) for (const local of ['1', '0', null]) for (const on1 of [0, 1]) for (const off of [0, 1]) {
     const sw = [...(on1 ? ['on_social', 'on_buddies', 'on_social_ask'] : []), ...(off ? ['off_social'] : [])], want = !off && (local === null ? env === 'staging' || !!on1 : local === '1'); let got; try { got = ev(env, local, sw) } catch (e) { got = [e.message] }
-    T(`③a ${env} 本机=${local} on=${on1} off=${off} → ${want ? '显示' : '不显示'}；没登记的功能远程打不开`, got[0] === want && got[1] === (env === 'staging') && got[2] === false, got); }
+    T(`③a ${env} 本机=${local} on=${on1} off=${off} → ${want ? '显示' : '不显示'}；没登记的功能远程打不开，「问清再去」两个环境都关（#2094）`, got[0] === want && got[1] === false && got[2] === false, got); }
   const list = (src, re) => ((src.match(re) || [, ''])[1].match(/on_[a-z0-9_]+/g) || []);
   T('③a 前台认的名单 = 登记的 remote_on', same(list(line('const NBQ_REMOTE_KEYS='), /=\[([^\]]*)\]/), on));
   T('③a 后台「开放新功能」清单 = 登记的 remote_on', same([...((adm.match(/const RSW_ON=\[(.*?)\]\];/s) || [, ''])[1]).matchAll(/\['(on_[a-z0-9_]+)','/g)].map(m => m[1]), on));

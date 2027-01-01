@@ -405,7 +405,8 @@ const H = 3600e3;
   const who = (cs, n) => cs.find(c => c.includes(n)) || '';
   // ⑥ 预览站 ?snnow= 调时间（给真机看晚上的样子）；正式站不认
   let { pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?snnow=19:45#/', flag: null }); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
-  T('预览站：开关默认开，?snnow=19:45 → 已开始', await E(pg, () => NBQ_ENV === 'staging' && NBQ_SOCIAL_ON) && (await clubs(pg)).some(c => c.includes('已开始')), await clubs(pg)); await ctx.close();
+  T('预览站：开关默认开，?snnow=19:45 → 已开始', await E(pg, () => NBQ_ENV === 'staging' && NBQ_SOCIAL_ON) && (await clubs(pg)).some(c => c.includes('已开始')), await clubs(pg));
+  T('预览站：「问清再去」也默认关，只有核对过的场次（#2094）', await E(pg, () => !NBQ_SOCIAL_ASK_ON && !document.querySelector('.csn-tier')) && !/问清再去/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); await ctx.close();
   ({ pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?sndemo=1#/', flag: null, api: { off: true } })); await disc(pg, { radius: 20, games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
   T('预览站 ?sndemo=1：用演示数据（默认 20 km 里也有），不发 social 请求', /演示数据/.test(await txt(pg, '#calView')) && /Club Social\d 场/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); 
   await E(pg, () => snOpen(1)); await wait(pg, () => !!document.querySelector('#snDet .csn-club'));
