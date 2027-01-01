@@ -2,6 +2,8 @@
  * 只走 /api/avail*（库函数见迁移 20270202_avail）。没有接口（演示页 / 本地文件）= 整个功能不出现，不造假数据。
  * 默认开（所有者 12-27 决定）；本机 nbq_ff_avail=1|0 强制；后台 off_avail 远程熄灭（库里同时停撮合和推送）。 */
 const NBQ_AVAIL_ON=nbqFF('NBQ_AVAIL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avail');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
+// 方向 B「点亮这一天」（01-02 所有者选定，docs/design/方案_留下时间体验_v2.md）：空日卡直接列这天的时段，点亮就存。测试环境开、正式站关；本机 nbq_ff_avday=1|0 强制
+const NBQ_AVAIL_DAY_ON=nbqFF('NBQ_AVAIL_DAY_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avday');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 const AV={net:typeof NBQ_NET!=='undefined'?NBQ_NET:null,key:'',at:0,st:null,sel:new Set(),draft:new Set(),sheet:null,seq:0,hl:new Set(),saving:false,fail:false,
   from:'',found:null,picked:null,spot:'',timer:0,empties:new Set()};
 const avOn=()=>NBQ_AVAIL_ON&&!!AV.net;
@@ -40,7 +42,10 @@ async function avLoad(force){
   if(['reveal','intro','wait','done'].includes(AV.sheet)&&!avIntro())avClose();   // 打开着的引荐没了：关掉，不另说
   else if(AV.sheet==='wait'&&avIntro().game_id)avOpenSheet('done');
   avPaint();if(typeof avMeetWatch==='function')avMeetWatch();return true}
-function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);avIntro()}
+function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);if(!AV.daySaving)AV.want=null;avIntro();
+  if(ME){const m=avMem();m.slots=[...AV.sel];m.u=AV.key;avMemSave(m)}}   // 记一份在本机：下次打开先画出已留的灯，读到服务器再静默对齐
+// 空日卡上哪些格是亮的：正在存的 → 读到的 → 还没读到时用本机记的那份（同一个人、同一城）
+const avLitSet=()=>{if(AV.want)return AV.want;if(AV.st)return AV.sel;const m=avMem();return new Set(ME&&m.u===avUserKey()&&Array.isArray(m.slots)?m.slots:[])};
 // 取引荐时顺手把对方资料放回 USERS：整页刷新数据会把 USERS 换成服务器那一批人，还没打过球的引荐对象不在里面
 function avIntro(){const i=AV.st&&AV.st.intro||null,o=i&&i.other;
   if(o&&!USERS[o.id]&&typeof nbqFromUser==='function')USERS[o.id]=nbqFromUser(o);return i}

@@ -120,3 +120,26 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-more{display:block;margin:0 auto}
 .av-again{display:block;margin:12px 0 0;min-height:36px;border:1px solid var(--line);border-radius:18px;padding:6px 14px;background:#fff;color:var(--g);font:600 13px/1.4 inherit;cursor:pointer;text-align:left}
 
+
+/* 方向 B「点亮这一天」（NBQ_AVAIL_DAY_ON）：这天的时段一行一格，点亮 = 留下。只有灯动，字不动 */
+.av-empty.av-day{align-items:stretch;text-align:left;padding:20px 16px 8px}
+.av-day>b{padding:0 4px}
+.av-day>p{margin:4px 4px 14px}
+.av-rows{display:flex;flex-direction:column;gap:8px}
+.av-row{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:background-color .2s,border-color .2s,transform .1s}
+.av-row:active{transform:scale(.98)}
+.av-row b{font-size:15px;font-weight:600}
+.av-row small{font-size:12px;color:var(--dim)}
+.av-row em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--g)}
+.av-dot{flex:none;width:14px;height:14px;border-radius:5px;background:var(--gs)}
+.av-row.on{background:var(--gs);border-color:var(--gs)}
+.av-row.on :is(b,small){color:var(--g)}
+.av-row.on .av-dot{background:#2BA878;outline:4px solid color-mix(in srgb,#2BA878 14%,transparent)}
+.av-row.lit-now .av-dot{animation:av-on .28s ease-out,av-breathe 6s .3s 2 ease-in-out}
+.av-day.wake .av-dot{animation:av-wake .5s calc(var(--i)*80ms) both}
+@keyframes av-on{from{transform:scale(.6)}}
+@keyframes av-breathe{50%{outline-width:7px;outline-color:color-mix(in srgb,#2BA878 8%,transparent)}}
+@keyframes av-wake{from{opacity:0;transform:scale(.7)}}
+.av-day .av-err{margin:10px 4px 0;font-size:12px;color:var(--mut)}
+.wd.av-ring i span.z{box-sizing:border-box;background:none;border:1.5px solid var(--g)}
+@media(prefers-reduced-motion:reduce){.av-row,.av-row .av-dot,.av-day .av-dot{animation:none!important;transition:none}}

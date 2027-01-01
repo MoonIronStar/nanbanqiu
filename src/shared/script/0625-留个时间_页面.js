@@ -18,6 +18,12 @@ const avDate=d=>`${WD[cwOf(d).getDay()]} ${cwOf(d).getMonth()+1}月${cwOf(d).get
 /* 手机空日卡（定稿 12-29）：① 只说事实、格子是暗的 → ② 停一下两格亮起，才请人留时间（接线在 0626） */
 const avEmptyHTML=(title,day,lit)=>`<div class="av-empty${lit?' lit':''}">${avGlyph()}<b>${title}</b><p>${lit?'还有一种遇见方式：留下想打球的时间。<br>有合适的球友就告诉你，没有也不打扰。':'换一天看看，或自己发起一场'}</p>${lit?'<button type="button" class="btn btn-p" data-av="meetGo">留下时间</button>':''}<button type="button" class="btn ${lit?'btn-link av-alt':'btn-p'}" data-a="create" data-ngday="${day}">发起一局</button></div>`;
 
+/* 方向 B（NBQ_AVAIL_DAY_ON）：第一眼就完整，之后不换字；这天还能选的时段一行一格，点亮 = 留下（接线在 0626 avLamp）。清早太少用，留在「我的」里的时间格 */
+const avDayParts=o=>[1,2,3,4].filter(r=>avSlotOpen(o,r)&&!avBusyAt(nbqAvailKey(avDay(o),r)));
+const avRowHTML=(k,r,i,lit)=>`<button type="button" class="av-row${lit?' on':''}" data-av="lamp" data-k="${k}" aria-pressed="${lit}" style="--i:${i}"><b>${NBQ_AVAIL_PARTS[r][0]}</b><small>${NBQ_AVAIL_PARTS[r][1]}</small><em>${lit?'已留':''}</em><i class="av-dot" aria-hidden="true"></i></button>`;
+const avDayHTML=(title,o,wake)=>{const day=avDay(o),lit=avLitSet();
+  return `<div class="av-empty av-day${wake?' wake':''}"><b>${title}</b><p>点亮你有空的时段，有人也空着就告诉你</p><div class="av-rows" role="group" aria-label="有空的时段">${avDayParts(o).map((r,i)=>{const k=nbqAvailKey(day,r);return avRowHTML(k,r,i,lit.has(k))}).join('')}</div>${AV.dayErr?'<p class="av-err">没存上，再点一下</p>':''}<button type="button" class="btn btn-link av-alt" data-a="create" data-ngday="${o}">发起一局</button></div>`};
+
 // 约上之后，手机首页顶上的小卡（只在已约好、还没开打完时出）
 const avBookedHTML=(i,d)=>`<button type="button" class="av-booked-top" data-av="open">${avGlyph()}<span><b>已约好 · ${avDayName(i.day)} ${hm(d)}</b><small>${avName(i.other)} · 单打</small></span><em>查看</em></button>`;
 

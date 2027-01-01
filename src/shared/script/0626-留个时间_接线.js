@@ -50,7 +50,10 @@ function avPaintEmpty(){
   if(!none||avFiltered()||AV.st&&AV.st.off||(typeof nbqListDown==='function'&&nbqListDown())||avDayGames(UI.day).length){clearTimeout(AV_LIT.timer);AV_LIT.day='';return}
   const day=avDay(UI.day),ok=avInviteOk(),over=none.textContent.includes('已结束'),o=UI.day;
   const title=over?'今天的球局已结束':`${o===0?'今天':o===1?'明天':avDayName(day)}暂无${none.classList.contains('csn-nogame')?'球友局':'球局'}`;
-  none.classList.add('av-hidden');none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
+  none.classList.add('av-hidden');
+  if(NBQ_AVAIL_DAY_ON&&!over&&avDayParts(o).length&&(!AV.st||avReady())){clearTimeout(AV_LIT.timer);AV_LIT.day='';
+    none.insertAdjacentHTML('afterend',`<div class="av-host">${avDayHTML(title,o,!AV.woke)}</div>`);AV.woke=1;return}
+  none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
   if(AV_LIT.on||!ok||AV_LIT.day===day)return;
   clearTimeout(AV_LIT.timer);AV_LIT.day=day;AV_LIT.days.add(day);
   AV_LIT.timer=setTimeout(()=>avLight(day),AV_LIT.days.size>1?AV_WAIT.again:AV_WAIT.empty)}
@@ -58,6 +61,24 @@ function avLight(day){
   if(!avHomeHost()||avDay(UI.day)!==day||!avInviteOk()){AV_LIT.day='';return}
   if(document.visibilityState==='hidden'||UI.detail||document.querySelector('#sheet.show')){AV_LIT.timer=setTimeout(()=>avLight(day),1000);return}
   AV_LIT.on=true;avEv('avail_nudge',{act:'shown'});avPaint()}
+/* 点亮 / 熄灭一格：先改画面，再存整组；存的时候又点了就接着存最新的；没存上退回原样，卡里一行小字 */
+function avLamp(b){if(AV.st&&AV.st.off)return;const k=b.dataset.k,set=new Set(avLitSet()),on=!set.has(k);on?set.add(k):set.delete(k);AV.want=set;AV.dayErr=false;
+  b.classList.toggle('on',on);b.classList.toggle('lit-now',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'已留':'';avRing();
+  if(!ME){openAuth(()=>avDayAfterLogin(set),'登录后为你留着这些时间');return}
+  on?pactGate(avDaySave):avDaySave()}
+async function avDayAfterLogin(set){const r=await AV.net.get('/api/avail',{city:CITY.key});   // 和账号里原来留着的合在一起，读不到就不写（G4）
+  if(!r.ok){AV.want=null;AV.dayErr=true;avPaint();return}AV.want=new Set([...avKeys(r.data.slots),...set]);avDaySave()}
+async function avDaySave(){const set=AV.want;if(AV.daySaving||!set||!ME)return;AV.daySaving=true;
+  const r=await AV.net.put('/api/avail',{city:CITY.key,slots:avSlots(set),...avLoc()});AV.daySaving=false;
+  if(!r.ok){AV.want=null;AV.dayErr=true;avPaint();return}
+  AV.sel=new Set(set);avEv('avail_save',{n:set.size,matched:r.data.matched?1:0,from:'day'});
+  if(AV.want&&[...AV.want].join()!==[...set].join()){avDaySave();return}
+  AV.want=null;if(AV.st)avTake({...AV.st,slots:avSlots(set)});   // 不重画：刚亮起的灯正在呼吸
+  if(!r.data.matched)return;AV.at=0;await avLoad(true);
+  const i=avIntro();if(i&&!i.game_id&&!i.mine)setTimeout(avOpenIntro,1200)}   // 当场配上：灯亮稳了再揭晓（两格状态见下一个 PR）
+// 日期条：留了时间的那天，小点换成小绿环
+function avRing(){if(!NBQ_AVAIL_DAY_ON||avWebShell())return;const days=new Set([...avLitSet()].map(k=>nbqAvailUnkey(k).day));
+  document.querySelectorAll('.wd[data-day]').forEach(e=>e.classList.toggle('av-ring',days.has(avDay(+e.dataset.day))))}
 function avPaintTop(){
   if(avWebShell())return;const box=avHomeHost(),i=box&&avIntro();if(!i||!i.game_id)return;
   const d=new Date(i.starts_at),g=GAMES.find(x=>x.id===i.game_id);if(+d+36e5<=+NOW||g&&g.status==='cancelled')return;
@@ -66,7 +87,7 @@ function avPaintTop(){
 function avPaint(){
   if(!avOn())return;
   document.querySelectorAll('.av-host').forEach(e=>e.remove());
-  avPaintMe();avPaintEmpty();avPaintTop();
+  avPaintMe();avPaintEmpty();avPaintTop();avRing();
 }
 // 「我的」里的入口：不是主功能，新版列表（.me2）里排在最后一组（设置）前面；旧版列表沿用 .group
 function avPaintMe(){
@@ -115,6 +136,7 @@ const AV_ACT={
   preset:b=>avPut(new Set([...AV.sel,...avPresetKeys(b.dataset.p)]),'meet_'+b.dataset.p),
   own:()=>avPick('meet'),
   same:b=>{avNextWeek().forEach(k=>{const el=document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`);if(el&&!el.classList.contains('on'))avToggle(el,true)});b.remove()},
+  lamp:b=>avLamp(b),
   close:()=>avClose(),
   view:b=>{avEv('avail_found',{act:'view'});AV.sheet=null;INV_CLOSE();avOpenGame(b.dataset.g)},
   open:()=>avOpenIntro(),

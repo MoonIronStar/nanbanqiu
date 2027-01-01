@@ -1,0 +1,95 @@
+// 「留下时间」方向 B：空日卡点亮这一天（NBQ_AVAIL_DAY_ON，方案 docs/design/方案_留下时间体验_v2.md）。只测手机端页面行为，接口用假的。
+//   所有者 01-02 真机反馈写成断言：第一眼就完整、停多久都不换字；选项就是这一天的时段；点亮当场存、结果留在卡里、不弹提示条。
+const { chromium } = require('playwright');
+const { openSeeded } = require('../lib/real_seeded.js');
+let pass = 0, fail = 0;
+const t = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
+
+async function open(day) {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_avail', '1'); localStorage.setItem('nbq_ff_avday', f); localStorage.setItem('nbq_ff_a2hs_policy', '0') }, day ? '1' : '0');
+  const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await openSeeded(pg, false);
+  await pg.evaluate(() => {
+    window.FAKE = { state: { off: false, slots: [], last: [], intro: null, gone: null }, log: [], fail: false, match: null };
+    AV.net = {
+      get: async () => ({ ok: true, status: 200, data: JSON.parse(JSON.stringify(FAKE.state)) }),
+      post: async () => ({ ok: true, data: {} }),
+      put: async (p, body) => { FAKE.log.push(body.slots); if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; if (FAKE.match) { FAKE.state.intro = FAKE.match; return { ok: true, data: { matched: 1 } } } return { ok: true, data: { matched: 0 } } },
+    };
+    window.TOASTS = []; const t0 = toast; toast = (...a) => { TOASTS.push(a[0]); return t0(...a) };
+    window.PARTS0 = PARTS.slice(); for (let i = PARTS.length - 1; i >= 0; i--) if (PARTS[i].user_id === ME.id) PARTS.splice(i, 1);
+    api.list = () => []; pactGate = f => f();
+  });
+  const load = async () => { await pg.evaluate(async () => { AV.at = 0; await avLoad(true); render() }); await pg.settle(400) };
+  const txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null }, sel);
+  const tap = async k => { await pg.evaluate(k => document.querySelector(`.av-row[data-k="${k}"]`).click(), k); await pg.settle(500) };
+  return { b, pg, errs, load, txt, tap };
+}
+
+(async () => {
+  try {
+    // —— 开关关：还是原来的空日卡 ——
+    let { b, pg, errs, load, txt, tap } = await open(false);
+    await load();
+    t('开关关：旧空日卡，没有时段行', !!(await pg.$('.av-empty')) && !(await pg.$('.av-day,.av-row')), await txt('.av-host'));
+    await b.close();
+
+    ({ b, pg, errs, load, txt, tap } = await open(true));
+    await pg.evaluate(() => { UI.day = 1; localStorage.removeItem('nbq_avail') }); await load();
+    const first = await txt('.av-day');
+    t('第一眼就完整：标题、一句话、这天的时段、发起一局', /明天暂无球局点亮你有空的时段，有人也空着就告诉你/.test(first || '') && /上午.*下午.*傍晚.*晚上/.test(first) && /发起一局$/.test(first), first);
+    t('明天四个时段都能选', await pg.evaluate(() => document.querySelectorAll('.av-day .av-row').length) === 4);
+    t('没有「还有一种遇见方式」、没有预设按钮', !/还有一种遇见方式|下班以后|周末白天/.test(first || ''));
+    t('第一次打开：灯依次醒来', await pg.evaluate(() => document.querySelector('.av-day').classList.contains('wake') && getComputedStyle(document.querySelector('.av-day .av-dot')).animationName === 'av-wake'));
+    await pg.settle(3600);
+    t('停 3.6 秒：字和按钮都没变', (await txt('.av-day')) === first, await txt('.av-day'));
+
+    // —— 点亮：当场存，结果留在卡里 ——
+    const k = await pg.evaluate(() => nbqAvailKey(avDay(1), 2));
+    await tap(k);
+    t('点亮：这一格亮起、写「已留」', await pg.evaluate(k => { const r = document.querySelector(`.av-row[data-k="${k}"]`); return r.classList.contains('on') && r.getAttribute('aria-pressed') === 'true' && r.textContent.includes('已留') }, k));
+    t('点亮：存的正是这一格', JSON.stringify(await pg.evaluate(() => FAKE.log.at(-1))) === JSON.stringify([{ day: await pg.evaluate(() => avDay(1)), part: 2 }]), await pg.evaluate(() => FAKE.log));
+    t('点亮：不弹层、不出提示条', !(await pg.$('#sheet.show,#mbg.show')) && (await pg.evaluate(() => TOASTS.length)) === 0, await pg.evaluate(() => TOASTS));
+    t('点亮：灯有亮起动画', await pg.evaluate(k => getComputedStyle(document.querySelector(`.av-row[data-k="${k}"] .av-dot`)).animationName.startsWith('av-on'), k));
+    t('日期条：明天的小点换成小绿环', await pg.evaluate(() => !!document.querySelector('.wd[data-day="1"].av-ring') && !document.querySelector('.wd[data-day="2"].av-ring')));
+    await pg.emulateMedia({ reducedMotion: 'reduce' });
+    t('减少动态效果：灯静止', await pg.evaluate(k => getComputedStyle(document.querySelector(`.av-row[data-k="${k}"] .av-dot`)).animationName === 'none', k));
+    await pg.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // —— 下次打开：先用本机记的那份画出来，不先暗后亮 ——
+    await pg.evaluate(() => { AV.st = null; AV.sel = new Set(); render() }); await pg.settle(200);
+    t('还没读到服务器：已留的那格照样亮着', await pg.evaluate(k => !!document.querySelector(`.av-row.on[data-k="${k}"]`), k));
+    await load();
+    t('重画后不再演醒来', await pg.evaluate(() => !document.querySelector('.av-day').classList.contains('wake')));
+
+    // —— 再点熄灭；连点两格都存上 ——
+    await tap(k);
+    t('熄灭：回到原样并存空', await pg.evaluate(k => !document.querySelector(`.av-row[data-k="${k}"]`).classList.contains('on') && FAKE.log.at(-1).length === 0, k));
+    const k2 = await pg.evaluate(() => nbqAvailKey(avDay(1), 3));
+    await pg.evaluate(([a, c]) => { document.querySelector(`.av-row[data-k="${a}"]`).click(); document.querySelector(`.av-row[data-k="${c}"]`).click() }, [k, k2]); await pg.settle(800);
+    t('连点两格：最后存的是两格', await pg.evaluate(() => FAKE.log.at(-1).length === 2 && FAKE.state.slots.length === 2), await pg.evaluate(() => FAKE.log));
+
+    // —— 没存上：退回原样，卡里一行小字 ——
+    await pg.evaluate(() => { FAKE.fail = true });
+    const k3 = await pg.evaluate(() => nbqAvailKey(avDay(1), 4));
+    await tap(k3);
+    t('没存上：那一格退回、写「没存上，再点一下」', await pg.evaluate(k => !document.querySelector(`.av-row[data-k="${k}"]`).classList.contains('on'), k3) && /没存上，再点一下/.test(await txt('.av-day') || ''), await txt('.av-day'));
+    t('没存上：已经存上的两格还亮着', await pg.evaluate(() => document.querySelectorAll('.av-row.on').length === 2));
+    await pg.evaluate(() => { FAKE.fail = false }); await tap(k3);
+    t('再点一下：存上，小字消失', await pg.evaluate(() => FAKE.state.slots.length === 3) && !/没存上/.test(await txt('.av-day') || ''));
+
+    // —— 当场配上：灯亮稳了再揭晓 ——
+    await pg.evaluate(() => { const other = Object.keys(USERS).find(x => x !== ME.id); FAKE.state.slots = []; FAKE.match = { id: 'i-day', day: avDay(2), part: 2, starts_at: new Date(+dayAt(2, '14:00')).toISOString(), game_id: null, mine: null, area: 'Glen Iris', courts: [], other: { id: other, nickname: '阿明', utr: 5.5 } }; UI.day = 2; localStorage.removeItem('nbq_avail') });
+    await load();
+    await tap(await pg.evaluate(() => nbqAvailKey(avDay(2), 2)));
+    t('配上：不马上弹', !(await pg.$('#sheet.show .av-sheet')));
+    await pg.settle(1400);
+    t('配上：约 1.2 秒后揭晓', /有人也空着/.test(await txt('#sheet.show .av-sheet') || ''), await txt('#sheet.show'));
+
+    t('页面没有报错', !errs.length, errs.slice(0, 4));
+    await b.close();
+  } catch (e) { t('脚本异常', false, e.message) }
+  console.log(`avail_day: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
+})();
