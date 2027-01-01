@@ -120,3 +120,55 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-more{display:block;margin:0 auto}
 .av-again{display:block;margin:12px 0 0;min-height:36px;border:1px solid var(--line);border-radius:18px;padding:6px 14px;background:#fff;color:var(--g);font:600 13px/1.4 inherit;cursor:pointer;text-align:left}
 
+
+/* 方向 B「点亮这一天」（NBQ_AVAIL_DAY_ON，细节分镜 B4）：字一次到齐、之后不换，只让灯动；点亮时浅绿从灯向左铺开 */
+.av-empty.av-day{align-items:stretch;text-align:left;padding:24px 18px 10px}   /* 温柔版（所有者 01-02）：多一点留白 */
+.av-day>b{padding:0 4px}
+.av-day>p{margin:6px 4px 18px;font-size:14px;line-height:1.7}
+.av-rows{display:flex;flex-direction:column;gap:10px}
+.av-row{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;min-height:56px;padding:0 18px;border:1px solid var(--line2,#EFF1EF);border-radius:16px;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .32s,transform .12s}
+.av-row::before{content:'';position:absolute;inset:0;background:var(--gs);clip-path:circle(0 at calc(100% - 25px) 50%);transition:clip-path .42s cubic-bezier(.3,0,.2,1)}
+.av-row>*{position:relative}
+.av-row:active{transform:scale(.98)}
+.av-row b{font-size:15px;font-weight:600;transition:color .2s .1s}
+.av-row small{font-size:12px;color:var(--dim);transition:color .2s .1s}
+.av-row em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--g)}
+.av-dot{flex:none;width:14px;height:14px;border-radius:5px;background:var(--gs)}
+.av-dot::after{content:'';position:absolute;inset:0;border-radius:5px;border:2px solid #2BA878;opacity:0}
+.av-row.on{border-color:var(--gs)}
+.av-row.on::before{clip-path:circle(150% at calc(100% - 25px) 50%)}
+.av-row.on :is(b,small){color:var(--g)}
+.av-row.on .av-dot{background:#2BA878;outline:5px solid color-mix(in srgb,var(--lime) 30%,transparent)}   /* 灯亮时一圈暖光，像傍晚球场的灯 */
+/* 第一次画出：一句话和时段依次浮上来，灯随后一盏盏醒来 */
+/* 节奏（所有者 01-02「舒服的节奏」）：标题先让人看清「没有球局」，停一拍（0.5 秒），再轻轻转到邀请：一句话和时段依次浮上来，灯像走廊里的灯一盏盏亮到底 */
+.av-day.wake>p,.av-day.wake .av-row{animation:av-up .46s calc(var(--i,0)*80ms + 500ms) cubic-bezier(.2,.8,.2,1) both}
+.av-day.wake .av-row{--i:calc(var(--n) + 1)}
+.av-day.wake .av-dot{animation:av-wake .5s calc(var(--n)*100ms + 1050ms) both}
+/* 小惊喜：附近真有人也留了这一段（接口只给时段，不给人数和是谁），灯先微微亮两下，写「有人也空着」 */
+.av-row.peer:not(.on) .av-dot{background:color-mix(in srgb,#2BA878 35%,var(--gs));outline:0 solid color-mix(in srgb,#2BA878 10%,transparent)}
+.av-row.peer:not(.on) em{font-weight:500}
+.av-day.wake .av-row.peer:not(.on) .av-dot{animation:av-wake .5s calc(var(--n)*100ms + 1050ms) both,av-twinkle 1.4s 1.6s ease-in-out both,av-far 8s 3s ease-in-out infinite}
+.av-day.wake .av-row.peer:not(.on) em{animation:av-in .5s 1.7s both}
+/* 有人也空着的那一格：灯慢慢呼吸（8 秒一个来回），像那边有人在 */
+.av-row.peer:not(.on) .av-dot{animation:av-far 8s 3s ease-in-out infinite}
+@keyframes av-far{50%{outline-width:4px}}
+/* 上周也留过这一段：只是轻轻提一句，不替人做决定 */
+.av-row.prev:not(.on):not(.peer) em{color:var(--dim);font-weight:400}
+@keyframes av-twinkle{30%,70%{background:#2BA878}50%{background:color-mix(in srgb,#2BA878 35%,var(--gs))}}
+/* 点亮：灯亮起稍微过冲、一圈光散开，之后慢呼吸两个来回；写在醒来后面，刚醒来就点也有动画 */
+.av-row.lit-now .av-dot{animation:av-on .32s cubic-bezier(.3,1.6,.5,1),av-litb 6s .4s 2 ease-in-out}
+.av-row.lit-now .av-dot::after{animation:av-glow .6s ease-out}
+.av-row.lit-now em{animation:av-in .2s .2s both}
+.av-row.fail .av-dot{animation:av-flicker .5s linear}
+@keyframes av-up{from{opacity:0;transform:translateY(8px)}}
+@keyframes av-wake{from{opacity:0;transform:scale(.7)}}
+@keyframes av-on{from{transform:scale(.6)}}
+@keyframes av-glow{from{opacity:.6;transform:scale(1)}to{opacity:0;transform:scale(2.4)}}
+@keyframes av-in{from{opacity:0}}
+@keyframes av-litb{50%{outline-width:8px;outline-color:color-mix(in srgb,var(--lime) 12%,transparent)}}   /* 不能叫 av-breathe：那是揭晓 / 等回应两格的呼吸，同名会把它盖掉 */
+@keyframes av-flicker{0%,40%,80%{opacity:1}20%,60%,100%{opacity:.25}}
+.av-day .av-note,.av-day .av-err{margin:10px 4px 0;font-size:12px;color:var(--mut)}
+.av-day .av-note{animation:av-in .3s .3s both}
+.wd.av-ring i span.z{box-sizing:border-box;background:none;border:1.5px solid var(--g)}
+.wd.av-ring i span.z{animation:av-in .3s .3s both}   /* 整行铺满之后，日期下的小环才出现：先这一格、再这一周 */
+@media(prefers-reduced-motion:reduce){.av-row,.av-row::before,.av-row *,.av-row .av-dot::after,.av-day>p,.av-day .av-note{animation:none!important;transition:none!important}}
