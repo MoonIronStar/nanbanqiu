@@ -12,6 +12,7 @@ const CODE = 'abc123def456';
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    if (process.env.NBQ_QJ) await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_quickjoin', '1') } catch (_) { } });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_board', '1'); localStorage.setItem('nbq_ff_avail', '0'); localStorage.setItem('nbq_ff_pn_bar', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} ${s}`;
@@ -28,11 +29,12 @@ const CODE = 'abc123def456';
         if (p === '/api/venues') return J(200, { venues: S.evil ? VENUES.map(v => ({ ...v, name: S.evil, short_name: S.evil })) : VENUES });
         if (p === '/api/me') return J(200, { registered: true, user: S.me });
         if (p === '/api/games') return J(200, { games: [g1(), g2()] });
-        if (p === '/api/games/mine') return J(200, { games: S.joined ? [g1()] : [], participants: S.joined ? [{ game_id: G1, user_id: HOST, role: 'host', status: 'approved', created_at: iso(-5), message: '' }, { game_id: G1, user_id: ME, role: 'player', status: 'approved', created_at: iso(-1), message: '' }] : [], profiles: { [HOST]: card(HOST, 'Han Liu', 1200), [ME]: S.me } });
+        if (p === '/api/games/mine') return J(200, { games: S.joined || S.pend ? [g1()] : [], participants: S.pend ? [{ game_id: G1, user_id: HOST, role: 'host', status: 'approved', created_at: iso(-5), message: '' }, { game_id: G1, user_id: ME, role: 'player', status: 'pending', created_at: iso(-1), message: '' }] : S.joined ? [{ game_id: G1, user_id: HOST, role: 'host', status: 'approved', created_at: iso(-5), message: '' }, { game_id: G1, user_id: ME, role: 'player', status: 'approved', created_at: iso(-1), message: '' }] : [], profiles: { [HOST]: card(HOST, 'Han Liu', 1200), [ME]: S.me } });
         if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
         if (p === '/api/profiles') return J(200, { profiles: { [HOST]: card(HOST, 'Han Liu', 1200) } });
         return J(404, { error: 'not_found' }) }
       if (p === '/api/me/pact') return J(200, { ok: true });
+      if (p === `/api/games/${G1}/requests`) return (S.pend = true, J(200, { status: 'pending' }));
       if (p === `/api/board/${CODE}/join`) return (S.joined = true, J(200, { status: 'approved' }));
       return J(404, { error: 'not_found' }) });
     await pg.route(SB + '/**', r => { const v = r.request().url().includes('/verify');
@@ -51,6 +53,13 @@ const CODE = 'abc123def456';
     await pg.fill('#ph', '0412 345 678'); await pg.click('[data-a="sendCode"]'); await pg.settle(400); await pg.waitForFunction(() => typeof document.querySelector('#otp')?.oninput === 'function');
     await pg.fill('#otp', '123456'); await pg.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.name, null, { timeout: 20000 }); await pg.settle(1200);
     T(tag('登录后仍在清单（场次还是直接加入）'), await pg.evaluate(id => { const g = GAMES.find(x => x.id === id); return !!g && g.join_mode === 'instant' && !!document.querySelector('#board') }, G1));
+    if (process.env.NBQ_QJ) {   // 「一个加入」打开：清单和单场同一条规则，发申请、等发起人确认（#2181）
+      await until(async () => S.pend);
+      await until(async () => /等待 Han[^\n]*确认/.test(await pg.evaluate(() => document.body.innerText)));
+      const t = await pg.evaluate(() => document.body.innerText);
+      T(tag('从清单点「加入」：只发一次申请、等确认，不走清单的直接加入'), S.log.filter(x => x !== 'POST /api/me/pact').join() === `POST /api/games/${G1}/requests` && /等待 Han[^\n]*确认/.test(t) && !/你已加入/.test(t), S.log);
+      S.pend = false; S.joined = true;   // 发起人接受了
+    } else {
     if (!S.joined) { if (!(await btn()).length) { await pg.click(`[data-bd="open"][data-g="${G1}"]`); await pg.settle(500) }
       if (!S.joined) { await pg.evaluate(() => [...document.querySelectorAll('[data-a="apply"]')].filter(x => x.offsetParent)[0]?.click()); await pg.settle(800) } }
     const confirm = async () => { await pg.evaluate(() => { const x = [...document.querySelectorAll('[data-ug="join"]')].filter(e => e.offsetParent)[0]; if (x) x.click() }); await pg.settle(800) };
@@ -61,6 +70,7 @@ const CODE = 'abc123def456';
     const told = await pg.evaluate(async () => { const got = []; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { got.push({ ...d, doc: document.title, path: location.pathname + location.search }) } });
       const x = [...document.querySelectorAll('[data-bd="tell"]')].filter(e => e.offsetParent)[0]; if (!x) return null; x.click(); await new Promise(r => setTimeout(r, 900)); return { got, after: location.pathname } });
     T(tag('加入后「告诉群里」：链接带场次和会员号，标题写谁加入了哪场'), told && told.got[0] && /\/b\/abc123def456\?j=Ab3k\.1288/.test(told.got[0].url) && /^Sam 加入了 周. \d\d:\d\d｜Han 约球接龙$/.test(told.got[0].title), told);
+    }
     await pg.evaluate(() => { if (typeof closeSheet === 'function') closeSheet(); if (typeof UF_CLOSE === 'function') UF_CLOSE() });
     await pg.goto('https://nanbanqiu.app/b/' + CODE); await until(async () => ((await board()) || {}).rows === 2);
     T(tag('再打开清单：名单里有我、缺位减一'), /Han、Sam/.test((await board()).txt) && /缺2/.test((await board()).txt), (await board()).txt);
@@ -76,6 +86,7 @@ const CODE = 'abc123def456';
   // ---------- 发起人（③）：入口 → 分享面板；发局日期多选 → 整批发布；一场不合格整批不发 ----------
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    if (process.env.NBQ_QJ) await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_quickjoin', '1') } catch (_) { } });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_board', '1'); localStorage.setItem('nbq_ff_avail', '0'); localStorage.setItem('nbq_ff_pn_bar', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} 发起人 ${s}`, S = { now: Date.now(), made: [], bodies: [], codes: 0, reject: false, toasts: [] };

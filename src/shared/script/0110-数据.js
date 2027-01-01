@@ -6,7 +6,7 @@ let APPLY_ETA=0;
 const etaChips=c=>c.start<=NOW?`<div class="lab">我大概多久能到 <span>必选</span></div><div class="qchips etas">${[10,20,30].map(m=>`<button data-eta="${m}">${m} 分钟</button>`).join('')}</div>`:'';
 const etaLine=p=>p&&p.eta_min?`<div class="pm eta">🚶 预计 ${p.eta_min} 分钟到（约 ${hm(new Date(p.created_at+p.eta_min*6e4))}）</div>`:'';
 const etaOf=n=>{const p=PARTS.find(x=>x.game_id===n.game_id&&x.user_id===n.from);return p&&p.eta_min?` · 预计 ${p.eta_min} 分钟到`:''};
-const lateNote=c=>c.lateOpen&&!c.isHost&&!c.mine?`<div class="cap" style="text-align:center;margin-bottom:8px">已开打 · ${hm(new Date(+c.start+LATE_JOIN))} 前还能申请加入</div>`:'';
+const lateNote=c=>c.lateOpen&&!c.isHost&&!c.mine?`<div class="cap" style="text-align:center;margin-bottom:8px">已开打 · ${hm(new Date(+c.start+LATE_JOIN))} 前还能${NBQ_QUICKJOIN_ON?'':'申请'}加入</div>`:'';
 // 「留个时间」约成的局，球场还没订时（说明仍是这句占位话，改了球场库里自动清掉）：各处场名显示「场地待定」
 const GAME_TBD='场地两人商量着定';
 const gameVen=g=>g.note===GAME_TBD&&VEN[g.venue_id]?{...VEN[g.venue_id],short:'场地待定',name:'场地待定',suburb:'还没订场',address:'',tbd:true}:VEN[g.venue_id];

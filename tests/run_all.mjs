@@ -146,6 +146,9 @@ const PG_HELPERS = ['admin_kit', 'cluster', 'queries'];
   for (const f of fs.readdirSync(path.join(HERE, 'pg')).filter(f => f.endsWith('.mjs')).sort()) if (!used.has(path.join(HERE, 'pg', f)) && !PG_HELPERS.includes(f.slice(0, -4))) {
     const n = f.slice(0, -4), e = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     add('pg', 'pg/' + n, ['node', path.join(HERE, 'pg', f)], { pass: [new RegExp(`(^|\\n)${e}: \\d+ (passed, 0 failed|通过, 0 失败)(?!\\w)`)], timeout: 300 }) } }
+add('frontend', 'frontend/quick_join', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/quick_join.js')], { pass: [/quick_join: \d+ 通过, 0 失败/], timeout: 400 });   // 一个「加入」#2181：打过球也等确认 / 不用我确认 / 新用户 / 开打后 / 失败 / 开关关
+add('frontend', 'frontend/board', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/board.js')], { pass: [/board: \d+ 通过, 0 失败/], timeout: 400 });   // 本周球局单 #2125
+add('frontend', 'frontend/board@quickjoin', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/board.js')], { env: { NBQ_QJ: '1' }, pass: [/board: \d+ 通过, 0 失败/], timeout: 400 });   // 「一个加入」打开时，球局单和单场同一条规则：发申请、等确认
 add('frontend', 'frontend/verify', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify.js')], { pass: [/\d+ passed, 0 failed/], timeout: 1200 });
 add('frontend', 'frontend/verify2', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/verify2.js')], { pass: [/\d+ passed, 0 failed/], timeout: 900 });
 add('frontend', 'frontend/side', ['node', '-r', PRELOAD, path.join(HERE, 'frontend/side.js')], { pass: [/\d+ passed, 0 failed/], timeout: 300 });   // 第八批 场边接入
