@@ -5,10 +5,11 @@
 // 「附近」依据：社交场次按定位距离排、只留当前距离圈（src/shared/script/0636、0631）。
 // 小字信息出处：docs/design/俱乐部模块_总方案.md §2、§4（发现页按日期、详情的时间 / 费用 / 参加方式、直接去=导航、要报名=官网）。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
+const SIGN=fs.readFileSync(__dirname+'/../../logos/03_点式签名-居中.svg');
 // 定向（01-01）：功能名大字做主角（所有者喜欢这个框架和衬线斜体）；说明用大白话；「一个人出门，一群人打球」是叙事句，不作标题。
 (async()=>{const [IN,OUT]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
-const url=await p.evaluate(async(src)=>{
+const url=await p.evaluate(async([src,mark])=>{
 const im=new Image();im.src=src;await im.decode();
 const W=1620,H=2160,k=W/1024,Y0=560,Y1=1270,sh=Math.round((Y1-Y0)*k),top=H-sh,cv=document.getElementById('c');cv.width=W;cv.height=H;
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingQuality='high';return[c,q]};
@@ -54,12 +55,11 @@ T('南伴球新功能 · 现已上线',M,204,'600 34px '+sans,'#DCEA85',10);
 T('Club Social',M-10,452,'italic 400 252px Baskerville,"Times New Roman",serif','#FFF6DC',-1);
 T('一个人出门，一群人打球。',M,608,'400 64px '+serif,ink(.98),8);
 ['不用凑人，不用组局。','挑一场附近俱乐部的社交球。','时间、费用、怎么参加，打开南伴球就能看。'].forEach((t,i)=>T(t,M,730+i*76,'400 41px '+serif,ink(.86),4));
-// 潜水落款（右对齐到边距）
-g.font='400 20px "Avenir Next"';g.letterSpacing='5px';const url='WWW.NANBANQIU.APP',uw=g.measureText(url).width-5,R=W-M;
-g.font='600 44px '+sans;g.letterSpacing='14px';const nw=g.measureText('南伴球').width-14,cx=R-uw/2,cy=H-M+4;
-const dot=(x,y,r)=>{g.beginPath();g.arc(cx+x,cy-64+y,r,0,7)};
-g.fillStyle='#C6EA3D';dot(-12,-4,11);g.fill();dot(8,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5;g.stroke();
-T('南伴球',cx-nw/2,cy,'600 44px '+sans,'#fff',14);
-T(url,R-uw,cy+44,'400 20px "Avenir Next"','rgba(232,234,246,.6)',5);
-return cv.toDataURL('image/jpeg',.94)},src);
+// 落款：标志用 marketing/logos/03_点式签名-居中.svg（两个纯色点，不描边、不带球缝：缩小后球缝像黑圈）；网址为「潜水网址」（所有者 12-29，见复用/dive_url.py：淡、拉开字距）
+const parts=[['WWW',19.5],['.',19.5],['NANBANQI',3],['U',19.5],['.',19.5],['AP',19.5],['P',0]];
+g.font='400 24px "Avenir Next"';g.fillStyle='rgba(214,211,245,.34)';
+const run=at=>{let x=0;for(const[t,ls]of parts){g.letterSpacing=ls+'px';if(at!==null)g.fillText(t,at+x,H-M+40);x+=g.measureText(t).width}return x};
+const uw=run(null),ux=W-M-uw;run(ux);
+const lg=new Image();lg.src=mark;await lg.decode();const lw=196,lh=lw*lg.height/lg.width;g.drawImage(lg,ux+(uw-lw)/2,H-M-14-lh,lw,lh);
+return cv.toDataURL('image/jpeg',.94)},[src,'data:image/svg+xml;base64,'+SIGN.toString('base64')]);
 fs.writeFileSync(OUT,Buffer.from(url.split(',')[1],'base64'));await b.close()})();
