@@ -62,11 +62,11 @@ g.fillStyle='#FFF6DC';g.fillText('Club Social',M+m.actualBoundingBoxLeft,base);
 T('一个人出门，一群人打球。',M,base+160,'400 60px '+serif,ink(.98),8);
 ['不用凑人，不用组局。','挑一场附近俱乐部的社交球。','时间、费用、怎么参加，打开南伴球就能看。'].forEach((t,i)=>T(t,M,base+272+i*72,'400 39px '+serif,ink(.84),4));
 // 落款：标志用 marketing/logos/03_点式签名-居中.svg（两个纯色点，不描边、不带球缝：缩小后球缝像黑圈）；网址为「潜水网址」（所有者 12-29，见复用/dive_url.py：淡、拉开字距）
-// 克制版（01-01）：缩小，右缘对齐、往角上收（边距 E 小于正文的 M）
+// 克制版（01-01）：缩小、往角上收（边距 E 小于正文的 M）；标志在网址正上方居中，不右对齐
 const E=96,parts=[['WWW',15],['.',15],['NANBANQI',2.5],['U',15],['.',15],['AP',15],['P',0]];
 g.font='400 20px "Avenir Next"';g.fillStyle='rgba(214,211,245,.34)';
 const run=at=>{let x=0;for(const[t,ls]of parts){g.letterSpacing=ls+'px';if(at!==null)g.fillText(t,at+x,H-E+4);x+=g.measureText(t).width}return x};
-const uw=run(null);run(W-E-uw);
-const lg=new Image();lg.src=mark;await lg.decode();const lw=136,lh=lw*lg.height/lg.width;g.drawImage(lg,W-E-lw,H-E-36-lh,lw,lh);
+const uw=run(null),ux=W-E-uw;run(ux);
+const lg=new Image();lg.src=mark;await lg.decode();const lw=136,lh=lw*lg.height/lg.width;g.drawImage(lg,ux+(uw-lw)/2,H-E-36-lh,lw,lh);
 return cv.toDataURL('image/jpeg',.94)},[src,'data:image/svg+xml;base64,'+SIGN.toString('base64')]);
 fs.writeFileSync(OUT,Buffer.from(url.split(',')[1],'base64'));await b.close()})();
