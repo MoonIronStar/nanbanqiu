@@ -102,12 +102,12 @@ async function open(day, dpr) {
     await pg.evaluate(async () => { AV.at = 0; await avLoad(true) });
     await pg.evaluate(() => { render(); void document.body.offsetHeight; document.getAnimations().forEach(a => a.pause()) });
     for (let ms = 0; ms <= 960; ms += 40) await shot('a_' + String(ms).padStart(4, '0'), ms);
-    await pg.evaluate(() => document.getAnimations().forEach(a => a.finish())); await pg.settle(300);
+    await pg.evaluate(() => document.getAnimations().forEach(a => { try { a.finish() } catch (_) { a.play() } })); await pg.settle(300);
     const kt = await pg.evaluate(() => { const r = document.querySelectorAll('.av-day .av-row')[1]; return r && r.dataset.k });
     if (kt) {
       await pg.evaluate(k => { const r = document.querySelector(`.av-row[data-k="${k}"]`); r.click(); void getComputedStyle(r, '::before').clipPath; void document.body.offsetHeight; document.getAnimations().forEach(a => a.pause()) }, kt);
       for (let ms = 0; ms <= 720; ms += 40) await shot('b_' + String(ms).padStart(4, '0'), ms);
-      await pg.evaluate(() => document.getAnimations().forEach(a => a.finish())); await pg.settle(300); await pg.screenshot({ path: path.join(out, 'b_9999.png') });
+      await pg.evaluate(() => document.getAnimations().forEach(a => { try { a.finish() } catch (_) { a.play() } })); await pg.settle(300); await pg.screenshot({ path: path.join(out, 'b_9999.png') });
     }
     t('动效留档：两段帧都存下', fs.readdirSync(out).filter(f => f.endsWith('.png')).length >= 40, fs.readdirSync(out).length);
     await b.close();
