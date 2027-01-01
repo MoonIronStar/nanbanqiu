@@ -1,6 +1,6 @@
 // #49 PR①：后台开关接口（GET /switches · POST /switches/set）。权限（只有 owner，运营 / 只读 403）、必须填理由、开关名 / 值校验、留痕、切换后库里读得到。
 // 前台怎么响应开关在 pg/switches 测。
-import { adminKit } from './admin_kit.mjs';
+import fs from 'fs'; import path from 'path'; import { adminKit } from './admin_kit.mjs';
 const K = await adminKit('admin_switches'), { T, call, as, one } = K;
 try {
   await K.guards('GET', '/admin/api/switches'); await K.guards('POST', '/admin/api/switches/set', { key: 'maintenance', on: true, reason: '测试维护' });
@@ -29,5 +29,27 @@ try {
     r = await set({ key: k, on: false, reason: '恢复功能' }); T(k + ' 关 → 公开读不再出现', r.s === 200 && !(k in (await one(`select app_switches_get() j`)).j), r);
   }
   for (const k of ['off_', 'off_Bad', 'off_a-b', 'buddies', 'off_' + 'x'.repeat(41)]) { r = await set({ key: k, on: true, reason: '测试非法键' }); T('非法键 ' + k.slice(0, 12) + ' → 422', r.s === 422, r); }
+  // 远程开放（ADR 0017 修订 1，迁移 20270228）：on_<功能> 只放行登记名单（现在只有 on_social）；默认没有这一行 = 未开放
+  const pub = async () => (await one(`select app_switches_get() j`)).j, rows = async () => (await one(`select count(*)::int n from app_switches where key like 'on\\_%'`)).n, ON = { key: 'on_social', on: true, reason: '测试开放活动' };
+  T('on_social 默认没有行、公开读没有这个键', await rows() === 0 && !('on_social' in await pub()));
+  r = await set(ON, as.operator); T('运营开放 → 403', r.s === 403, r);
+  r = await set(ON, as.viewer); T('只读开放 → 403', r.s === 403, r);
+  r = await set({ ...ON, reason: '' }); T('开放不填理由 → 422', r.s === 422 && r.j.error === 'admin_reason_required', r);
+  for (const k of ['on_', 'on_Bad', 'on_x', 'on_ao_wall', 'on_social_ask', 'on_social2', 'xon_social', 'on_social\n', ['on_social']]) { r = await set({ ...ON, key: k }); T('没登记的 on 键 ' + JSON.stringify(k) + ' → 422', r.s === 422, r) }
+  T('以上都没写进库', await rows() === 0);
+  r = await set(ON); T('owner 开放 → 200，公开读和后台列表都是开，留痕', r.s === 200 && (await pub()).on_social === true && (await call('GET', '/admin/api/switches', { cookie: as.owner })).j.switches.some(x => x.key === 'on_social' && x.is_on) && !!(await one(`select 1 from admin_audit_log where action='switch.set' and target='on_social' and detail->>'on'='true' and detail->>'reason'='测试开放活动'`)), r);
+  r = await set({ key: 'off_social', on: true, reason: '测试熄灭压过' }); T('off_social 与 on_social 互不覆盖，公开读两个都给', r.s === 200 && (await pub()).on_social === true && (await pub()).off_social === true, r);
+  await set({ key: 'off_social', on: false, reason: '恢复功能' });
+  r = await set({ ...ON, on: false, reason: '测试收回入口' }); T('收回 → 200，公开读不再出现，固定项不变', r.s === 200 && !('on_social' in await pub()) && Object.keys(await pub()).length === 6, r);
+  // 迁移：旧库（20261125 的约束和函数）升级、可重复跑、不动现有行；回退 = 先删 on_* 行再重跑 20261125
+  const mig = f => fs.readFileSync(path.join(K.dir, 'server/migrations', f), 'utf8'), OLD = mig('20261125_off_switches.sql'), NEW = mig('20270228_on_switches.sql');
+  const fails = async sql => { try { await K.q(sql); return false } catch (e) { return e.code || true } }, snap = async () => JSON.stringify((await K.q('select * from app_switches order by key')).rows);
+  T('库里有 on_* 行时旧约束加不上（回退要先删行）', await fails(OLD) === '23514');
+  await K.q(`delete from app_switches where key like 'on\\_%'`); await K.q(OLD);
+  T('删掉后能回退：旧库不收 on_*', await fails(`insert into app_switches(key, is_on) values ('on_social', true)`) === '23514');
+  const before = await snap(); await K.q(NEW); await K.q(NEW);
+  T('旧库升级、跑两遍：不插行、不改现有行', await snap() === before);
+  r = await set(ON); T('升级后能开放', r.s === 200 && (await pub()).on_social === true, r);
+  for (const k of ['on_', 'on_Bad', 'on_' + 'x'.repeat(41), 'buddies']) T('库约束仍拦 ' + k.slice(0, 10), await fails(`insert into app_switches(key, is_on) values ('${k}', true)`) === '23514');
   await K.done();
 } catch (e) { await K.done(e) }

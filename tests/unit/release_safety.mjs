@@ -34,6 +34,10 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
   T('③ 接口返回只取 off_* 且为 true', JSON.stringify(a.nbqOffPick({ switches: { maintenance: true, off_x: true, off_y: false, 'off_Bad': true } })) === '["off_x"]');
   T('③ 接口返回异常 = null（调用方不改已记的）', a.nbqOffPick(null) === null && a.nbqOffPick({}) === null && a.nbqOffPick({ switches: 1 }) === null);
 }
+// ③a 远程开放名单（ADR 0017 修订 1）：后台接口放行的 on_* = 登记的 remote_on，每个都对应一个已登记、正式站默认关、另有 off_* 能熄灭的开关
+{ const on = C.remote_on || [], api = ((rd('server/admin/api.mjs').match(/^const REMOTE_ON = \[([^\]]*)\];/m) || [, ''])[1].match(/\w+/g) || []);
+  T('③a 后台接口放行的 on_* = 登记的 remote_on', on.length > 0 && same(api, on), { api, on });
+  for (const k of on) T(`③a ${k} 键名合法，对应的开关已登记且正式站默认关`, /^on_[a-z0-9_]{1,40}$/.test(k) && C.flags['NBQ_' + k.slice(3).toUpperCase() + '_ON'] === false, k); }
 // ③ 后台「前台功能」清单（ADR 0017）：必须等于登记的开关（登记 = 可被远程关），键名 = off_<去前后缀小写>
 { const adm = rd('src/admin/script/0365-真数据_开关.js'), ff = (adm.match(/const RSW_FF=\[(.*?)\];/s) || [, ''])[1], items = (adm.match(/const RSW_ITEMS=\[(.*?)\]\];/s) || [, ''])[1];
   const ks = [...ff.matchAll(/\['(off_[a-z0-9_]+)','/g)].map(m => m[1]);   // 只扫 RSW_FF 一段：流程闸门开关在 RSW_ITEMS，不是前台功能
