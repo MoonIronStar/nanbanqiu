@@ -426,6 +426,10 @@ const ROUTES = {
     if (b.eta != null && !Number.isInteger(b.eta)) throw Object.assign(new Error('invalid'), { code: '22023' });   // 预计几分钟到（开打后才申请的人选）
     return { status: (await one(q, 'select api_apply($1, $2, $3) as s', [x.id, b.message ?? null, b.eta ?? null])).s } }, { ids: ['id'] }),
   'POST /api/games/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_join($1) as s', [x.id])).s }), { ids: ['id'], body: false }),
+  // 一个「加入」（#2181 原路走短，迁移 20270229）：直接进还是等确认由库判断，回 approved / pending。off_quickjoin 开 = 不认「打过球」，回到原规则
+  'POST /api/games/:id/enter': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (b.eta != null && !Number.isInteger(b.eta)) throw bad();
+    return { status: (await one(q, 'select api_enter($1, $2, $3) as s', [x.id, b.eta ?? null, !(await switchesOf(d)).off_quickjoin])).s } }, { ids: ['id'] }),
   'POST /api/games/:id/requests/:uid/approve': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_approve($1, $2) as r', [x.id, x.uid])).r, { ids: ['id', 'uid'], body: false }),
   'POST /api/games/:id/requests/:uid/decline': (req, d, p) => act(req, d, p, async (q, b, x) => {
     await q('select api_decline($1, $2, $3, $4)', [x.id, x.uid, typeof b.reason === 'string' ? b.reason : null, typeof b.note === 'string' ? b.note : null]); return { ok: true } }, { ids: ['id', 'uid'] }),

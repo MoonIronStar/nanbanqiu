@@ -429,6 +429,12 @@
 - 通知：发起人 joined
 - 事件：game_join_instant（前端）
 
+### POST /api/games/:id/enter `{eta?}` · `api_enter(game_id, eta, known)`（#2181，迁移 20270229）
+- 一个「加入」，返回 `{status:'approved'|'pending'}`，旧的 `/join`、`/requests` 不变
+- 直接进：没开打、发起人没对我设「少遇到」，且（和发起人打过算数的球，不看水平；或 instant 局且水平在范围）；这一场被发起人亲手婉拒过的，打过球也走确认
+- 其余走 `api_apply`（不带留言；开打后带 `eta`）。检查、频率、写入、通知与 `/join`、`/requests` 各自一致；不告诉对方为什么要等确认
+- `off_quickjoin` 开 → 不认「打过球」，其余不变
+
 ### POST /api/games/:id/requests/:uid/approve · `api_approve(game_id, user_id)`
 - 谁：发起人，否则 403 `not_host`
 - 检查：带状态条件 `status = 'pending'`（影响 0 行 → 409 `state_changed`）；过了申请截止 → 409 `application_expired`；刚好被占满 → 数据库按「满员自动结束」处理并通知申请人，接口返回 200 `{status:'rejected', reason:'full_auto'}`

@@ -120,7 +120,7 @@ try {
     'POST /api/watch/posts', 'PUT /api/sideline/photos/:name', 'DELETE /api/me', 'POST /api/me/restore', 'POST /api/push/subscriptions', 'POST /api/me/register', 'POST /api/venues/suggest',
     'PUT /api/avail', 'PUT /api/avail/notify', 'PUT /api/avail/women', 'POST /api/avail/peers'];
   // 别人公开内容上的互动（加入、申请、送球、回复、分享……）：本来就允许任何人做，规则由各自的测试守
-  const OPEN = ['POST /api/games/:id/requests', 'POST /api/games/:id/join', 'POST /api/board/:code/join', 'PUT /api/players/:id/pref', 'POST /api/sideline/posts/:id/replies', 'PUT /api/sideline/posts/:id/ball', 'DELETE /api/sideline/posts/:id/ball',
+  const OPEN = ['POST /api/games/:id/requests', 'POST /api/games/:id/join', 'POST /api/games/:id/enter', 'POST /api/board/:code/join', 'PUT /api/players/:id/pref', 'POST /api/sideline/posts/:id/replies', 'PUT /api/sideline/posts/:id/ball', 'DELETE /api/sideline/posts/:id/ball',
     'POST /api/sideline/posts/:id/hide', 'POST /api/sideline/posts/:id/share', 'POST /api/watch/posts/:id/join', 'POST /api/map/:layer', 'POST /api/map/:layer/nearby', 'POST /api/map/place/:no/feel'];
   const src = fs.readFileSync(path.join(DIR, 'server/api/handler.mjs'), 'utf8');
   const routes = [...src.matchAll(/^\s*'((?:POST|PUT|PATCH|DELETE) \/api\/[^']+)':/gm)].map(m => m[1]);

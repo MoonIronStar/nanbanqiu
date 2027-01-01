@@ -1,0 +1,5 @@
+{
+ "api_routes": [
+  "POST /api/games/:id/enter"
+ ]
+}
