@@ -59,6 +59,12 @@ try {
   await set('maintenance', false);
   r = await call('GET', '/api/me', tOld); T('关掉后恢复：接口照常', r.s === 200, r.s);
 
+  // 远程开放（ADR 0017 修订 1）：不登录也读得到已开的 on_*；收回后不出现；on_* 不影响任何接口
+  await admin.query(`insert into app_switches(key, is_on) values ('on_social', true)`);
+  r = await call('GET', '/api/switches'); T('on_social 开 → 公开读出现，别的接口照常', r.j.switches.on_social === true && Object.keys(r.j.switches).length === 7 && (await call('GET', '/api/me', tOld)).s === 200, r);
+  await set('on_social', false);
+  r = await call('GET', '/api/switches'); T('on_social 收回 → 公开读不列', r.s === 200 && !('on_social' in r.j.switches) && Object.keys(r.j.switches).length === 6, r);
+
   // 读不到开关（库里表不见了 / 连不上）→ 按全关，不把全站拦住；缓存：默认 5 秒内不重读
   await set('maintenance', true); await call('GET', '/api/me', tOld);   // 不缓存的依赖先把「维护开」读进内存缓存
   const cached = { ...deps, switchesTtlMs: 60000 };

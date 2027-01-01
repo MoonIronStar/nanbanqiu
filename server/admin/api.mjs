@@ -91,6 +91,7 @@ const noOk = v => Number.isInteger(v) && v > 0 && v < 1e9;                      
 const codeOk = v => typeof v === 'string' && /^[A-Za-z0-9]{3,20}$/.test(v);
 const reasonOk = v => typeof v === 'string' && v.length <= 200;                               // 理由：长度上限在这里，「至少 4 个字」由数据库按权限判断（不需要理由的动作可以空）
 const cityOk = v => typeof v === 'string' && /^[a-z]{2,12}$/.test(v);
+const REMOTE_ON = ['on_social'];   // 允许远程开放的功能（ADR 0017 修订 1）：= release_contract.json 的 remote_on，加一个要所有者决定
 const notFound = () => Object.assign(new Error('not_found'), { code: 'not_found' });
 // 会员编号 → id：在后台数据库角色下查（行级安全：限城市的管理员查不到别的城市的人 → 404）
 const sbTarget = b => (b.kind === 'post' && UUID.test(b.id || '')) || (b.kind === 'reply' && /^\d{1,18}$/.test(String(b.id ?? '')));
@@ -683,7 +684,7 @@ export const ROUTES = {
     switches: (await db.query('select key, is_on, updated_at from app_switches order by key')).rows,
   })) },
   'POST /admin/api/switches/set': { name: 'switches_set', perm: 'switch.set', body: true, run: (req, d, b, route) => {
-    if (!(['register_paused', 'maintenance', 'sms_paused', 'photos_paused'].includes(b.key) || (typeof b.key === 'string' && /^off_[a-z0-9_]{1,40}$/.test(b.key))) || typeof b.on !== 'boolean' || !reasonOk(b.reason)) return fail(bad(), 'switches_set');
+    if (!(['register_paused', 'maintenance', 'sms_paused', 'photos_paused'].includes(b.key) || (typeof b.key === 'string' && /^off_[a-z0-9_]{1,40}$/.test(b.key)) || REMOTE_ON.includes(b.key)) || typeof b.on !== 'boolean' || !reasonOk(b.reason)) return fail(bad(), 'switches_set');
     return authed(req, d, route, async db => { await db.query('select admin_set_switch($1, $2, $3)', [b.key, b.on, b.reason]); return { ok: true } }, b);
   } },
   // 内部账号（#717 P2 步 2-2，方案 #732）：只有 owner（internal.mark）；列表只给昵称 / 编号 / 标记时间，不含手机号；标记 / 取消必须填理由，留痕
