@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const [S,O]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(S+'/src.webp').toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
-for(const v of ['a','b']){const url=await p.evaluate(async([src,v])=>{
+for(const v of ['a','b','c']){const url=await p.evaluate(async([src,v])=>{
 const im=new Image();im.src=src;await im.decode();const w=im.width,h=im.height;
 const base=document.createElement('canvas');base.width=w;base.height=h;const q=base.getContext('2d');q.drawImage(im,0,0);
 const d=q.getImageData(0,0,w,h),px=d.data,o=px.slice();const sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -41,16 +41,35 @@ if(v=='a'){
  const end=T('有几盏是球场',W/2-24,536,'700 136px '+serif,ivory,20);
  g.shadowBlur=0;ball(end+44,514,24);g.shadowColor='rgba(4,10,30,.45)';g.shadowBlur=18;
  T('下班以后，去附近的俱乐部打一场',W/2,646,'300 39px '+sans,'rgba(251,241,220,.88)',7);
-}else{
+}else if(v=='b'){
  T('南伴球',W/2,330,'700 168px '+serif,ivory,26);
  g.shadowBlur=0;ball(W/2+322,166,27);g.shadowColor='rgba(4,10,30,.45)';g.shadowBlur=18;
  T('CLUB  SOCIAL  NIGHTS',W/2,440,'400 46px '+sans,ivory,12);
  g.fillStyle='rgba(251,241,220,.55)';g.fillRect(W/2-40,492,80,2);
  T('天一黑，球场就亮了',W/2,574,'600 46px '+serif,'rgba(251,241,220,.92)',14);
+}else{
+ // c（01-01 定稿方向）：所有者文案 + 两个标签；句读悬挂，汉字本身居中
+ const head=(t,p,y)=>{const f='600 138px '+serif;g.font=f;g.letterSpacing='18px';const m=g.measureText(t).width-18;T(t+p,W/2-m/2,y,f,ivory,18,'left')};
+ head('天黑了','，',372);head('球场亮了','。',556);
+ g.shadowBlur=0;
+ const wid=(t,f,ls)=>{g.font=f;g.letterSpacing=ls+'px';return g.measureText(t).width-ls};
+ const f1='600 32px '+sans,f2='500 28px '+sans,t1='新上线',t2='CLUB SOCIAL NIGHT',w1=wid(t1,f1,6)+56,w2=wid(t2,f2,6)+56,gap=22,x=(W-w1-w2-gap)/2,y=642,hh=62;
+ g.fillStyle='#CDEB3E';g.beginPath();g.roundRect(x,y,w1,hh,hh/2);g.fill();T(t1,x+28,y+43,f1,'#0B2236',6,'left');
+ g.strokeStyle='rgba(251,241,220,.62)';g.lineWidth=2;g.beginPath();g.roundRect(x+w1+gap,y,w2,hh,hh/2);g.stroke();T(t2,x+w1+gap+28,y+41,f2,ivory,6,'left');
 }
 g.shadowBlur=0;
-if(v=='a'){g.beginPath();g.fillStyle='#CDEB3E';g.arc(W/2-20,H-190,13,0,7);g.fill();g.beginPath();g.arc(W/2+8,H-174,8,0,7);g.fill();
+if(v=='c'){
+ // 潜水落款 = 海报字标（marketing/footer.py mark，1.5 倍）+ 潜水网址（字距同 dive_url.py）
+ const k=1.5,cy=1999;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*k,cy-26*k+y*k,r*k,0,7)};
+ g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#081429';g.lineWidth=2.5*k;g.stroke();
+ g.shadowColor='rgba(4,10,30,.5)';g.shadowBlur=12;T('南伴球',W/2,cy+22*k,'700 60px '+sans,'#fff',21);g.shadowBlur=0;
+ const parts=[['WWW',13],['.',13],['NANBANQI',2],['U',13],['.',13],['AP',13],['P',0]];
+ g.font='400 24px "Avenir Next"';g.fillStyle='rgba(214,211,245,.42)';g.textAlign='left';
+ const run=draw=>{let x=0;for(const[t,ls]of parts){g.letterSpacing=ls*1.5+'px';if(draw!==null)g.fillText(t,draw+x,H-52);x+=g.measureText(t).width}return x};
+ run((W-run(null))/2);
+}
+else if(v=='a'){g.beginPath();g.fillStyle='#CDEB3E';g.arc(W/2-20,H-190,13,0,7);g.fill();g.beginPath();g.arc(W/2+8,H-174,8,0,7);g.fill();
  T('南伴球',W/2,H-108,'600 52px '+sans,ivory,18);}
-T(v=='a'?'MELBOURNE  ·  www.NanBanQiu.app':'MELBOURNE, AUSTRALIA  ·  www.NanBanQiu.app',W/2,H-56,'400 26px '+sans,'rgba(251,241,220,.72)',5);
+if(v!='c')T(v=='a'?'MELBOURNE  ·  www.NanBanQiu.app':'MELBOURNE, AUSTRALIA  ·  www.NanBanQiu.app',W/2,H-56,'400 26px '+sans,'rgba(251,241,220,.72)',5);
 return cv.toDataURL('image/jpeg',.94)},[src,v]);
 fs.writeFileSync(O+'/aerial-'+v+'.jpg',Buffer.from(url.split(',')[1],'base64'))}await b.close()})();
