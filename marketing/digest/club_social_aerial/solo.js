@@ -51,10 +51,16 @@ const b2=g.createLinearGradient(0,H-360,0,H);b2.addColorStop(0,'rgba(10,22,30,0)
 // 版面（01-01 重排）：四边同一边距 M；三层——功能名（主角）→ 一句叙事 → 同一字号的三行说明；去掉短横线，落款移到右下，不压球拍
 const ink=a=>'rgba(251,243,226,'+a+')',serif='"Songti SC",serif',sans='"PingFang SC",sans-serif',M=144;
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width-ls};
-T('南伴球新功能 · 现已上线',M,204,'600 34px '+sans,'#DCEA85',10);
-T('Club Social',M-10,452,'italic 400 252px Baskerville,"Times New Roman",serif','#FFF6DC',-1);
-T('一个人出门，一群人打球。',M,608,'400 64px '+serif,ink(.98),8);
-['不用凑人，不用组局。','挑一场附近俱乐部的社交球。','时间、费用、怎么参加，打开南伴球就能看。'].forEach((t,i)=>T(t,M,730+i*76,'400 41px '+serif,ink(.86),4));
+// 页头（01-01）：杂志刊头式——两端小字 + 细线，功能名撑满版心
+const R=W-M,TR=(t,y,font,fill,ls)=>{g.font=font;g.letterSpacing=ls+'px';T(t,R-(g.measureText(t).width-ls),y,font,fill,ls)};
+T('南伴球新功能',M,176,'500 30px '+sans,ink(.82),12);TR('现已上线',176,'600 30px '+sans,'#DCEA85',12);
+g.fillStyle=ink(.3);g.fillRect(M,208,R-M,1.5);
+const face=n=>'italic 400 '+n+'px Baskerville,"Times New Roman",serif';
+g.letterSpacing='0px';g.font=face(300);let m=g.measureText('Club Social');const fs2=300*(R-M)/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight);
+g.font=face(fs2);m=g.measureText('Club Social');const base=262+m.actualBoundingBoxAscent;
+g.fillStyle='#FFF6DC';g.fillText('Club Social',M+m.actualBoundingBoxLeft,base);
+T('一个人出门，一群人打球。',M,base+160,'400 60px '+serif,ink(.98),8);
+['不用凑人，不用组局。','挑一场附近俱乐部的社交球。','时间、费用、怎么参加，打开南伴球就能看。'].forEach((t,i)=>T(t,M,base+272+i*72,'400 39px '+serif,ink(.84),4));
 // 落款：标志用 marketing/logos/03_点式签名-居中.svg（两个纯色点，不描边、不带球缝：缩小后球缝像黑圈）；网址为「潜水网址」（所有者 12-29，见复用/dive_url.py：淡、拉开字距）
 // 克制版（01-01）：缩小，右缘对齐、往角上收（边距 E 小于正文的 M）
 const E=96,parts=[['WWW',15],['.',15],['NANBANQI',2.5],['U',15],['.',15],['AP',15],['P',0]];
