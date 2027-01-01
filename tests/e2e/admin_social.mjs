@@ -168,6 +168,22 @@ try {
   await p.fill(f('fee_visitor'), '20'); await p.click('[data-svr="save"]');
   T('别人刚改过：不覆盖，提示并收起重读', await until(async () => !(await has(f('fee_visitor'))) && /刚被别人改过/.test(await txt(p, 'body'))) && (await cur()).fee === 18, await cur());
   T('全程没有页面错误', !pe.length, pe); await ctx.close();
+
+  // 开关页「开放新功能」（ADR 0017 修订 1，#1988）：未开放 → 开放 → 被远程关闭 → 恢复 → 收回；理由必填；失败有提示
+  { const { p, pe, ctx } = await session('han@x.com'), card = () => txt(p, '[data-rswon="on_social"]'), row = k => one('select is_on from app_switches where key=$1', [k]);
+    const offPill = () => p.evaluate(() => document.querySelector('[data-rsw="set"][data-k="off_social"]').closest('.card').querySelector('.pill').textContent);
+    const go = async (k, reason) => { await p.click(`[data-rsw="set"][data-k="${k}"]`); await until(() => vis(p, '#admRin')); await p.fill('#admRin', reason); await p.click('[data-admrok]') };
+    await goPage(p, 'switches'); await until(async () => /Club Social/.test(await card()));
+    T('默认：未开放，熄灭那行也写未开放（不写正常），写明下一次打开才出现', /未开放/.test(await card()) && await offPill() === '未开放' && /下一次打开才出现/.test(await txt(p, '#page')) && !(await row('on_social')), await card());
+    await go('on_social', '短'); T('理由太短：不提交', /理由/.test(await txt(p, '#admRe')) && !(await row('on_social'))); await p.click('[data-admrx]', { position: { x: 5, y: 5 } });
+    await p.route('**/admin/api/switches/set', r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"db_unavailable"}' }));
+    await go('on_social', '测试失败提示'); T('接口失败：有提示，仍显示未开放，按钮能再点', await until(async () => (await p.evaluate(() => [...document.querySelectorAll('[class*=toast],[id*=oast]')].map(e => e.textContent).join(''))).length > 2) && /未开放/.test(await card()) && !(await p.isDisabled('[data-k="on_social"]')));
+    await p.unroute('**/admin/api/switches/set');
+    await go('on_social', '测试开放活动'); T('开放：库里是开，卡片显示已开放，熄灭那行变正常', await until(async () => /已开放/.test(await card())) && (await row('on_social')).is_on && await offPill() === '正常', await card());
+    await go('off_social', '测试远程关闭'); T('再远程关闭：卡片写明被远程关闭', await until(async () => /已开放，但被远程关闭/.test(await card())) && (await row('on_social')).is_on, await card());
+    await go('off_social', '测试恢复功能'); await until(async () => !/被远程关闭/.test(await card()));
+    await go('on_social', '测试收回入口'); T('收回：回到未开放', await until(async () => /未开放/.test(await card())) && !(await row('on_social')).is_on, await card());
+    T('开关页没有页面错误', !pe.length, pe); await ctx.close(); }
 } catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e).toString().slice(0, 800)) }
 finally { try { await br?.close() } catch (_) { } try { srv?.close() } catch (_) { } try { await su?.end() } catch (_) { } c.stop() }
 console.log(`admin_social: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

@@ -1,11 +1,11 @@
 /* ===== Club Social Night（ADR 0034 S3，前台方案 12-23 第二次改版）：俱乐部场次和球友局在发现页同一个按天列表 / 地图里 =====
- * 开关 NBQ_SOCIAL_ON：预览站开、正式站关；单机 localStorage nbq_ff_social=1 开 / =0 关；后台远程熄灭 off_social（同一个键也关掉服务器 social 接口，接口回 403 social_off）。
+ * 开关 NBQ_SOCIAL_ON：预览站开、正式站关；后台 on_social 远程开放（ADR 0017 修订 1）；单机 localStorage nbq_ff_social=1 开 / =0 关；后台远程熄灭 off_social（同一个键也关掉服务器 social 接口，接口回 403 social_off）。
  * 没有单独的列表页：只有详情 #/social/<编号>（分享链接要能开），#/social 落到发现页。进详情压一层历史，返回键退回来；直接打开链接进来的，返回 = 回首页。
  * 发现页怎么混排、地图怎么画在外壳（0632 手机 / 网页）；这里管数据、给外壳的当天场次（snOn）、共用的图钉和详情。规则全在 0630（纯函数）。
  * 用城市时间（cwOf）算 today / now，页面开着每分钟重算一次（只在看得见时），切回前台立刻重算。
  * 数据：GET /api/social?days=7&all=1（不用登录；有定位另带 lat / lng / km≥30）——今天起 7 天，带取到的时间，5 分钟内复用。
  *   GET /api/social/<编号> 取详情（下几次、怎么参加、官网）。演示模式用下面的演示数据，不发请求。出任何错只影响俱乐部这几行，不挡首页。 */
-const NBQ_SOCIAL_ON=nbqFF('NBQ_SOCIAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_social');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+const NBQ_SOCIAL_ON=nbqFF('NBQ_SOCIAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_social');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'||nbqRemoteOn('NBQ_SOCIAL_ON')})());
 const SN={fold:new Map(),data:null,at:0,key:'',state:'idle',busy:null,stale:false,pushed:false,tick:null,pins:[],sig:null,
   d:{no:null,state:'loading',s:null,v:null}};
 const SN_TTL=5*6e4,SN_KM=30;
