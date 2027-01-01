@@ -1,14 +1,13 @@
 // 用法：NODE_PATH=~/.cache/nbq-tests/node_modules node solo.js <底图> <输出.jpg>
 // 底图是所有者 01-01 给的 1024×1536 生成稿（本机 marketing/hires/club-social/solo-source.webp，不进仓库）。
 // 取舍：只留场景（y 560–1270），原稿的手写字、装饰、仿 App 卡片和非正式标志全部裁掉；天空按衔接处颜色补出，宋体左对齐重排，落款用「潜水落款」。
-// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；说明文字减到两句加一行信息。
+// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；层次：新功能 → 功能名 → 一句说明 → 情绪标题。
 // 小字信息出处：docs/design/俱乐部模块_总方案.md §2、§4（发现页按日期、详情的时间 / 费用 / 参加方式、直接去=导航、要报名=官网）。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
-// 减法版（01-01）：标题和画面讲故事，正文只解一个顾虑（不用凑人），一行手机上看得清的信息。
-const STORY=[['不用凑人，不用组局。','挑一场俱乐部的 Club Social。']];
+// 发布版（01-01）：核心是介绍新功能，功能名做主角；原标题作第二层的情绪句，靠近画面。
 (async()=>{const [IN,OUT]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
-const url=await p.evaluate(async([src,story])=>{
+const url=await p.evaluate(async(src)=>{
 const im=new Image();im.src=src;await im.decode();
 const W=1620,H=2160,k=W/1024,Y0=560,Y1=1270,sh=Math.round((Y1-Y0)*k),top=H-sh,cv=document.getElementById('c');cv.width=W;cv.height=H;
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingQuality='high';return[c,q]};
@@ -50,13 +49,13 @@ const b2=g.createLinearGradient(0,H-420,0,H);b2.addColorStop(0,'rgba(10,22,30,0)
 // 版面：左边距 150，单一对齐轴；标题 → 功能说明 → 为什么上线，三级
 const ink=a=>'rgba(251,243,226,'+a+')',serif='"Songti SC",serif',sans='"PingFang SC",sans-serif',X=150;
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width};
-const w=T('新上线',X,176,'500 28px '+sans,'#DCEA85',7);g.fillStyle=ink(.35);g.fillRect(X+w+14,154,1.5,25);
-T('CLUB SOCIAL NIGHT',X+w+40,175,'400 24px '+sans,ink(.72),6);
-T('一个人出门。',X-4,370,'700 112px '+serif,ink(1),8);
-T('一群人打球。',X-4,520,'700 112px '+serif,ink(1),8);
-story[0].forEach((t,i)=>T(t,X,690+i*80,'400 50px '+serif,ink(.95),3));
-g.fillStyle=ink(.4);g.fillRect(X,846,56,1.5);
-T('时间、费用、怎么参加，打开南伴球就能看。',X,926,'400 36px '+sans,ink(.9),2);
+T('南伴球新功能 · 现已上线',X,196,'600 40px '+sans,'#DCEA85',6);
+T('Club Social',X-8,416,'italic 400 212px Baskerville,"Times New Roman",serif','#FFF6DC',0);
+T('俱乐部的社交球，现在可以在南伴球上找。',X,520,'400 46px '+serif,ink(.96),2);
+T('时间  ·  费用  ·  怎么参加',X,596,'400 34px '+sans,ink(.74),3);
+g.fillStyle=ink(.4);g.fillRect(X,668,56,1.5);
+T('一个人出门。',X-3,808,'700 80px '+serif,ink(1),6);
+T('一群人打球。',X-3,920,'700 80px '+serif,ink(1),6);
 // 潜水落款
 const m=1.25,cy=2022;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
 g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5*m;g.stroke();
@@ -65,5 +64,5 @@ const parts=[['WWW',13],['.',13],['NANBANQI',2],['U',13],['.',13],['AP',13],['P'
 g.font='400 23px "Avenir Next"';g.fillStyle='rgba(225,228,245,.56)';
 const run=at=>{let x=0;for(const[t,ls]of parts){g.letterSpacing=ls*1.5+'px';if(at!==null)g.fillText(t,at+x,H-48);x+=g.measureText(t).width}return x};
 run((W-run(null))/2);
-return cv.toDataURL('image/jpeg',.94)},[src,STORY]);
+return cv.toDataURL('image/jpeg',.94)},src);
 fs.writeFileSync(OUT,Buffer.from(url.split(',')[1],'base64'));await b.close()})();
