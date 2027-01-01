@@ -19,7 +19,7 @@ def poster(shot, lines, sub, end_x, live=None, night=False, top=478, size=68, pw
     lead = round(size * 1.41); y1 = 250 + round((size - 68) * 1.1); y2 = y1 + lead
     note = ('据俱乐部官网', f'{live} 查阅', '出发前请再确认') if live else ('示例页面', '俱乐部与数据为虚构')
     img = base64.b64encode(open(os.path.join(DIR, shot + '.webp'), 'rb').read()).decode()
-    url = (f'<text x="546" y="1402" text-anchor="middle" font-family="{SANS}" font-size="16" letter-spacing="11" fill="{fink}" opacity=".55">WWW.NANBANQIU.APP</text>' if live else
+    url = (f'<text x="541" y="1402" text-anchor="middle" font-family="{SANS}" font-size="16" letter-spacing="3" xml:space="preserve" style="white-space:pre" fill="{fink}" opacity=".5">W   W   W   .   NANBANQIU   .   A   P   P</text>' if live else
            f'<text x="540" y="1400" text-anchor="middle" font-family="{SANS}" font-size="18" letter-spacing="3" fill="{fink}" opacity=".8">www.NanBanQiu.app</text>')
     # 句尾小球：B-01 崭新网球。ball() 在这版式里缺 #fuzz 滤镜，会整颗压黑（01-01 所有者：「太暗了太丑了」）
     dot = new_ball(end_x + 5, y2 - 12, round(size * .22), shadow=False) if live else ball('csb', end_x, y2 - 12, 15)
