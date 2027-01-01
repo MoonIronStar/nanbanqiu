@@ -72,7 +72,7 @@ document.addEventListener('click',e=>{
     case'npDone':{const n=$('#npName').value.trim();const v3=!!document.querySelector('#modal [data-v3]');if(v3){const em=npProfileCheck();if(em){$('#npErr').textContent=em;return}}if(!n){$('#npErr').textContent='请填写昵称';return}{const bad=NICK_BAD(n);if(bad){$('#npErr').textContent=bad;return}}if(!v3&&(!$('#npAdult')||!$('#npAdult').checked)){$('#npErr').textContent=apiErrText('adult_required');return}   // v3：18 岁 / 条款改成按钮下小字，点按钮 = 同意
       if(NBQ_NET){nbqNpDone(n,v3?{pact:true}:undefined);break}
       api.login({name:n,last:npLastInitial($('#npLast')&&$('#npLast').value),ntrp:NP.ntrp,home_club_ids:[...NP.clubs],gender:NP.gender==='f'||NP.gender==='m'?NP.gender:null,adult_confirmed_at:new Date().toISOString(),terms_version:LEGAL_V.terms,privacy_version:LEGAL_V.privacy});/* = api_consent_accept(true) */if(v3&&ME)ME.pact_at=Date.now();sbaSaveProf();NP={ntrp:3.0,clubs:[]};closeModal();toast('账号已创建 · 以后打开链接自动登录');render();const nx=AUTH.next;AUTH.next=null;if(nx)setTimeout(nx,150);break}
-    case'apply':need(()=>gateApply(g,()=>openApply(g)),'发送申请前，先用手机号验证一下');break;
+    case'apply':need(qjNext(()=>gateApply(g,()=>openApply(g))),NBQ_QUICKJOIN_ON?'加入前，先用手机号验证一下':'发送申请前，先用手机号验证一下');break;
     case'doApply':{if(api.get(g).start<=NOW&&!APPLY_ETA){toast('选一下大概多久能到');break}
       if(NBQ_NET){if(window.APPLY_BUSY)break;window.APPLY_BUSY=true;nbqApplyReq(g,$('#applyMsg').value.trim(),APPLY_ETA).then(d=>{window.APPLY_BUSY=false;if(d){render();openApplied(g)}},e=>{window.APPLY_BUSY=false;throw e});break}api.apply(g,$('#applyMsg').value.trim(),APPLY_ETA);render();openApplied(g);break}
     case'leave':openLeave(g);break;

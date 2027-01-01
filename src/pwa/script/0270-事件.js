@@ -58,7 +58,7 @@ DEV.addEventListener('click',e=>{
     case'sendCode':{const p=$('#ph');if(p){const e=phoneE164($('#cc').value,p.value);if(!e){const k=phoneCountry($('#cc').value);p.focus();p.style.borderColor='var(--red)';toast('请输入'+k.zh+'手机号，如 '+k.hint);return}AUTH.phone=p.value;AUTH.cc=$('#cc').value;AUTH.e164=e}sbaSendThen(openOtp);break}
     case'npDone':{const n=$('#npName').value.trim();if(!n){$('#npErr').textContent='请填写昵称';return}{const bad=NICK_BAD(n);if(bad){$('#npErr').textContent=bad;return}}if(!$('#npAdult')||!$('#npAdult').checked){$('#npErr').textContent=apiErrText('adult_required');return}
       npFinish(n);break}
-    case'apply':need(()=>gateApply(g,()=>openApply(g)),'发送申请前，先用手机号验证一下');break;
+    case'apply':need(qjNext(()=>gateApply(g,()=>openApply(g))),NBQ_QUICKJOIN_ON?'加入前，先用手机号验证一下':'发送申请前，先用手机号验证一下');break;
     case'doApply':{if(api.get(g).start<=NOW&&!APPLY_ETA){toast('选一下大概多久能到');break}
       if(NBQ_NET){if(window.APPLY_BUSY)break;window.APPLY_BUSY=true;nbqApplyReq(g,$('#applyMsg').value.trim(),APPLY_ETA).then(d=>{window.APPLY_BUSY=false;if(d){render();openApplied(g)}},e=>{window.APPLY_BUSY=false;throw e});break}api.apply(g,$('#applyMsg').value.trim(),APPLY_ETA);render();openApplied(g);break}
     case'leave':openLeave(g);break;

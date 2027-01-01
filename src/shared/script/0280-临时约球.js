@@ -93,7 +93,7 @@ const _ugPass=passHTML0;passHTML0=function(c){let h=_ugPass(c);const p=c.mineP;i
   if(p.reason==='timeout')h=h.replace('这局没排上 · 看看附近其他球局吧',`${esc(c.host.name.split(' ')[0])} 没来得及确认，这次没约上 · 看看附近其他球局`);
   return h};
 // 「申请加入」按钮：能直接加入时改成「直接加入」
-function ugDecorate(){document.querySelectorAll('[data-a="apply"]:not([data-ugd])').forEach(b=>{b.dataset.ugd='1';
+function ugDecorate(){if(NBQ_QUICKJOIN_ON)return;document.querySelectorAll('[data-a="apply"]:not([data-ugd])').forEach(b=>{b.dataset.ugd='1';
   let id=b.dataset.g||(typeof UI!=='undefined'&&(UI.detail||UI.sel));if(!id&&typeof UI!=='undefined'&&UI.landing&&api.byCode){const x=api.byCode(UI.landing);id=x&&x.id}
   const g=id&&GAMES.find(x=>x.id===id);if(!g)return;const c=V(g);if(!ugInstant(c))return;
   if(!ME||ugFits(c,ME)){b.textContent=typeof nbqBoardOf==='function'&&nbqBoardOf(c.id)?'加入':'直接加入';return}

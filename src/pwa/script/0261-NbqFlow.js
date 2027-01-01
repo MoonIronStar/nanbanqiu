@@ -62,9 +62,9 @@ function nbqFlowProfile(){
   const sh=$('#sheet');if(sh&&sh.classList.contains('show')){UI.sheetBack=null;sbaBlur();sh.classList.remove('show');$('#sbg').classList.remove('show');if(typeof nbqPromptSheetGone==='function')nbqPromptSheetGone()}   // 底下还留着旧的验证码弹层（登录整页没开时）：直接收起，不走 closeSheet（它会记「放弃登录」）
   clearInterval(AUTH.t);
   NbqFlow.open({name:'profile',steps:[
-    {id:'profile',title:'欢迎来到南伴球 👋',cta:'开始约球',
+    {id:'profile',title:'欢迎来到南伴球 👋',cta:qjCta(),
       render:()=>npProfileFields(),
-      note:`点「开始约球」，即表示你已年满 18 岁，并同意${legalLinks()}，以及<a href="#" role="button" data-nfpact>《球友约定》</a><div id="nfPact" hidden>${pactHTML(true)}</div>`,   // 同意文字紧跟主按钮（note），不放 foot
+      note:`点「${qjCta()}」，即表示你已年满 18 岁，并同意${legalLinks()}，以及<a href="#" role="button" data-nfpact>《球友约定》</a><div id="nfPact" hidden>${pactHTML(true)}</div>`,   // 同意文字紧跟主按钮（note），不放 foot
       show:()=>{const a=$('#nbqflow [data-nfpact]'),pc=$('#nfPact');npProfileBind($('#nbqflow'));
         if(a&&pc)a.addEventListener('click',e=>{e.preventDefault();pc.hidden=!pc.hidden});
         $('#nbqflow .nf-f').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.target.tagName!=='INPUT')return;e.preventDefault();if(e.target.id==='npName')$('#npLast').focus({preventScroll:true});else $('#nbqflow .nf-cta').click()})},   // 回车：昵称 → 姓 → 提交（矮屏键盘盖住按钮时也能提交）；输入法拼写中的回车（isComposing / 229）是确认候选字，不当提交

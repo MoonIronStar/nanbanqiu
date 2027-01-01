@@ -430,6 +430,7 @@ const CLUB_MAX=3;
 const nbqSetClubs=async ids=>nbqNoCustom(ids)?null:nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
 const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}),nbqSay('apply'));
 const nbqJoin=id=>nbqWrite('join'+id,n=>{const b=typeof nbqBoardOf==='function'?nbqBoardOf(id):null;return b?n.post('/api/board/'+b+'/join',{game_id:id}):n.post('/api/games/'+id+'/join')},nbqSay('join'));
+const nbqEnterGame=(id,eta)=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/enter',eta?{eta}:{}),nbqSay('join'));   // 一个「加入」（0653）
 const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'),nbqSay('leave'));
 const nbqRemove=(id,uid)=>nbqWrite('rm'+id+uid,n=>n.post('/api/games/'+id+'/players/'+uid+'/remove'),nbqSay('apply'));
 const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'),nbqSay('cancel'));

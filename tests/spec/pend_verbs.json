@@ -18,7 +18,7 @@
   "optimistic"
  ],
  "max": {
-  "writes": 34,
+  "writes": 35,
   "direct": 34,
   "texts": 10
  },
@@ -71,7 +71,18 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "nbqSay('join')); const nbqLeave=id=>nbqWrite(",
+   "ctx": "in')); const nbqEnterGame=(id,eta)=>nbqWrite(",
+   "name": "nbqEnterGame",
+   "key": "'join'+id",
+   "verb": "加入中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "直接加入",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "const nbqLeave=id=>nbqWrite(",
    "name": "nbqLeave",
    "key": "'leave'+id",
    "verb": "退出中…",

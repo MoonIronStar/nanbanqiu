@@ -1,0 +1,15 @@
+{
+ "flags": {
+  "NBQ_QUICKJOIN_ON": false
+ },
+ "flag_meta": {
+  "NBQ_QUICKJOIN_ON": {
+   "owner": "SMG562",
+   "review_by": "2027-02-28",
+   "remove_when": "真机看过、所有者同意正式站打开并开着满 4 周、期间没关过 → 删开关和关闭分支（含 nbq_ff_quickjoin、后台清单、旧的申请弹层与「申请已发送」）"
+  }
+ },
+ "storage_known": [
+  "nbq_ff_quickjoin"
+ ]
+}
