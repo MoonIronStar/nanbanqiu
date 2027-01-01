@@ -103,6 +103,8 @@ async function open(day, dpr) {
     await pg.settle(1400);
     t('配上：约 1.2 秒后揭晓', /有人也空着/.test(await txt('#sheet.show .av-sheet') || ''), await txt('#sheet.show'));
 
+    // 新加的动画名不能和已有的撞（撞名后写的会盖掉前面的：揭晓 / 等回应两格的 av-breathe 曾被盖掉）
+    t('留个时间的动画名都不重名', await pg.evaluate(() => { const n = {}; for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules } catch (_) { continue } for (const r of rs) if (r.type === 7 && /^av-/.test(r.name)) n[r.name] = (n[r.name] || 0) + 1 } return Object.values(n).every(v => v === 1) && n['av-breathe'] === 1 }));
     t('页面没有报错', !errs.length, errs.slice(0, 4));
     await b.close();
 
