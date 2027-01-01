@@ -85,6 +85,8 @@ try {
     r = await C.call('POST', p, b, 'Q'); T('名字被移出后不能再用账号' + n, r.s === 409 && r.j.error === 'removed_from_game' && !await inGame(g5, uid.Q), r);
     await q('delete from game_participants where game_id=$1 and user_id=$2', [g5, uid.Q]) }
   r = await C.call('POST', `/api/games/${g1}/join`, undefined, 'Q'); T('别的场照常能用账号加入', r.s === 200, r);
+  const g6 = await game(); await A.call('POST', `/api/games/${g6}/join`, undefined, 'P'); await A.call('DELETE', `/api/games/${g6}/requests/me`, undefined, 'P'); T('准备：账号自己退出', !await inGame(g6, uid.P));
+  r = await join(A, g6, '小明', 'P'); T('在别的场被移出过、这一场是自己退出的：照常能写名字加入', r.s === 200 && await filled(g6) === 1, r);
 
   // 熄灭
   await join(B, g2, '小红'); r = await list(H, 'H'); const n2 = seat(r, g2).seats.find(x => x.name === '小红');
