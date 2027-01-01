@@ -29,6 +29,10 @@ const p=new Intl.DateTimeFormat('en-AU',{timeZone:CITY.tz,hour:'2-digit',minute:
 const NBQ_OFF=(()=>{try{const a=JSON.parse(localStorage.getItem('nbq_off')||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}})();
 const nbqOffKey=n=>'off_'+String(n).replace(/^NBQ_/,'').replace(/_ON$/,'').toLowerCase();
 const nbqFF=(n,v)=>!!v&&!NBQ_OFF.includes(nbqOffKey(n));
+/* 远程开放（ADR 0017 修订 1，#1988）：只有登记过的功能（= release_contract.json 的 remote_on）能由后台 on_<功能名> 打开，写在开关的「本地值」里，所以 off_* 仍然压过它。存 localStorage nbq_on，生效时机和读不到的处理同上。 */
+const NBQ_ON=(()=>{try{const a=JSON.parse(localStorage.getItem('nbq_on')||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}})();
+const NBQ_REMOTE_KEYS=['on_social'];
+const nbqRemoteOn=n=>{const k=nbqOffKey(n).replace(/^off_/,'on_');return NBQ_REMOTE_KEYS.includes(k)&&NBQ_ON.includes(k)};
 /* ---- 球局时间按城市时区（#997）----
  * 默认开（12-13 所有者拍板上线，真机回执 citytz-device-check）；本机 nbq_ff_citytz=1 / 0 强制开 / 关；后台 off_citytz 远程关。
  * 开关开：「今天 / 几点」按球场所在城市算，选 19:00 存的就是当地 19:00；关：照旧按手机时区。写入和显示用同一个开关，不能只开一半。
