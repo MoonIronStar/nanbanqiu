@@ -37,7 +37,7 @@ async function open(day) {
     await b.close();
 
     ({ b, pg, errs, load, txt, tap } = await open(true));
-    await pg.evaluate(() => { UI.day = 1; localStorage.removeItem('nbq_avail') }); await load();
+    await pg.evaluate(() => { UI.day = 1; AV.woke = 0; localStorage.removeItem('nbq_avail') }); await load();
     const first = await txt('.av-day');
     t('第一眼就完整：标题、一句话、这天的时段、发起一局', /明天暂无球局点亮你有空的时段，有人也空着就告诉你/.test(first || '') && /上午.*下午.*傍晚.*晚上/.test(first) && /发起一局$/.test(first), first);
     t('明天四个时段都能选', await pg.evaluate(() => document.querySelectorAll('.av-day .av-row').length) === 4);

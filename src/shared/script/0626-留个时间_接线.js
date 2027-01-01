@@ -63,7 +63,7 @@ function avLight(day){
   AV_LIT.on=true;avEv('avail_nudge',{act:'shown'});avPaint()}
 /* 点亮 / 熄灭一格：先改画面，再存整组；存的时候又点了就接着存最新的；没存上退回原样，卡里一行小字 */
 function avLamp(b){if(AV.st&&AV.st.off)return;const k=b.dataset.k,set=new Set(avLitSet()),on=!set.has(k);on?set.add(k):set.delete(k);AV.want=set;AV.dayErr=false;
-  b.classList.toggle('on',on);b.classList.toggle('lit-now',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'已留':'';avRing();
+  b.classList.toggle('on',on);b.classList.toggle('lit-now',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'已留':'';b.closest('.av-day')?.querySelector('.av-err')?.remove();avRing();
   if(!ME){openAuth(()=>avDayAfterLogin(set),'登录后为你留着这些时间');return}
   on?pactGate(avDaySave):avDaySave()}
 async function avDayAfterLogin(set){const r=await AV.net.get('/api/avail',{city:CITY.key});   // 和账号里原来留着的合在一起，读不到就不写（G4）
