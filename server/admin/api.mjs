@@ -490,6 +490,13 @@ export const ROUTES = {
     const args = [b.no, b.status, b.next ?? null, b.rev ?? null, b.force === true, ...(b.seen === true ? [true] : [])];
     return authed(req, d, route, async db => (await db.query(`select ${fn}($1::bigint, $2, $3::date, $4::int, $5${b.seen === true ? ', $6' : ''}) as r`, args)).rows[0].r, b);
   } },
+  // 程序读到一致（20270225）：14 天内程序读原页、星期和开始时间都吻合的草稿；整批通过时服务端逐条再核证据（ADR 0036：人点通过）
+  'GET /admin/api/social/read_matches': { name: 'social_read_matches', perm: 'venue.review', run: (req, d, b, route) =>
+    authed(req, d, route, async db => (await db.query('select admin_social_read_matches() as r')).rows[0].r) },
+  'POST /admin/api/social/verify_batch': { name: 'social_verify_batch', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!Array.isArray(b.nos) || !b.nos.length || b.nos.length > 100 || !b.nos.every(n => Number.isInteger(n) && n > 0)) return fail(bad(), 'social_verify_batch');
+    return authed(req, d, route, async db => (await db.query('select admin_social_verify_batch($1::bigint[]) as r', [b.nos])).rows[0].r, b);
+  } },
   'POST /admin/api/social/source': { name: 'social_source', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || typeof b.kind !== 'string' || (b.url != null && typeof b.url !== 'string')) return fail(bad(), 'social_source');
     return authed(req, d, route, async db => (await db.query('select admin_social_source($1::bigint, $2, $3) as r', [b.no, b.kind, b.url ?? null])).rows[0].r, b);
