@@ -20,7 +20,7 @@ def close_frame(p, no, title, sub):
     p.append(f'<line x1="84" y1="176" x2="150" y2="176" stroke="{RED}" stroke-width="3"/>')
     p.append(f'<text x="84" y="{OY + OH + 140}" font-family="{SERIF}" font-weight="900" font-size="58" letter-spacing="4" fill="{INK}">{title}</text>')
     p.append(f'<text x="86" y="{OY + OH + 196}" font-family="{SERIF}" font-weight="500" font-size="26" letter-spacing="3" fill="{INK}" opacity=".8">{sub}</text>')
-    p.append(f'<circle cx="872" cy="1286" r="8" fill="#C6EA3D" stroke="{INK}" stroke-width="2"/><circle cx="886" cy="1296" r="5" fill="#C6EA3D" stroke="{INK}" stroke-width="1.6"/>'
+    p.append(f'<circle cx="872" cy="1286" r="8" fill="#C6EA3D"/><circle cx="886" cy="1296" r="5" fill="#C6EA3D"/>'
              f'<text x="1000" y="1302" text-anchor="end" font-family="{SERIF}" font-weight="900" font-size="24" letter-spacing="4" fill="{INK}">南伴球</text>')
     finish(p)
 

@@ -1,0 +1,102 @@
+{
+ "session": {
+  "no": 67,
+  "rev": 2,
+  "kind": "social",
+  "next": [
+   {
+    "date": "2027-01-12",
+    "start": "19:30",
+    "end": null,
+    "change": null
+   },
+   {
+    "date": "2027-01-19",
+    "start": "19:30",
+    "end": null,
+    "change": null
+   },
+   {
+    "date": "2027-01-26",
+    "start": "19:30",
+    "end": null,
+    "change": null
+   },
+   {
+    "date": "2027-02-02",
+    "start": "19:30",
+    "end": null,
+    "change": null
+   }
+  ],
+  "bring": null,
+  "fresh": "fresh",
+  "times": [
+   {
+    "dow": [
+     2
+    ],
+    "end": null,
+    "note": null,
+    "start": "19:30",
+    "repeat": "weekly",
+    "on_date": null,
+    "valid_to": null,
+    "month_week": null,
+    "valid_from": null
+   }
+  ],
+  "title": "Tuesday night mixed",
+  "venue": {
+   "id": "c81dc956-99d6-41a2-880b-96721da21407",
+   "lat": -37.802335,
+   "lng": 144.97337,
+   "name": "Carlton Gardens Tennis Club",
+   "courts": null,
+   "lights": false,
+   "suburb": "Carlton",
+   "surfaces": [
+    "synthetic"
+   ],
+   "short_name": "Carlton Gardens TC"
+  },
+  "access": "booking",
+  "format": "mixed_doubles",
+  "status": "active",
+  "utr_max": null,
+  "utr_min": null,
+  "audience": [
+   "all"
+  ],
+  "fee_note": "会员 $5，非会员 $10",
+  "includes": [],
+  "join_url": null,
+  "title_zh": "周二晚温和混双",
+  "visitors": "yes",
+  "cancelled": [],
+  "fee_member": 5,
+  "first_free": false,
+  "level_band": "intermediate",
+  "level_text": "中级（打得温和）",
+  "source_url": "https://play.tennis.com.au/carltongardenstennisclub/SocialSessions",
+  "trial_note": null,
+  "fee_visitor": 10,
+  "how_to_join": "发邮件或填表报名",
+  "verified_at": "2026-12-27",
+  "organizer_url": null,
+  "organizer_name": null
+ },
+ "venue_social": {
+  "fresh": "fresh",
+  "platform": null,
+  "social_url": null,
+  "website_url": null,
+  "parking_note": null,
+  "social_state": "has_open",
+  "contact_email": null,
+  "contact_phone": null,
+  "transport_note": null,
+  "contact_form_url": null,
+  "social_checked_at": "2026-12-27"
+ }
+}

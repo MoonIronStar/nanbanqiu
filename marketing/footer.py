@@ -44,6 +44,7 @@ KINDS = {
 
 def mark(cy=1262, color='#fff', size=1.0, sub=False, ring='#0B3B2A', dots='#C6EA3D', op=1, shadow=None):
     """纯 logo：双球 + 「南伴球」。默认极简（无英文行）。size 1.0 = 40 号字，0.8 更克制。
+    小球不描边（01-01 所有者：浅底上会变成黑圈）；ring 只为兼容旧调用，已不起作用。
     shadow：深色字压在浅色图上看不清时开（默认：白字自动加一圈柔影，深字不加）。"""
     s = size
     sh = (color == '#fff') if shadow is None else shadow
@@ -54,7 +55,7 @@ def mark(cy=1262, color='#fff', size=1.0, sub=False, ring='#0B3B2A', dots='#C6EA
     return f'''{flt}
 <g opacity="{op}" fill="{color}">
  <g transform="translate(540 {cy - 26 * s:.0f}) scale({s})">
-   <circle cx="-14" cy="-4" r="11" fill="{dots}"/><circle cx="6" cy="8" r="7" fill="{dots}" stroke="{ring}" stroke-width="2.5"/>
+   <circle cx="-14" cy="-4" r="11" fill="{dots}"/><circle cx="6" cy="8" r="7" fill="{dots}"/>
  </g>
  <text x="540" y="{cy + 22 * s:.0f}" text-anchor="middle" font-family="{SANS}" font-weight="700" font-size="{40 * s:.0f}" letter-spacing="{14 * s:.0f}">南伴球</text>{en}
 </g>'''

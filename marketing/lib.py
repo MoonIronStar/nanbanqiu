@@ -82,7 +82,7 @@ def wordmark(cy=1262, color="#fff", sub=True, op=1):
     return f'''
 <g opacity="{op}" fill="{color}">
  <g transform="translate(540 {cy-26})">
-   <circle cx="-14" cy="-4" r="11" fill="#C6EA3D"/><circle cx="6" cy="8" r="7" fill="#C6EA3D" stroke="{'#0B3B2A' if color=='#fff' else '#F3EBDD'}" stroke-width="2.5"/>
+   <circle cx="-14" cy="-4" r="11" fill="#C6EA3D"/><circle cx="6" cy="8" r="7" fill="#C6EA3D"/>
  </g>
  <text x="540" y="{cy+22}" text-anchor="middle" font-family="{SANS}" font-weight="700" font-size="40" letter-spacing="14">南伴球</text>
  {'<text x="540" y="%d" text-anchor="middle" font-family="%s" font-weight="500" font-size="15" letter-spacing="9" opacity=".7">NANBANQIU · MELBOURNE</text>' % (cy + 52, SANS) if sub else ''}

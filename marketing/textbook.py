@@ -40,7 +40,7 @@ def lesson(p, no, title, lines, y=1110):
     p.append(f'<text x="96" y="{y + 62}" font-family="{SERIF}" font-weight="900" font-size="40" letter-spacing="6" fill="{INK}">第{no}课　{title}</text>')
     for i, t in enumerate(lines):
         p.append(f'<text x="96" y="{y + 112 + i * 40}" font-family="{SERIF}" font-weight="500" font-size="26" letter-spacing="3" fill="{INK}">{t}</text>')
-    p.append(f'<circle cx="872" cy="{y + 172}" r="8" fill="#C6EA3D" stroke="{INK}" stroke-width="2"/><circle cx="886" cy="{y + 182}" r="5" fill="#C6EA3D" stroke="{INK}" stroke-width="1.6"/>'
+    p.append(f'<circle cx="872" cy="{y + 172}" r="8" fill="#C6EA3D"/><circle cx="886" cy="{y + 182}" r="5" fill="#C6EA3D"/>'
              f'<text x="990" y="{y + 188}" text-anchor="end" font-family="{SERIF}" font-weight="900" font-size="22" letter-spacing="4" fill="{INK}">南伴球</text>')
 
 
