@@ -22,7 +22,7 @@ const site = { 'https://c.org.au/': ['text/html', '<a href="/news.pdf">Social ne
 const asked = [], page = async u => { asked.push(u); const s = site[u]; return s ? { status: 'ok', type: s[0], html: s[1], buf: Buffer.from(s[1]), url: u } : { status: 'gone' } };
 const g = await crawl('https://c.org.au/', { page, wait: async () => {}, pdf: () => 'Social hit\nSunday 3pm' });
 T('深读：子页面、sitemap、PDF 都读到', g.pages === 3 && g.pdfs === 1 && g.lines.some(l => l.l === 'Friday 6pm - 8pm') && g.lines.some(l => l.l === 'Sunday 3pm'), g);
-T('深读：禁抓站一次都不请求', !asked.some(u => u.includes('tennis.com.au')), asked);
+T('深读：外站网页链接不跟（只跟同站和外站 PDF）', !asked.some(u => u.includes('tennis.com.au')), asked);
 T('深读：页数有上限', (await crawl('https://c.org.au/', { page, wait: async () => {}, limit: 1, pdf: () => '' })).pages === 1);
 
 T('结束时间对不上', endDiffers('每周日 15:00–18:00', 'Sundays – 3.00pm to 5.00pm') && !endDiffers('每周五 18:00–20:00', 'Fridays – 6.00pm to 8.00pm') && !endDiffers('每周日 08:30–?', 'Sunday from 8.30am') && !endDiffers('每周一 08:30–10:00', 'between 8.30 and 10am'));

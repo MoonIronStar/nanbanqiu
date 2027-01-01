@@ -44,6 +44,11 @@ T('海报目录里的非 .md、名字相近的别的目录 → 仍要求', ['.cl
 T('改了业务规则、没动台账 → 不过', checkBody(RISK, ['业务规则.md']).some(x => /台账/.test(x)));
 T('改了路线图、同时改了决定台账 → 过', checkBody(RISK, ['docs/roadmap.md', 'docs/决定台账.md']).length === 0);
 T('改了 ADR、写了「台账：无（理由）」+ @ → 过', checkBody(RISK + '台账：无（只改错别字）\n@MDD1102\n', ['docs/adr/0001-x.md']).length === 0);
+// 12-31：描述里写了某天所有者 / 共同所有者的决定 → 台账要有行
+const DEC = RISK + '12-29 共同所有者决定接受平台条款风险\n';
+T('描述写了决定、没动台账 → 不过', checkBody(DEC, ['server/x.mjs']).some(x => /决定台账/.test(x)));
+T('同时追加台账 / 写「台账：已有（日期）」/「台账：无（理由）」→ 过', !checkBody(DEC, ['server/x.mjs', 'docs/决定台账.md']).some(x => /决定台账/.test(x)) && !checkBody(DEC + '台账：已有（12-29 行）\n', ['server/x.mjs']).some(x => /决定台账/.test(x)) && !checkBody(DEC + '台账：无（只是引用旧决定原文）\n', ['server/x.mjs']).some(x => /决定台账/.test(x)));
+T('「所有者」不带日期和决定字样 → 不查', !checkBody(RISK + '待所有者看一眼\n', ['server/x.mjs']).some(x => /决定台账/.test(x)) && !checkBody(RISK + '所有者 12-27 打开开关\n', ['server/x.mjs']).some(x => /决定台账/.test(x)));
 T('「台账：无」没理由 → 不过', checkBody(RISK + '台账：无\n', ['业务规则.md']).length > 0);
 // 11-20（#465 D）：改了前台的「较大风险」PR，描述里要写「真机怎么测：点哪几下、期望看到什么」，所有者不用猜；11-21 之后开的 PR 才要求（在途 PR 不被卡）
 const NEW = '2026-11-22T00:00:00Z', OLD = '2026-11-19T00:00:00Z', HOW = '真机怎么测：打开场边点第 2 张图，期望进大图且是第 2 张\n';
