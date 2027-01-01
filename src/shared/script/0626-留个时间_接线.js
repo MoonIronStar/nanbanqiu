@@ -63,7 +63,7 @@ function avLight(day){
   AV_LIT.on=true;avEv('avail_nudge',{act:'shown'});avPaint()}
 /* 点亮 / 熄灭一格：先改画面，再存整组；存的时候又点了就接着存最新的；没存上退回原样，卡里一行小字 */
 function avLamp(b){if(AV.st&&AV.st.off)return;const k=b.dataset.k,set=new Set(avLitSet()),on=!set.has(k);on?set.add(k):set.delete(k);AV.want=set;AV.dayErr=false;
-  b.classList.toggle('on',on);b.classList.toggle('lit-now',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'已留':b.classList.contains('peer')?'有人也空着':'';b.closest('.av-day')?.querySelector('.av-err')?.remove();avRing();
+  b.classList.toggle('on',on);b.classList.toggle('lit-now',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'已留':b.classList.contains('peer')?'有人也空着':b.classList.contains('prev')?'上周也留过':'';b.closest('.av-day')?.querySelector('.av-err')?.remove();avRing();
   if(on)try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}   // 安卓轻轻一下；iPhone 网页没有震动接口
   if(!ME){openAuth(()=>avDayAfterLogin(set),on?`登录后为你留着${avSlotName(k)}`:'登录后保存这些时间');return}
   on?pactGate(avDaySave):avDaySave()}
@@ -82,7 +82,7 @@ async function avDaySave(){const set=AV.want;if(AV.daySaving||!set||!ME)return;A
 // 附近有人也留了哪些时段（只给时段，不给人数和是谁）：到了就把那几行标上，不整张重画（免得打断正在演的出场）
 async function avPeersLoad(){if(!NBQ_AVAIL_DAY_ON||!ME||avWebShell()||!avReady())return;const key=AV.key,r=await AV.net.post('/api/avail/peers',{city:CITY.key,...avLoc()});
   if(!r.ok||AV.key!==key)return;AV.peers=new Set((r.data.peers||[]).map(x=>nbqAvailKey(x.day,x.part)));
-  document.querySelectorAll('.av-day .av-row:not(.on)').forEach(e=>{const p=AV.peers.has(e.dataset.k);e.classList.toggle('peer',p);e.querySelector('em').textContent=p?'有人也空着':''})}
+  document.querySelectorAll('.av-day .av-row:not(.on)').forEach(e=>{const p=AV.peers.has(e.dataset.k);e.classList.toggle('peer',p);e.querySelector('em').textContent=p?'有人也空着':e.classList.contains('prev')?'上周也留过':''})}
 function avRing(){if(!NBQ_AVAIL_DAY_ON||avWebShell())return;const days=new Set([...avLitSet()].map(k=>nbqAvailUnkey(k).day));
   document.querySelectorAll('.wd[data-day]').forEach(e=>e.classList.toggle('av-ring',days.has(avDay(+e.dataset.day))))}
 function avPaintTop(){

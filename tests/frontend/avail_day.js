@@ -40,7 +40,7 @@ async function open(day, dpr) {
     ({ b, pg, errs, load, txt, tap } = await open(true));
     await pg.evaluate(() => { UI.day = 1; AV.woke = 0; localStorage.removeItem('nbq_avail') }); await load();
     const first = await txt('.av-day');
-    t('第一眼就完整：标题、一句话、这天的时段、发起一局', /明天还没有球局点亮你有空的时段，有人也空着就告诉你/.test(first || '') && /上午.*下午.*傍晚.*晚上/.test(first) && /发起一局$/.test(first), first);
+    t('第一眼就完整：标题、一句话、这天的时段、发起一局', /明天还没有球局留下方便的时段，遇到同样有空的球友就告诉你/.test(first || '') && /上午.*下午.*傍晚.*晚上/.test(first) && /发起一局$/.test(first), first);
     t('明天四个时段都能选', await pg.evaluate(() => document.querySelectorAll('.av-day .av-row').length) === 4);
     t('没有「还有一种遇见方式」、没有预设按钮', !/还有一种遇见方式|下班以后|周末白天/.test(first || ''));
     t('第一次打开：灯依次醒来', await pg.evaluate(() => document.querySelector('.av-day').classList.contains('wake') && getComputedStyle(document.querySelector('.av-day .av-dot')).animationName === 'av-wake'));
@@ -89,6 +89,11 @@ async function open(day, dpr) {
     await tap(kp); t('点亮那一行：写「已留」', await pg.evaluate(k => document.querySelector(`.av-row[data-k="${k}"] em`).textContent === '已留', kp));
     await tap(kp); t('再点熄灭：回到「有人也空着」', await pg.evaluate(k => document.querySelector(`.av-row[data-k="${k}"] em`).textContent === '有人也空着', kp));
     await pg.evaluate(() => { FAKE.peers = [] });
+
+    // —— 小心思：上周同一天同一段留过，轻轻写「上周也留过」——
+    await pg.evaluate(() => { const [y, m, d] = avDay(1).split('-').map(Number); FAKE.state.slots = []; FAKE.state.last = [{ day: new Date(Date.UTC(y, m - 1, d - 7)).toISOString().slice(0, 10), part: 1 }]; UI.day = 1 }); await load();
+    t('上周留过上午：那一行写「上周也留过」', await pg.evaluate(() => { const r = document.querySelector(`.av-row[data-k="${nbqAvailKey(avDay(1), 1)}"]`); return r.classList.contains('prev') && r.textContent.includes('上周也留过') && document.querySelectorAll('.av-row.prev').length === 1 }));
+    await pg.evaluate(() => { FAKE.state.last = [] });
 
     // —— 当场配上：灯亮稳了再揭晓 ——
     await pg.evaluate(() => { const other = Object.keys(USERS).find(x => x !== ME.id); FAKE.state.slots = []; FAKE.match = { id: 'i-day', day: avDay(2), part: 2, starts_at: new Date(+dayAt(2, '14:00')).toISOString(), game_id: null, mine: null, area: 'Glen Iris', courts: [], other: { id: other, nickname: '阿明', utr: 5.5 } }; UI.day = 2; localStorage.removeItem('nbq_avail') });
