@@ -104,6 +104,18 @@ T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) &&
   T('试跑：比对照算，不上报', !mdb.sent.length && mo.matched === 1);
   mdb = mkDb(); await run(mdb, { page: mp, wait: async () => {} });
   T('库里没有 20270225（reads 关）：不比对不上报', !mdb.sent.some(x => x[0] === 'reads')); }
+{ // 官网候选（20270227）：写库运行后调一次；试跑、熔断、库里没有函数都不调
+  const wdb = () => { const calls = []; return { calls, query: async (sql, p) => { calls.push(sql);
+    if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'w1', url: 'https://w.example.org/s', venue: 'W', hash: null }] }] };
+    if (sql.includes('website_candidates')) return { rows: [{ r: 2 }] };
+    return { rows: [{ r: { changed: false } }] } } } };
+  const wp = async () => ({ status: 'ok', html: HTML });
+  let d = wdb(), w = await run(d, { page: wp, wait: async () => {}, web: true, runId: '2027-01-01T00:00:00Z' });
+  T('官网候选：写库运行后调一次，结果进摘要', d.calls.filter(x => x.includes('website_candidates')).length === 1 && w.web === 2 && summary(w, H, false).text.includes('官网建议：2 条'), w);
+  d = wdb(); await run(d, { page: wp, wait: async () => {}, web: true, dry: true });
+  T('官网候选：试跑不调', !d.calls.some(x => x.includes('website_candidates')));
+  d = wdb(); await run(d, { page: wp, wait: async () => {} });
+  T('官网候选：库里没有 20270227（web 关）不调', !d.calls.some(x => x.includes('website_candidates'))); }
 T('TA 页面默认照常抓', (await st({ 'https://play.tennis.com.au/x': res(200, HTML) }, 'https://play.tennis.com.au/x')) === 'ok');
 // 停读名单（仓库变量 NBQ_SOCIAL_DENY_HOSTS）：下面几条在名单写了 TA 站名时跑，止血机制照旧
 process.env.NBQ_SOCIAL_DENY_HOSTS = 'tennis.com.au, clubspark.net';
