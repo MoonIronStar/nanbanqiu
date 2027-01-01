@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { facts, textLines } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
-import { compare, lineDays, lineStarts, usable } from './verify.mjs';
+import { compare, draftOf, lineDays, lineStarts, usable } from './verify.mjs';
 import { parseCsv } from '../seed/social_seed.mjs';
 
 export const TYPES = /text\/(html|plain|xml)|application\/(xml|pdf|xhtml)/i;
@@ -89,8 +89,8 @@ export function endDiffers(when, text) {
 // 同一俱乐部所有起点的事实行合起来，逐场比对
 export function judge(sessions, lines) {
   return sessions.map(x => {
-    let r = lines.length ? compare(x.现有时间, lines.map(y => y.l)) : { level: 'unread', text: '' };
-    if (r.level === 'match' && endDiffers(x.现有时间, r.text)) r = { level: 'differs', text: r.text };
+    let r = lines.length ? compare(x.现有时间, lines.map(y => y.l), draftOf(x)) : { level: 'unread', text: '' };
+    if (r.level === 'conflict' || (r.level === 'match' && endDiffers(x.现有时间, r.text))) r = { level: 'differs', text: r.text };
     return { no: x.编号, club: x.俱乐部, when: x.现有时间, level: r.level, text: r.text, url: lines.find(y => r.text.startsWith(y.l))?.url || '' };
   });
 }

@@ -69,7 +69,7 @@ try {
   const RD = await one(`insert into venue_sessions(venue_id, title, kind, access, visitors, status) values ($1, 'Read Batch', 'social', 'drop_in', 'yes', 'draft') returning id, no::int, rev`, [V]);
   await q(`with x as (insert into venue_sources(venue_id, url, kind) values ($1, 'https://play.tennis.com.au/demo/batch', 'clubspark') returning id) update venue_sessions set source_id = x.id from x where venue_sessions.id = $2`, [V, RD.id]);
   await q(`insert into venue_session_times(session_id, repeat, dow, start_time) values ($1, 'weekly', '{4}', '19:00')`, [RD.id]);
-  await q(`insert into venue_session_reads(session_id, source_id, rev, level, line) select id, source_id, rev, 'match', 'Thursday 7pm social' from venue_sessions where id = $1`, [RD.id]);
+  await q(`insert into venue_session_reads(session_id, source_id, rev, rule, level, line) select id, source_id, rev, social_read_rule(), 'match', 'Thursday 7pm social' from venue_sessions where id = $1`, [RD.id]);
   await K.guards('GET', RM); await K.guards('POST', VB, { nos: [1] });
   r = await call('GET', RM, { cookie: as.operator });
   T('程序读到一致：列出读到且吻合的草稿', r.s === 200 && r.j.some(x => x.no === RD.no && x.line === 'Thursday 7pm social' && x.when === '每周四 19:00'), r);
