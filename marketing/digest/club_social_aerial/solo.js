@@ -1,10 +1,10 @@
 // 用法：NODE_PATH=~/.cache/nbq-tests/node_modules node solo.js <底图> <输出.jpg>
 // 底图是所有者 01-01 给的 1024×1536 生成稿（本机 marketing/hires/club-social/solo-source.webp，不进仓库）。
 // 取舍：只留场景（y 560–1270），原稿的手写字、装饰、仿 App 卡片和非正式标志全部裁掉；天空按衔接处颜色补出，宋体左对齐重排，落款用「潜水落款」。
-// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；层次：新功能 → 功能名 → 一句说明 → 情绪标题。
+// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；
 // 小字信息出处：docs/design/俱乐部模块_总方案.md §2、§4（发现页按日期、详情的时间 / 费用 / 参加方式、直接去=导航、要报名=官网）。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
-// 发布版（01-01）：核心是介绍新功能，功能名做主角；原标题作第二层的情绪句，靠近画面。
+// 定向（01-01）：好懂优先，标题 + 两句话 + 一行信息；顶部标签交代是新功能。功能名做大字主角的版本被评「不直观」。
 (async()=>{const [IN,OUT]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
 const url=await p.evaluate(async(src)=>{
@@ -50,12 +50,11 @@ const b2=g.createLinearGradient(0,H-420,0,H);b2.addColorStop(0,'rgba(10,22,30,0)
 const ink=a=>'rgba(251,243,226,'+a+')',serif='"Songti SC",serif',sans='"PingFang SC",sans-serif',X=150;
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width};
 T('南伴球新功能 · 现已上线',X,196,'600 40px '+sans,'#DCEA85',6);
-T('Club Social',X-8,416,'italic 400 212px Baskerville,"Times New Roman",serif','#FFF6DC',0);
-T('俱乐部的社交球，现在可以在南伴球上找。',X,520,'400 46px '+serif,ink(.96),2);
-T('时间  ·  费用  ·  怎么参加',X,596,'400 34px '+sans,ink(.74),3);
-g.fillStyle=ink(.4);g.fillRect(X,668,56,1.5);
-T('一个人出门。',X-3,808,'700 80px '+serif,ink(1),6);
-T('一群人打球。',X-3,920,'700 80px '+serif,ink(1),6);
+T('一个人出门。',X-4,390,'700 112px '+serif,ink(1),8);
+T('一群人打球。',X-4,540,'700 112px '+serif,ink(1),8);
+['不用凑人，不用组局。','挑一场俱乐部的 Club Social。'].forEach((t,i)=>T(t,X,700+i*80,'400 50px '+serif,ink(.96),3));
+g.fillStyle=ink(.4);g.fillRect(X,856,56,1.5);
+T('时间、费用、怎么参加，打开南伴球就能看。',X,936,'400 36px '+sans,ink(.9),2);
 // 潜水落款
 const m=1.25,cy=2022;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
 g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5*m;g.stroke();
