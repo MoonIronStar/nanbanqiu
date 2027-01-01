@@ -61,7 +61,7 @@ def pegs():
     bx = 838
     o += f'<g transform="rotate(-7 {bx} {sy - 36})"><rect x="{bx - 67}" y="{sy - 69}" width="140" height="74" rx="10" fill="#06281B" opacity=".4" filter="url(#s4)"/><rect x="{bx - 70}" y="{sy - 76}" width="140" height="74" rx="10" fill="#FFFBEF"/><circle cx="{bx}" cy="{sy - 62}" r="5.5" fill="#1F7A58"/>' + T(bx, sy - 22, '你', 34, GREEN, 700, f=SERIF) + '</g>'
     o += B(952, sy - 29, 29, -18)
-    return wrap(o + head(['名牌板上', '还空着一个钩子'], '有的俱乐部这样排双打：名牌挂上，凑满四个就上场') + foot(''), '#F6EFD9')
+    return '<!doctype html><meta charset="utf-8"><style>html,body{margin:0}svg{display:block}</style>' + wrap(o + head(['名牌板上', '还空着一个钩子'], '有的俱乐部这样排双打：名牌挂上，凑满四个就上场') + foot(''), '#F6EFD9')
 
 
 # ---------- 324 · Bring a plate ----------
@@ -126,7 +126,7 @@ def plate():
         hot = s == '第一次来的'
         yy = y + (162 if hot else 154)
         o += f'<rect x="{x - ww / 2 + 3}" y="{yy - 15}" width="{ww}" height="42" rx="5" fill="#0B3B2A" opacity=".35" filter="url(#s5)"/><rect x="{x - ww / 2}" y="{yy - 21}" width="{ww}" height="42" rx="5" fill="{INK if hot else "#FFFDF4"}"/>' + T(x, yy + 8, s, 22, LIME if hot else INK, 600)
-    return wrap(o + head(['Bring a plate', '不是带个空盘子'], '是带一份吃的来分。有的俱乐部打完球，大家坐下一起吃') + foot(''), '#F7F2E1')
+    return '<!doctype html><meta charset="utf-8"><style>html,body{margin:0}svg{display:block}</style>' + wrap(o + head(['Bring a plate', '不是带个空盘子'], '是带一份吃的来分。有的俱乐部打完球，大家坐下一起吃') + foot(''), '#F7F2E1')
 
 
 # ---------- 325 · 拿木拍那位，最难打 ----------
@@ -169,7 +169,7 @@ def wood():
         o += f'<g transform="rotate({(4, -3, 3, -4)[i]} {x + 62} {ty + 20})"><rect x="{x + 21}" y="{ty + 27}" width="112" height="76" rx="8" fill="#0B3B2A" opacity=".3" filter="url(#s8)"/><rect x="{x + 16}" y="{ty + 18}" width="112" height="78" rx="8" fill="{INK if hot else "#FFFBEF"}"/><circle cx="{x + 62}" cy="{ty + 28}" r="4" fill="#6CC597"/>'
         o += T(x + 72, ty + 59, age, 23, LIME if hot else INK, 700) + T(x + 72, ty + 83, say, 17, CREAM if hot else '#4E5B52', 500) + '</g>'
     o += shade(560, fl + 92, 34, 9, .4) + B(548, fl + 62, 31, -25)
-    return wrap(o + head(['拿木拍那位', '最难打'], '俱乐部 Social：二十岁和七十岁，排在同一片场') + foot(''), '#F7F2E1')
+    return '<!doctype html><meta charset="utf-8"><style>html,body{margin:0}svg{display:block}</style>' + wrap(o + head(['拿木拍那位', '最难打'], '俱乐部 Social：二十岁和七十岁，排在同一片场') + foot(''), '#F7F2E1')
 
 
 # ---------- 326 · 中间那个球，谁也没接 ----------
@@ -214,4 +214,4 @@ def middle():
         y = 636
         tx = cx - 20 * tail
         o += f'<rect x="{cx - ww / 2 + 4}" y="{y - 30}" width="{ww}" height="76" rx="38" fill="#0B3B2A" opacity=".25" filter="url(#s6)"/><path d="M{tx - 16} {y + 30}L{tx + 16} {y + 30}L{tx - 6 * tail} {y + 64}Z" fill="#FFFDF4"/><rect x="{cx - ww / 2}" y="{y - 38}" width="{ww}" height="76" rx="38" fill="#FFFDF4"/>' + T(cx, y + 12, txt, 34, INK, 700)
-    return wrap(o + head(['中间那个球', '谁也没接'], '第一次搭档都客气，打两局就开始抢了') + foot(''), '#F7F2E1')
+    return '<!doctype html><meta charset="utf-8"><style>html,body{margin:0}svg{display:block}</style>' + wrap(o + head(['中间那个球', '谁也没接'], '第一次搭档都客气，打两局就开始抢了') + foot(''), '#F7F2E1')
