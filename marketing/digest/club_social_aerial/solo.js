@@ -27,10 +27,9 @@ const ivory='#FBF3E2',serif='"Songti SC",serif',sans='"PingFang SC",sans-serif',
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width};
 const w=T('新上线',X,200,'600 34px '+sans,'#E4F27A',8);g.fillStyle='rgba(251,243,226,.5)';g.fillRect(X+w+14,174,2,30);
 T('CLUB SOCIAL NIGHT',X+w+42,199,'500 30px '+sans,'rgba(251,243,226,.86)',7);
-T('一个人，',X,420,'700 148px '+serif,ivory,8);
-T('也能打一晚上球。',X,614,'700 148px '+serif,ivory,8);
-T('附近俱乐部的 Club Social，',X,748,'400 44px '+serif,'rgba(251,243,226,.9)',5);
-T('几点开始、多少钱、能不能去，打开就知道。',X,822,'400 44px '+serif,'rgba(251,243,226,.9)',5);
+T('一个人出门。',X,420,'700 156px '+serif,ivory,10);
+T('一群人打球。',X,624,'700 156px '+serif,ivory,10);
+['附近俱乐部的 Club Social','几点开始、多少钱、能不能去','打开就知道。'].forEach((t,i)=>T(t,X,760+i*76,'400 46px '+serif,'rgba(251,243,226,.9)',5));
 // 潜水落款（同 aerial.js c 版）
 const m=1.5,cy=1999;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
 g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5*m;g.stroke();
