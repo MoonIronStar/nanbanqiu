@@ -12,6 +12,7 @@ const CODE = 'abc123def456';
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    if (process.env.NBQ_QJ) await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_quickjoin', '1') } catch (_) { } });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_board', '1'); localStorage.setItem('nbq_ff_avail', '0'); localStorage.setItem('nbq_ff_pn_bar', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} ${s}`;
@@ -76,6 +77,7 @@ const CODE = 'abc123def456';
   // ---------- 发起人（③）：入口 → 分享面板；发局日期多选 → 整批发布；一场不合格整批不发 ----------
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {
     const W = f.includes('Web'), ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
+    if (process.env.NBQ_QJ) await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_quickjoin', '1') } catch (_) { } });
     await ctx.addInitScript(() => { try { localStorage.setItem('nbq_ff_board', '1'); localStorage.setItem('nbq_ff_avail', '0'); localStorage.setItem('nbq_ff_pn_bar', '0') } catch (_) { } });
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
     const tag = s => `${f} 发起人 ${s}`, S = { now: Date.now(), made: [], bodies: [], codes: 0, reject: false, toasts: [] };
