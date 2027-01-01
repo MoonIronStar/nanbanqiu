@@ -1,42 +1,70 @@
-// 用法：NODE_PATH=~/.cache/nbq-tests/node_modules node solo.js <底图> <输出.jpg>
+// 用法：NODE_PATH=~/.cache/nbq-tests/node_modules node solo.js <底图> <输出.jpg> [a|b]
 // 底图是所有者 01-01 给的 1024×1536 生成稿（本机 marketing/hires/club-social/solo-source.webp，不进仓库）。
-// 取舍：只留场景（y 560–1270），原稿的手写字、黄色装饰、仿 App 卡片、口号和非正式标志全部裁掉；天空按衔接处颜色补出，宋体左对齐重排，落款用「潜水落款」。
+// 取舍：只留场景（y 560–1270），原稿的手写字、装饰、仿 App 卡片和非正式标志全部裁掉；天空按衔接处颜色补出，宋体左对齐重排，落款用「潜水落款」。
+// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112、背景介绍单独一级（a / b 两版文案）。
+// 介绍的出处：docs/design/俱乐部模块_总方案.md §2「用户要解决的事」。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
-(async()=>{const [IN,OUT]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
+const WHY={
+ a:['想打球，又不想自己组局，可以去俱乐部的 Club Social。','第一次去，常卡在几件事上：在哪家、怎么参加、要花多少。','南伴球把这些放到一页，让人少白跑一趟。'],
+ b:['俱乐部的 Club Social，是不用自己组局的一种打法。','只是信息散在各家，第一次去的人，往往不知道从哪问起。','南伴球为此上线了这一页。']};
+(async()=>{const [IN,OUT,V='a']=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
-const url=await p.evaluate(async src=>{
+const url=await p.evaluate(async([src,why])=>{
 const im=new Image();im.src=src;await im.decode();
-const W=1620,H=2160,k=W/1024,Y0=560,Y1=1270,sh=(Y1-Y0)*k,top=H-sh,cv=document.getElementById('c');cv.width=W;cv.height=H;
-const g=cv.getContext('2d');g.imageSmoothingQuality='high';
+const W=1620,H=2160,k=W/1024,Y0=560,Y1=1270,sh=Math.round((Y1-Y0)*k),top=H-sh,cv=document.getElementById('c');cv.width=W;cv.height=H;
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingQuality='high';return[c,q]};
+// 去光晕（在原图坐标上做）
+const [raw,r]=canvas(1024,1536);r.drawImage(im,0,0);
+const halo=(cx,cy,core,R,amt)=>{const RX=Math.ceil(R/.75),x0=cx-RX,y0=cy-R,n=2*RX+1,nh=2*R+1,d=r.getImageData(x0,y0,n,nh),px=d.data;
+ const rings=Array.from({length:R+1},()=>[[],[],[]]);const at=(x,y)=>Math.round(Math.hypot((x-RX)*.75,y-R));
+ for(let y=0;y<=R;y++)for(let x=0;x<n;x++){const t=at(x,y);if(t<=R)for(let c=0;c<3;c++)rings[t][c].push(px[(y*n+x)*4+c])}
+ const med=rings.map(g=>g.map(a=>{a.sort((p,q)=>p-q);return a[a.length>>1]||0}));
+ const bg=[0,1,2].map(c=>(med[R][c]+med[R-1][c]+med[R-2][c]+med[R-3][c])/4);
+ for(let y=0;y<nh;y++)for(let x=0;x<n;x++){const t=at(x,y);if(t>R)continue;const i=(y*n+x)*4,lum=px[i]*.3+px[i+1]*.59+px[i+2]*.11;
+  const g=[0,1,2].map(c=>{let s=0,m=0;for(let j=Math.max(0,t-3);j<=Math.min(R,t+3);j++){s+=med[j][c];m++}return Math.max(0,s/m-bg[c])});
+  const keep=Math.min(1,Math.max(0,(lum-205)/35))*(t<core?1:0); // 灯头本身保留
+  const fade=Math.min(1,(R-t)/(R*.45)),w=amt*(1-keep)*fade;for(let c=0;c<3;c++)px[i+c]-=g[c]*w}
+ r.putImageData(d,x0,y0)};
+halo(73,683,34,80,.62);halo(583,633,44,108,.68);
 // 天空：衔接行横向拉伸打底，向上渐变到深蓝
-const row=document.createElement('canvas');row.width=8;row.height=1;row.getContext('2d').drawImage(im,0,Y0-10,1024,14,0,0,8,1);
-g.drawImage(row,0,0,W,top+140);
+const g=cv.getContext('2d');g.imageSmoothingQuality='high';
+const [row,rq]=canvas(8,1);rq.drawImage(raw,0,Y0-10,1024,14,0,0,8,1);g.drawImage(row,0,0,W,top+140);
 const l=g.createLinearGradient(0,0,0,top+60);l.addColorStop(0,'rgba(22,34,82,1)');l.addColorStop(.55,'rgba(40,62,128,.8)');l.addColorStop(1,'rgba(60,80,150,0)');g.fillStyle=l;g.fillRect(0,0,W,top+60);
-// 场景：上沿羽化接进天空
-const sc=document.createElement('canvas');sc.width=W;sc.height=sh;const q=sc.getContext('2d');q.imageSmoothingQuality='high';
-q.drawImage(im,0,Y0,1024,Y1-Y0,0,0,W,sh);q.globalCompositeOperation='destination-out';
-const f=q.createLinearGradient(0,0,0,70);f.addColorStop(0,'rgba(0,0,0,1)');f.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=f;q.fillRect(0,0,W,70);
+// 场景：保边降噪后，上沿羽化接进天空
+const [sc,q]=canvas(W,sh);q.drawImage(raw,0,Y0,1024,Y1-Y0,0,0,W,sh);
+{const d=q.getImageData(0,0,W,sh),px=d.data,s=px.slice(),R=3,S2=2*24*24,rw=new Float32Array(766);
+ for(let i=0;i<766;i++)rw[i]=Math.exp(-((i/1.6)**2)/S2);
+ for(let y=0;y<sh;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;let a=0,b=0,c=0,n=0;
+  for(let v=-R;v<=R;v++){const yy=Math.min(sh-1,Math.max(0,y+v));for(let u=-R;u<=R;u++){const j=(yy*W+Math.min(W-1,Math.max(0,x+u)))*4,
+   w=rw[Math.abs(s[j]-s[i])+Math.abs(s[j+1]-s[i+1])+Math.abs(s[j+2]-s[i+2])];a+=s[j]*w;b+=s[j+1]*w;c+=s[j+2]*w;n+=w}}
+  px[i]=s[i]*.2+a/n*.8;px[i+1]=s[i+1]*.2+b/n*.8;px[i+2]=s[i+2]*.2+c/n*.8}
+ q.putImageData(d,0,0)}
+q.globalCompositeOperation='destination-out';
+const f=q.createLinearGradient(0,0,0,90);f.addColorStop(0,'rgba(0,0,0,1)');f.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=f;q.fillRect(0,0,W,90);
 g.drawImage(sc,0,top);
-// 颗粒只补在天空上，接近底图质感；整张略收饱和度
+// 天空只补一点颗粒，整张略收饱和度
 const d=g.getImageData(0,0,W,H),px=d.data;let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-for(let y=0;y<H;y++){const a=y<top?1:Math.max(0,1-(y-top)/70);for(let x=0;x<W;x++){const i=(y*W+x)*4,n=(rnd()-.5)*13*a,m=px[i]*.3+px[i+1]*.59+px[i+2]*.11;
- for(let c=0;c<3;c++)px[i+c]=m+(px[i+c]-m)*.88+n}}
+for(let y=0;y<H;y++){const a=y<top?1:Math.max(0,1-(y-top)/90);for(let x=0;x<W;x++){const i=(y*W+x)*4,n=(rnd()-.5)*5*a,m=px[i]*.3+px[i+1]*.59+px[i+2]*.11;
+ for(let c=0;c<3;c++)px[i+c]=m+(px[i+c]-m)*.86+n}}
 g.putImageData(d,0,0);
-const b2=g.createLinearGradient(0,H-520,0,H);b2.addColorStop(0,'rgba(10,22,30,0)');b2.addColorStop(1,'rgba(10,22,30,.9)');g.fillStyle=b2;g.fillRect(0,H-520,W,520);
-const ivory='#FBF3E2',serif='"Songti SC",serif',sans='"PingFang SC",sans-serif',X=138;
+const b2=g.createLinearGradient(0,H-420,0,H);b2.addColorStop(0,'rgba(10,22,30,0)');b2.addColorStop(1,'rgba(10,22,30,.86)');g.fillStyle=b2;g.fillRect(0,H-420,W,420);
+// 版面：左边距 150，单一对齐轴；标题 → 功能说明 → 为什么上线，三级
+const ink=a=>'rgba(251,243,226,'+a+')',serif='"Songti SC",serif',sans='"PingFang SC",sans-serif',X=150;
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width};
-const w=T('新上线',X,200,'600 34px '+sans,'#E4F27A',8);g.fillStyle='rgba(251,243,226,.5)';g.fillRect(X+w+14,174,2,30);
-T('CLUB SOCIAL NIGHT',X+w+42,199,'500 30px '+sans,'rgba(251,243,226,.86)',7);
-T('一个人出门。',X,420,'700 156px '+serif,ivory,10);
-T('一群人打球。',X,624,'700 156px '+serif,ivory,10);
-['附近俱乐部的 Club Social','几点开始、多少钱、能不能去','打开就知道。'].forEach((t,i)=>T(t,X,760+i*76,'400 46px '+serif,'rgba(251,243,226,.9)',5));
-// 潜水落款（同 aerial.js c 版）
-const m=1.5,cy=1999;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
+const w=T('新上线',X,176,'500 28px '+sans,'#DCEA85',7);g.fillStyle=ink(.35);g.fillRect(X+w+14,154,1.5,25);
+T('CLUB SOCIAL NIGHT',X+w+40,175,'400 24px '+sans,ink(.72),6);
+T('一个人出门。',X-4,370,'700 112px '+serif,ink(1),8);
+T('一群人打球。',X-4,520,'700 112px '+serif,ink(1),8);
+['附近俱乐部的 Club Social','几点开始、多少钱、能不能去','打开就知道。'].forEach((t,i)=>T(t,X,650+i*70,'400 44px '+serif,ink(.94),3));
+g.fillStyle=ink(.4);g.fillRect(X,852,56,1.5);
+why.forEach((t,i)=>T(t,X,932+i*58,'300 34px '+sans,ink(.82),1));
+// 潜水落款
+const m=1.25,cy=2022;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
 g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5*m;g.stroke();
-g.font='700 60px '+sans;g.letterSpacing='21px';g.fillStyle='#fff';g.fillText('南伴球',W/2-(g.measureText('南伴球').width-21)/2,cy+22*m);
+g.font='600 50px '+sans;g.letterSpacing='18px';g.fillStyle='#fff';g.textAlign='left';g.fillText('南伴球',W/2-(g.measureText('南伴球').width-18)/2,cy+22*m);
 const parts=[['WWW',13],['.',13],['NANBANQI',2],['U',13],['.',13],['AP',13],['P',0]];
-g.font='400 24px "Avenir Next"';g.fillStyle='rgba(225,228,245,.5)';
-const run=at=>{let x=0;for(const[t,ls]of parts){g.letterSpacing=ls*1.5+'px';if(at!==null)g.fillText(t,at+x,H-52);x+=g.measureText(t).width}return x};
+g.font='400 23px "Avenir Next"';g.fillStyle='rgba(225,228,245,.56)';
+const run=at=>{let x=0;for(const[t,ls]of parts){g.letterSpacing=ls*1.5+'px';if(at!==null)g.fillText(t,at+x,H-48);x+=g.measureText(t).width}return x};
 run((W-run(null))/2);
-return cv.toDataURL('image/jpeg',.94)},src);
+return cv.toDataURL('image/jpeg',.94)},[src,WHY[V]]);
 fs.writeFileSync(OUT,Buffer.from(url.split(',')[1],'base64'));await b.close()})();
