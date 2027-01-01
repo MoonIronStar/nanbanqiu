@@ -1,0 +1,1 @@
+{"id": "quick-join-migration", "title": "在对话里同意后才执行：正式库跑 20270229_quick_join.sql（一个「加入」：只新增函数 api_enter，不改表不改数据，可重复运行；#2181）。同意前这个 PR 不合并、不跑 land_pr", "blocks": "#2181 原路走短：接口合并与页面", "verify": {"kind": "migration", "file": "20270229_quick_join.sql"}}
