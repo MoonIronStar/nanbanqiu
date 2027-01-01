@@ -1,15 +1,13 @@
-// 用法：NODE_PATH=~/.cache/nbq-tests/node_modules node solo.js <底图> <输出.jpg> [a|b]
+// 用法：NODE_PATH=~/.cache/nbq-tests/node_modules node solo.js <底图> <输出.jpg>
 // 底图是所有者 01-01 给的 1024×1536 生成稿（本机 marketing/hires/club-social/solo-source.webp，不进仓库）。
 // 取舍：只留场景（y 560–1270），原稿的手写字、装饰、仿 App 卡片和非正式标志全部裁掉；天空按衔接处颜色补出，宋体左对齐重排，落款用「潜水落款」。
-// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112、背景介绍单独一级（a / b 两版文案）。
-// 介绍的出处：docs/design/俱乐部模块_总方案.md §2「用户要解决的事」。不写场次数量、覆盖范围和「已核对」。
+// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；说明文字改为导语 + 三栏（选一天 / 看明白 / 去打球），写页面实际能做的事。
+// 三栏出处：docs/design/俱乐部模块_总方案.md §2、§4（发现页按日期、详情的时间 / 费用 / 参加方式、直接去=导航、要报名=官网）。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
-const WHY={
- a:['想打球，又不想自己组局，可以去俱乐部的 Club Social。','第一次去，常卡在几件事上：在哪家、怎么参加、要花多少。','南伴球把这些放到一页，让人少白跑一趟。'],
- b:['俱乐部的 Club Social，是不用自己组局的一种打法。','只是信息散在各家，第一次去的人，往往不知道从哪问起。','南伴球为此上线了这一页。']};
-(async()=>{const [IN,OUT,V='a']=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
+const COLS=[['选一天',['在发现页点日期','看当天哪几家开场']],['看明白',['几点开始、多少钱','能不能直接去']],['去打球',['直接去的，点导航','要报名的，进官网']]];
+(async()=>{const [IN,OUT]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
-const url=await p.evaluate(async([src,why])=>{
+const url=await p.evaluate(async([src,cols])=>{
 const im=new Image();im.src=src;await im.decode();
 const W=1620,H=2160,k=W/1024,Y0=560,Y1=1270,sh=Math.round((Y1-Y0)*k),top=H-sh,cv=document.getElementById('c');cv.width=W;cv.height=H;
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingQuality='high';return[c,q]};
@@ -55,9 +53,11 @@ const w=T('新上线',X,176,'500 28px '+sans,'#DCEA85',7);g.fillStyle=ink(.35);g
 T('CLUB SOCIAL NIGHT',X+w+40,175,'400 24px '+sans,ink(.72),6);
 T('一个人出门。',X-4,370,'700 112px '+serif,ink(1),8);
 T('一群人打球。',X-4,520,'700 112px '+serif,ink(1),8);
-['附近俱乐部的 Club Social','几点开始、多少钱、能不能去','打开就知道。'].forEach((t,i)=>T(t,X,650+i*70,'400 44px '+serif,ink(.94),3));
-g.fillStyle=ink(.4);g.fillRect(X,852,56,1.5);
-why.forEach((t,i)=>T(t,X,932+i*58,'300 34px '+sans,ink(.82),1));
+['附近俱乐部的 Club Social，按天列好了。','第一次去，也能心里有数。'].forEach((t,i)=>T(t,X,654+i*70,'400 44px '+serif,ink(.94),2));
+const CW=440;g.fillStyle=ink(.32);g.fillRect(X,806,W-X*2,1.5);
+cols.forEach(([h,lines],i)=>{const x=X+i*CW+(i?34:0);if(i){g.fillStyle=ink(.22);g.fillRect(X+i*CW,840,1.5,190)}
+ T('0'+(i+1),x,862,'500 23px "Avenir Next"','#DCEA85',3);T(h,x,924,'700 48px '+serif,ink(1),5);
+ lines.forEach((t,j)=>T(t,x,980+j*50,'300 35px '+sans,ink(.86),1))});
 // 潜水落款
 const m=1.25,cy=2022;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
 g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5*m;g.stroke();
@@ -66,5 +66,5 @@ const parts=[['WWW',13],['.',13],['NANBANQI',2],['U',13],['.',13],['AP',13],['P'
 g.font='400 23px "Avenir Next"';g.fillStyle='rgba(225,228,245,.56)';
 const run=at=>{let x=0;for(const[t,ls]of parts){g.letterSpacing=ls*1.5+'px';if(at!==null)g.fillText(t,at+x,H-48);x+=g.measureText(t).width}return x};
 run((W-run(null))/2);
-return cv.toDataURL('image/jpeg',.94)},[src,WHY[V]]);
+return cv.toDataURL('image/jpeg',.94)},[src,COLS]);
 fs.writeFileSync(OUT,Buffer.from(url.split(',')[1],'base64'));await b.close()})();
