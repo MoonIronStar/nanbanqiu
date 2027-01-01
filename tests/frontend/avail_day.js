@@ -16,7 +16,7 @@ async function open(day, dpr) {
     window.FAKE = { state: { off: false, slots: [], last: [], intro: null, gone: null }, log: [], fail: false, match: null };
     AV.net = {
       get: async () => ({ ok: true, status: 200, data: JSON.parse(JSON.stringify(FAKE.state)) }),
-      post: async () => ({ ok: true, data: {} }),
+      post: async p => p === '/api/avail/peers' ? { ok: true, data: { peers: FAKE.peers || [] } } : { ok: true, data: {} },
       put: async (p, body) => { FAKE.log.push(body.slots); if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; if (FAKE.match) { FAKE.state.intro = FAKE.match; return { ok: true, data: { matched: 1 } } } return { ok: true, data: { matched: 0 } } },
     };
     window.TOASTS = []; const t0 = toast; toast = (...a) => { TOASTS.push(a[0]); return t0(...a) };
@@ -82,6 +82,14 @@ async function open(day, dpr) {
     await pg.evaluate(() => { FAKE.fail = false }); await tap(k3);
     t('再点一下：存上，小字消失', await pg.evaluate(() => FAKE.state.slots.length === 3) && !/没存上/.test(await txt('.av-day') || ''));
 
+    // —— 小惊喜：附近真有人也留了那一段，那一行写「有人也空着」——
+    await pg.evaluate(() => { FAKE.state.slots = []; FAKE.peers = [{ day: avDay(1), part: 3 }]; UI.day = 1; AV.sel = new Set() }); await load(); await pg.settle(300);
+    const kp = await pg.evaluate(() => nbqAvailKey(avDay(1), 3));
+    t('有人也留了傍晚：那一行标出来', await pg.evaluate(k => { const r = document.querySelector(`.av-row[data-k="${k}"]`); return r.classList.contains('peer') && r.textContent.includes('有人也空着') && document.querySelectorAll('.av-row.peer').length === 1 }, kp));
+    await tap(kp); t('点亮那一行：写「已留」', await pg.evaluate(k => document.querySelector(`.av-row[data-k="${k}"] em`).textContent === '已留', kp));
+    await tap(kp); t('再点熄灭：回到「有人也空着」', await pg.evaluate(k => document.querySelector(`.av-row[data-k="${k}"] em`).textContent === '有人也空着', kp));
+    await pg.evaluate(() => { FAKE.peers = [] });
+
     // —— 当场配上：灯亮稳了再揭晓 ——
     await pg.evaluate(() => { const other = Object.keys(USERS).find(x => x !== ME.id); FAKE.state.slots = []; FAKE.match = { id: 'i-day', day: avDay(2), part: 2, starts_at: new Date(+dayAt(2, '14:00')).toISOString(), game_id: null, mine: null, area: 'Glen Iris', courts: [], other: { id: other, nickname: '阿明', utr: 5.5 } }; UI.day = 2; localStorage.removeItem('nbq_avail') });
     await load();
@@ -98,10 +106,10 @@ async function open(day, dpr) {
     const out = path.join(__dirname, '..', 'reports', 'avail_day_frames'); fs.mkdirSync(out, { recursive: true });
     const at = ms => pg.evaluate(ms => document.getAnimations().forEach(a => { a.pause(); a.currentTime = ms }), ms);
     const shot = async (name, ms) => { await at(ms); await pg.waitForTimeout(30); await pg.screenshot({ path: path.join(out, name + '.png') }) };
-    await pg.evaluate(() => { UI.day = 0; AV.woke = 0; localStorage.removeItem('nbq_avail'); FAKE.state.slots = []; FAKE.match = null; window.scrollTo(0, 0) });
-    await pg.evaluate(async () => { AV.at = 0; await avLoad(true) });
-    await pg.evaluate(() => { render(); void document.body.offsetHeight; document.getAnimations().forEach(a => a.pause()) });
-    for (let ms = 0; ms <= 960; ms += 40) await shot('a_' + String(ms).padStart(4, '0'), ms);
+    await pg.evaluate(() => { UI.day = 0; AV.woke = 0; localStorage.removeItem('nbq_avail'); FAKE.state.slots = []; FAKE.match = null; FAKE.peers = [{ day: avDay(0), part: 2 }]; window.scrollTo(0, 0) });
+    await pg.evaluate(async () => { AV.at = 0; await avLoad(true); await avPeersLoad() });
+    await pg.evaluate(() => { AV.woke = 0; render(); void document.body.offsetHeight; document.getAnimations().forEach(a => a.pause()) });
+    for (let ms = 0; ms <= 2800; ms += 40) await shot('a_' + String(ms).padStart(4, '0'), ms);
     await pg.evaluate(() => document.getAnimations().forEach(a => { try { a.finish() } catch (_) { a.play() } })); await pg.settle(300);
     const kt = await pg.evaluate(() => { const r = document.querySelectorAll('.av-day .av-row')[1]; return r && r.dataset.k });
     if (kt) {

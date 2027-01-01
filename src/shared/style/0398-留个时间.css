@@ -140,9 +140,16 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-row.on :is(b,small){color:var(--g)}
 .av-row.on .av-dot{background:#2BA878;outline:4px solid color-mix(in srgb,#2BA878 14%,transparent)}
 /* 第一次画出：一句话和时段依次浮上来，灯随后一盏盏醒来 */
-.av-day.wake>p,.av-day.wake .av-row{animation:av-up .36s calc(var(--i,0)*40ms + 80ms) cubic-bezier(.2,.7,.2,1) both}
+/* 节奏（所有者 01-02「舒服的节奏」）：标题先让人看清「没有球局」，停一拍（0.5 秒），再轻轻转到邀请：一句话和时段依次浮上来，灯像走廊里的灯一盏盏亮到底 */
+.av-day.wake>p,.av-day.wake .av-row{animation:av-up .38s calc(var(--i,0)*70ms + 500ms) cubic-bezier(.2,.8,.2,1) both}
 .av-day.wake .av-row{--i:calc(var(--n) + 1)}
-.av-day.wake .av-dot{animation:av-wake .5s calc(var(--n)*80ms + 400ms) both}
+.av-day.wake .av-dot{animation:av-wake .42s calc(var(--n)*90ms + 1000ms) both}
+/* 小惊喜：附近真有人也留了这一段（接口只给时段，不给人数和是谁），灯先微微亮两下，写「有人也空着」 */
+.av-row.peer:not(.on) .av-dot{background:color-mix(in srgb,#2BA878 35%,var(--gs))}
+.av-row.peer:not(.on) em{font-weight:500}
+.av-day.wake .av-row.peer:not(.on) .av-dot{animation:av-wake .42s calc(var(--n)*90ms + 1000ms) both,av-twinkle 1.2s 1.5s ease-in-out both}
+.av-day.wake .av-row.peer:not(.on) em{animation:av-in .4s 1.6s both}
+@keyframes av-twinkle{30%,70%{background:#2BA878}50%{background:color-mix(in srgb,#2BA878 35%,var(--gs))}}
 /* 点亮：灯亮起稍微过冲、一圈光散开，之后慢呼吸两个来回；写在醒来后面，刚醒来就点也有动画 */
 .av-row.lit-now .av-dot{animation:av-on .32s cubic-bezier(.3,1.6,.5,1),av-breathe 6s .4s 2 ease-in-out}
 .av-row.lit-now .av-dot::after{animation:av-glow .6s ease-out}
@@ -158,4 +165,5 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-day .av-note,.av-day .av-err{margin:10px 4px 0;font-size:12px;color:var(--mut)}
 .av-day .av-note{animation:av-in .3s .3s both}
 .wd.av-ring i span.z{box-sizing:border-box;background:none;border:1.5px solid var(--g)}
+.wd.av-ring i span.z{animation:av-in .3s .3s both}   /* 整行铺满之后，日期下的小环才出现：先这一格、再这一周 */
 @media(prefers-reduced-motion:reduce){.av-row,.av-row::before,.av-row *,.av-row .av-dot::after,.av-day>p,.av-day .av-note{animation:none!important;transition:none!important}}

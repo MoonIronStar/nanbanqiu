@@ -41,7 +41,7 @@ async function avLoad(force){
   avTake(r.data);
   if(['reveal','intro','wait','done'].includes(AV.sheet)&&!avIntro())avClose();   // 打开着的引荐没了：关掉，不另说
   else if(AV.sheet==='wait'&&avIntro().game_id)avOpenSheet('done');
-  avPaint();if(typeof avMeetWatch==='function')avMeetWatch();return true}
+  avPaint();if(typeof avMeetWatch==='function')avMeetWatch();if(typeof avPeersLoad==='function')avPeersLoad();return true}
 function avTake(d){AV.st=d;AV.sel=avKeys(d.slots);if(!AV.daySaving)AV.want=null;avIntro();
   if(ME){const m=avMem();m.slots=[...AV.sel];m.u=AV.key;avMemSave(m)}}   // 记一份在本机：下次打开先画出已留的灯，读到服务器再静默对齐
 // 空日卡上哪些格是亮的：正在存的 → 读到的 → 还没读到时用本机记的那份（同一个人、同一城）
