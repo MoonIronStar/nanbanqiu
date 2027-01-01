@@ -51,9 +51,9 @@ const b2=g.createLinearGradient(0,H-360,0,H);b2.addColorStop(0,'rgba(10,22,30,0)
 // 版面（01-01 重排）：四边同一边距 M；三层——功能名（主角）→ 一句叙事 → 同一字号的三行说明；去掉短横线，落款移到右下，不压球拍
 const ink=a=>'rgba(251,243,226,'+a+')',serif='"Songti SC",serif',sans='"PingFang SC",sans-serif',M=144;
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width-ls};
-// 页头（01-01）：杂志刊头式——两端小字 + 细线，功能名撑满版心
-const R=W-M,TR=(t,y,font,fill,ls)=>{g.font=font;g.letterSpacing=ls+'px';T(t,R-(g.measureText(t).width-ls),y,font,fill,ls)};
-T('南伴球新功能',M,176,'500 30px '+sans,ink(.82),12);TR('现已上线',176,'600 30px '+sans,'#DCEA85',12);
+// 页头（01-01）：文字全部左对齐（所有者偏好）——一行小字 + 通栏细线，功能名撑满版心
+const R=W-M;
+T('南伴球新功能 · 现已上线',M,176,'600 30px '+sans,'#DCEA85',12);
 g.fillStyle=ink(.3);g.fillRect(M,208,R-M,1.5);
 const face=n=>'italic 400 '+n+'px Baskerville,"Times New Roman",serif';
 g.letterSpacing='0px';g.font=face(300);let m=g.measureText('Club Social');const fs2=300*(R-M)/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight);
