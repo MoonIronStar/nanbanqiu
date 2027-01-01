@@ -43,7 +43,7 @@ export const RULES = [
   [/^南伴球_(PWA|Web)\.html$/, ['frontend/', 'visual/']],
   [/^南伴球_场边设计稿/, ['side_design']],
   // 后台
-  [/^src\/admin\/|^南伴球_后台/, ['admin/', 'e2e/sb', 'e2e_admin_login']],
+  [/^src\/admin\/|^南伴球_后台/, ['admin/', 'e2e/sb', 'e2e_admin']],
   // 数据库
   [/^schema(\.sql$|\.d\/.*\.sql$)/, ['schema/', 'pg/', 'frontend/e2e_fullstack']],
   [/^server\/api\//, ['pg/api', 'frontend/e2e_fullstack']],
@@ -65,7 +65,7 @@ export const RULES = [
   [/^src\/shared\/script\/(0150|0180|0495)-|^src\/shared\/side\/0070-|^src\/(pwa|web)\/script\/0260-|^tests\/frontend\/venue_add_real\.js$/, ['frontend/venue_add_real', 'unit/custom_venue_writes']],   // 真实模式自填球场闸门（方案 11-30 P1）
   [/^server\/api\/|^functions\/api\/|^worker\/|^package(-lock)?\.json$/, ['unit/api', 'pg/api', 'frontend/site']],
   [/^server\/(notify|ops|admin)\/|^server\/(routes|headers)\./, ['pg/', 'admin/']],
-  [/^server\/admin\/|^functions\/admin\/|^worker\/|^tools\/site\.mjs$/, ['pg/admin_api', 'pg/admin_reports', 'pg/admin_venues', 'pg/admin_users', 'pg/admin_games', 'static/admin_api_routes', 'e2e_admin_login']],   // #27：后台接口
+  [/^server\/admin\/|^functions\/admin\/|^worker\/|^tools\/site\.mjs$/, ['pg/admin_api', 'pg/admin_reports', 'pg/admin_venues', 'pg/admin_users', 'pg/admin_games', 'static/admin_api_routes', 'e2e_admin']],   // #27：后台接口
   [/^tools\/(lib\/qr|admin_create)\.mjs$/, ['static/qr_encode']],                                         // #27：二维码
   [/^server\/og\/|^functions\/(g|p)\//, ['unit/og', 'unit/site_route', 'frontend/wx_share', 'frontend/site']],
   [/^server\/site_route\.mjs$|^functions\/_middleware\.js$/, ['unit/site_route', 'frontend/site']],

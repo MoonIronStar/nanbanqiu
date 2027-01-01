@@ -63,6 +63,15 @@ const tokens = [...new Set([...BASE, ...RULES.flatMap(x => x[1])])];
 const stale = tokens.filter(t => !ids.some(id => id.includes(t)));
 T('规则和基础项里的每个名字都至少匹配一个真实测试', !stale.length, stale);
 
+// 12-28（后台诊断 A4）：后台页面 / 接口的改动必须选到全部后台端到端（真实模式）；以后新增 e2e_admin_* 也自动在内
+{ const e2e = ids.filter(id => id.startsWith('frontend/e2e_admin'));
+  T('后台端到端至少有 login / ops / social 三项', ['login', 'ops', 'social'].every(n => e2e.includes('frontend/e2e_admin_' + n)), e2e);
+  for (const f of ['src/admin/script/0290-x.js', 'src/admin/style/0060-x.css', 'server/admin/api.mjs', 'server/admin/auth.mjs']) {
+    const miss = e2e.filter(id => !matches(id, selectByChanged([f]).tokens));
+    T('改 ' + f + '：选到全部后台端到端', !miss.length, miss);
+  }
+}
+
 // ---- 冒烟档（#1572 C）：公共层兜底规则 --smoke 时只选冒烟集；有更具体规则的文件、非 --smoke 不受影响 ----
 { const stale = SMOKE.filter(t => !ids.some(id => id.includes(t)));
   T('冒烟集里的每个名字都至少匹配一个真实测试', SMOKE.length >= 5 && !stale.length, stale);
