@@ -1,0 +1,1 @@
+{"id": "game-names-migration", "title": "正式库执行 20270225_game_names.sql（写个名字就加入：新增 game_names 表、games.filled 上限 2 → 3，#2181，所有者 12-31 已同意；可重复运行；land_pr 自动走测试库 → 正式库）", "blocks": "#2181 接口和页面", "verify": {"kind": "migration", "file": "20270225_game_names.sql"}}
