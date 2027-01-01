@@ -2,12 +2,13 @@
 //   所有者 01-02 真机反馈写成断言：第一眼就完整、停多久都不换字；选项就是这一天的时段；点亮当场存、结果留在卡里、不弹提示条。
 const { chromium } = require('playwright');
 const { openSeeded } = require('../lib/real_seeded.js');
+const fs = require('fs'), path = require('path');
 let pass = 0, fail = 0;
 const t = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 
-async function open(day) {
+async function open(day, dpr) {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: dpr || 1 });
   await ctx.addInitScript(f => { localStorage.setItem('nbq_ff_avail', '1'); localStorage.setItem('nbq_ff_avday', f); localStorage.setItem('nbq_ff_a2hs_policy', '0') }, day ? '1' : '0');
   const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
   await openSeeded(pg, false);
@@ -90,6 +91,25 @@ async function open(day) {
     t('配上：约 1.2 秒后揭晓', /有人也空着/.test(await txt('#sheet.show .av-sheet') || ''), await txt('#sheet.show'));
 
     t('页面没有报错', !errs.length, errs.slice(0, 4));
+    await b.close();
+
+    // —— 动效留档：出现和点亮两段逐帧截图（暂停所有动画、按毫秒拨到那一帧），放进报告目录，评审动效用（CI 报告里可下载）——
+    ({ b, pg, errs, load, txt, tap } = await open(true, 2));
+    const out = path.join(__dirname, '..', 'reports', 'avail_day_frames'); fs.mkdirSync(out, { recursive: true });
+    const at = ms => pg.evaluate(ms => document.getAnimations().forEach(a => { a.pause(); a.currentTime = ms }), ms);
+    const shot = async (name, ms) => { await at(ms); await pg.waitForTimeout(30); await pg.screenshot({ path: path.join(out, name + '.png') }) };
+    await pg.evaluate(() => { UI.day = 0; AV.woke = 0; localStorage.removeItem('nbq_avail'); FAKE.state.slots = []; FAKE.match = null; window.scrollTo(0, 0) });
+    await pg.evaluate(async () => { AV.at = 0; await avLoad(true) });
+    await pg.evaluate(() => { render(); document.getAnimations().forEach(a => a.pause()) });
+    for (let ms = 0; ms <= 960; ms += 40) await shot('a_' + String(ms).padStart(4, '0'), ms);
+    await pg.evaluate(() => document.getAnimations().forEach(a => a.finish())); await pg.settle(300);
+    const kt = await pg.evaluate(() => { const r = document.querySelectorAll('.av-day .av-row')[1]; return r && r.dataset.k });
+    if (kt) {
+      await pg.evaluate(k => { const r = document.querySelector(`.av-row[data-k="${k}"]`); r.click(); document.getAnimations().forEach(a => a.pause()) }, kt);
+      for (let ms = 0; ms <= 720; ms += 40) await shot('b_' + String(ms).padStart(4, '0'), ms);
+      await pg.evaluate(() => document.getAnimations().forEach(a => a.finish())); await pg.settle(300); await pg.screenshot({ path: path.join(out, 'b_9999.png') });
+    }
+    t('动效留档：两段帧都存下', fs.readdirSync(out).filter(f => f.endsWith('.png')).length >= 40, fs.readdirSync(out).length);
     await b.close();
   } catch (e) { t('脚本异常', false, e.message) }
   console.log(`avail_day: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
