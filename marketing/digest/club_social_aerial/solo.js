@@ -4,7 +4,7 @@
 // 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；
 // 小字信息出处：docs/design/俱乐部模块_总方案.md §2、§4（发现页按日期、详情的时间 / 费用 / 参加方式、直接去=导航、要报名=官网）。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
-// 定向（01-01）：功能名大字做主角（所有者喜欢这个框架和衬线斜体）；说明用大白话的两句话加一行信息；原标题放第二层。
+// 定向（01-01）：功能名大字做主角（所有者喜欢这个框架和衬线斜体）；说明用大白话的两句话加一行信息；「一个人出门，一群人打球」是叙事句，不作标题。
 (async()=>{const [IN,OUT]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
 const url=await p.evaluate(async(src)=>{
@@ -51,11 +51,9 @@ const ink=a=>'rgba(251,243,226,'+a+')',serif='"Songti SC",serif',sans='"PingFang
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width};
 T('南伴球新功能 · 现已上线',X,196,'600 40px '+sans,'#DCEA85',6);
 T('Club Social',X-8,416,'italic 400 212px Baskerville,"Times New Roman",serif','#FFF6DC',0);
-['不用凑人，不用组局。','挑一场俱乐部的社交球。'].forEach((t,i)=>T(t,X,524+i*76,'400 48px '+serif,ink(.96),3));
-T('时间、费用、怎么参加，打开南伴球就能看。',X,682,'400 36px '+sans,ink(.86),2);
-g.fillStyle=ink(.4);g.fillRect(X,740,56,1.5);
-T('一个人出门。',X-3,866,'700 80px '+serif,ink(1),6);
-T('一群人打球。',X-3,976,'700 80px '+serif,ink(1),6);
+['一个人出门，一群人打球。','不用凑人，不用组局，','挑一场俱乐部的社交球。'].forEach((t,i)=>T(t,X,560+i*90,'400 54px '+serif,ink(.96),4));
+g.fillStyle=ink(.4);g.fillRect(X,816,56,1.5);
+T('时间、费用、怎么参加，打开南伴球就能看。',X,896,'400 36px '+sans,ink(.86),2);
 // 潜水落款
 const m=1.25,cy=2022;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
 g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5*m;g.stroke();
