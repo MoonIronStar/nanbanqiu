@@ -20,6 +20,7 @@ const IGNORE = /(\.(md|png|webp|jpe?g|svg|zip)|^\.gitignore)$|^(marketing|icons|
 export const SMOKE = ['frontend/dom_integrity', 'frontend/share_sheet', 'frontend/a2hs', 'frontend/nbqflow', 'frontend/real_', 'frontend/sb_login', 'frontend/session_lost', 'frontend/kb_aria', 'frontend/web_login_layout'];
 
 export const RULES = [
+  [/^src\/shared\/(script\/062[3-8]|style\/039[89])|^tests\/(frontend\/avail|unit\/avail)/, ['frontend/avail', 'unit/avail', 'unit/prompt_']],   // 留个时间（#1676）：空日卡、主动邀请、提示登记
   // 前台
   [/^(sw\.js|manifest\.webmanifest|tools\/site\.mjs|functions\/.*\.js|server\/og\/|icons\/)/, ['unit/static_refs']],   // 静态资源 404 守卫（C1）
   [/^vendor\//, ['frontend/vendor_load', 'frontend/csp', 'frontend/site', 'unit/vendor_local']],   // 第三方库本站托管（L5）
