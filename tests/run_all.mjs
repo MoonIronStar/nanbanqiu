@@ -131,6 +131,7 @@ add('frontend', 'frontend/e2e_admin_ops', ['node', path.join(HERE, 'e2e/admin_op
 add('frontend', 'frontend/e2e_admin_social', ['node', path.join(HERE, 'e2e/admin_social.mjs')], { db: true, pass: [/admin_social: \d+ 通过, 0 失败/], timeout: 600 });   // #1621 上线的俱乐部活动能撤回
 add('frontend', 'frontend/e2e_growth', ['node', path.join(HERE, 'e2e/growth.mjs')], { db: true, pass: [/growth_e2e: \d+ 通过, 0 失败/], timeout: 600 });   // 我的网球手帐 #992 ADR 0025 端到端：赛后「好了」→ 第二步记下 → 库里有、顶部卡消失、详情行变
 add('frontend', 'frontend/e2e_board', ['node', path.join(HERE, 'e2e/board.mjs')], { db: true, pass: [/board_e2e: \d+ 通过, 0 失败/], timeout: 600 });   // 本周球局单 #2125
+add('frontend', 'frontend/e2e_names', ['node', path.join(HERE, 'e2e/names.mjs')], { db: true, pass: [/names_e2e: \d+ 通过, 0 失败/], timeout: 600 });   // 写个名字就加入 #2181
 add('frontend', 'frontend/e2e_sw_selfdestruct', ['node', path.join(HERE, 'e2e/sw_selfdestruct.mjs')], { pass: [/sw_selfdestruct: \d+ 通过, 0 失败/], timeout: 300 });   // #509 自毁 SW：真 Chromium 里换掉 /sw.js → 缓存清光、注销、只刷新一次、登录态保留、不死循环
 // 推送积压模拟（#136 第 5 步）：1000 条待发 → 每轮 200 条、一条不丢不重、不插队
 add('pg', 'pg/sb_race', ['node', path.join(HERE, 'pg/sb_race.mjs')], { pass: [/sb_race: \d+ 通过, 0 失败/], timeout: 600 });
