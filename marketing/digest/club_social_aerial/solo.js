@@ -2,6 +2,7 @@
 // 底图是所有者 01-01 给的 1024×1536 生成稿（本机 marketing/hires/club-social/solo-source.webp，不进仓库）。
 // 取舍：只留场景（y 560–1270），原稿的手写字、装饰、仿 App 卡片和非正式标志全部裁掉；天空按衔接处颜色补出，宋体左对齐重排，落款用「潜水落款」。
 // 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；
+// 「附近」依据：社交场次按定位距离排、只留当前距离圈（src/shared/script/0636、0631）。
 // 小字信息出处：docs/design/俱乐部模块_总方案.md §2、§4（发现页按日期、详情的时间 / 费用 / 参加方式、直接去=导航、要报名=官网）。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
 // 定向（01-01）：功能名大字做主角（所有者喜欢这个框架和衬线斜体）；说明用大白话的两句话加一行信息；「一个人出门，一群人打球」是叙事句，不作标题。
@@ -51,7 +52,7 @@ const ink=a=>'rgba(251,243,226,'+a+')',serif='"Songti SC",serif',sans='"PingFang
 const T=(t,x,y,font,fill,ls=0)=>{g.font=font;g.fillStyle=fill;g.letterSpacing=ls+'px';g.textAlign='left';g.fillText(t,x,y);return g.measureText(t).width};
 T('南伴球新功能 · 现已上线',X,196,'600 40px '+sans,'#DCEA85',6);
 T('Club Social',X-8,416,'italic 400 212px Baskerville,"Times New Roman",serif','#FFF6DC',0);
-['一个人出门，一群人打球。','不用凑人，不用组局，','挑一场俱乐部的社交球。'].forEach((t,i)=>T(t,X,560+i*90,'400 54px '+serif,ink(.96),4));
+['一个人出门，一群人打球。','不用凑人，不用组局，','挑一场附近俱乐部的社交球。'].forEach((t,i)=>T(t,X,560+i*90,'400 54px '+serif,ink(.96),4));
 g.fillStyle=ink(.4);g.fillRect(X,816,56,1.5);
 T('时间、费用、怎么参加，打开南伴球就能看。',X,896,'400 36px '+sans,ink(.86),2);
 // 潜水落款
