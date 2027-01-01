@@ -60,6 +60,7 @@ try {
   r = await A.call('POST', `/api/games/${g1}/join`, undefined, 'P'); await A.call('POST', '/api/names/leave', { game_id: g1 }); r = await A.call('POST', `/api/games/${g1}/join`, undefined, 'P'); T('退掉名字后能用账号加入', r.s === 200, r);
   r = await join(A, g1, '小明', 'P'); T('已用账号加入，不能再写名字', r.s === 409 && r.j.error === 'already_applied' && await filled(g1) === 0, r);
   r = await list(A, 'P'); T('账号的座位也认得', seat(r, g1).seats[1].mine === 'account', r.j);
+  for (const who of [undefined, 'Q']) { r = await list(B, who); T('场上有账号座位，' + (who ? '普通账号' : '没登录') + '也拿不到编号', seat(r, g1).seats[1].name === '球友P' && !/"uid"|"nid"/.test(JSON.stringify(r.j)) && !JSON.stringify(r.j).includes(uid.P), r.j) }
   const C = device(); r = await list(C, 'Q'); T('登录着、没写过名字：带出昵称', r.j.name === '球友Q', r.j);
   const g3 = await game({ mode: 'approve' }); r = await C.call('POST', `/api/games/${g3}/requests`, {}, 'Q'); T('准备：申请', r.j.status === 'pending', r);
   r = await join(C, g3, '球友Q', 'Q'); T('申请没确认时写名字加入：申请撤回，只占一个位', r.s === 200 && (await q('select status::text s from game_participants where game_id=$1 and user_id=$2', [g3, uid.Q]))[0].s === 'withdrawn' && await filled(g3) === 1, r);
@@ -74,10 +75,23 @@ try {
   r = await H.call('POST', `/api/games/${g3}/names/${n3.nid}/remove`, undefined, 'H'); T('群主移出', r.s === 200 && await filled(g3) === 0, r);
   r = await join(C, g3, '球友Q', 'Q'); T('移出后不能再进', r.j.error === 'removed_from_game', r);
 
+  // 被移出的人：同一部手机登录着，换另一种身份也进不来
+  const inGame = async (g, u) => (await q(`select 1 from game_participants where game_id=$1 and user_id=$2 and status in ('pending','approved')`, [g, u])).length;
+  r = await H.call('POST', `/api/games/${g1}/players/${uid.P}/remove`, undefined, 'H'); T('准备：移出账号', r.s === 200, r);
+  r = await join(A, g1, '小明', 'P'); T('账号被移出后不能再写名字加入', r.s === 409 && r.j.error === 'removed_from_game' && await filled(g1) === 0, r);
+  const g5 = await game(); await join(C, g5, '球友Q', 'Q'); r = await list(H, 'H');
+  r = await H.call('POST', `/api/games/${g5}/names/${seat(r, g5).seats[1].nid}/remove`, undefined, 'H'); T('准备：移出名字', r.s === 200, r);
+  for (const [n, p, b] of [['直接加入', `/api/games/${g5}/join`], ['申请', `/api/games/${g5}/requests`, {}], ['清单加入', `/api/board/${code}/join`, { game_id: g5 }]]) {
+    r = await C.call('POST', p, b, 'Q'); T('名字被移出后不能再用账号' + n, r.s === 409 && r.j.error === 'removed_from_game' && !await inGame(g5, uid.Q), r);
+    await q('delete from game_participants where game_id=$1 and user_id=$2', [g5, uid.Q]) }
+  r = await C.call('POST', `/api/games/${g1}/join`, undefined, 'Q'); T('别的场照常能用账号加入', r.s === 200, r);
+
   // 熄灭
+  await join(B, g2, '小红'); r = await list(H, 'H'); const n2 = seat(r, g2).seats.find(x => x.name === '小红');
   await q(`insert into app_switches(key, is_on) values ('off_board', true)`); r = await list(A); T('不看 off_board', r.s === 200, r);
   await q(`insert into app_switches(key, is_on) values ('off_names', true)`); r = await list(A); const j = await join(A, g3, '小明'); T('off_names：看不到也加不进', r.s === 404 && j.s === 404, [r, j]);
-  r = await A.call('POST', '/api/names/leave', { game_id: g2 }); T('off_names：已加入的仍能退出', r.j.left === true, r); await q('delete from app_switches');
+  r = await A.call('POST', '/api/names/leave', { game_id: g2 }); T('off_names：已加入的仍能退出', r.j.left === true, r);
+  r = await H.call('POST', `/api/games/${g2}/names/${n2.nid}/remove`, undefined, 'H'); T('off_names：发起人仍能移出', r.s === 200 && await filled(g2) === 1, r); await q('delete from app_switches');
   r = await A.call('GET', '/api/names?code=x'); T('码格式不对', r.s === 400, r); r = await A.call('GET', '/api/names?code=zzzzzzzzzzzz'); T('码不存在', r.s === 404, r);
   await q('update host_boards set active=false'); r = await list(A); T('停用这位群主的链接', r.s === 404, r);
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { try { await admin?.end() } catch (_) { } c.stop() }

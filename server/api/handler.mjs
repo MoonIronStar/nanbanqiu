@@ -143,10 +143,11 @@ const NM_COOKIE = 'nbq_nm';
 const nmRaw = req => (new RegExp('(?:^|;\\s*)' + NM_COOKIE + '=([A-Za-z0-9_-]{43})(?:;|$)').exec(req.headers.get('Cookie') || '') || [])[1] || null;
 const nmKey = async req => { const r = nmRaw(req); return r && await sha256(r) };
 const pErr = code => Object.assign(new Error(code), { code: 'P0001' });
-// 先写名字后登录的人不占两个位：这部手机在这一场已有名字，就不再用账号申请 / 加入
+// 先写名字后登录的人不占两个位：这部手机在这一场已有名字，就不再用账号申请 / 加入；名字被发起人移出过的，也不能换成账号再进
 async function notNamed(req, d, game) {
   const k = await nmKey(req); if (!k || !UUID.test(game || '')) return;
-  if (await d.db.asService(async q => (await q('select 1 from game_names where game_id = $1 and key_hash = $2 and left_at is null and removed_at is null', [game, k])).rowCount)) throw pErr('already_named');
+  const rows = await d.db.asService(async q => (await q('select removed_at is not null as removed from game_names where game_id = $1 and key_hash = $2 and left_at is null', [game, k])).rows);
+  if (rows.length) throw pErr(rows.some(x => x.removed) ? 'removed_from_game' : 'already_named');
 }
 
 // ---- 场边读接口（PR-A，#369）：一期纯文字；行级权限在库里（sb_post_public / sb_post_readable / sb_reply_read），这里只拼查询、分页、整理返回 ----
@@ -439,12 +440,13 @@ const ROUTES = {
         return { ...g, seats, left: Math.max(0, g.capacity - seats.length) } }) } });
     return out ? send(200, out, { 'Set-Cookie': `${NM_COOKIE}=${raw}; Path=/api; Max-Age=34560000; HttpOnly; Secure; SameSite=Lax` }) : send(404, { error: 'not_found' });
   },
-  // 登录着的人：已用账号加入（或就是发起人）→ already_applied；账号的申请还没确认 → 同一个事务里撤回申请再占位，不会之后被通过成两个位
+  // 登录着的人：账号被移出过这一场 → removed_from_game；已用账号加入（或就是发起人）→ already_applied；账号的申请还没确认 → 同一个事务里撤回申请再占位，不会之后被通过成两个位
   'POST /api/names/join': (req, d, p) => act(req, d, p, async (q, b) => {
     if ((await switchesOf(d)).off_names) throw pErr('not_found');
     if (!UUID.test(b.game_id) || !str(b.code) || (b.name != null && typeof b.name !== 'string')) throw bad();
     const key = await nmKey(req); if (!key) throw pErr('names_cookie');
-    const mine = await one(q, `select status from game_participants where game_id = $1 and user_id = nbq_uid() and status in ('pending','approved')`, [b.game_id]);
+    const mine = await one(q, `select status, removed_at is not null as removed from game_participants where game_id = $1 and user_id = nbq_uid() and (status in ('pending','approved') or removed_at is not null)`, [b.game_id]);
+    if (mine?.removed) throw pErr('removed_from_game');
     if (mine?.status === 'approved') throw pErr('already_applied');
     if (mine) await q('select api_leave($1)', [b.game_id]);
     const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || null;

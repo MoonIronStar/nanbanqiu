@@ -172,7 +172,7 @@
 | time_out_of_range | 422 | 只能约接下来 7 天、6:00–21:30 | 数据库 |
 | recap_closed | 409 | 这局已经过了可以填写的时间 | 数据库 |
 | noshow_window_closed | 409 | 结束 48 小时后不能再反馈 | 数据库 |
-| removed_from_game | 409 | 发起人已把你移出这一场，不能再加入 | 数据库 gp_guard |
+| removed_from_game | 409 | 发起人已把你移出这一场，不能再加入 | 数据库 gp_guard；写名字与账号互换身份的由接口层查 |
 | already_named | 409 | 你已经写名字加入了这一场 | 接口层 notNamed（这部手机在这一场已有名字，账号不再申请 / 加入，免得占两个位） |
 | names_cookie | 409 | 浏览器没让我们记住你，换个浏览器打开 | 接口层（写请求没带 cookie `nbq_nm`） |
 | name_taken | 409 | 这个名字有人用了，换一个 | 数据库 api_name_join（同一场里和在场的人重名） |
@@ -459,9 +459,9 @@
 ### 写个名字就加入（#2181，迁移 20270225_game_names，`pg/game_names` `pg/names_api`）
 - 认人：cookie `nbq_nm`（32 字节随机码，HttpOnly、Secure、SameSite=Lax、Path=/api、400 天），由 `GET /api/names` 发；库里只存 sha256
 - `GET /api/names?code=`（可匿名）→ `{host, own, name, games:[{id, starts_at, duration_min, capacity, venue, city, seats, left}]}`。只列这位发起人没开打、已开放 / 已满的公开场次，女生局登录了也不列。`seats` 按顺序：发起人（`host:true`）、已加入的球友、写名字的人、线下补位（`name:null`）；自己的座位带 `mine: name | account`；只有发起人本人能拿到 `uid` / `nid`（移出用）。`name` = 这部手机上次写的名字，没有就用账号昵称。码格式不对 400 `bad_code`；不存在 / 停用 / `off_names` → 404（不看 `off_board`）
-- `POST /api/names/join {code, game_id, name?}`（可匿名）· `api_name_join` → `{name}`：不填名字 = 用上次的；已在场原样返回。登录着：已用账号加入或就是发起人 → 409 `already_applied`；账号申请还没确认 → 先撤回申请再加入
+- `POST /api/names/join {code, game_id, name?}`（可匿名）· `api_name_join` → `{name}`：不填名字 = 用上次的；已在场原样返回。登录着：账号被移出过这一场 → 409 `removed_from_game`；已用账号加入或就是发起人 → 409 `already_applied`；账号申请还没确认 → 先撤回申请再加入
 - `POST /api/names/leave {game_id}`（可匿名）· `api_name_leave` → `{left}`；`off_names` 开着也能退
-- `POST /api/games/:id/names/:nid/remove` · `api_name_remove`：只有发起人
+- `POST /api/games/:id/names/:nid/remove` · `api_name_remove`：只有发起人；`off_names` 开着也能移出。之后这部手机对这一场写名字、用账号加入 / 申请 / 清单加入 → 409 `removed_from_game`
 
 ### DELETE /api/games/:id/requests/me · `api_leave(game_id)`
 - 撤回申请（pending → withdrawn）或退出（approved → left），都写 left_at；发起人 → 409 `host_cannot_leave`
