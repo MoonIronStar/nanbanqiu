@@ -70,6 +70,8 @@ const iso = m => new Date(NOW + m * 6e4).toISOString();
       await s.tap(); t('先登录，说明是加入', /加入前，先用手机号验证一下/.test(await s.txt()) && s.S.log.length === 0, s.S.log);
       await s.login(); await s.wait(async () => /你已加入/.test(await s.txt()), 9000);
       t('登录后自动加入：页面写「你已加入」', /你已加入/.test(await s.txt()), await s.toast()); await s.shot('3-已加入');
+      await s.pg.settle(1500); const left = await s.pg.evaluate(() => { const x = document.querySelector('#sheet'); return x ? Math.round(x.getBoundingClientRect().bottom) : 0 });
+      if (!W) t('登录弹层收干净，没有一截留在屏幕顶上（以前被申请弹层盖住）', left <= 0, left);
       t('只提交一次 enter，不走旧接口，不带多久能到', s.S.log.length === 1 && s.n(ENTER) === 1 && !(s.S.bodies[ENTER][0] || {}).eta, s.S.log);
       t('没出现自我介绍和「申请已发送」两屏', !OLD.test(await s.seen()), (await s.seen()).match(OLD));
       t('没提「打过球」，不露出少遇到', !/打过球的|少遇到/.test(await s.seen()));
