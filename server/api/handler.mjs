@@ -137,6 +137,18 @@ const HO_CODE = /^[A-Za-z0-9_-]{40,64}$/, HO_TTL = 3600;
 const hoTokens = async (d, who, refresh) => ({ access_token: await d.session.sign({ sub: who.auth_id, phone: who.phone }, HO_TTL), refresh_token: refresh, expires_in: HO_TTL, user: { id: who.auth_id, phone: who.phone } });
 const hoOff = () => send(404, { error: 'handoff_unavailable' });   // 没配签名密钥 = 不启用，前台安静跳过
 
+// ---- 写个名字就加入（#2181 ②）：没登录的人靠 cookie 里的随机码认人，库里只存它的 sha256 ----
+//   cookie 在第一次打开页面（GET /api/names）时发：加入的回应丢了也认得回来；HttpOnly 前台读不到；SameSite=Lax 别的网站发不了写请求；Path=/api 让登录后的申请 / 加入也能认出这部手机
+const NM_COOKIE = 'nbq_nm';
+const nmRaw = req => (new RegExp('(?:^|;\\s*)' + NM_COOKIE + '=([A-Za-z0-9_-]{43})(?:;|$)').exec(req.headers.get('Cookie') || '') || [])[1] || null;
+const nmKey = async req => { const r = nmRaw(req); return r && await sha256(r) };
+const pErr = code => Object.assign(new Error(code), { code: 'P0001' });
+// 先写名字后登录的人不占两个位：这部手机在这一场已有名字，就不再用账号申请 / 加入
+async function notNamed(req, d, game) {
+  const k = await nmKey(req); if (!k || !UUID.test(game || '')) return;
+  if (await d.db.asService(async q => (await q('select 1 from game_names where game_id = $1 and key_hash = $2 and left_at is null and removed_at is null', [game, k])).rowCount)) throw pErr('already_named');
+}
+
 // ---- 场边读接口（PR-A，#369）：一期纯文字；行级权限在库里（sb_post_public / sb_post_readable / sb_reply_read），这里只拼查询、分页、整理返回 ----
 //   photo_count / photos 从第一天就在返回里（一期恒为 0 / 空数组），二期加照片不用改接口形状。没登录也能看公开的（anon）；SQL 也导出给 tests/pg/sb_read.mjs 逐条跑
 const SB_CUR = `to_char(p.publish_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '_' || p.id::text`;   // 游标 = 公开时间（微秒）+ id，不会因毫秒截断丢帖 / 重复
@@ -402,7 +414,46 @@ const ROUTES = {
   'POST /api/board/:code/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (!UUID.test(b.game_id)) throw bad();
     if ((await switchesOf(d)).off_board) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    await notNamed(req, d, b.game_id);
     return { status: (await one(q, 'select api_board_join($1, $2) as s', [x.code, b.game_id])).s } }),
+  // ---- 写个名字就加入（#2181 ②，迁移 20270225_game_names）：发起人「发到微信群」的链接（码沿用 host_boards）。不看 off_board，单独熄灭用 off_names（熄灭后仍能退出 / 移出）----
+  //   只列这位发起人还没开打的公开场次，女生局不列（登录了也不列）。seats = 在场的人：发起人、已加入的球友、写名字的人、线下补位（name 为 null）；给发起人本人的才带 uid / nid（移出用）
+  'GET /api/names': async (req, d) => {
+    const code = new URL(req.url).searchParams.get('code') || ''; if (!/^[a-z0-9]{12}$/.test(code)) return send(400, { error: 'bad_code' });
+    let uid = null; if (req.headers.get('Authorization')) { const w = await whoIs(req, d); if (w.err) return w.err; uid = w.uid }
+    if ((await switchesOf(d)).off_names) return send(404, { error: 'not_found' });
+    const raw = nmRaw(req) || rnd(32), key = await sha256(raw);
+    const out = await d.db.asService(async q => {
+      const face = 'u.nickname as name, u.avatar_kind, u.avatar_animal, u.avatar_color, u.seal_roll';
+      const host = await one(q, `select u.id, ${face} from users u where u.id = nbq_board_host($1)`, [code]); if (!host) return null;
+      const games = (await q(`select g.id, g.starts_at, g.duration_min, g.capacity, g.filled::int as filled, v.name as venue, v.city from games g join venues v on v.id = g.venue_id
+        where g.host_id = $1 and g.visibility = 'public' and g.status in ('open','full') and not coalesce('women' = any(g.tags), false) and g.starts_at > now() order by g.starts_at limit 50`, [host.id])).rows, ids = games.map(g => g.id);
+      const people = (await q(`select p.game_id, p.user_id, ${face} from game_participants p join users u on u.id = p.user_id where p.game_id = any($1::uuid[]) and p.status = 'approved' and p.role = 'player' order by p.approved_at, p.user_id`, [ids])).rows;
+      const names = (await q('select game_id, id, name, key_hash = $2 as mine from game_names where game_id = any($1::uuid[]) and left_at is null and removed_at is null order by joined_at, id', [ids, key])).rows;
+      const last = await one(q, 'select name from game_names where key_hash = $1 order by joined_at desc limit 1', [key]), me = uid && !last ? await one(q, `select left(split_part(nickname, ' ', 1), 12) as name from users where id = $1`, [uid]) : null;
+      const own = uid === host.id, { id: _h, ...hf } = host;
+      return { host: hf, own, name: last?.name ?? me?.name ?? null, games: games.map(({ filled, ...g }) => {
+        const nm = names.filter(x => x.game_id === g.id);
+        const seats = [{ ...hf, host: true }, ...people.filter(x => x.game_id === g.id).map(({ game_id, user_id, ...f }) => ({ ...f, ...(user_id === uid ? { mine: 'account' } : {}), ...(own ? { uid: user_id } : {}) })),
+          ...nm.map(x => ({ name: x.name, ...(x.mine ? { mine: 'name' } : {}), ...(own ? { nid: x.id } : {}) })), ...Array.from({ length: Math.max(0, filled - nm.length) }, () => ({ name: null }))];
+        return { ...g, seats, left: Math.max(0, g.capacity - seats.length) } }) } });
+    return out ? send(200, out, { 'Set-Cookie': `${NM_COOKIE}=${raw}; Path=/api; Max-Age=34560000; HttpOnly; Secure; SameSite=Lax` }) : send(404, { error: 'not_found' });
+  },
+  // 登录着的人：已用账号加入（或就是发起人）→ already_applied；账号的申请还没确认 → 同一个事务里撤回申请再占位，不会之后被通过成两个位
+  'POST /api/names/join': (req, d, p) => act(req, d, p, async (q, b) => {
+    if ((await switchesOf(d)).off_names) throw pErr('not_found');
+    if (!UUID.test(b.game_id) || !str(b.code) || (b.name != null && typeof b.name !== 'string')) throw bad();
+    const key = await nmKey(req); if (!key) throw pErr('names_cookie');
+    const mine = await one(q, `select status from game_participants where game_id = $1 and user_id = nbq_uid() and status in ('pending','approved')`, [b.game_id]);
+    if (mine?.status === 'approved') throw pErr('already_applied');
+    if (mine) await q('select api_leave($1)', [b.game_id]);
+    const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || null;
+    return { name: (await one(q, 'select api_name_join($1, $2, $3, $4, $5) as n', [b.code, b.game_id, key, b.name ?? null, ip])).n } }, { anon: true }),
+  'POST /api/names/leave': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!UUID.test(b.game_id)) throw bad();
+    const key = await nmKey(req); if (!key) throw pErr('names_cookie');
+    return { left: (await one(q, 'select api_name_leave($1, $2) as r', [b.game_id, key])).r } }, { anon: true }),
+  'POST /api/games/:id/names/:nid/remove': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_name_remove($1, $2)', [x.id, x.nid]); return { ok: true } }, { ids: ['id', 'nid'], body: false }),
   // ---- 第 3 步：球局与申请的写操作（对应 api_spec §4–§5）----
   'POST /api/me/pact': (req, d, p) => act(req, d, p, async q => { await q('select api_pact_accept()'); return { ok: true } }, { body: false }),
   'POST /api/games': (req, d, p) => act(req, d, p, async (q, b) => {
@@ -422,10 +473,11 @@ const ROUTES = {
   'POST /api/games/:id/postpone': (req, d, p) => act(req, d, p, async (q, b, x) => ({ starts_at: (await one(q, 'select api_game_postpone($1) as t', [x.id])).t }), { ids: ['id'], body: false }),
   'POST /api/games/:id/cancel': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_cancel($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
   'POST /api/games/:id/requests': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    await notNamed(req, d, x.id);
     if (b.message != null && typeof b.message !== 'string') throw Object.assign(new Error('invalid'), { code: '22023' });
     if (b.eta != null && !Number.isInteger(b.eta)) throw Object.assign(new Error('invalid'), { code: '22023' });   // 预计几分钟到（开打后才申请的人选）
     return { status: (await one(q, 'select api_apply($1, $2, $3) as s', [x.id, b.message ?? null, b.eta ?? null])).s } }, { ids: ['id'] }),
-  'POST /api/games/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_join($1) as s', [x.id])).s }), { ids: ['id'], body: false }),
+  'POST /api/games/:id/join': (req, d, p) => act(req, d, p, async (q, b, x) => { await notNamed(req, d, x.id); return { status: (await one(q, 'select api_join($1) as s', [x.id])).s } }, { ids: ['id'], body: false }),
   'POST /api/games/:id/requests/:uid/approve': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_approve($1, $2) as r', [x.id, x.uid])).r, { ids: ['id', 'uid'], body: false }),
   'POST /api/games/:id/requests/:uid/decline': (req, d, p) => act(req, d, p, async (q, b, x) => {
     await q('select api_decline($1, $2, $3, $4)', [x.id, x.uid, typeof b.reason === 'string' ? b.reason : null, typeof b.note === 'string' ? b.note : null]); return { ok: true } }, { ids: ['id', 'uid'] }),

@@ -51,6 +51,7 @@ const SKIPPED = {
   ...Object.fromEntries(['map/:layer', 'map/:layer/:no'].map(p => ['GET /api/' + p, OTHER('地图')])),
   ...Object.fromEntries(['social', 'social/:no', 'venues/:id/social'].map(p => ['GET /api/' + p, OTHER('社交夜')])),
   'GET /api/growth': OTHER('手帐'),
+  'GET /api/names': '接口先上，页面还没有（#2181 第 3 步）；做页面时把名字 / 昵称 / 球场名的注入用例写进它的前台测试',
   'GET /api/board': '清单页只在真实模式 /b/<码> 渲染，xss.js 的演示数据投不到；昵称 / 球场名的注入用例在 tests/frontend/board.js',
   ...Object.fromEntries(['me/moments', 'me/kindness'].map(p => ['GET /api/' + p, OTHER('游戏化时刻')])),
   'GET /api/avail': '留个时间只在真实模式渲染，xss.js 的演示数据投不到；对方昵称 / 区名的注入用例在 tests/frontend/avail.js',
