@@ -99,7 +99,7 @@ select.inp{appearance:none;background:#F7F8F7 url("data:image/svg+xml,%3Csvg xml
 
 /* 登录弹层（手机号 / 验证码）贴在屏幕上方：输入框始终在键盘上方，iOS 不需要把页面顶上去（11-25 真机：点输入框页面乱跳、弹层被顶出屏幕，根因是靠视口算位置在 iOS 键盘 / 工具栏下不可靠）。不靠 visualViewport，从根上没有「跳」 */
 .sheet.top .grab{display:none}
-.sheet.top{padding-top:20px;--stop:calc(var(--sb) + var(--wx) + 26px + 5dvh);top:var(--stop);bottom:auto;left:12px;right:12px;border-radius:20px;padding-bottom:18px;max-height:calc(100% - var(--stop) - 14px);transform:translateY(-120%)}
+.sheet.top{padding-top:20px;--stop:calc(var(--sb) + var(--wx) + 26px + 5dvh);top:var(--stop);bottom:auto;left:12px;right:12px;border-radius:20px;padding-bottom:18px;max-height:calc(100% - var(--stop) - 14px);transform:translateY(calc(-100% - var(--stop) - 40px))}   /* 按自身高度 + 顶边距收出屏幕：-120% 对矮弹层不够，会露出一截 */
 .sheet.top.show{transform:none}
 /* 「减少动态效果」：弹层不从底部滑上来，改成淡入淡出（Issue 829 第 4 项）；关着时不挡点击 */
 @media (prefers-reduced-motion:reduce){

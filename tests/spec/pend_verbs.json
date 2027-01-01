@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 34,
-  "direct": 34,
+  "direct": 39,
   "texts": 10
  },
  "writes": [
@@ -380,6 +380,11 @@
  ],
  "direct": [
     {"file": "src/shared/script/0651-球局单_发起.js", "ctx": "penCreate();return} const r=await NBQ_NET.post(", "kind": "own-state", "why": "只为拿清单链接再开分享面板，不改任何页面数据，不需要整页重读"},
+    {"file": "src/shared/script/0652-写名字加入.js", "ctx": "NM.mine.code;const id=ME.id,r=await NBQ_NET.post(", "kind": "own-state", "why": "后台预取自己的名单链接，给「发到微信群」在点击当刻同步使用，不改任何页面数据"},
+    {"file": "src/shared/script/0652-写名字加入.js", "ctx": "const code=NM.code,r=await nmDo(()=>NBQ_NET.post(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
+    {"file": "src/shared/script/0652-写名字加入.js", "ctx": "r=await nmDo(()=>s.mine==='account'?NBQ_NET.del(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
+    {"file": "src/shared/script/0652-写名字加入.js", "ctx": "el('/api/games/'+id+'/requests/me'):NBQ_NET.post(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
+    {"file": "src/shared/script/0652-写名字加入.js", "ctx": "}))return; const r=await nmDo(()=>NBQ_NET.post(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
     {"file": "src/shared/script/0634-社交夜_纠错.js", "ctx": "st k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post(", "kind": "own-state", "why": "Club Social 纠错表单：按错误码在表单里写明原因、内容保留（nbqWrite 只会弹通用提示）；进行中用公共胶囊 nbqPend"},
   {
    "file": "src/shared/script/0507-手帐_起步.js",

@@ -11,7 +11,7 @@ function ngPublishDays(f){const days=ngDays(f);if(days.some(o=>dayAt(o,f.t)<=NOW
   nbqCreateBatch(f,days).then(d=>{if(d){CX_CLOSE();if(typeof go==='function')go('mine',true);else{UI.tab='mine';render()}bhOpen(days.length)}else if(b&&b.isConnected)b.disabled=false})}
 // ---------- 入口和分享面板 ----------
 const bhMine=()=>api.mine().filter(c=>c.isHost&&!c.past&&c.status!=='cancelled'&&c.visibility!=='private'&&dOff(c.start)<=7).sort((a,b)=>a.start-b.start);
-const bhEntry=()=>NBQ_BOARD_ON&&ME&&NBQ_NET?'<div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn btn-s" data-bh="open" style="width:auto;height:34px;padding:0 14px;font-size:13px">发本周球局到群</button></div>':'';
+const bhEntry=()=>NBQ_NAMES_ON?nmEntry():NBQ_BOARD_ON&&ME&&NBQ_NET?'<div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn btn-s" data-bh="open" style="width:auto;height:34px;padding:0 14px;font-size:13px">发本周球局到群</button></div>':'';
 let BH=null;
 async function bhOpen(made){const gs=bhMine();
   if(!gs.length){toast('先发一场，再发到群里');openCreate();return}

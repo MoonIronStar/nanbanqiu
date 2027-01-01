@@ -1,0 +1,15 @@
+{
+ "flags": {
+  "NBQ_NAMES_ON": false
+ },
+ "flag_meta": {
+  "NBQ_NAMES_ON": {
+   "owner": "SMG562",
+   "review_by": "2027-02-28",
+   "remove_when": "#2181 写个名字就加入：真机和微信里验过、改默认开并满 4 周 → 删开关，连同被它取代的球局单（NBQ_BOARD_ON）；决定不上 → 连功能一起删"
+  }
+ },
+ "storage_known": [
+  "nbq_ff_names"
+ ]
+}

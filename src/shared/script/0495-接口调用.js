@@ -307,7 +307,7 @@ const nbqLinkCode=()=>{if(typeof location==='undefined')return null;const m=loca
 // 启动时就开始盯着用户去了哪；own / showing = 链接里这一局自己的画面
 function nbqLinkWatch(){const code=nbqLinkCode();if(!code||NBQ_LINK.w)return;const web=AN_BUILD!=='pwa',id=()=>(GAMES.find(x=>x.share_code===code)||{}).id;
   NBQ_LINK.w=lateWatch({own:v=>v===code||v===id(),showing:()=>{const i=id();return(web&&UI.landing===code)||(!!i&&(UI.detail===i||(web&&UI.sel===i)))}})}
-function nbqLinkKeep(){if(typeof bdKeep==='function')bdKeep();const g=NBQ_LINK.g;if(g&&!GAMES.some(x=>x.id===g.id)){const c={...g};GAMES.push(c);nbqCompose([c],PARTS,USERS)}}   // 放副本：nbqCompose 会往 filled 上累加
+function nbqLinkKeep(){if(typeof bdKeep==='function')bdKeep();if(typeof nmKeep==='function')nmKeep();const g=NBQ_LINK.g;if(g&&!GAMES.some(x=>x.id===g.id)){const c={...g};GAMES.push(c);nbqCompose([c],PARTS,USERS)}}   // 放副本：nbqCompose 会往 filled 上累加
 // 整页刷新后快照画着链接里这一局，最新列表里却没有它（只能按分享码单独取）：先留着旧的画着（不然重画时找不到球局报错），再去取新的（11-29）
 function nbqLinkHold(next){if(NBQ_LINK.done||NBQ_LINK.g)return;
   const code=nbqLinkCode(),o=code&&GAMES.find(x=>x.share_code===code);
@@ -321,7 +321,7 @@ async function nbqLinkFresh(){const o=NBQ_LINK.g,ep=NBQ_EPOCH,r=await NBQ_NET.ge
   if(NBQ_LINK.g){nbqLinkKeep();nbqRenderSoon();return}
   if(document.querySelector(`#sheet.show [data-g="${o.id}"],#mbg.show [data-g="${o.id}"]`))typeof closeSheet==='function'?closeSheet():closeModal();   // 开着的是这一局的弹层（申请加入…）：收掉，不然点提交报错
   if(UI.sel===o.id)UI.sel=null;if(UI.landing===o.share_code)UI.landing=null;if(UI.detail===o.id)closeDetail();else nbqRenderSoon();toast('这场球局已结束或不公开')}
-async function nbqLinkOpen(){if(NBQ_NET&&typeof bdBoot==='function')bdBoot();if(!NBQ_NET||NBQ_LINK.done||typeof location==='undefined')return;
+async function nbqLinkOpen(){if(NBQ_NET&&typeof bdBoot==='function')bdBoot();if(NBQ_NET&&typeof nmBoot==='function')nmBoot();if(!NBQ_NET||NBQ_LINK.done||typeof location==='undefined')return;
   if(NBQ_LINK.old)return nbqLinkFresh();
   const code=nbqLinkCode();if(!code){NBQ_LINK.done=true;return}
   nbqLinkWatch();const w=NBQ_LINK.w,anon=!ME;let g=GAMES.find(x=>x.share_code===code);
