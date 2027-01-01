@@ -4,6 +4,7 @@
 import base64, os
 from lib import *
 import footer
+from assets.newball import new_ball
 
 W2, H2 = 1080, 1440
 INK, GREEN = '#0B3B2A', '#176B4D'
@@ -20,6 +21,8 @@ def poster(shot, lines, sub, end_x, live=None, night=False, top=478, size=68, pw
     img = base64.b64encode(open(os.path.join(DIR, shot + '.webp'), 'rb').read()).decode()
     url = (f'<text x="546" y="1402" text-anchor="middle" font-family="{SANS}" font-size="16" letter-spacing="11" fill="{fink}" opacity=".55">WWW.NANBANQIU.APP</text>' if live else
            f'<text x="540" y="1400" text-anchor="middle" font-family="{SANS}" font-size="18" letter-spacing="3" fill="{fink}" opacity=".8">www.NanBanQiu.app</text>')
+    # 句尾小球：B-01 崭新网球。ball() 在这版式里缺 #fuzz 滤镜，会整颗压黑（01-01 所有者：「太暗了太丑了」）
+    dot = new_ball(end_x + 5, y2 - 12, round(size * .22), shadow=False) if live else ball('csb', end_x, y2 - 12, 15)
     notes = ''.join(f'<text x="1040" y="{1274 - 24 * (len(note) - 1 - i)}" text-anchor="end" font-family="{SANS}" font-size="17" fill="{soft if live else "#6F7B73"}">{t}</text>' for i, t in enumerate(note))
     px, pad = (W2 - pw) // 2, 12
     sw = pw - pad * 2
@@ -37,7 +40,7 @@ def poster(shot, lines, sub, end_x, live=None, night=False, top=478, size=68, pw
 <rect width="{W2}" height="{H2}" fill="{bg}"/><rect width="{W2}" height="{H2}" fill="url(#csl)"/>
 <rect x="426" y="84" width="228" height="46" rx="23" fill="none" stroke="{line}" stroke-width="1.5"/>
 <circle cx="456" cy="107" r="7" fill="#B7DA2E"/><text x="558" y="114" text-anchor="middle" font-family="{SANS}" font-weight="600" font-size="20" letter-spacing="4" fill="{line}">Club Social</text>
-{title}{ball('csb', end_x, y2 - 12, 15)}
+{title}{dot}
 <text x="540" y="{y2 + 74}" text-anchor="middle" font-family="{SANS}" font-size="27" letter-spacing="2" fill="{soft}">{sub}</text>
 <rect x="{px}" y="{top + 30}" width="{pw}" height="1000" rx="84" fill="{INK}" opacity=".22" filter="url(#css)"/>
 <rect x="{px - 3}" y="{top - 3}" width="{pw + 6}" height="1100" rx="87" fill="#B9B7AE"/><rect x="{px}" y="{top}" width="{pw}" height="1100" rx="84" fill="#151A18"/>
