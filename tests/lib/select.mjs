@@ -57,6 +57,7 @@ export const RULES = [
   [/^server\/migrations\/20270228_on_switches\.sql$/, ['pg/admin_switches', 'pg/switches', 'pg/sb_photo', 'unit/release_safety']],   // 远程开放键 on_*（ADR 0017 修订 1）
   [/^server\/migrations\/20270227_social_website_candidates\.sql$|^server\/social\/watch\.mjs$/, ['pg/social_website_candidates', 'unit/social_watch']],   // 俱乐部官网候选（A2）
   [/^server\/migrations\/20270226_social_watch_catchup\.sql$/, ['pg/social_watch_catchup', 'pg/social_session_reads', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline']],   // 草稿缺逐场证据 → 来源次日补读
+  [/^server\/migrations\/20270230_social_read_strict\.sql$/, ['pg/social_session_reads', 'pg/social_watch_catchup', 'pg/admin_social', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline', 'unit/social_watch', 'unit/social_verify']],   // 程序读到一致：标准补严
   [/^server\/migrations\/20270225_social_session_reads\.sql$|^server\/social\/watch\.mjs$/, ['pg/social_session_reads', 'pg/venue_social', 'unit/social_watch']],   // 程序读原页的逐场证据 + 整批通过
   [/^server\/social\/fetch\.mjs$|^server\/migrations\/20270224_social_watch_ta\.sql$/, ['pg/social_watch_ta', 'unit/social_watch', 'unit/social_verify', 'unit/social_discover']],   // 读页程序与抓取范围对账（12-31 读 TA 页面）
   [/^src\/shared\/script\/(0080-数据|0185-球场别名|0186-球场搜索)\.js$/, ['unit/venue_search', 'unit/ven_map_url']],                  // ADR 0022：球场搜索引擎 + 别名

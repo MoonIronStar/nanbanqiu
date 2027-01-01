@@ -3,12 +3,13 @@ import path from 'path'; import { fileURLToPath } from 'url'; import { createReq
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
+const { RULE } = await import(path.join(DIR, 'server/social/verify.mjs'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270225_social_session_reads.sql')));
+  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270230_social_read_strict.sql')));
   T('迁移可重复运行', !again.length, again);
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
@@ -31,14 +32,26 @@ try {
 
   const t = (await svc(`select svc_social_session_times($1::uuid[]) as r`, [[S1]])).r;
   T('取时间：只给这个来源的草稿，格式同核对清单', t.length === 3 && t.find(x => x.session === a.id).when === '每周三 19:00' && t.find(x => x.session === b.id).when === '每周六日 14:00' && !t.some(x => x.session === cOther.id), t);
-  const rep = rows => svc(`select svc_social_session_reads($1::jsonb) as r`, [JSON.stringify(rows)]);
+  await q(`update venue_session_times set end_time = '21:00' where session_id = $1`, [a.id]); await q(`update venue_sessions set fee_visitor = 10, fee_member = 5 where id = $1`, [a.id]);
+  const ta = (await svc(`select svc_social_session_times($1::uuid[]) as r`, [[S1]])).r.find(x => x.session === a.id);
+  T('取时间：带编号、结束时间、价格、外人能不能去', ta.no === a.no && ta.when === '每周三 19:00–21:00' && ta.fee_visitor === 10 && ta.fee_member === 5 && ta.visitors === 'yes', ta);
+  T('规则版本：库里和 verify.mjs 一致', (await one(`select social_read_rule() r`)).r === RULE);
+  const rep = (rows, rule = RULE) => svc(`select svc_social_session_reads($1::jsonb) as r`, [JSON.stringify(Array.isArray(rows) ? rows.map(x => ({ ...x, rule })) : rows)]);
   const r1 = await rep([{ session: a.id, source: S1, rev: a.rev, level: 'match', line: 'Wednesday 7pm social' }, { session: b.id, source: S1, rev: b.rev, level: 'differs', line: 'Saturday 3pm' },
     { session: cOther.id, source: S1, rev: cOther.rev, level: 'match', line: 'x' }, { session: off.id, source: S1, rev: off.rev + 1, level: 'match', line: 'x' }, { session: off.id, source: S1, rev: off.rev, level: 'bogus' }]);
   T('上报：只收本来源下、读时那一版的场次，等级不合法的不收', r1.ok && r1.r === 2, r1);
   T('上报参数不是数组 → 报错', !(await rep({ x: 1 })).ok);
   const list = async () => (await op(`select admin_social_read_matches() as r`)).r;
-  T('列表：只列吻合的草稿，带读到的那一行', (l => l.length === 1 && l[0].no === a.no && l[0].line === 'Wednesday 7pm social' && l[0].when === '每周三 19:00')(await list()), await list());
+  T('列表：只列吻合的草稿，带读到的那一行', (l => l.length === 1 && l[0].no === a.no && l[0].line === 'Wednesday 7pm social' && l[0].when === '每周三 19:00–21:00')(await list()), await list());
   T('只读后台能看列表', (await vw(`select admin_social_read_matches() as r`)).ok);
+
+  // 旧标准（只比星期和开始时间）写进库的 match、旧抓取作业晚到的上报，都不算数；有矛盾的收下但不列
+  const mine = { session: a.id, source: S1, rev: a.rev, line: 'Wednesday 7pm social' };
+  await rep([{ ...mine, level: 'match' }], undefined); await q(`update venue_session_reads set rule = default where session_id = $1`, [a.id]);
+  T('旧规则的 match 证据作废：不列，硬传编号也不上线', (await list()).length === 0 && (await op(`select admin_social_verify_batch($1::bigint[]) as r`, [[a.no]])).r.applied.length === 0);
+  await rep([{ ...mine, level: 'match' }], null); T('上报不带规则版本 = 旧作业，不算数', (await list()).length === 0);
+  T('有矛盾（conflict）：收下、不列', (await rep([{ ...mine, level: 'conflict' }])).r === 1 && (await list()).length === 0);
+  await rep([{ ...mine, level: 'match' }]); T('按新规则重读后列出', (await list()).length === 1);
 
   await q(`update venue_sessions set rev = rev + 1 where id = $1`, [a.id]);
   T('场次改过（版本变了）→ 证据作废，不列', (await list()).length === 0);

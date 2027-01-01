@@ -233,8 +233,8 @@ try {
     // 程序读到一致 → 整批上线（迁移 20270225，所有者 12-31「可以」）：抓取作业记下的逐场证据由核对人整批通过
     { name: '球场活动：程序读到一致整批上线', act: async (pg, x) => { await admin.query(`update venue_sessions set status = 'draft', verified_at = null where no = $1`, [x.SN]);
         await admin.query(`update venue_sources set url = 'https://play.tennis.com.au/e2e/batch' where id = (select source_id from venue_sessions where no = $1)`, [x.SN]);
-        await admin.query(`insert into venue_session_reads(session_id, source_id, rev, level, line) select id, source_id, rev, 'match', 'e2e line' from venue_sessions where no = $1
-          on conflict (session_id) do update set rev = excluded.rev, level = 'match', read_at = now(), source_id = excluded.source_id`, [x.SN]);
+        await admin.query(`insert into venue_session_reads(session_id, source_id, rev, rule, level, line) select id, source_id, rev, social_read_rule(), 'match', 'e2e line' from venue_sessions where no = $1
+          on conflict (session_id) do update set rev = excluded.rev, rule = excluded.rule, level = 'match', read_at = now(), source_id = excluded.source_id`, [x.SN]);
         const l = await x.aCall('GET', '/admin/api/social/read_matches', null, await x.adminLogin()); T('后台列出程序读到一致的草稿', l.s === 200 && l.j.some(i => i.no === x.SN), l.j);
         const r = await x.aCall('POST', '/admin/api/social/verify_batch', { nos: [x.SN] }, await x.adminLogin()); T('整批上线', r.s === 200 && (r.j.applied || []).includes(x.SN), r.j) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && /e2e\/batch/.test(r.data.session?.source_url || '')) }, x.SN) },
