@@ -1,11 +1,11 @@
 // 用法：NODE_PATH=~/.cache/nbq-tests/node_modules node solo.js <底图> <输出.jpg>
 // 底图是所有者 01-01 给的 1024×1536 生成稿（本机 marketing/hires/club-social/solo-source.webp，不进仓库）。
 // 取舍：只留场景（y 560–1270），原稿的手写字、装饰、仿 App 卡片和非正式标志全部裁掉；天空按衔接处颜色补出，宋体左对齐重排，落款用「潜水落款」。
-// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；说明文字为分段短句，不分栏。
+// 01-01 精修：两盏高杆灯去光晕（按环形中值扣掉外圈亮量，灯头不动）、保边降噪压颗粒、标题 156→112；说明文字减到两句加一行信息。
 // 小字信息出处：docs/design/俱乐部模块_总方案.md §2、§4（发现页按日期、详情的时间 / 费用 / 参加方式、直接去=导航、要报名=官网）。不写场次数量、覆盖范围和「已核对」。
 const {chromium}=require('playwright');const fs=require('fs');
-// 所有者给的底稿（01-01）改定：三段情感文字 + 一行小字交代能看到什么。不写「俱乐部都欢迎」「都找齐了」。
-const STORY=[['想打球的时候，','不一定要自己组局。'],['俱乐部的 Club Social，','本就是一群人一起打球的夜晚。'],['南伴球，帮你找到它。']];
+// 减法版（01-01）：标题和画面讲故事，正文只解一个顾虑（不用凑人），一行手机上看得清的信息。
+const STORY=[['不用凑人，不用组局。','挑一场俱乐部的 Club Social。']];
 (async()=>{const [IN,OUT]=process.argv.slice(2);const src='data:image/webp;base64,'+fs.readFileSync(IN).toString('base64');
 const b=await chromium.launch({channel:'chrome'});const p=await b.newPage();await p.setContent('<canvas id=c></canvas>');
 const url=await p.evaluate(async([src,story])=>{
@@ -54,8 +54,9 @@ const w=T('新上线',X,176,'500 28px '+sans,'#DCEA85',7);g.fillStyle=ink(.35);g
 T('CLUB SOCIAL NIGHT',X+w+40,175,'400 24px '+sans,ink(.72),6);
 T('一个人出门。',X-4,370,'700 112px '+serif,ink(1),8);
 T('一群人打球。',X-4,520,'700 112px '+serif,ink(1),8);
-let y=668;for(const stanza of story){for(const t of stanza){T(t,X,y,'400 42px '+serif,ink(.93),3);y+=66}y+=42}
-T('时间、费用、怎么参加，点开就能看到。',X,y+4,'300 30px '+sans,ink(.72),2);
+story[0].forEach((t,i)=>T(t,X,690+i*80,'400 50px '+serif,ink(.95),3));
+g.fillStyle=ink(.4);g.fillRect(X,846,56,1.5);
+T('时间、费用、怎么参加，打开南伴球就能看。',X,926,'400 36px '+sans,ink(.9),2);
 // 潜水落款
 const m=1.25,cy=2022;const dot=(x,y,r)=>{g.beginPath();g.arc(W/2+x*m,cy-26*m+y*m,r*m,0,7)};
 g.fillStyle='#C6EA3D';dot(-14,-4,11);g.fill();dot(6,8,7);g.fill();g.strokeStyle='#12242A';g.lineWidth=2.5*m;g.stroke();
