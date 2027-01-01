@@ -44,8 +44,15 @@ def empty_ratio(im, y0=700, y1=1190, cell=45, tol=14):
 LIMITS = dict(dot=1.5, thumb=45, empty=.68)
 
 
+def logo_ringed(svg):
+    """字标双球（紧挨着的两颗同色圆）带描边：浅底上就是黑圈，官方标志没有描边（01-01 所有者点名）。"""
+    return any('stroke=' in m[1] + m[3] for m in re.finditer(r'<circle ([^>]*fill="([^"]+)"[^>]*)/>\s*<circle ([^>]*fill="\2"[^>]*)/>', svg)
+               if m[2].upper() in ('#C6EA3D', '#176B4D', '#0B3B2A'))
+
+
 def pixel_checks(im, svg):
     out = []
+    if logo_ringed(svg): out.append('标志小球有描边（黑圈）：去掉 stroke，用 footer.mark()')
     d = dot_contrast(im, svg)
     if d is not None and d < LIMITS['dot']: out.append(f'字标圆点和底色对比只有 {d:.1f}（<{LIMITS["dot"]}），看不见：底部加深色条再放字标')
     t = thumb_range(im)

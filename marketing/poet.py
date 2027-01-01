@@ -99,5 +99,5 @@ def footer(p, line, cap, en, c1='#FFFFFF', c2='#BFE6CF', c3='#9FD3B8', mark_c='#
     p.append(f'<text x="{x}" y="{y}" font-family="{SERIF}" font-weight="600" font-size="38" letter-spacing="6" fill="{c1}">{line}</text>')
     p.append(latin(cap, x + 2, y + 38, c2, 18, ls=3))
     p.append(latin(en, x + 2, y + 66, c3, 12, ls=5))
-    p.append(f'<g transform="translate(1030 {y + 38})"><circle cx="-158" cy="-8" r="9" fill="#C6EA3D"/><circle cx="-142" cy="2" r="6" fill="#C6EA3D" stroke="#0B3B2A" stroke-width="2"/>'
+    p.append(f'<g transform="translate(1030 {y + 38})"><circle cx="-158" cy="-8" r="9" fill="#C6EA3D"/><circle cx="-142" cy="2" r="6" fill="#C6EA3D"/>'
              f'<text x="0" y="6" text-anchor="end" font-family="{SANS}" font-weight="700" font-size="28" letter-spacing="8" fill="{mark_c}">南伴球</text></g>')

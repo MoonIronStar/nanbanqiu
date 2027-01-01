@@ -107,7 +107,7 @@ def wall_shadow(svg_fn, dx=70, dy=-10, op=.16, color='#6A6070', clip=None):
 def mark(x, y, color='#2A2A2A'):
     """右下角的小号品牌落款（场景图不压深色条）。"""
     from lib import SANS
-    return (f'<circle cx="{x - 146}" cy="{y - 10}" r="9" fill="#C6EA3D"/><circle cx="{x - 130}" cy="{y}" r="6" fill="#C6EA3D" stroke="#FFFFFF" stroke-width="2"/>'
+    return (f'<circle cx="{x - 146}" cy="{y - 10}" r="9" fill="#C6EA3D"/><circle cx="{x - 130}" cy="{y}" r="6" fill="#C6EA3D"/>'
             f'<text x="{x}" y="{y + 6}" text-anchor="end" font-family="{SANS}" font-weight="700" font-size="28" letter-spacing="8" fill="{color}">南伴球</text>')
 
 

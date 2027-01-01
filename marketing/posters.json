@@ -5348,5 +5348,85 @@
   "concept": "楼里下班了，场上的灯亮着",
   "use": "Club Social 正式站有场次后发；草稿，待继续优化",
   "size": "3:4"
+ },
+ {
+  "id": 330,
+  "slug": "cs-live-tuesday",
+  "title": "周二晚上，去俱乐部打双打",
+  "lines": [
+   "周二晚上，",
+   "去俱乐部打双打"
+  ],
+  "style": [
+   "Club Social",
+   "手机实屏",
+   "深绿",
+   "真实俱乐部"
+  ],
+  "tone": "深色",
+  "demo": false,
+  "concept": "发现页实屏：Carlton Gardens TC 周二晚混双，深绿夜色底",
+  "use": "Club Social 正式站开放、且这一场核对上线后发（小红书竖图）；发前对照俱乐部官网再核一遍",
+  "size": "3:4"
+ },
+ {
+  "id": 331,
+  "slug": "cs-live-first",
+  "title": "第一次去，也不用打听",
+  "lines": [
+   "第一次去，",
+   "也不用打听"
+  ],
+  "style": [
+   "Club Social",
+   "手机实屏",
+   "象牙白",
+   "真实俱乐部"
+  ],
+  "tone": "浅色",
+  "demo": false,
+  "concept": "详情实屏：会员 5 元、非会员 10 元，非会员能去、要先订位",
+  "use": "Club Social 正式站开放、且这一场核对上线后发（小红书竖图）；发前对照俱乐部官网再核一遍",
+  "size": "3:4"
+ },
+ {
+  "id": 332,
+  "slug": "cs-live-next",
+  "title": "这周没空，还有下周二",
+  "lines": [
+   "这周没空，",
+   "还有下周二"
+  ],
+  "style": [
+   "Club Social",
+   "手机实屏",
+   "象牙白",
+   "真实俱乐部"
+  ],
+  "tone": "浅色",
+  "demo": false,
+  "concept": "详情实屏：往后几个周二的日期，公共假期会标出来",
+  "use": "Club Social 正式站开放、且这一场核对上线后发（小红书竖图）；发前对照俱乐部官网再核一遍",
+  "size": "3:4"
+ },
+ {
+  "id": 333,
+  "slug": "cs-live-map",
+  "title": "球场在哪，地图上看一眼",
+  "lines": [
+   "球场在哪，",
+   "地图上看一眼"
+  ],
+  "style": [
+   "Club Social",
+   "手机实屏",
+   "象牙白",
+   "真实俱乐部"
+  ],
+  "tone": "浅色",
+  "demo": false,
+  "concept": "地图实屏：Carlton Gardens TC 的图钉和场次卡（底图 © OpenStreetMap © CARTO）",
+  "use": "Club Social 正式站开放、且这一场核对上线后发（小红书竖图）；发前对照俱乐部官网再核一遍",
+  "size": "3:4"
  }
 ]
