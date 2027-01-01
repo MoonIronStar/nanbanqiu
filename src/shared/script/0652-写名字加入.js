@@ -1,7 +1,7 @@
 /* ===================== 写个名字就加入（#2181 ③，开关 NBQ_NAMES_ON，默认关）=====================
  * /b/<码>：从微信群点进来的人和群主看的同一页。只有球局和座位：点空座位 = 加入（第一次写名字），点自己的座位 = 取消，群主点人 = 移出。
  * 不登录；认人靠服务器发的 cookie，前台只拿到「哪个座位是我的」。数据全部来自 GET /api/names，不进 GAMES，发现页和球局页不受影响。
- * 开着时 /b/ 归这一页，球局单（0650）让位；群主入口在「我的球局」顶部，「发到微信群」发出的就是这个链接。 */
+ * 开着时 /b/ 归这一页，球局单（0650）让位；群主入口在「我的球局」顶部「微信群名单」，那里的「发到微信群」才发这个链接；单场分享不变，仍是 /g/。 */
 const NBQ_NAMES_ON=nbqFF('NBQ_NAMES_ON',(()=>{if(typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging')return true;try{return localStorage.getItem('nbq_ff_names')==='1'}catch(_){return false}})());
 const NM={code:NBQ_NAMES_ON&&typeof location!=='undefined'&&(location.pathname.match(/\/b\/([a-z0-9]{12})\/?$/)||[])[1]||null,mine:null,data:null,err:'',el:null,seq:0,busy:false,inApp:false,ask:null};
 if(NM.code){BD.code=null;if(typeof NBQ_INTRO!=='undefined')NBQ_INTRO.deep=true}   // 从链接进来：不放引导条、不自动问定位
@@ -12,8 +12,6 @@ async function nmLoad(){if(!NM.code||!NBQ_NET)return;const seq=++NM.seq,r=await 
 async function nmMine(){if(!NBQ_NAMES_ON||!ME||!NBQ_NET)return null;if(NM.mine&&NM.mine.id===ME.id)return NM.mine.code;const id=ME.id,r=await NBQ_NET.post('/api/me/board');if(!r.ok||!ME||ME.id!==id)return null;NM.mine={id,code:r.data.code};return r.data.code}
 const nmHosted=()=>api.mine().filter(c=>c.isHost&&!c.past&&c.status!=='cancelled'&&c.visibility!=='private'&&!(c.tags||[]).includes('women'));   // 和 GET /api/names 列的一样：没开打的公开场，女生局不列
 function nmKeep(){if(NM.code)nmLoad();if(NBQ_NAMES_ON&&ME&&nmHosted().length)nmMine()}
-// 这一场「发到微信群」用的链接：自己发的公开场次才有；没有就照旧发 /g/
-const nmPath=c=>NBQ_NAMES_ON&&ME&&NM.mine&&NM.mine.id===ME.id&&nmHosted().some(x=>x.id===c.id)?'/b/'+NM.mine.code:null;
 const nmTitle=()=>bdTitle('',{host:{nickname:ME.name},games:bhMine()});
 const nmEntry=()=>ME&&NBQ_NET?'<div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn btn-s" data-nm="own" style="width:auto;height:34px;padding:0 14px;font-size:13px">微信群名单</button></div>':'';
 async function nmOwn(){const code=await nmMine();if(!code){toast('没打开，再试一次');return}NM.code=code;NM.inApp=true;NM.data=null;nmBoot()}
@@ -44,16 +42,16 @@ function nmLeavePage(){const own=NM.inApp;NM.code=null;NM.data=null;NM.err='';NM
   try{history.replaceState(null,'','/'+(CITY.slug||'melbourne')+'/')}catch(_){}
   if(typeof go==='function')go('disc');else{UI.landing=null;UI.tab='disc';render()}}
 // 所有写入走这里：进行中整页变淡、不重复提交；做完重读名单（人数和座位以服务器为准），登录着的再重读我的球局
-async function nmDo(call){if(NM.busy||!NM.data)return{ok:false,code:'busy'};NM.busy=true;if(NM.el)NM.el.classList.add('nm-busy');
+async function nmDo(call,away){if(NM.busy||!NM.data&&!away)return{ok:false,code:'busy'};NM.busy=true;if(NM.el)NM.el.classList.add('nm-busy');
   try{let r=await call();if(r.code==='names_cookie'){await nmLoad();r=await call()}   // cookie 被清掉了：重读会再发一个
     if(r.status>0)await nmLoad();if(r.ok&&ME)nbqRefresh().then(()=>{if(typeof render==='function')render()});return r}
   finally{NM.busy=false;if(NM.el)NM.el.classList.remove('nm-busy')}}
 const nmGame=id=>NM.data&&NM.data.games.find(g=>g.id===id);
 async function nmJoin(id,name){const nm=name||NM.data.name;if(!nm){nmAsk(id,'');return}
   track('board_join_tap',{game_id:id});const code=NM.code,r=await nmDo(()=>NBQ_NET.post('/api/names/join',{code,game_id:id,name:nm},{anon:true}));if(r.code==='busy')return;
-  const sheet=NM.ask===id&&document.getElementById('nmName');
-  if(r.ok){if(sheet)nbqLayer.close();NM.ask=null;toast('已加入',{ok:true,act:{label:'撤销',run:()=>nmQuit(id)}});return}
-  if(['name_taken','nickname_not_allowed','invalid'].includes(r.code)){if(!sheet)nmAsk(id,nm);nmErr(r.code);const n=document.getElementById('nmName');if(n)n.select();return}   // 名字用不了（同场重名等）：改一个
+  const sheet=NM.ask===id&&nbqLayer.isOpen()&&document.getElementById('nmName');   // 等回应时弹层可能被关掉了：那就用提示条说
+  if(r.ok){if(sheet)nbqLayer.close();NM.ask=null;toast('已加入',{ok:true,act:{label:'撤销',run:()=>nmUndo(id)}});return}
+  if(NM.el&&['name_taken','nickname_not_allowed','invalid'].includes(r.code)){if(!sheet)nmAsk(id,nm);nmErr(r.code);const n=document.getElementById('nmName');if(n)n.select();return}   // 名字用不了（同场重名等）：改一个
   if(sheet&&!(r.status>0)){nmErr(r.code);return}   // 没网：写好的名字留着
   if(sheet)nbqLayer.close();NM.ask=null;
   toast(apiErrText(r.code),{kind:'err'})}
@@ -66,6 +64,10 @@ if(NBQ_NAMES_ON)nbqText.onDoc('#nmName',v=>{const a=document.getElementById('nmA
 async function nmQuit(id){const g=nmGame(id),s=g&&g.seats.find(x=>x.mine);if(!s)return;
   const r=await nmDo(()=>s.mine==='account'?NBQ_NET.del('/api/games/'+id+'/requests/me'):NBQ_NET.post('/api/names/leave',{game_id:id},{anon:true}));
   if(r.ok)toast('已取消参加');else if(r.code!=='busy')toast(apiErrText(r.code),{kind:'err'})}
+// 提示里的「撤销」：直接按场次退，不看页面上的数据——回了首页、重读没成功时也要退得掉；别的写入还没完就等它完
+async function nmUndo(id){while(NM.busy)await new Promise(r=>setTimeout(r,100));
+  const r=await nmDo(()=>NBQ_NET.post('/api/names/leave',{game_id:id},{anon:true}),true);
+  if(r.ok)toast('已取消参加');else toast(apiErrText(r.code),{kind:'err'})}
 async function nmKick(id,k){const g=nmGame(id),s=g&&g.seats[k];if(!s||!(s.uid||s.nid))return;
   if(!await nbqConfirm({title:`把 ${s.name} 移出这一场？`,body:'名额重新开放。',ok:'移出',cancel:'先不移出',danger:true}))return;
   const r=await nmDo(()=>NBQ_NET.post('/api/games/'+id+(s.nid?'/names/'+s.nid:'/players/'+s.uid)+'/remove'));

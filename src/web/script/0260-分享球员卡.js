@@ -80,7 +80,7 @@ const shareText=c=>`🎾 南伴球｜${xhsDate(c.start)} ${hm(c.start)} ${c.v.sh
 const ogTitle=c=>`${xhsDate(c.start)} ${hm(c.start)} · ${c.v.short} · ${gClosed(c)||(c.spots>0?`缺${c.spots}位球友 · UTR ${lvl(c)}`:'已满员')}`;
 const ogDesc=c=>`${TYPE[c.game_type]}｜发起人 ${c.host.name}${c.host.ntrp==null?'':' UTR '+f1(c.host.ntrp)}`;
 const ogAHTML=c=>`<div class="ogW">${ticketHTML(c)}</div>`;
-function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanbanqiu.app'+(nmPath(c)||'/g/'+c.share_code),'webqr');
+function openShare(id){const c=api.get(id),h=c.host,url=shareURL('https://nanbanqiu.app/g/'+c.share_code,'webqr');
   openModal(`<div class="m-b"><div class="m-t">分享球局</div>  <div class="shr">
     <section><div class="shr-h"><span class="si wx"><svg><use href="#i-wx"/></svg></span><b>微信群</b></div>
       <div class="shr-pv"><div class="wxchat"><div class="wxmsg">${av(h)}<div class="wxbub">${xhsDate(c.start)}有人一起打吗？👇</div></div><div class="wxmsg">${av(h)}<div class="wxcard"><b>${esc(ogTitle(c))}</b><div class="r"><p>${esc(ogDesc(c))}</p><div class="th"><div class="thumb"><svg viewBox="0 0 100 100"><use href="#logo"/></svg></div></div></div><div class="src">南伴球</div></div></div></div></div>

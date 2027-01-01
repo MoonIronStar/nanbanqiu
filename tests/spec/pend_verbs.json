@@ -19,7 +19,7 @@
  ],
  "max": {
   "writes": 34,
-  "direct": 39,
+  "direct": 40,
   "texts": 10
  },
  "writes": [
@@ -384,6 +384,7 @@
     {"file": "src/shared/script/0652-写名字加入.js", "ctx": "const code=NM.code,r=await nmDo(()=>NBQ_NET.post(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
     {"file": "src/shared/script/0652-写名字加入.js", "ctx": "r=await nmDo(()=>s.mine==='account'?NBQ_NET.del(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
     {"file": "src/shared/script/0652-写名字加入.js", "ctx": "el('/api/games/'+id+'/requests/me'):NBQ_NET.post(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
+    {"file": "src/shared/script/0652-写名字加入.js", "ctx": "t(r,100)); const r=await nmDo(()=>NBQ_NET.post(", "kind": "own-state", "why": "提示里的「撤销」：同一套忙状态，离开名单页后也能退；做完用提示条说结果"},
     {"file": "src/shared/script/0652-写名字加入.js", "ctx": "}))return; const r=await nmDo(()=>NBQ_NET.post(", "kind": "own-state", "why": "名单页自己的忙状态（nmDo：整页变淡、不重复提交、做完重读名单，登录着再重读我的球局）；未登录也能用，不走 nbqWrite 的整页重读"},
     {"file": "src/shared/script/0634-社交夜_纠错.js", "ctx": "st k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post(", "kind": "own-state", "why": "Club Social 纠错表单：按错误码在表单里写明原因、内容保留（nbqWrite 只会弹通用提示）；进行中用公共胶囊 nbqPend"},
   {

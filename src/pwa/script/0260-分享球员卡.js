@@ -142,8 +142,7 @@ const ogLHTML=c=>`<div class="ogL"><div class="l"><svg viewBox="0 0 100 100"><us
 // 微信里打开时没有系统面板，改成提示点右上角 ···；没有系统分享（电脑等）才退回复制文案
 function setOg(c){const m=(p,v)=>{let e=document.querySelector(`meta[property="${p}"]`);if(!e){e=document.createElement('meta');e.setAttribute('property',p);document.head.appendChild(e)}e.setAttribute('content',v)};
   m('og:title',ogTitle(c));m('og:description',ogDesc(c));m('og:url',nbqLinkFor('https://nanbanqiu.app/g/'+c.share_code,location.hostname))}
-function wxShare(id){const c=api.get(id),np=nmPath(c);if(np){closeSheet();bdSend('names',true,np.slice(3),'',nmTitle());return}   // 群主发到微信群：带密码的链接，群友写名字就能加入（#2181）
-  setOg(c);
+function wxShare(id){const c=api.get(id);setOg(c);
   if(ENV==='wechat'){closeSheet();openWxShareGuide();return}
   const fb=()=>copy(shareText(c),'已复制，去微信群粘贴');
   // iOS 分享面板把「当前页面标题」交给微信（不认 share() 的 title 参数）：分享前临时换成球局标题，结束后还原
