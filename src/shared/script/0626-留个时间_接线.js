@@ -49,7 +49,7 @@ function avMissTry(id){const g=GAMES.find(x=>x.id===id);if(!g)return;const now=D
   if(!d.show){avEv('avail_nudge',{act:'skip',trig:'miss',why:d.reason});return}
   if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;   // 先占位再开，中间不等
   const day=avIso(new Date(g.starts_at));AV.miss={day,o:avOff(day),p:nbqAvailPartOf(avHour(new Date(g.starts_at))),st:stateOf(V(g)),lit:false};avOpenSheet('miss');
-  if(!document.querySelector('#sheet.show .av-sheet[data-sheet="miss"]')){AV.miss=null;if(typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge');return}   // 没画出来：不记「出现过」
+  if(!document.querySelector('.av-sheet[data-sheet="miss"]')){AV.miss=null;if(typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge');return}   // 没画出来：不记「出现过」
   aviNote('shown');avEv('avail_nudge',{act:'shown',trig:'miss'})}
 function avMissEnd(dismiss){const m=AV.miss;if(!m)return;AV.miss=null;if(dismiss&&!m.lit){aviNote('dismiss');avEv('avail_nudge',{act:'dismiss',trig:'miss'})}
   if(typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge')}
