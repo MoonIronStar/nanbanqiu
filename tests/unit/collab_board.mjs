@@ -1,6 +1,6 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
 // 协作看板（tools/collab_board.mjs，11-11）：「球在谁手里」的判定、复核留言解析、提醒去重和标签。纯函数，不碰网络。
-import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
+import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, setBall, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-11T10:00:00Z'), SHA = 'abcdef1234567890';
 const base = (o = {}) => ({ number: 7, title: 't', author: 'MDD1102', draft: false, sha: SHA, mergeable: 'clean', behind: 0, updated: '2026-11-11T09:00:00Z', level: 'self', ci: { tests: 'ok', fast: 'ok' }, review: 'none', ...o });
@@ -69,9 +69,22 @@ T('提醒 @ 作者并写明下一步', /^<!-- nbq-ball/.test(pingText(P, cl)) &&
 T('isoWeek 同一周相同、跨周不同', isoWeek('2026-11-09T01:00:00Z') === isoWeek('2026-11-15T20:00:00Z') && isoWeek('2026-11-09T01:00:00Z') !== isoWeek('2026-11-16T01:00:00Z'));
 
 // ④ 标签：只换球标签，别的标签原样保留，且不重复
-const L = labelsFor(['协作体系', BALL.ci, '要你定'], 'merge');
-T('标签：去掉旧的球标签、保留其它、加上新的', L.includes('协作体系') && L.includes('要你定') && L.includes(BALL.merge) && !L.includes(BALL.ci) && L.length === 3, L);
-T('标签：已经是这个球 → 不变（不会重复添加）', labelsFor([BALL.merge, 'x'], 'merge').filter(l => l === BALL.merge).length === 1);
+// 01-02（#2207 实例）：看板读完标签、写回之前别人贴 / 摘了标签，整组覆盖会冲掉。用一份「线上标签」模拟，快照故意是旧的
+{
+  const run = (snapshot, live, b, err) => { const now = new Set(live), calls = [];
+    const call = (...a) => { calls.push(a.join(' ')); const m = a[1], del = a[2].split('/labels/')[1], ls = a.filter(x => x.startsWith('labels[]=')).map(x => x.slice(9));
+      if (m === 'PUT') { now.clear(); ls.forEach(l => now.add(l)) } else if (m === 'POST') ls.forEach(l => now.add(l));
+      else if (m === 'DELETE') { if (err) throw Object.assign(new Error('x'), { stderr: err }); const l = decodeURIComponent(del); if (!now.delete(l)) throw Object.assign(new Error('x'), { stderr: 'gh: Label does not exist (HTTP 404)' }) } };
+    setBall('repos/o/r/issues/7/labels', snapshot, b, call); return { now: [...now].sort().join(), calls } };
+  const is = (r, ...l) => r.now === l.sort().join();
+  let r = run([], ['自动合并'], 'author'); T('标签：快照之后才贴上的「自动合并」不被冲掉', is(r, '自动合并', BALL.author), r);
+  r = run(['自动合并', BALL.ci], [BALL.ci], 'merge'); T('标签：快照之后人摘掉的「自动合并」（暂缓）不被贴回', is(r, BALL.merge), r);
+  r = run([BALL.ci, BALL.author, 'x'], [BALL.ci, BALL.author, 'x'], 'merge'); T('标签：旧的球标签都去掉、别的不动', is(r, 'x', BALL.merge), r);
+  r = run([BALL.ci], [], 'merge'); T('标签：旧球标签已经不在（404）→ 照常，不报错', is(r, BALL.merge), r);
+  r = run([BALL.merge, 'x'], [BALL.merge, 'x'], 'merge'); T('标签：球没换 → 一次都不写', !r.calls.length, r);
+  let threw = 0; try { run([BALL.ci], [BALL.ci], 'merge', 'gh: HTTP 403') } catch { threw = 1 } T('标签：去不掉（非 404）→ 报错，不吞掉', threw === 1);
+  T('标签：脚本里没有整组覆盖标签的写法', !/'PUT'[^\n]*\/labels/.test(fs.readFileSync(new URL('../../tools/collab_board.mjs', import.meta.url), 'utf8')));
+}
 
 // ⑤ 看板与所有者提醒
 const rows = [{ p: base({ number: 95, level: 'owner' }), c: classify(base({ number: 95, level: 'owner' }), NOW) }, { p: base({ number: 12, level: 'owner' }), c: classify(base({ number: 12, level: 'owner' }), NOW) }, { p: base({ number: 5, draft: true }), c: classify(base({ number: 5, draft: true }), NOW) }];
@@ -100,11 +113,11 @@ T('卡住提醒：带去重标记 / 作者 / 提交号 / 草稿说明', (m => m.
 {
   const pr = (n, files, o = {}) => ({ number: n, author: 'MDD1102', files, comments: [], ...o });
   const cm = (sha, files, o = {}) => ({ sha, parents: 1, message: o.message || '某次修改', files: files.map(f => typeof f === 'string' ? { filename: f, patch: '' } : f) });
-  let r = mainNotices([pr(201, ['tools/a.mjs', 'src/x.js'])], [cm('aaaaaaa1', ['tools/a.mjs'])]);
-  T('#189 同改文件 → 发一条，@作者，写明同改了哪个文件、下一步 sync_main', r.length === 1 && r[0].number === 201 && /@MDD1102/.test(r[0].body) && /同改 `tools\/a\.mjs`/.test(r[0].body) && /sync_main/.test(r[0].body), r);
+  let r = mainNotices([pr(201, ['tools/a.mjs', 'src/x.js'], { mergeable: 'dirty' })], [cm('aaaaaaa1', ['tools/a.mjs'])]);
+  T('#189 同改且冲突 → 发一条，@作者，写明同改了哪个文件、下一步 sync_main', r.length === 1 && r[0].number === 201 && /@MDD1102/.test(r[0].body) && /同改 `tools\/a\.mjs`/.test(r[0].body) && /sync_main/.test(r[0].body), r);
   r = mainNotices([pr(201, ['tools/a.mjs'])], [cm('aaaaaaa1', ['docs/b.md'])]);
   T('#189 不同改、也没提到 → 不发', r.length === 0, r);
-  const done = pr(201, ['tools/a.mjs'], { comments: [{ body: `<!-- ${mainKey('aaaaaaa1')} -->\n已提醒过` }] });
+  const done = pr(201, ['tools/a.mjs'], { mergeable: 'dirty', comments: [{ body: `<!-- ${mainKey('aaaaaaa1')} -->\n已提醒过` }] });
   r = mainNotices([done], [cm('aaaaaaa1', ['tools/a.mjs'])]);
   T('#189 同一个提交重复运行 → 不重复发（按评论里的提交号标记）', r.length === 0, r);
   r = mainNotices([pr(197, ['tools/role_guard.mjs'])], [cm('bbbbbbb2', [{ filename: '逃逸缺陷.md', patch: '@@\n+| 11-12 | 身份钩子在 #197 |\n-旧的一行 #197' }])]);
@@ -113,23 +126,24 @@ T('卡住提醒：带去重标记 / 作者 / 提交号 / 草稿说明', (m => m.
   T('提到：#97 不误认 #197 / #1970、锚点 a.md#97、HTML 实体 &#97', r.length === 0, r);
   r = mainNotices([pr(97, [])], [cm('ccccccc3', ['x'], { message: '接着 #97 做' })]);
   T('提到：提交信息里 #97 → 发', r.length === 1 && /提到你：「接着 #97 做」/.test(r[0].body), r);
-  r = mainNotices([pr(201, ['a', 'b'])], [cm('d1', ['a']), cm('d2', ['b']), cm('d3', ['z'])]);
+  r = mainNotices([pr(201, ['a', 'b'], { mergeable: 'dirty' })], [cm('d1', ['a']), cm('d2', ['b']), cm('d3', ['z'])]);
   T('一次运行同一个 PR 只发一条，汇总相关提交（无关的不列），每个提交都留标记', r.length === 1 && /main 有 2 个新提交/.test(r[0].body) && r[0].body.includes(`<!-- ${mainKey('d1')} -->`) && r[0].body.includes(`<!-- ${mainKey('d2')} -->`) && !r[0].body.includes(mainKey('d3')), r);
   r = mainNotices([pr(201, ['tools/a.mjs'], { draft: true })], [cm('dr1', ['tools/a.mjs'])]);
   T('12-24 L4：草稿只同改 → 不发（不叫醒草稿的会话）', r.length === 0, r);
   r = mainNotices([pr(201, ['tools/a.mjs'], { draft: true })], [cm('dr2', ['tools/a.mjs'], { message: '顺手修 #201 的边角' })]);
   T('12-24 L4：草稿被提到 → 照发，只写「提到你」不写同改', r.length === 1 && /提到你：「顺手修 #201 的边角」/.test(r[0].body) && !/同改 `/.test(r[0].body), r);
-  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: false })], [cm('dr3', ['tools/a.mjs'])]);
-  T('12-24 L4：Ready 的 PR 同改照发', r.length === 1 && /同改 `tools\/a\.mjs`/.test(r[0].body), r);
+  r = mainNotices([pr(201, ['tools/a.mjs'], { draft: false, mergeable: 'dirty' })], [cm('dr3', ['tools/a.mjs'])]);
+  T('有冲突的 Ready PR 同改照发', r.length === 1 && /同改 `tools\/a\.mjs`/.test(r[0].body), r);
+  T('01-02：能自动合（clean / behind / 还没算出）的 PR 只同改 → 不发', ['clean', 'behind', 'blocked', 'unknown', ''].every(m => mainNotices([pr(201, ['tools/a.mjs'], { mergeable: m })], [cm('dr4', ['tools/a.mjs'])]).length === 0));
   r = mainNotices([pr(201, ['a'], { author: 'dependabot[bot]' })], [cm('e1', ['a'])]);
   T('机器人的 PR 不发', r.length === 0, r);
   r = mainNotices([pr(201, ['schema.sql'])], [{ ...cm('m1', ['schema.sql'], { message: '合并 origin/main，为快进合并做准备' }), parents: 2 }]);
   T('跳过合并提交（「合并 origin/main」的改动文件是另一条线的全部改动，会误报同改；11-13 用真实仓库 --dry 试跑发现）', r.length === 0, r);
   r = mainNotices([pr(197, [])], [cm('n1', [{ filename: 'x.md', patch: '@@\n-旧的一行写着 #197\n+新的一行' }])]);
   T('提到：只有被删掉的行写了 #197 → 不算提到', r.length === 0, r);
-  r = mainNotices([pr(201, ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'])], [cm('g1', ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'])]);
+  r = mainNotices([pr(201, ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'], { mergeable: 'dirty' })], [cm('g1', ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'])]);
   T('同改很多文件：最多列 5 个，写「等 7 个文件」', r.length === 1 && /等 7 个文件/.test(r[0].body) && !/f6/.test(r[0].body), r);
-  r = mainNotices([pr(201, ['a']), pr(202, ['b'])], [cm('h1', ['a', 'b'])]);
+  r = mainNotices([pr(201, ['a'], { mergeable: 'dirty' }), pr(202, ['b'], { mergeable: 'dirty' })], [cm('h1', ['a', 'b'])]);
   T('一个提交同时和两个 PR 有关：各发一条', r.length === 2 && r.map(x => x.number).join() === '201,202', r);
   T('时间窗 ≥ 看板兜底周期（3 小时）的两倍，漏一轮也接得上', MAIN_WINDOW_H >= 6);
 }

@@ -63,6 +63,31 @@ const tokens = [...new Set([...BASE, ...RULES.flatMap(x => x[1])])];
 const stale = tokens.filter(t => !ids.some(id => id.includes(t)));
 T('规则和基础项里的每个名字都至少匹配一个真实测试', !stale.length, stale);
 
+// ---- 历史漏检（#2210）：真实 PR 的改动文件 → 当时测红、选测却没选上的端到端 ----
+{ const sel = f => { const t = selectByChanged(f).tokens; return ids.filter(id => matches(id, t)) };
+  const A = ['src/admin/script/0345-真数据_时间范围.js', 'src/admin/script/0350-真数据_统计页.js', 'src/admin/script/0375-真数据_球友统计.js'];
+  for (const [what, files, want] of [
+    ['#2159 / #1629 只改后台脚本', A, ['frontend/e2e_admin_ops', 'frontend/e2e_admin_social', 'frontend/e2e_admin_login']],
+    ['#1841 社交库结构 + 它的库测试', ['schema.sql', 'server/migrations/20270171_venue_social_gate.sql', 'tests/pg/admin_social.mjs'], ['frontend/e2e_admin_social']],
+    ['只改社交迁移', ['server/migrations/20270171_venue_social_gate.sql'], ['frontend/e2e_admin_social']],
+    ['只改社交结构片段', ['schema.d/20270230_social_read_strict.sql'], ['frontend/e2e_admin_social']],
+    ['俱乐部盘点迁移（名字里没有 social）', ['server/migrations/20270223_club_audit.sql'], ['frontend/e2e_admin_social']],
+    ['远程开放键迁移（端到端读 app_switches）', ['server/migrations/20270228_on_switches.sql'], ['frontend/e2e_admin_social', 'pg/admin_switches']],
+    ['球场建议迁移（端到端写 venue_suggestions）', ['server/migrations/20261230_venue_suggestions_v2.sql'], ['frontend/e2e_admin_social']],
+    ['#1841 只看库测试那个文件', ['tests/pg/admin_social.mjs'], ['frontend/e2e_admin_social', 'pg/admin_social']],
+    ['#1780 只改后台社交端到端', ['tests/e2e/admin_social.mjs'], ['frontend/e2e_admin_social']],
+    ['只改别的端到端', ['tests/e2e/board.mjs'], ['frontend/e2e_board']],
+  ]) { const got = sel(files), miss = want.filter(w => !got.includes(w)); T(`历史漏检：${what} → 选上 ${want.join('、')}`, !miss.length, miss) }
+  T('不相关的迁移不带后台社交端到端', !sel(['server/migrations/20270222_board_day_limit.sql']).includes('frontend/e2e_admin_social'));
+  T('只改一个后台端到端，不带别的端到端', !sel(['tests/e2e/admin_social.mjs']).some(i => /e2e_/.test(i) && i !== 'frontend/e2e_admin_social'));
+  // 前台测试的公用件：谁 require 了它就选谁。从源码扫，新测试用上却没登记、或加了新公用件，这里会红
+  const FE = path.join(TESTS, 'frontend'), src = fs.readdirSync(FE).filter(f => f.endsWith('.js')).map(f => [f.slice(0, -3), fs.readFileSync(path.join(FE, f), 'utf8')]);
+  for (const h of fs.readdirSync(path.join(FE, 'helpers'))) {
+    const stem = h.replace(/\.js$/, ''), users = src.filter(([, s]) => new RegExp(`helpers/${stem}(\\.js)?['"\`]`).test(s)).map(([n]) => 'frontend/' + n), got = sel(['tests/frontend/helpers/' + h]);
+    T(`改 helpers/${h} → 选上用到它的测试（${users.join('、')}），不带整个 frontend/`, users.length > 0 && users.every(u => got.includes(u)) && got.filter(i => i.startsWith('frontend/')).length < 10, { users, got: got.filter(i => i.startsWith('frontend/')) });
+  }
+}
+
 // ---- 冒烟档（#1572 C）：公共层兜底规则 --smoke 时只选冒烟集；有更具体规则的文件、非 --smoke 不受影响 ----
 { const stale = SMOKE.filter(t => !ids.some(id => id.includes(t)));
   T('冒烟集里的每个名字都至少匹配一个真实测试', SMOKE.length >= 5 && !stale.length, stale);

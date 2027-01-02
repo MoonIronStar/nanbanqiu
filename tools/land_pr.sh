@@ -40,6 +40,7 @@ if [ "$STACK" = 1 ]; then
   done
   echo "✅ 列车合并：$(printf '#%s ' $chain)${mig:+；下一步单独 bash tools/land_pr.sh $mig}"; exit 0
 fi
+stage() { echo "$1" >"$STAGEF"; }   # 走到哪一步，失败时记下（见文末）
 # 整个脚本包进函数：中途 checkout 到别的分支会换掉本文件，bash 是边读边执行的，不包起来会读到新文件的内容
 cloud() {   # 12-12：本机起不了浏览器（云会话）→ 在 GitHub 上代跑同一条命令（.github/workflows/local-tests.yml），绿了 pr_state 认
   echo "▶ 改在 GitHub 上代跑本机测试（测 PR 头 ${SHA:0:7}；不占本机）"
@@ -152,8 +153,13 @@ handoff_bot() {
   local has last
   has=$(gh api "repos/$R/issues/$N" --jq '.labels[].name') || { gh_stop; echo "❌ 读不到标签，没交出去"; exit 1; }
   if ! printf '%s\n' "$has" | grep -qx 自动合并; then
-    last=$(gh api "repos/$R/issues/$N/events?per_page=100" --paginate --jq '.[]|select(.label.name=="自动合并")|.event') || { gh_stop; echo "❌ 读不到标签记录，没交出去"; exit 1; }
-    [ "$(printf '%s\n' "$last" | tail -1)" != unlabeled ] || { echo "⏸ 「自动合并」标签被摘过 = 暂缓：不贴回。要合就到 PR 网页手动贴"; exit 2; }
+    last=$(gh api "repos/$R/issues/$N/events?per_page=100" --paginate --jq '.[]|select(.label.name=="自动合并")|"\(.event) \(.actor.login // "")"') || { gh_stop; echo "❌ 读不到标签记录，没交出去"; exit 1; }
+    # 01-02（#2207）：人摘的 = 暂缓；看板（github-actions[bot]）从不替人暂缓，它摘的是误冲掉的，贴回。看不出是谁 → 按人算
+    last=$(printf '%s\n' "$last" | tail -1)
+    case "$last" in
+      'unlabeled github-actions[bot]') echo "ℹ️ 「自动合并」是看板机器人冲掉的，不是人摘的：贴回";;
+      unlabeled*) echo "⏸ 「自动合并」标签被 ${last#unlabeled } 摘过 = 暂缓：不贴回。要合就到 PR 网页手动贴"; exit 2;;
+    esac
     gh api -X POST "repos/$R/issues/$N/labels" -f "labels[]=自动合并" >/dev/null || { echo "❌ 标签没贴上，机器人看不到这个 PR"; exit 1; }
   fi
   # 已经绿着的 PR 没有新事件，不叫就要等下次 main 前进或 6 小时定时
@@ -208,14 +214,16 @@ if [ "$BOT_LIVE" = 1 ]; then
   files=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename') && LV=$(printf '%s\n' "$files" | node tools/decision_card.mjs --level) || { gh_stop; echo "❌ 判不出改动级别，没动"; exit 1; }
   echo "▶ 落地 #$N ：会话不合并，检查过了交出去（只想看检查用 --dry）"
 else echo "▶ 将合并 #$N （真落地，全绿就合；只想看检查用 --dry）"; fi
-review_early   # 12-25：要独立复核就开头说、留一句，复核和测试同时跑
+stage 转Ready; review_early   # 12-25：要独立复核就开头说、留一句，复核和测试同时跑
 if [ "$DR" = true ]; then
   bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7
   # 12-06：只缺「相关测试全绿」戳（退出 5）→ 在这里补跑一次再重试；判戳口径只在 pr_state，不另抄。绝不设 NBQ_UNTESTED
   if [ "$rc" = 5 ]; then presync; supplement; bash tools/pr_state.sh "$N" ready; rc=$?; [ "$rc" != 7 ] || exit 7; fi
   [ "$rc" = 0 ] || { echo "❌ 转 Ready 没过（见上），修好再跑"; exit 1; }
 fi
+stage 交出
 [ "$BOT_LIVE" != 1 ] || [ "$LV" = owner ] || { handoff_bot; exit 0; }
+stage 合并检查
 NON=$(gh api "repos/$R/pulls/$N/files" --paginate --jq '.[].filename' | grep -v '\.md$' || true)
 gh_stop
 git fetch -q origin main "$SHA"
@@ -237,7 +245,7 @@ while :; do
     SYNCS=$((SYNCS + 1)); git fetch -q origin main; sync_pr; bash tools/ci_wait.sh "$N" --timeout=420 | tail -4; continue
   fi
   if [ "$MIGRATED" = 0 ] && printf '%s' "$BAD" | grep -q '改了数据库：需要' && [ -z "$(printf '%s\n' "$BAD" | grep -v '改了数据库：需要')" ]; then
-    MIGRATED=1; migrate_prod; mrc=$?; [ "$mrc" = 0 ] || { back; [ "$mrc" = 3 ] && echo "→ 正式库迁移停在环境审批（已 @），处理后再跑 land_pr.sh $N" || echo "→ 正式库迁移没完成，已在 PR 上 @ 所有者（见上）"; todo_hint; exit 2; }; continue
+    MIGRATED=1; stage 正式库迁移; migrate_prod; mrc=$?; [ "$mrc" = 0 ] || { back; [ "$mrc" = 3 ] && echo "→ 正式库迁移停在环境审批（已 @），处理后再跑 land_pr.sh $N" || echo "→ 正式库迁移没完成，已在 PR 上 @ 所有者（见上）"; todo_hint; exit 2; }; continue
   fi
   printf '%s' "$BAD" | grep -qE '还没有运行记录|in_progress|queued|pending|waiting' && [ "$WAITS" -lt "$MAX_WAITS" ] || break
   WAITS=$((WAITS + 1)); bash tools/ci_wait.sh "$N" --timeout=120 >/dev/null 2>&1
@@ -256,4 +264,8 @@ if printf '%s' "$BAD" | grep -qE '改了红线文件|需要独立复核'; then
 fi
 todo_hint; echo "→ 不是所有者的事（CI 红 / 描述没过 / 不能快进等）：按上面原因修，推新提交后再跑 land_pr.sh（PR #$N 分支：${REF}）"; exit 1
 }
-main "$@"
+# 12-29（台账 R047）：没成功就在本机记一行（各 worktree 共用一份），复盘时才数得出卡在哪一步
+#   用子 shell 取退出码，不用 EXIT trap（bash 3.2 会吞掉 set -u 报错的退出码，见 lib/gh_read.sh）；整段写在花括号里一次读完——main 中途会 checkout，本文件可能已换掉
+{ STAGEF="${NBQ_GH_FAIL:-${TMPDIR:-/tmp}/nbq-land.$$}.stage"; stage 起步; ( main "$@" ); rc=$?
+  [ $rc = 0 ] || [ "$DRY" = 1 ] || echo "$(date +%FT%T) pr=$N rc=$rc 阶段=$(cat "$STAGEF" 2>/dev/null)" >>"$(git rev-parse --git-common-dir)/nbq_land_fail.log"
+  rm -f "$STAGEF"; exit $rc; }

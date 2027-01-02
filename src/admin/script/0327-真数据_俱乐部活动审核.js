@@ -7,7 +7,7 @@
  * ===================================================================== */
 const SCR={items:null,err:null,loading:false,loadedAt:0,busy:new Set(),bulk:false,edit:null,draft:null};
 const SCR_REASON=[['wrong','信息不对'],['unclear','说不清、核对不了'],['spam','广告 / 乱填'],['other','其他']];
-const SCR_FIELD={website_url:'官网',platform:'平台',platform_slug:'平台代号',social_url:'social 页',contact_email:'邮箱',contact_phone:'电话',contact_form_url:'联系表单',
+const SCR_FIELD={website_url:'官网',platform:'平台',platform_slug:'平台代号',social_url:'social 页',contact_email:'邮箱',contact_phone:'电话',contact_form_url:'联系表单',courts:'场地数',geo:'坐标',
   parking_note:'停车',transport_note:'交通',social_state:'social 结论',social_checked_at:'核对日',title:'名称',title_zh:'中文名',kind:'类型',access:'怎么参加',visitors:'外人能不能去',
   audience:'对象',level_band:'水平',utr_min:'UTR 下限',utr_max:'UTR 上限',level_text:'水平说明',format:'打法',fee_member:'会员费',fee_visitor:'非会员费',fee_note:'费用说明',
   first_free:'第一次免费',trial_note:'试打说明',includes:'含',bring:'自带',how_to_join:'怎么报名',join_url:'报名链接',organizer_name:'主办',organizer_url:'主办网址',times:'时间'};
@@ -22,6 +22,7 @@ function scrVal(k,v){if(v===null||v===undefined||v==='')return '<small style="co
   if(k==='access')return esc(SCR_ACCESS[v]||v);
   if(k==='visitors')return esc(SCR_VIS[v]||v);
   if(k==='social_state')return esc(SCR_STATE[v]||v);
+  if(k==='geo'){const la=+v.lat,ln=+v.lng;return `<a href="https://www.openstreetmap.org/?mlat=${la}&mlon=${ln}#map=18/${la}/${ln}" target="_blank" rel="noopener noreferrer">${la}, ${ln}</a>${v.source==='suburb_centroid'?'（区中心估值）':''}`}
   if(typeof v==='string'&&/^https:\/\//.test(v))return `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`;
   return esc(typeof v==='object'?JSON.stringify(v):String(v))}
 async function scrLoad(){if(SCR.loading)return;SCR.loading=true;const r=await admApi('GET','/social/queue?status=pending&limit=50');SCR.loading=false;SCR.loadedAt=Date.now();
@@ -80,7 +81,7 @@ function scrRow(x,i,can){const b=SCR.busy.has(x.id)||SCR.bulk?' disabled':'',a=`
   const evs=[ev.url?scrVal('url',ev.url):'',src&&src!==ev.url?'原网页 '+scrVal('url',src):'',ev.note?`<b style="color:var(--ink)">${esc(ev.note)}</b>`:'',ev.address?esc(ev.address):'',ev.batch?'批次 '+esc(ev.batch):'',ev.run?'抓取批次 '+esc(ev.run):''].filter(Boolean).join(' · ');
   const who=x.user?`${esc(x.user.nickname||'已注销')} · 提过 ${+x.user.suggested} 条，通过 ${+x.user.applied} 条`:esc(SCR_ORIGIN[x.origin]||x.origin);
   const what=x.session?`活动 #${+x.session.no}「${esc(x.session.title)}」`:'球场档案';
-  return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · ${what} · ${esc(x.origin==='machine'&&x.op==='flag'?(ev.kind==='feedback'?'球友说没开，已自动暂停':'页面有变化 / 打不开'):SCR_OP[x.op]||x.op)}</small>
+  return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · ${what} · ${esc(x.origin==='machine'&&x.op==='flag'?(ev.kind==='feedback'?'球友说没开，已自动暂停':ev.read?'已上线，和原页对不上':'页面有变化 / 打不开'):SCR_OP[x.op]||x.op)}</small>
       ${x.stale?'<br><small style="color:var(--warn)">提交以后活动又被改过</small>':''}${ev.kind==='club_confirmed'?'<br><small style="color:var(--g)">称已向俱乐部确认</small>':''}${old7?'<br><small style="color:var(--crit)">超过 7 天没处理</small>':''}<br><small style="color:var(--mut)">${who}</small></td>
     <td>${ch?`<table style="font-size:12px;margin:0 0 4px">${ch}</table>`:'<small style="color:var(--mut)">没有字段改动</small>'}${evs?`<small style="color:var(--mut)">依据：${evs}</small>`:''}</td>
     <td><div class="rowacts"><button class="btn sm p" data-scr="apply" ${a}>通过</button>${cur?`${x.op==='close'?'':`<button class="btn sm" data-scr="edit" ${a}>改一改再通过</button>`}<button class="btn sm" data-scr="stop" ${a}>停这一次</button>`:''}<button class="btn sm" data-scr="duplicate" ${a}>重复</button>
@@ -93,18 +94,18 @@ function scrCard(){if(SCR.items===null&&!SCR.err&&!SCR.loading)scrLoad();else if
   return `<div class="card">${head}${SCR.err?`<p class="cap" style="color:var(--crit)">${esc(SCR.err)}（下面是上次读到的）</p>`:''}
   ${SCR.items.length?`<table><thead><tr><th>球场</th><th>改动和依据</th><th></th></tr></thead><tbody>${scrOrder(SCR.items).map(x=>scrRow(x,SCR.items.indexOf(x),can)).join('')}</tbody></table>`:'<div class="empty">没有待审核的俱乐部活动信息 ✓</div>'}
   <p class="cap">「通过」后改动写进球场或活动；球场有上线、外人能去的活动时，social 结论会自动变成「有，外人能去」。导入的活动先是草稿，核对来源后再上线。</p></div>`}
-// 程序读到一致（20270225）：抓取作业读原页、星期和开始时间都对上的草稿，一键整批上线；服务端逐条再核证据，没过的留在草稿
+// 程序读到一致（20270225，标准 20270230 补严）：抓取作业读原页、时间对上且没有停办 / 仅限会员 / 价格矛盾的草稿，全部列出、带原文，一键整批上线；服务端逐条再核证据，没过的留在草稿
 const SRM={items:null,err:null,loading:false,busy:false};
 async function srmLoad(){if(SRM.loading)return;SRM.loading=true;const r=await admApi('GET','/social/read_matches');SRM.loading=false;
   if(r.ok&&Array.isArray(r.body)){SRM.items=r.body;SRM.err=null}else SRM.err=r.status===403?'你的角色不能审核球场信息':realErr(r);render()}
 async function srmBatch(){const xs=SRM.items||[];if(!xs.length||SRM.busy)return;
-  if(!confirm(`把程序读到一致的 ${xs.length} 场活动上线？依据是程序 14 天内读过原页、星期和开始时间都对上；会记成「程序读过原页」（平台条款风险已接受）。`))return;
+  if(!confirm(`把程序读到一致的 ${xs.length} 场活动上线？依据是程序 14 天内读过原页：星期和开始时间对上，没写停办、仅限会员，结束时间和价格没有不同；会记成「程序读过原页」（平台条款风险已接受）。`))return;
   SRM.busy=true;render();const r=await admApi('POST','/social/verify_batch',{nos:xs.map(x=>x.no)});SRM.busy=false;
   if(r.ok&&r.body){const a=(r.body.applied||[]).length,k=(r.body.skipped||[]).length;admToast(`上线 ${a} 场`+(k?`，${k} 场没过核对留在草稿`:''))}else admToast(realErr(r));SRM.items=null;await srmLoad()}
 function srmCard(){if(SRM.items===null&&!SRM.err&&!SRM.loading)srmLoad();const can=realCan('venue.review'),xs=SRM.items||[];
   if(SRM.items===null&&!SRM.err)return '';
   return `<div class="card"><div class="ch"><b>程序读到一致</b><small>${xs.length} 场草稿</small>${xs.length&&can?`<button class="btn sm" data-srm="batch"${SRM.busy?' disabled':''}>${SRM.busy?'正在上线…':'整批上线'}</button>`:''}</div>
-  ${SRM.err?`<p class="cap" style="color:var(--crit)">${esc(SRM.err)}</p>`:xs.length?`<table><tbody>${xs.slice(0,30).map(x=>`<tr><td>${esc(x.venue)}<br><small>${esc(x.title)} · ${esc(x.when||'')}</small></td><td><small>${esc(x.line||'')}</small><br><a href="${esc(x.url)}" target="_blank" rel="noopener"><small>原页</small></a></td></tr>`).join('')}</tbody></table>${xs.length>30?`<p class="cap">还有 ${xs.length-30} 场，整批上线会一起处理</p>`:''}`:'<div class="empty">没有程序读到一致的草稿</div>'}</div>`}
+  ${SRM.err?`<p class="cap" style="color:var(--crit)">${esc(SRM.err)}</p>`:xs.length?`<table><tbody>${xs.map(x=>`<tr><td>${esc(x.venue)}<br><small>${esc(x.title)} · ${esc(x.when||'')}</small></td><td><small>原文：${esc(x.line||'没有记下')}</small><br><a href="${esc(x.url)}" target="_blank" rel="noopener"><small>原页</small></a></td></tr>`).join('')}</tbody></table>`:'<div class="empty">没有程序读到一致的草稿</div>'}</div>`}
 if(NBQ_MODE==='real')document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-srm]');if(b&&!b.disabled&&b.dataset.srm==='batch')srmBatch()});
 if(NBQ_MODE==='real'){const _rv=REAL_PAGES.review;REAL_PAGES.review=()=>_rv()+srmCard()+scrCard();
   REAL_RESET.push(()=>{Object.assign(SRM,{items:null,err:null,loading:false,busy:false});Object.assign(SCR,{items:null,err:null,loading:false,loadedAt:0,bulk:false,edit:null,draft:null});SCR.busy.clear()});

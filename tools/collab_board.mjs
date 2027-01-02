@@ -130,7 +130,12 @@ export function ownerActPost(p, c, comments, now) {
 }
 export const idleText = (p, c, now) => `<!-- nbq-idle:${isoWeek(now)} -->\n@${p.author} 这个 PR 已 ${c.idle} 天没动（${c.reason}）。默认方案：本周内推进；不做了就转草稿并在这里留一句结论，或关闭。`;
 export const already = (comments, key) => comments.some(c => c.body.includes(`<!-- ${key} -->`));
-export const labelsFor = (current, ball) => [...current.filter(l => !Object.values(BALL).includes(l)), BALL[ball]];
+// 01-02（#2207）：只加新球标签、去掉旧球标签，绝不整组覆盖（PUT）——读标签到写回隔了十几秒，覆盖会冲掉这期间别人贴的「自动合并」，或把人摘掉的贴回来
+export function setBall(url, current, ball, call) {
+  const want = BALL[ball], old = current.filter(l => l !== want && Object.values(BALL).includes(l));
+  if (!current.includes(want)) call('-X', 'POST', url, '-f', `labels[]=${want}`);
+  for (const l of old) { try { call('-X', 'DELETE', `${url}/${encodeURIComponent(l)}`) } catch (e) { if (!/HTTP 404/.test(String(e.stderr || e.message))) throw e } }   // 404 = 已经不在了
+}
 export const ownerKey = rows => rows.filter(r => r.c.ball === 'owner').map(r => r.p.number).sort((a, b) => a - b).join(',');
 
 const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、复核留言、红线级别自动推出；球换手时机器人会在 PR 上 @ 对应的人并给出下一步命令，所以**不用另外汇报进度**。
@@ -156,14 +161,14 @@ export function mainNotices(prs, commits) {
     const re = mentionRe(pr.number), mine = new Set(pr.files || []), hits = [];
     for (const c of commits) {
       if (c.parents > 1 || already(pr.comments || [], mainKey(c.sha))) continue;
-      const same = pr.draft ? [] : c.files.map(f => f.filename).filter(f => mine.has(f));   // 12-24（复盘 L4，R038）：草稿不报「同改」——三天半 903 条、111 个草稿每次都被叫醒；转 Ready 时 land_pr / sync_main 会一次并好。「提到你」照发
+      const same = pr.mergeable !== 'dirty' ? [] : c.files.map(f => f.filename).filter(f => mine.has(f));   // 01-02：「同改」只在真有冲突时报（能自动合的由 land_pr / sync_main 一次并好；草稿不读 mergeable，自然不报，见 12-24 R038）。「提到你」照发
       const lines = [...String(c.message || '').split('\n'), ...c.files.flatMap(f => String(f.patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1)))];
       const said = lines.find(l => re.test(l));
       if (same.length || said) hits.push({ c, same, said });
     }
     if (!hits.length) continue;
     const item = h => `- \`${h.c.sha.slice(0, 7)}\` ${String(h.c.message || '').split('\n')[0].slice(0, 60)}：${[h.same.length ? `同改 ${h.same.slice(0, 5).map(f => '`' + f + '`').join('、')}${h.same.length > 5 ? ` 等 ${h.same.length} 个文件` : ''}` : '', h.said ? `提到你：「${h.said.trim().slice(0, 80)}」` : ''].filter(Boolean).join('；')}`;
-    out.push({ number: pr.number, body: hits.map(h => `<!-- ${mainKey(h.c.sha)} -->`).join('') + `\n@${pr.author} main 有 ${hits.length} 个新提交和这个 PR 有关：\n${hits.map(item).join('\n')}\n\n下一步：同改了文件 → 合并前 \`bash tools/sync_main.sh\`（\`pr_merge.sh\` 也会提示）；提到你 → 看看那一行要不要你跟进。\n\n> 自动消息（协作看板，#189）。同一个提交只提醒一次。` });
+    out.push({ number: pr.number, body: hits.map(h => `<!-- ${mainKey(h.c.sha)} -->`).join('') + `\n@${pr.author} main 有 ${hits.length} 个新提交和这个 PR 有关：\n${hits.map(item).join('\n')}\n\n下一步：同改且有冲突 → \`bash tools/sync_main.sh\` 解冲突；提到你 → 看看那一行要不要你跟进。\n\n> 自动消息（协作看板，#189）。同一个提交只提醒一次。` });
   }
   return out;
 }
@@ -231,8 +236,7 @@ async function main() {
   const rows = await gather(R, now);
   const board = render(rows, now); console.log(board);
   for (const { p, c } of rows) {
-    const want = labelsFor(p.labels, c.ball);
-    if (want.slice().sort().join() !== p.labels.slice().sort().join()) { console.log(`[标签 #${p.number}] ${BALL[c.ball]}`); if (!dry) for (const b of Object.keys(BALL)) { try { gh('-X', 'POST', `repos/${R}/labels`, '-f', `name=${BALL[b]}`, '-f', `color=${COLOR[b]}`) } catch { } } if (!dry) gh('-X', 'PUT', `repos/${R}/issues/${p.number}/labels`, ...want.flatMap(l => ['-f', `labels[]=${l}`])) }
+    if (!p.labels.includes(BALL[c.ball]) || p.labels.some(l => l !== BALL[c.ball] && Object.values(BALL).includes(l))) { console.log(`[标签 #${p.number}] ${BALL[c.ball]}`); if (!dry) for (const b of Object.keys(BALL)) { try { gh('-X', 'POST', `repos/${R}/labels`, '-f', `name=${BALL[b]}`, '-f', `color=${COLOR[b]}`) } catch { } } if (!dry) setBall(`repos/${R}/issues/${p.number}/labels`, p.labels, c.ball, gh) }
     // 状态抖动告警（只查最近 1 小时动过的 PR，省 API）：同一次抖动只提醒一次（按最后一次改状态的时间去重）
     if (now - Date.parse(p.updated) < 36e5) {
       const tl = list(`repos/${R}/issues/${p.number}/timeline?per_page=100`).map(e => ({ event: e.event, actor: e.actor?.login || '', at: e.created_at })), f = flapOf(tl, now);
@@ -266,4 +270,6 @@ async function main() {
   if (okey && okey !== prev) post(issue.number, `<!-- nbq-owner-set:${okey} -->\n@${OWNER} 现在需要你的 PR：${rows.filter(r => r.c.ball === 'owner').map(r => `#${r.p.number} ${r.p.title}（${r.c.reason}）`).join('；')}。其余不用你处理。`);
   else if (!okey && prev) post(issue.number, `<!-- nbq-owner-set: -->\n现在没有需要所有者处理的 PR。`);
 }
-if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) await main();
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  try { await main() } catch (e) { console.log(`::error title=协作看板::看板没跑完：${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}`); process.exit(1) }   // 原因直接写在 Actions 注解里
+}

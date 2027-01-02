@@ -142,19 +142,25 @@ try {
     await p.fill('#mpmQ', '下线'); await p.click('[data-mpm="find"]');
     T('3b.4 筛选：只剩名字里有「下线」的', await until(async () => { const t = await txt(p, '#page'); return /要下线的球场/.test(t) && !/球友标的 Carlson/.test(t) }));
     i = await row('要下线的球场'); await p.click(`[data-mpm="hide"][data-i="${i}"]`);
-    T('3b.5 下线：库里是已下线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'hidden'));
+    // 操作后除了查库还要等页面读回列表（#2122）：晚到的重画会把下面清掉的筛选词写回输入框，改名后的行被筛掉；或清掉刚填的表单
+    T('3b.5 下线：库里是已下线，列表里不再有它', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'hidden') && await until(async () => /没有符合的地点/.test(await txt(p, '#page'))));
     await p.fill('#mpmQ', ''); await p.click('[data-mpm="find"]'); await p.click('[data-mpm="status"][data-v="hidden"]');
     T('3b.6 「已下线」里能看到它，有「重新上线」', await until(() => p.evaluate(() => /要下线的球场/.test(document.getElementById('page').innerText) && !!document.querySelector('[data-mpm="verify"]'))));
     await p.click('[data-mpm="verify"]');
-    T('3b.7 重新上线：库里回到已上线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'verified'));
+    T('3b.7 重新上线：库里回到已上线，「已下线」里没有了', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'verified') && await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
     // 12-23（20270130）：改信息、撤销合并，点了直接生效
     await p.route(/admin\/api\/map\/review\?.*status=verified/, async r => { await sleep(1500); await r.continue() });
     await p.click('[data-mpm="status"][data-v="verified"]');
     await until(async () => /球友标的 Carlson/.test(await txt(p, '#page')));   // 等「已上线」列表读回：旧列表里也有这一行，晚回来的重画会清掉刚填的表单
+    await p.click('[data-mpm="reload"]'); await p.fill('#mpmQ', 'Carl');   // 读取中就开始打筛选词，列表晚到
+    T('3b.7a 读取中打的筛选词：列表晚到的重画后还在，光标也还在框里', await until(async () => /球友标的 Carlson/.test(await txt(p, '#page'))) && await p.evaluate(() => document.getElementById('mpmQ').value === 'Carl' && document.activeElement.id === 'mpmQ'));
+    await p.fill('#mpmQ', '');
     const erow = async nm => p.evaluate(nm => { const tr = [...document.querySelectorAll('[data-mpm="edit"]')].map(b => b.closest('tr')).find(tr => tr.innerText.includes(nm)); return tr ? +tr.querySelector('[data-mpm="edit"]').dataset.i : -1 }, nm);
     await until(async () => (await erow('要下线的球场')) >= 0); i = await erow('要下线的球场'); await p.click(`[data-mpm="edit"][data-i="${i}"]`);
     await p.fill(`[data-mpm-form="${i}"] [data-mpm-f="name"]`, 'Princes Park 球场'); await p.selectOption(`[data-mpm-form="${i}"] [data-mpm-f="fee"]`, 'free');
     await p.selectOption(`[data-mpm-form="${i}"] [data-mpm-f="light"]`, 'yes'); await p.fill(`[data-mpm-form="${i}"] [data-mpm-f="courts"]`, '4');
+    await p.evaluate(() => render());   // 别的卡片读回时整页重画
+    T('3b.7b 改到一半遇到整页重画：表单里填的都还在', await p.evaluate(i => ['name', 'fee', 'light', 'courts'].map(k => document.querySelector(`[data-mpm-form="${i}"] [data-mpm-f="${k}"]`).value).join('|'), i) === 'Princes Park 球场|free|yes|4');
     await p.click(`[data-mpm="save"][data-i="${i}"]`);
     T('3b.8 改信息：名字、费用、灯光、片数存进库里，状态不变', await until(async () => { const r = await one(`select name, attrs, status from map_places where id=$1`, [H.id]); return r.name === 'Princes Park 球场' && r.attrs.fee === 'free' && r.attrs.light === 'yes' && r.attrs.courts === '4' && r.status === 'verified' })
       && await until(async () => /Princes Park 球场/.test(await txt(p, '#page')) && /免费/.test(await txt(p, '#page'))));

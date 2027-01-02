@@ -7,10 +7,16 @@
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { facts, textLines } from './extract.mjs';
+import { facts, notices, textLines } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
-import { compare, lineDays, lineStarts, usable } from './verify.mjs';
+import { compare, draftOf, lineDays, lineStarts, usable } from './verify.mjs';
+import { PLATFORM } from './watch.mjs';
 import { parseCsv } from '../seed/social_seed.mjs';
+
+// 深读只读俱乐部自己的站：Tennis Australia / ClubSpark 平台页归 watch.mjs（一家一页、排队慢读）。
+// 12-31 放开读 TA 以后名录里 149 家的起点是它，不排除的话每周会并行几路、一家最多 15 页地读同一个平台
+export const own = u => usable(u) && !PLATFORM.test(new URL(u).hostname.replace(/\.$/, ''));
+export const REFUSED = 3;   // 对方连续拒绝（401 / 403 / 451）3 次、或 429 一次：这家这次不再读
 
 export const TYPES = /text\/(html|plain|xml)|application\/(xml|pdf|xhtml)/i;
 
@@ -55,18 +61,19 @@ export function pdfText(buf, run = spawnSync) {
 // 一个起点读最多 limit 页：分数高的先读；sitemap 里只补带关键词的地址
 export async function crawl(start, { page, wait, limit = 15, pdf = pdfText }) {
   const seen = new Set([start]), inside = scope(start), queue = [{ url: start, score: 9, depth: 0 }], out = { lines: [], pages: 0, pdfs: 0, status: '' };
-  const add = (url, sc, depth) => { if (!seen.has(url) && usable(url) && inside(url)) { seen.add(url); queue.push({ url, score: sc, depth }) } };
-  for (let n = 0; queue.length && n < limit; n++) {
+  const add = (url, sc, depth) => { if (!seen.has(url) && own(url) && inside(url)) { seen.add(url); queue.push({ url, score: sc, depth }) } };
+  for (let n = 0, no = 0; queue.length && n < limit && no < REFUSED; n++) {
     queue.sort((a, b) => b.score - a.score || a.depth - b.depth);
     const { url, depth } = queue.shift();
     if (n) await wait();
     const r = await page(url);
     if (!n) out.status = r.status;
+    no = r.code === 429 ? REFUSED : [401, 403, 451].includes(r.code) ? no + 1 : 0;
     if (r.status !== 'ok') { if (!n) break; continue }
     const isPdf = /pdf/i.test(r.type || '');
     const body = isPdf ? pdf(r.buf) : r.html;
     out.pages++; if (isPdf) out.pdfs++;
-    for (const l of facts(body)) out.lines.push({ l, url });
+    for (const l of new Set([...facts(body), ...notices(body)])) out.lines.push({ l, url });
     if (isPdf || depth >= 2) continue;
     for (const h of hrefs(r.html, r.url || url)) add(h.url, h.score, depth + 1);
     if (!n) {
@@ -89,8 +96,8 @@ export function endDiffers(when, text) {
 // 同一俱乐部所有起点的事实行合起来，逐场比对
 export function judge(sessions, lines) {
   return sessions.map(x => {
-    let r = lines.length ? compare(x.现有时间, lines.map(y => y.l)) : { level: 'unread', text: '' };
-    if (r.level === 'match' && endDiffers(x.现有时间, r.text)) r = { level: 'differs', text: r.text };
+    let r = lines.length ? compare(x.现有时间, lines.map(y => y.l), draftOf(x)) : { level: 'unread', text: '' };
+    if (r.level === 'conflict' || (r.level === 'match' && endDiffers(x.现有时间, r.text))) r = { level: 'differs', text: r.text };
     return { no: x.编号, club: x.俱乐部, when: x.现有时间, level: r.level, text: r.text, url: lines.find(y => r.text.startsWith(y.l))?.url || '' };
   });
 }
@@ -112,12 +119,12 @@ export function sessionsFrom(lines) {
 }
 
 export async function run({ clubs, sessions, known, page, wait, log = () => {}, parallel = 6 }) {
-  const by = new Map(clubs.filter(c => c.官网 && usable(c.官网)).map(c => [c.俱乐部, []]));
+  const by = new Map(clubs.filter(c => c.官网 && own(c.官网)).map(c => [c.俱乐部, []]));
   for (const s of sessions) (by.get(s.俱乐部) || by.set(s.俱乐部, []).get(s.俱乐部)).push(s);
   const out = [];
   async function one([name, list]) {
     const c = clubs.find(x => x.俱乐部 === name) || {};
-    const starts = [...new Set([...known.filter(k => k.club === name).map(k => k.url), c.官网, c.social页].filter(u => u && usable(u)))];
+    const starts = [...new Set([...known.filter(k => k.club === name).map(k => k.url), c.官网, c.social页].filter(u => u && own(u)))];
     const lines = []; let pages = 0, pdfs = 0; const status = [];
     for (const u of starts) { const g = await crawl(u, { page, wait }); lines.push(...g.lines); pages += g.pages; pdfs += g.pdfs; status.push(g.status) }
     out.push({ club: name, starts, status, pages, pdfs, facts: lines.length, rows: judge(list, lines), found: sessionsFrom(lines) });

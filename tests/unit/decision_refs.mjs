@@ -19,6 +19,7 @@ T('已取代的编号；后来又生效的不算', staleIds(rows).join() === 'ta
 const files = { 'docs/owner_todos/x.json': '{"premise":["D:ta-letters"]}', 'server/social/fetch.mjs': '// 依据 D:ta-read\n// 旧：D:ta-letters', 'docs/决定台账.md': 'D:ta-letters',
   'server/migrations/2027_x.sql': '-- D:ta-letters', 'docs/历史/a.md': 'D:ta-letters', 'docs/design/a.md': '见 D:no-letters', 'docs/design/b.png': 'D:ta-letters' };
 const hit = findRefs(Object.keys(files), staleIds(rows), f => files[f]);
+T('状态写「生效（取代旧行）」的是取代别人，本身现行', !parseLedger('| 12-31 | C | D:new-one 某决定 | — | 对话 | 生效（取代 12-29 方案两行） |')[0].superseded);
 T('待办和代码注释里引用旧编号的都找出来，带行号', hit.map(h => `${h.file}:${h.line}`).join() === 'docs/owner_todos/x.json:1,server/social/fetch.mjs:2', hit);
 T('台账、历史档、迁移、非文字文件不扫；引用现行编号不报', !hit.some(h => /决定台账|历史|migrations|png|design\/a/.test(h.file)));
 T('没有已取代编号 → 一个都不报', findRefs(Object.keys(files), [], f => files[f]).length === 0);

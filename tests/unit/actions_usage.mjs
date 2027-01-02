@@ -85,6 +85,8 @@ else out([{ total_count: +(E.TOTAL || 2), workflow_runs: [1, 2].map(id => ({ id,
   r = go({ TOTAL: '1500', HOURS: '1' }); T('超限那天按小时重取：取全、去重、不标不完整', r.status === 0 && !first(r).includes('不完整') && first(r).includes('3 次运行') && first(r).includes('估算 6 分钟'), [r.status, r.stdout, r.stderr]);
   r = go({ TOTAL: '1500', HOURS: '1200' }); T('某小时仍超限：退出 3、点名那个小时', r.status === 3 && first(r).startsWith('【不完整】') && r.stdout.includes('2026-11-01 23 时只取到 1/1200'), [r.status, r.stdout]);
   r = go({ LEFT: '301' }); T('额度不够：不开跑、退出 3', r.status === 3 && first(r).includes('没开跑'), [r.status, r.stdout]);
+  r = spawnSync(process.execPath, [script, '--since=2026-12-21', '--until=2026-12-27', '--budget=6000'], { encoding: 'utf8', env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH } });
+  T('整月外推按窗口天数（4 分钟 × 31 ÷ 7 = 18），不按结束日的日号（会得 5）', r.stdout.includes('整月预计 18（ok；按这 7 天外推）'), r.stdout);
   r = go({}, ['--budget=1']); T('超预算仍是退出 2', r.status === 2, [r.status, r.stdout]);
   r = go({ OPEN: '1' }); T('job 没结束：标不完整并写条数', r.status === 0 && first(r).startsWith('【不完整】') && r.stdout.includes('还没结束'), [r.status, r.stdout]);
   r = go({ BAD: 'HTTP 502', SPLIT: '1' }); T('整个 workflow 取不到：点名并退出 3', r.status === 3 && r.stdout.includes('x.yml') && r.stdout.includes('没取到的 workflow'), [r.status, r.stdout]);
