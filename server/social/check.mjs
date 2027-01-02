@@ -36,7 +36,7 @@ export function audit(a) {
     return parts.length ? `- ${it.name}（${it.sessions} 场）：${parts.join('；')}` : null;
   }).filter(Boolean);
   return ['', `## 俱乐部资料盘点`, `- 有活动的俱乐部 ${a.clubs} 家，资料齐全 ${a.clubs - gaps.length} 家`, '', '| 项 | 有 | 待核 | 缺 |', '| --- | --- | --- | --- |', ...rows,
-    ...(gaps.length ? ['', `缺口清单（坐标「待核」= 区中心估值；官网、联系方式「待核」= 没核对过或超过 180 天）：`, ...gaps] : [])].join('\n');
+    ...(gaps.length ? ['', `缺口清单（坐标「待核」= 区中心估值，或和别家球场同一个点；官网、联系方式「待核」= 没核对过或超过 180 天）：`, ...gaps] : [])].join('\n');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
