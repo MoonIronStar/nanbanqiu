@@ -36,7 +36,7 @@ export function summarize(runs, jobsByRun = {}, { maxJobMin = MAX_JOB_MIN } = {}
 }
 
 // 预算判定：给定月预算和已用（外推）分钟，按已过去的天数线性外推整月；返回 { projected, level }。
-//   level: ok（预计 ≤ 预算 75%）/ warn（75%–100%）/ over（> 预算）；daysIn 为本月已过天数（含今天），daysInMonth 为本月天数。
+//   level: ok（预计 ≤ 预算 75%）/ warn（75%–100%）/ over（> 预算）；daysIn 为统计窗口的天数（since~until 含两端，不是结束日的日号：01-01 前按日号算，7 天窗口少算约 4 倍），daysInMonth 为结束日所在月的天数。
 export function budgetLevel(usedMin, budgetMin, daysIn, daysInMonth) {
   const projected = daysIn > 0 ? Math.round(usedMin * daysInMonth / daysIn) : usedMin;
   const level = projected > budgetMin ? 'over' : projected > budgetMin * 0.75 ? 'warn' : 'ok';
@@ -134,7 +134,7 @@ export const validArgs = ({ since, until, sample, budget, reserve }) => [since, 
 
 // 命令行（只读）：node tools/lib/actions_usage.mjs --since=2026-11-22 [--until=2026-11-29] [--sample=250] [--budget=6000]
 //   --sample=N：除 tests / tests-fast 外，每个 workflow 最多取 N 次运行的 job 明细再外推（默认 250；0 = 全量，慢）
-//   --budget=M：月预算（分钟），按已过天数外推整月并给出 ok / warn / over（over 时退出码 2）
+//   --budget=M：月预算（分钟），按统计窗口天数外推整月并给出 ok / warn / over（over 时退出码 2）
 //   --breakdown=tests.yml：只拉这一个 workflow，按「重复类型」（PR 第一次 / 同提交号再跑 / main push 复用与否 / 取消 / 草稿…）汇总次数和分钟（全量取 job，天数多会慢，建议 ≤ 7 天）
 //   接口单次只给前 1000 条运行，所以按天取（created=YYYY-MM-DD），超过的那天再按小时取。需要 gh 已登录。放在 lib 里是因为 tools/ 脚本数有上限（doc_budget，只降不升）。
 //   日期按 UTC。退出码：0 正常；1 出错（含 401 / 404）；2 超预算；3 数据不完整（取不到 > 1%、某小时运行超过接口上限、或额度不够没开跑），首行标「不完整」。
@@ -197,7 +197,7 @@ async function cli() {
   for (const r of rows) console.log(r.wf.padEnd(22) + String(r.runs).padStart(6) + String(r.estMinutes).padStart(9) + String(r.perRun).padStart(7) + String(r.cancelled).padStart(6) + `${r.rerunShas}/${r.shas}`.padStart(10) + '  ' + JSON.stringify(r.events));
   if (outliers.length) console.log(`不计入（>6 小时，多为等审批，不计费）：${outliers.map(o => `${o.wf}/${o.job}#${o.run} ${o.minutes}分钟`).join('；')}`);
   let rc = 0;
-  if (budget) { const d = new Date(until), { projected, level } = budgetLevel(total, budget, d.getUTCDate(), new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()); console.log(`预算 ${budget}：整月预计 ${projected}（${level}）`); if (level === 'over') rc = 2 }
+  if (budget) { const d = new Date(until), { projected, level } = budgetLevel(total, budget, days.length, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()); console.log(`预算 ${budget}：整月预计 ${projected}（${level}；按这 ${days.length} 天外推）`); if (level === 'over') rc = 2 }
   return warn() || rc;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
