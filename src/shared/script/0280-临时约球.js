@@ -103,7 +103,7 @@ new MutationObserver(()=>ugDecorate()).observe(document.documentElement,{childLi
 // ---------- 通知 ----------
 const _ugNtf=ntfText;ntfText=function(n){const g=GAMES.find(x=>x.id===n.game_id);
   if(g&&(n.kind==='joined'||n.kind==='expired')){const c=V(g),f=U(n.from)||{name:''},when=`${relDay(c.start)} ${hm(c.start)} · ${c.v.short}`;
-    return n.kind==='joined'?[`${f.name} 加入了你的球局 🎾`,`UTR ${f1(f.ntrp)} · ${when}`]:[`${f.name} 没来得及确认你的申请`,`这次没约上 · 看看附近其他局 ›`]}
+    return n.kind==='joined'?[`${f.name} 加入了你的球局 🎾`,`UTR ${f1(f.ntrp)} · ${when}`]:[`${f.name} 未确认你的申请`,`本次未能加入 · 查看附近球局 ›`]}
   const r=_ugNtf(n);
   if(r&&n.kind==='request'&&g){const p=PARTS.find(x=>x.game_id===g.id&&x.user_id===n.from&&x.status==='pending');
     if(p&&ugStart(g)-ugNow()<=UG_SOON)r[1]+=` · ${ugClock(ugDeadline(p,g))} 前处理`}

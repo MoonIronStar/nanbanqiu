@@ -261,6 +261,7 @@ shared/script/0636-社交夜_问清再去.js
 shared/script/0650-球局单.js
 shared/script/0651-球局单_发起.js
 shared/script/0653-一个加入.js
+shared/script/0660-比赛_规则.js
 pwa/script/0632-社交夜_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js

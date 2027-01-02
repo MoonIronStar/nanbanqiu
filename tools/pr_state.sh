@@ -6,7 +6,12 @@
 # 规矩：一个会话 = 一个 Issue = 一个分支 = 这个分支上的 PR；当前检出的分支 ≠ PR 的分支 → 拒绝（别的会话只许留言）。
 # 例外只有 NBQ_PR_OVERRIDE="原因"（所有者当场点头的），原因会写进 PR 留言留痕。
 set -eu
-PR="${1:?用法：bash tools/pr_state.sh <PR号> status|mine|take|ready|draft}"; ACT="${2:-status}"; R=$(node "$(dirname "$0")/lib/repo.mjs")
+PR="${1:?用法：bash tools/pr_state.sh <PR号> status|mine|take|ready|draft}"; ACT="${2:-status}"
+# 01-02：参数认不出就退出 2，绝不当默认动作往下走（同 pr_merge.sh 误合 #2231；守卫 unit/tool_args）
+case "$PR" in *[!0-9]*) echo "❌ 不认识的 PR 号：${PR}。没有改状态。"; exit 2;; esac
+case "$ACT:$#" in status:[12]|mine:2|ready:2|draft:2|take:2|take:3) ;; *) echo "❌ 不认识的参数：${*:2}（动作只有 status|mine|take \"原因\"|ready|draft，没有只演练的旗标）。没有改状态。"; exit 2;; esac
+case "$ACT:${3:-}" in take:-*) echo "❌ 接手的原因不能以 - 开头：$3。没有接手。"; exit 2;; esac
+R=$(node "$(dirname "$0")/lib/repo.mjs")
 . "$(dirname "$0")/lib/gh_read.sh"
 P=$(gh api "repos/$R/pulls/$PR" --jq '[.head.ref,.draft,.state,.merged,.head.sha]|@tsv') || { gh_stop; echo "读不到 PR #$PR"; exit 1; }
 read -r HEAD DRAFT STATE MERGED SHA <<<"$P"

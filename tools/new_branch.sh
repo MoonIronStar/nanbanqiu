@@ -3,7 +3,10 @@
 #   bash tools/new_branch.sh <分支名> [关键词…]   关键词用来查「有没有人在做」（中文标题词最准，如：留个时间 赛后卡）
 # 为什么：本地名和远端名不同 / 没设跟踪，会让「有未推送提交」的检查反复误报；从旧分支叠出来的分支，预览站里会缺别的修复。
 set -eu
-B="${1:?用法：bash tools/new_branch.sh <分支名>}"; cd "$(dirname "$0")/.."
+B="${1:?用法：bash tools/new_branch.sh <分支名>}"
+# 01-02：参数认不出就退出 2，绝不当默认动作往下走（同 pr_merge.sh 误合 #2231；守卫 unit/tool_args）
+for a in "$@"; do case "$a" in -*) echo "❌ 不认识的旗标：${a}（只有分支名和查重关键词）。没有建分支。"; exit 2;; esac; done
+cd "$(dirname "$0")/.."
 [ -z "$(git status --porcelain)" ] || { echo "工作区有没提交的改动，先提交或处理"; exit 1; }
 git fetch -q origin main
 # 11-10（#158）：开新分支 = 开新在制品。非草稿 PR 已到上限、或有可删 / 待决定的分支时提醒（不拦：先收尾再开新的）
