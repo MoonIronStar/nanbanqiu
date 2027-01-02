@@ -30,7 +30,8 @@ ok(r.sel===3&&r.img===3&&r.toast.includes('最多三张'),'一次选 4 张：只
 r=await ev(async E=>{const el=document.querySelector(E);el.querySelector('[data-cpl2]').click();await new Promise(r=>setTimeout(r,600));const a={open:el.querySelector('.pick').classList.contains('on'),n:el.querySelectorAll('.pick [data-loc]').length,ls:[...el.querySelectorAll('.pick [data-loc]')].map(x=>x.dataset.loc+':'+((x.querySelector('small')||{}).textContent||'')),hd:[...el.querySelectorAll('.pick .pk-b > :not([data-loc])')].map(x=>x.textContent.slice(0,12)),loc:[LOC.source,LOC.lat]};const bt=el.querySelector('.pick [data-loc]:not([data-loc="none"])');a.nm=bt.querySelector('b').textContent;bt.click();await new Promise(r=>setTimeout(r,900));a.chip=el.querySelector('[data-cpl]').textContent;a.closed=!el.querySelector('.pick').classList.contains('on');return a},E);
 ok(r.open&&r.n>=4,'发布页选球场：打开单子',JSON.stringify([r.n,r.ls,r.hd,r.loc]));global.__chosen=r.nm;ok(r.chip.includes(r.nm)&&r.closed,'选好后单子收起，按钮显示球场',r.chip);
 // 发布设置
-// 真实模式「2 小时后再公开」默认关（开关 NBQ_SB_LATER_ON），设置里只有「允许回复」；演示模式这里测稍后公开
+// 「2 小时后再公开」已砍（#1421，SMG562 2026-12-15）：旧开关就算还开着，也不能再出现；设置里只有「允许回复」
+await pg.evaluate(()=>{window.NBQ_SB_LATER_ON=true});
 r=await ev(async E=>{const el=document.querySelector(E),tg=async()=>{el.querySelector('[data-cset]').click();await new Promise(r=>setTimeout(r,500));const l=!!el.querySelector('[data-tg="later"]');el.querySelector('[data-tg="replyOn"]').click();el.querySelector('[data-cshx]').click();await new Promise(r=>setTimeout(r,600));return l};
  const a={later:await tg()};a.note=el.querySelector('.cnote').textContent;a.go=el.querySelector('[data-cgo]').textContent;await tg();a.note2=el.querySelector('.cnote').textContent;return a},E);
 ok(!r.later,'发布设置里没有「2 小时后再公开」');ok(r.note.includes('不允许回复')&&!r.note2.includes('不允许回复')&&r.go==='发布','关掉「允许回复」说明跟着变，再打开恢复',`${r.note} / ${r.note2}`);
