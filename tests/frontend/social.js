@@ -372,7 +372,7 @@ const H = 3600e3;
   }
 
 
-  // ⑧ 问清再去（0636）：开关默认关；开了只列名字、区、官方页面和英文询问，没有时间价格；已上线的俱乐部不列；social 熄灭时不画
+  // ⑧ 问清再去（0636）：开关默认关；开了只列名字、区、官方页面，没有时间价格；已上线的俱乐部不列；social 熄灭时不画
   const tierSrc = fs.readFileSync(path.join(DIR, 'src/shared/script/0636-社交夜_问清再去.js'), 'utf8');
   const data = JSON.parse('[' + tierSrc.split('const SN_ASK_CLUBS=[')[1].split('];')[0] + ']');
   T('清单每行只有 名字 / 区 / 网址 / 经纬度，网址是 https 或 http、不是汇总站和社交页', data.length > 0 && data.every(r => r.length === 5 && /^https?:\/\//.test(r[2]) && !/melbourneplaygrounds|playsport|facebook|instagram/.test(r[2])), data.filter(r => r.length !== 5).slice(0, 3));
@@ -393,9 +393,7 @@ const H = 3600e3;
     const li = () => E(h.pg, v => document.querySelectorAll(v + ' .csn-tier li').length, V0), first = await li();
     await h.pg.click(V0 + ' .csn-tier [data-csn-fold="askall"]'); await h.pg.settle(300);
     T(F + ' 清单先列最近 6 家，点「看全部」才全列', first === 6 && await li() > 6, [first, await li()]);
-    await E(h.pg, () => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t } } }));
-    await h.pg.click(V0 + ' .csn-tier [data-csn-enq] >> nth=0'); await h.pg.settle(200);
-    T(F + ' 复制英文询问：带俱乐部名', await E(h.pg, () => /^Hi .+ Tennis/.test(window.__copied || '') && /cost for visitors/.test(window.__copied)));
+    T(F + ' 不代写：清单里没有「复制询问」按钮（D:no-letter-writing）', await E(h.pg, v => !document.querySelector('[data-csn-enq]') && !/复制|询问/.test(document.querySelector(v + ' .csn-tier').textContent) && typeof snAskMsg === 'undefined', V0));
     await h.ctx.close();
     h = await boot(true, { api: { off: true } });
     T(F + ' social 熄灭：清单一起不画', await E(h.pg, () => SN.state === 'off' && !document.querySelector('.csn-tier'))); await h.ctx.close();

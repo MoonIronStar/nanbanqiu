@@ -988,5 +988,5 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `PUT /api/avail {city, slots:[{day, part}] ≤ 35, lat?, lng?}`（登录）· `api_avail_set` → `{matched: 0|1}`：整组替换接下来 7 天，随即撮合。非空保存要先同意球友约定（428 `pact_required`）；`off_avail` → 非空保存 403 `avail_off`（清空仍放行）；每小时 60 次（429 `rate_limited`）。
 - `PUT /api/avail/notify {on}`（登录）· `api_avail_notify` → `{notify}`：「有合适的，提醒我」开关，关掉后撮合仍记录、不发推送；默认开。
 - `PUT /api/avail/women {on}`（登录）· `api_avail_women` → `{women_only}`：「只和女生匹配」个人开关，默认关；只有已确认的女生能开（否则 403 forbidden）。`GET /api/avail` 另带 `women_only`、`women_can`、`need_place`（没位置也没常去场地，配不了）。
-- `POST /api/avail/intros/:id {answer: yes|no|withdraw}`（登录）· `api_avail_answer` → `{game_id|null}` 或 `{gone:true}`。两人都 `yes` 才建私人单打局；别人的引荐 404。
+- `POST /api/avail/intros/:id {answer: yes|no|time|nofit|withdraw}`（time = 时间不巧，顺带删掉自己那一格；nofit = 不太合适，两人以后不再配；no 是旧版，按 nofit 算；#2202）（登录）· `api_avail_answer` → `{game_id|null}` 或 `{gone:true}`。两人都 `yes` 才建私人单打局；别人的引荐 404。
 
