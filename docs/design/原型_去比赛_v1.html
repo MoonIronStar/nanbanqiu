@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>去比赛 · 原型 v1</title>
+<!-- 原型，不是正式代码，不对外发布。方案：比赛_产品方案.md §2 / §4 / §5；事实：比赛_知识底稿.md。
+     写法：事实文字里 (?) = 底稿标 B / C，画面上显示「待核对」；[[词]] = 可点的名词。
+     演示条（最上面一行）不属于产品。网址 # 可带 d=2027-03-12 直接切到那天。 -->
+<style>
+:root{--g:#176B4D;--g2:#0F5A3F;--gs:#E6F2EB;--gss:#F2F8F4;--lime:#C6EA3D;--bg:#F2F4F2;--ink:#1B2620;--ink2:#44504A;--mut:#5F6D66;--dim:#7F8882;--line:#E5E8E5;--line2:#EFF1EF;--card:#FAFBFA;--amber:#8A5A00;--amberbg:#FFF4D6;--white:#fff;
+--out:cubic-bezier(.2,0,0,1)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--line);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
+a{color:var(--g)}
+ul,ol{padding:0;list-style:none}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--g);outline-offset:-2px}
+
+/* 演示条：不属于产品 */
+#demo{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--ink);color:var(--white);font-size:12px;overflow-x:auto;white-space:nowrap}
+#demo button{min-height:44px;padding:0 8px}
+#demo b{font-weight:600}
+#demo [aria-pressed=true]{color:var(--lime);font-weight:600}
+#demo i{flex:none;width:1px;height:16px;background:var(--mut)}
+
+/* 外壳：按容器宽度排版，所以「手机 / 电脑」能在同一个窗口里切 */
+#app{position:relative;flex:1;min-height:0;width:100%;margin:0 auto;background:var(--bg);overflow:hidden;container-type:inline-size}
+#app.phone{max-width:390px}
+#page{height:100%;overflow-y:auto;overscroll-behavior:contain}
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;height:48px;padding:0 4px;background:var(--bg)}
+.ic{width:44px;height:44px;display:grid;place-items:center;color:var(--ink2)}
+.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top h1{font-size:17px;font-weight:600}
+.wrap{padding:4px 16px 40px}
+section{margin-top:36px;scroll-margin-top:60px}
+.qs{margin-top:0}
+h2{text-wrap:balance;font-size:20px;line-height:1.3;font-weight:700}
+
+/* ① 三个问题 */
+.q{margin-top:16px}
+.q:first-of-type{margin-top:8px}
+.q h3{font-size:15px;font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.opts button{min-height:44px;border-radius:12px;background:var(--card);border:1px solid var(--line);text-align:center;font-size:15px;color:var(--ink2);transition:background .12s,color .12s}
+.opts [aria-checked=true]{background:var(--gs);border-color:var(--g);color:var(--g2);font-weight:600}
+.hint{margin-top:20px;font-size:13px;color:var(--mut)}
+
+/* 结果：整页唯一的深色块；球落在首选旁边 = 唯一的高光 */
+.best{position:relative;margin-top:24px;padding:20px 20px 20px;border-radius:20px;background:var(--g2);color:var(--white);overflow:hidden}
+.best .court{position:absolute;right:-34px;top:-36px;width:168px;height:120px;fill:none;stroke:var(--white);stroke-width:1.5;opacity:.13}
+.best .ball{position:absolute;right:30px;top:36px;width:20px;height:20px;border-radius:50%;background:var(--lime)}
+.best small{display:block;position:relative;font-size:13px}
+.best h2{position:relative;margin:2px 76px 0 0;font-size:28px;line-height:1.25}
+.best p{position:relative;margin-top:12px;font-size:15px}
+.best .meta{font-size:13px;line-height:1.6}
+.best .go{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:16px;border-radius:12px;background:var(--white);color:var(--g2);font-weight:600;font-size:16px}
+.best .term{text-decoration-color:currentColor}
+.alt{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 4px}
+.alt span{flex:1}.alt b{display:block;font-weight:600}.alt small{display:block;font-size:13px;color:var(--mut)}
+.chev{flex:none;width:16px;height:16px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes drop{0%{transform:translateY(-90px);animation-timing-function:cubic-bezier(.5,0,1,.6)}45%{transform:none;animation-timing-function:cubic-bezier(0,.4,.5,1)}66%{transform:translateY(-22px);animation-timing-function:cubic-bezier(.5,0,1,.6)}86%{transform:none;animation-timing-function:cubic-bezier(0,.4,.5,1)}93%{transform:translateY(-5px);animation-timing-function:cubic-bezier(.5,0,1,.6)}100%{transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.in .best{animation:rise .32s var(--out)}
+.in .ball{animation:drop .9s .12s both}
+
+/* ② 现在能报的 */
+.win{margin-top:8px}
+.win button{display:grid;grid-template-columns:64px 1fr 16px;gap:12px;align-items:center;width:100%;padding:14px 4px;border-bottom:1px solid var(--line)}
+.win li:last-child button{border:0}
+.win .d b{display:block;font-size:17px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.win .d small,.win .t small{display:block;font-size:13px;color:var(--mut)}
+.win .t b{font-weight:600}
+.win .soon b{color:var(--g)}
+.none{margin-top:12px;color:var(--ink2)}
+.sub{margin-top:16px;font-size:13px;color:var(--mut)}
+
+/* ③ 六类比赛 */
+.grp{margin-top:20px;font-size:13px;color:var(--mut)}
+.cards{display:grid;gap:12px;margin-top:8px}
+.kind{position:relative;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.kind h3{font-size:17px;line-height:1.35;font-weight:600;padding-right:24px}
+.kind h3 button::after{content:"";position:absolute;inset:0;border-radius:16px}
+.kind h3 small{margin-left:6px;font-size:13px;font-weight:400;color:var(--mut)}
+.kind .chev{position:absolute;right:14px;top:20px}
+.kind .term{position:relative;z-index:1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:10px}
+.kv dt{color:var(--mut);font-size:13px;line-height:22px}
+.kv dd{margin:0;line-height:22px}
+.foot{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.foot p+p{margin-top:8px}
+
+/* 名词、待核对 */
+.term{display:inline;padding:4px 0;text-decoration:underline dotted var(--dim);text-underline-offset:4px;text-decoration-thickness:1.5px}
+.ck{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--amberbg);color:var(--amber);font-size:11px;line-height:16px;font-weight:500;vertical-align:1px;white-space:nowrap}
+
+/* 详情 / 写信：手机整页，电脑右侧 440 */
+.scrim{position:absolute;inset:0;z-index:40;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .2s}
+.pane{position:absolute;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--bg);transform:translateX(100%);visibility:hidden;transition:transform .32s var(--out),visibility 0s .32s}
+.pane.on{transform:none;visibility:visible;transition:transform .32s var(--out)}
+.pane .top{flex:none;position:static}
+.pane .top span{font-size:15px;font-weight:600}
+.body{flex:1;overflow-y:auto;padding:4px 20px 28px;overscroll-behavior:contain}
+.body h2{font-size:28px;line-height:1.25}
+.body h2 small{display:block;font-size:13px;font-weight:400;color:var(--mut)}
+.lead{margin-top:8px;color:var(--ink2)}
+.body .kv{padding:14px 0;margin-top:16px;border:solid var(--line);border-width:1px 0}
+.body h3{margin-top:24px;font-size:15px;font-weight:700}
+.body li{margin-top:8px}
+.steps{counter-reset:s}
+.steps li{position:relative;padding-left:28px;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;color:var(--g);font-weight:700;font-variant-numeric:tabular-nums}
+.dots li{position:relative;padding-left:14px}
+.dots li::before{content:"";position:absolute;left:0;top:10px;width:4px;height:4px;border-radius:50%;background:var(--dim)}
+.rows li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.rows li>*:last-child{flex:none;text-align:right}
+.rows b{display:block;font-weight:600}.rows small{display:block;font-size:13px;color:var(--mut)}
+.rows a{display:inline-flex;align-items:center;min-height:44px;font-size:13px;margin:-10px 0}
+.src{margin-top:24px;font-size:13px;color:var(--mut)}
+.src a{display:inline-flex;align-items:center;min-height:44px}
+.bar{flex:none;padding:12px 16px 16px;border-top:1px solid var(--line)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:12px;background:var(--g);color:var(--white);font-size:16px;font-weight:600;text-decoration:none}
+.btn:active{background:var(--g2)}
+.bar p{margin-top:8px;text-align:center;font-size:13px;color:var(--mut)}
+
+/* 写给俱乐部 */
+.f{display:flex;align-items:center;gap:12px;margin-top:8px}
+.f:first-child{margin-top:0}
+.f>span{flex:none;font-size:13px;color:var(--mut)}
+.chips{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-right:-20px;padding-right:20px}
+.chips button{flex:none;min-height:44px;padding:0 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--ink2)}
+.chips [aria-checked=true]{background:var(--gs);border-color:var(--g);color:var(--g2);font-weight:600}
+.f input{flex:1;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--white);font-size:16px}
+.mail{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--white)}
+.mail p{white-space:pre-line}
+.mail .en{font-size:16px;line-height:1.6;user-select:text}
+.mail .zh{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;line-height:1.7;color:var(--mut)}
+.after{margin-top:16px;color:var(--ink2)}
+
+/* 名词浮层 */
+#word{position:absolute;left:0;right:0;bottom:0;z-index:200;padding:20px 20px 28px;border-radius:20px 20px 0 0;background:var(--white);box-shadow:0 8px 24px -8px rgba(16,24,40,.18);transform:translateY(110%);visibility:hidden;transition:transform .2s var(--out),visibility 0s .2s}
+#word.on{transform:none;visibility:visible;transition:transform .2s var(--out)}
+#word b{font-size:17px}#word small{margin-left:8px;font-size:13px;color:var(--mut)}
+#word p{margin-top:6px;padding-right:12px}
+#word .ic{position:absolute;right:8px;top:10px}
+.scrim.on{opacity:.32;pointer-events:auto}
+.scrim.hi{z-index:180}
+
+/* 演示：27 种组合 */
+#all table{width:100%;margin-top:12px;border-collapse:collapse;font-size:13px}
+#all td,#all th{padding:0 8px 0 0;height:44px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;font-weight:400}
+#all th{color:var(--mut)}#all td b{font-weight:600}
+#all tr button{min-height:44px;color:var(--g)}
+
+/* 电脑宽度 */
+@container (min-width:900px){
+  .top,.wrap{width:100%;max-width:1080px;margin:0 auto}
+  .top{padding:0}
+  .top h1{font-size:22px}
+  .wrap{display:grid;grid-template-columns:384px 1fr;gap:0 56px;align-items:start;padding:12px 0 64px 12px}
+  .left{position:sticky;top:60px}
+  .right>section:first-child{margin-top:0}
+  .cards{grid-template-columns:1fr 1fr}
+  .pane{left:auto;width:440px;border-left:1px solid var(--line)}
+  .pane .top{padding:0 4px}
+  #word{left:auto;right:0;width:440px;border-radius:20px 0 0 0}
+  .kind:hover{border-color:var(--dim)}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="demo" role="toolbar" aria-label="演示条，不属于产品"><b>原型 v1 · 内容未核对</b><i></i><span id="dd"></span><i></i><button id="bAll">27 种组合</button><span id="wd"><button data-w="phone">手机</button><button data-w="">电脑</button></span></div>
+<div id="app">
+  <div id="page">
+    <div class="top"><button class="ic" id="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>去比赛</h1></div>
+    <div class="wrap">
+      <div class="left"><section class="qs" id="qs"></section><div id="res" aria-live="polite"></div></div>
+      <div class="right">
+        <section id="now"></section>
+        <section id="six"></section>
+        <div class="foot"><p>不想计分，只想有人一起打：<a href="#" data-social>看 Club Social</a></p><p>非官方整理，以主办方为准。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim"></div>
+  <div class="pane" id="det" role="dialog" aria-modal="true" aria-label="比赛详情"></div>
+  <div class="pane" id="mail" role="dialog" aria-modal="true" aria-label="写给俱乐部"></div>
+  <div class="pane" id="all" role="dialog" aria-modal="true" aria-label="全部组合"></div>
+  <div id="word" role="dialog" aria-label="名词解释"></div>
+</div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 事实文字 → 画面：(?) 变「待核对」，[[词]] 或 [[词|显示]] 变可点名词
+const T=s=>esc(s).replace(/\(\?\)/g,'<span class="ck">待核对</span>').replace(/\[\[(.+?)(?:\|(.+?))?\]\]/g,(_,k,v)=>`<button class="term" data-term="${k}">${v||k}</button>`);
+const plain=s=>s.replace(/\(\?\)/g,'').replace(/\[\[(.+?)(?:\|(.+?))?\]\]/g,(_,k,v)=>v||k);
+const CHEV='<svg class="chev" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>';
+const X='<button class="ic" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+
+/* ───── 名词 ───── */
+const WORDS={
+  'Pennant':['州级俱乐部团体赛','由俱乐部组队、俱乐部报名，个人要先找到一家俱乐部。'],
+  'Grade':['级别','按水平分的组，数字越小越强。报哪一级由俱乐部定，你只要说清自己的水平。'],
+  'Convenor':['俱乐部里管报队的人','你要联系的就是这个人。'],
+  'Emergency':['替补','有人来不了时顶上，也叫 Reserve。先当替补，下一季转正，是常见的入口。'],
+  'Association':['片区协会','墨尔本按片区分成多个协会，各办各的联赛，俱乐部派队主客场轮流打。'],
+  'UTR':['按赛果算的实力分','1 到 16，在 utrsports.net 免费建档。没有分也能开始打，打了才有分。'],
+  'CPP':['网球澳洲的参赛档案','全称 Competitive Player Profile，把你的 Tennis ID 和 UTR 连在一起。公开赛和 Pennant 要用。'],
+  '抢十':['代替第三盘','前两盘打成平手时，先拿到 10 分并领先 2 分的人赢。英文叫 Match tie-break。'],
+  '单双混合':['同一天单打双打都打','英文常写 S/D，即 Singles / Doubles。'],
+  'Open':['不分男女','联赛里指男女都能报；公开赛里指不分年龄。'],
+  '附属俱乐部':['加入了网球澳洲体系的俱乐部','公开赛和 Pennant 要你先是其中一家的会员。'],
+  '循环赛':['一组人互相都打一遍','输了也接着打，不会一场就回家。英文叫 Round robin。']
+};
+
+/* ───── 六类（固定内容） ───── */
+const KINDS={
+flex:{name:'灵活联赛',en:'Flex League',solo:1,
+  lead:'主办方给你对手名单，时间和球场自己约。',
+  kv:['能报，不用入会','和对手自己约','单打一季 A$36–42','时间说不准，想打单打'],
+  how:['按水平分组。UTR Flex 单打是 5 周 4 场，三盘两胜，第三盘[[抢十]]。','双打约 10 周，两人一起报。','赛果计入 [[UTR]]；和对手相差 2.0 以内才算。'],
+  steps:['在 UTR Sports 免费建档，没有 [[UTR]] 分也能报','选墨尔本的一季，付费','拿到对手名单，自己约时间和球场','打完报比分'],
+  prep:['每场双方各带一罐新球','球场要付费，提前告诉对手；对方不愿分摊，就自己付或换场','开赛后不退款'],
+  cta:['去 UTR 官网看','https://app.utrsports.net/club/634371'],
+  src:[['UTR Flex 墨尔本','https://app.utrsports.net/club/634371'],['规则原文','https://support.universaltennis.com/en/support/solutions/articles/9000191418-utr-sports-tennis-flex-leagues-rules-and-regulations']]},
+night:{name:'比赛夜、单日循环赛',en:'Match Play',solo:1,
+  lead:'对手已经约好，人到就能打，打完就走。',
+  kv:['能报，不用入会','选一场，约 90 分钟；循环赛打一天','比赛夜 A$26 起，循环赛 A$45–52','第一次比赛，或只有一天空'],
+  how:['比赛夜：两盘加[[抢十]]，初学偏上到高手都有，18 岁以上。','单日[[循环赛]]：小组里互相都打，收 [[UTR]] 1.0–8.0。'],
+  steps:['打开官网，看最近的场次','按水平选一场，付费','按时到场，打完就走'],
+  prep:['比赛夜另收 X-point 年费 A$22，Tennis World 会员可免','循环赛选写着 Adult 的那一场，同一页也有青少年场'],
+  cta:['去官网看场次','https://www.tennisworld.net.au/locations/melbourne/programs/social-leagues/adult-match-play/'],
+  src:[['Tennis World 比赛夜','https://www.tennisworld.net.au/locations/melbourne/programs/social-leagues/adult-match-play/'],['Tennis World 单日循环赛','https://app.utrsports.net/club/13235']]},
+open:{name:'公开赛',en:'Tournament',solo:1,
+  lead:'正式的淘汰赛，常在长周末。',
+  kv:['能报，但要是俱乐部会员(?)','单次，常在长周末','社区级单打约 A$40，双打约一半(?)','打过几次，想试正式比赛'],
+  how:['第一次选名字里有 Open Community Series 的，那是社区级。(?)','O3k、O5k 后面的数字是奖金，强手多。(?)','Masters 是 30 岁以上分龄，J 开头是青少年。(?)'],
+  steps:['先是一家[[附属俱乐部]]的会员(?)','建好 [[CPP]](?)','在官方日历里选社区级的一站(?)','报名付费，按 [[UTR]] 录取和排种子(?)'],
+  prep:['看清报名截止日，常比开赛早一周以上(?)','墨尔本以外的站要算上住宿'],
+  cta:['去官方日历看','https://tournaments.tennis.com.au/'],
+  src:[['官方日历和报名处','https://tournaments.tennis.com.au/']]},
+club:{name:'俱乐部内部联赛',en:'In-house Competition',solo:1,write:1,
+  lead:'一家俱乐部自己办，每周固定一晚，不用跑客场。',
+  kv:['部分俱乐部收非会员','每周一晚，打 6–10 周','样例：10 周，非会员 A$105','没比过，想每周固定打'],
+  how:['按水平分队，每周和同一批人打。','没有统一名录，要一家家问。'],
+  steps:['找两三家离你近的俱乐部','发一封信，问有没有内部联赛、收不收非会员','没有 [[UTR]] 就先参加分级测试','付费，等分队'],
+  prep:['会报满，早点问。墨大上一季就满了'],
+  list:['两个样例',[['墨尔本大学网球俱乐部','周二高级、周四中级，6 人一队；会员 A$90。2026 第二学期已满，下一季未公布','https://www.mutc.com.au/competitions/social-comp'],['Box Hill 网球俱乐部','周三晚双打，6 周，会员优先(?)','https://play.tennis.com.au/boxhilltennisclub/Competition']]],
+  src:[]},
+assoc:{name:'协会联赛',en:'Association Competition',write:1,
+  lead:'俱乐部派队，在片区里主客场轮流打。每周固定跟队友打球，多半是这一种。',
+  kv:['不能，先找一家俱乐部','周六下午、平日晚上或平日白天','样例：夜场双打每晚 A$8，会费另算','想有一群固定队友'],
+  how:['周六下午：夏季约 10–3 月，冬季约 4–9 月。','平日晚上：秋季约 2–6 月，春季约 7–11 月。','每个[[Association|协会]]按水平分很多级，新手也有组。'],
+  steps:['按片区找两三家俱乐部','写给管报队的 [[Convenor]]','去试打，多数要先入会','等俱乐部交队伍名单；没赶上就先当[[Emergency|替补]]'],
+  prep:['报队截止是俱乐部交名单的日子，你要早几周联系','一半左右在客场，想好怎么去'],
+  list:['你在哪一片',[
+    ['东区 · Eastern Region','周六、周日下午，[[Open]] [[单双混合]]或双打','https://ertinc.au/'],
+    ['东区 · Blackburn & District','周一至周四晚上','https://www.trols.org.au/bdnta/'],
+    ['东南 · Waverley','周六下午、周一周二晚上、平日白天','https://www.waverleytennis.asn.au/'],
+    ['湾区 · Bayside','周末下午、平日白天','https://www.baysidetennis.asn.au/seniors/'],
+    ['东北 · North Eastern','平日晚上，41 个组','https://www.trols.org.au/nentg/'],
+    ['外东 · Lilydale & District','周一至周四晚上','https://www.trols.org.au/ldnta/'],
+    ['西区 · Western Suburbs','周二、周三晚上，4 人双打(?)','https://play.tennis.com.au/westernsuburbsnighttennisgroup']]],
+  src:[]},
+pennant:{name:'Pennant',en:'州级俱乐部团体赛',write:1,
+  lead:'全州最大的团体赛。俱乐部组队、俱乐部报名，不收个人。(?)',
+  kv:['不能，先找一家俱乐部(?)','4–9 月的周末，约 14 轮','样例：每人 A$70–175，会费另算','经常打，想代表俱乐部'],
+  how:['男女分开，每周 2 场双打加 4 场单打。(?)','从 State Grade、[[Grade|Grade 1]] 一级级往下排，定级看全队的 [[UTR]] 和往季成绩。(?)','另有 35 岁以上的纯双打。(?)'],
+  steps:['现在就联系两三家俱乐部','写给管报队的 [[Convenor]]，问试打时间','建好 [[CPP]]，办入会','去年各家内部截止从 1 月 28 日到 3 月 4 日不等，越早越好'],
+  prep:['一半在客场，要能开车或搭车','没有俱乐部，也可以在官方页填意向表，会转给缺人的俱乐部(?)'],
+  src:[['Pennant 官方页','https://www.tennis.com.au/vic/leagues/pennant']]}
+};
+const KV=['一个人','什么时候','多少钱','适合谁'];
+
+/* ───── 时间窗（字段同方案 §5；until = 没有截止日的条目何时收起，是原型新加的） ───── */
+const WINDOWS=[
+  {kind:'flex',title:'UTR Flex 单打',who:'个人',starts_on:'2027-01-20',fee_text:'A$36–42',note:'5 周 4 场'},
+  {kind:'flex',title:'UTR Flex 双打',who:'搭档',starts_on:'2027-01-27',fee_text:'A$70–76',note:'约 10 周，按队还是按人收(?)'},
+  {kind:'pennant',title:'想打今年 Pennant',who:'经俱乐部',closes_on:'2027-03-10',act:'现在就联系俱乐部',note:'俱乐部会更早截止，官方最晚这天交队(?)'},
+  {kind:'open',title:'复活节公开赛 · Rye',who:'个人',closes_on:'2027-03-16',starts_on:'2027-03-26',note:'3 月 26 日开赛，有奖金，强手多(?)'},
+  {kind:'assoc',title:'想打冬季周末联赛',who:'经俱乐部',closes_on:'2027-03-25',act:'先联系俱乐部',note:'东区 3 月 16–25 日交队，4 月 17 日那周开赛'},
+  {kind:'flex',title:'UTR Flex 双打',who:'搭档',starts_on:'2027-04-14',fee_text:'A$70–76',note:'约 10 周，按队还是按人收(?)'},
+  {kind:'assoc',title:'平日夜场当替补',who:'经俱乐部',until:'2027-06-30',act:'问俱乐部要不要[[Emergency|替补]]',note:'秋季 2 月 1 日那周开赛，交队已截止'},
+  {kind:'night',title:'比赛夜',who:'个人',always:1,fee_text:'A$26 起',note:'按次报，场次看官网'}
+].map(w=>({...w,checked_on:'2027-01-02',checked_by:''}));
+// 一年的节奏：没有可报的时候，用它写「下一波」
+const RHYTHM=[[1,2,'俱乐部为 Pennant 和冬季联赛收人','pennant'],[3,3,'协会冬季联赛报队','assoc'],[6,7,'平日夜场春季报队','assoc'],[8,8,'夏季周六联赛报名','assoc'],[11,12,'平日夜场秋季报队','assoc']];
+
+/* ───── 三个问题 → 建议（纯函数） ───── */
+const QS=[['time','什么时候有空',{week:'每周固定',vary:'说不准',day:'就打一天'}],['mate','跟谁去',{solo:'就我一个',pair:'有搭档',club:'有俱乐部'}],['exp','以前比过吗',{none:'没比过',some:'打过几次',often:'经常打'}]];
+function suggest({time,mate,exp}){
+  const r=(kind,name,why)=>({kind,name,why}),none=exp==='none';
+  const night=why=>r('night','比赛夜',why),rr=why=>r('night','单日循环赛',why),inhouse=why=>r('club','俱乐部内部联赛',why),single=why=>r('flex','灵活联赛单打',why);
+  if(time==='vary'){
+    const alt=night('只报一场，不用跟完一季。');
+    if(mate==='pair')return[r('flex','灵活联赛双打','两人一起报，时间自己跟对手约。'),alt];
+    return[single(mate==='club'?'和俱乐部的活动不冲突，时间自己约。':none?'没比过也能报，时间自己跟对手约。':'时间自己跟对手约，赛果还能攒 UTR。'),alt]}
+  if(time==='day'){
+    if(mate==='solo'){
+      if(none)return[night('对手已经约好，90 分钟打完就走。'),{kind:'social',name:'Club Social',why:'还不想计分，就先去打着玩。'}];
+      if(exp==='some')return[rr('一天能打好几场，输了也接着打。'),night('只打一场，90 分钟。')];
+      return[r('open','社区级公开赛','水平够了，可以试正式淘汰赛。要先是俱乐部会员。'),rr('不用入会，一天打好几场。')]}
+    const alt=none?night('各报各的，先打一场试试。'):rr('不用等长周末，也不是一输就回家。');
+    return mate==='pair'?[r('open','社区级公开赛双打','两个人一起报。你们都要是俱乐部会员。'),alt]
+      :[r('open','社区级公开赛',none?'你已有俱乐部，从社区级开始正合适。':'你已有俱乐部，可以直接报。'),alt]}
+  if(mate==='club')return exp==='often'?[r('pennant','Pennant','经常打，又有俱乐部，去问自己俱乐部的队缺不缺人。'),r('assoc','协会联赛','级别更宽，也是每周固定打。')]
+    :[r('assoc','协会联赛','问问自己俱乐部，哪支队缺人。'),inhouse('不跑客场，就在自己俱乐部打。')];
+  const two=mate==='pair';
+  return none?[inhouse(two?'两人一起去，每周一晚，不跑客场。':'每周一晚，按水平分队，不跑客场。'),single(two?'等俱乐部回信时，各自先打起来。':'等俱乐部回信时，可以先打起来。')]
+    :[r('assoc','协会联赛',two?'两人一起找家俱乐部，双打正好配对。':'先找家俱乐部，每周跟固定队友打。'),inhouse('有的不用入会，也不跑客场。')]}
+
+/* ───── 日期（一律按墨尔本日历日比较字符串，不转时区） ───── */
+const DAYS=[['2027-01-02','1 月 2 日'],['2027-02-10','2 月 10 日'],['2027-03-12','3 月 12 日'],['2027-05-10','5 月 10 日'],['2027-07-05','7 月 5 日'],['2027-10-04','10 月 4 日']];
+const S={today:DAYS[0][0],a:{},stack:[],mail:{league:'sat',level:2,free:['satpm'],exp:'none',who:'solo',name:''}};
+const md=d=>{const[,m,x]=d.split('-');return`${+m}月${+x}日`};
+const gap=d=>Math.round((Date.parse(d)-Date.parse(S.today))/864e5);
+const end=w=>w.closes_on||w.starts_on||w.until;
+const alive=w=>w.always||S.today<=end(w);
+const live=()=>WINDOWS.filter(w=>!w.always&&alive(w)).sort((a,b)=>(a.until?1:0)-(b.until?1:0)||(end(a)<end(b)?-1:1));
+function nextWave(){const m=+S.today.slice(5,7),n=RHYTHM.find(r=>r[1]>=m)||RHYTHM[0],mo=n[0]===n[1]?`${n[0]} 月`:`${n[0]}–${n[1]} 月`;return{text:m>=n[0]&&m<=n[1]?`${mo}是${n[2]}的时候。具体日期还没查到，可以先联系俱乐部。`:`下一波大概在 ${mo}：${n[2]}。`,kind:n[3]}}
+const nextOf=k=>live().find(w=>w.kind===k&&!w.until);
+
+/* ───── 画面 ───── */
+function drawQ(){$('#qs').innerHTML=QS.map(([k,t,o])=>`<div class="q" role="radiogroup" aria-label="${t}"><h3>${t}</h3><div class="opts">${Object.entries(o).map(([v,n])=>`<button role="radio" aria-checked="${S.a[k]===v}" data-q="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`).join('')}
+function metaOf(x){const k=KINDS[x.kind],w=x.kind==='flex'?live().find(w=>w.kind==='flex'&&w.who===(x.name.includes('双打')?'搭档':'个人')):null;
+  const fee=x.name==='比赛夜'?'A$26 起，另有年费 A$22':x.name==='单日循环赛'?'A$45–52 · 下一场看官网':x.name==='灵活联赛双打'?'约 10 周 · A$70–76(?)':k.kv[2];
+  return fee+(w?` · ${md(w.starts_on)}开赛`:x.kind==='flex'?' · 下一季还没公布':'')}
+function drawRes(play){const el=$('#res'),n=QS.filter(q=>!S.a[q[0]]).length;
+  if(n){el.innerHTML=`<p class="hint">${n===3?'选完三个，给你一个建议。':`还差 ${n} 个。`}</p>`;return}
+  const[b,a]=suggest(S.a);
+  el.className='';if(play){void el.offsetWidth;el.className='in'}
+  el.innerHTML=`<div class="best"><svg class="court" viewBox="0 0 210 150"><path d="M10 10h190v130H10zM10 28h190M10 122h190M105 2v146M55 28v94M155 28v94M55 75h100"/></svg><i class="ball"></i>
+    <small>先从这个开始</small><h2>${b.name}</h2><p>${T(b.why)}</p><p class="meta">${T(metaOf(b))}</p><button class="go" data-kind="${b.kind}">${KINDS[b.kind].write?'看怎么加入':'看怎么报'}</button></div>
+    <button class="alt" ${a.kind==='social'?'data-social':`data-kind="${a.kind}"`}><span><small>门槛更低的</small><b>${a.name}</b><small>${a.why}</small></span>${CHEV}</button>`}
+function winRow(w){const d=w.closes_on||w.starts_on,g=d?gap(d):99;
+  const day=w.always?'<b>随时</b><small>按次报</small>':w.until?'<b>现在</b><small>都能问</small>':`<b>${md(d)}</b><small>${w.closes_on?'截止':'开赛'}</small>`;
+  const line=[w.act,w.who==='搭档'?'两人报':'',w.fee_text,w.note].filter(Boolean).join(' · ');
+  return`<li><button data-kind="${w.kind}"><span class="d${g<=14?' soon':''}">${day}</span><span class="t"><b>${w.title}</b><small>${T(plain2(line))}</small></span>${CHEV}</button></li>`}
+const plain2=s=>s.replace(/\[\[(.+?)(?:\|(.+?))?\]\]/g,(_,k,v)=>v||k);   // 整行可点时里面不再套名词按钮
+function drawNow(){const l=live(),al=WINDOWS.filter(w=>w.always);
+  const n=nextWave();
+  $('#now').innerHTML=`<h2>现在能报的</h2>`+(l.length?`<ul class="win">${l.concat(al).map(winRow).join('')}</ul>${l.some(w=>w.starts_on&&!w.closes_on)?'<p class="sub">只写了开赛日的，截止以官网为准。</p>':''}${l.every(w=>w.until)?`<p class="sub">${n.text}</p>`:''}`
+    :`<p class="none">${n.text}</p><ul class="win">${al.map(winRow).join('')}</ul>`)}
+function kindCard(id){const k=KINDS[id];return`<article class="kind"><h3><button data-kind="${id}">${k.name}<small>${k.en}</small></button></h3>${CHEV}<dl class="kv">${KV.map((t,i)=>`<dt>${t}</dt><dd>${T(k.kv[i])}</dd>`).join('')}</dl></article>`}
+function drawSix(){const ids=Object.keys(KINDS);
+  $('#six').innerHTML=`<h2>六类比赛</h2><p class="grp">一个人就能开始</p><div class="cards">${ids.filter(i=>KINDS[i].solo).map(kindCard).join('')}</div><p class="grp">要跟俱乐部的队</p><div class="cards">${ids.filter(i=>!KINDS[i].solo).map(kindCard).join('')}</div>`}
+const link=(t,u)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+function drawDet(id){const k=KINDS[id],ws=live().filter(w=>w.kind===id),L=k.list;
+  $('#det').innerHTML=`<div class="top">${X}</div><div class="body"><h2>${k.name}<small>${k.en}</small></h2><p class="lead">${T(k.lead)}</p>
+  <dl class="kv">${KV.map((t,i)=>`<dt>${t}</dt><dd>${T(k.kv[i])}</dd>`).join('')}</dl>
+  ${ws.length?`<h3>最近的</h3><ul class="rows">${ws.map(w=>`<li><span><b>${w.title}</b><small>${T([w.act,w.fee_text,w.note].filter(Boolean).join(' · '))}</small></span><span>${w.until?'现在':md(end(w))+`<small>${w.closes_on?'截止':'开赛'}</small>`}</span></li>`).join('')}</ul>`:''}
+  <h3>怎么打</h3><ul class="dots">${k.how.map(t=>`<li>${T(t)}</li>`).join('')}</ul>
+  <h3>${k.write?'怎么加入':'怎么报'}</h3><ol class="steps">${k.steps.map(t=>`<li>${T(t)}</li>`).join('')}</ol>
+  <h3>先知道这些</h3><ul class="dots">${k.prep.map(t=>`<li>${T(t)}</li>`).join('')}</ul>
+  ${L?`<h3>${L[0]}</h3><ul class="rows">${L[1].map(r=>`<li><span><b>${r[0]}</b><small>${T(r[1])}</small></span>${link('官网',r[2])}</li>`).join('')}</ul>`:''}
+  <div class="src">${k.src.map(s=>link(...s)).join('<br>')}<p>2027-01-02 整理，核对人：<span class="ck">待核对</span></p><p>非官方整理，以主办方为准。</p></div></div>
+  <div class="bar">${k.write?`<button class="btn" data-write="${id}">帮我写给俱乐部</button>`:`<a class="btn" href="${k.cta[1]}" target="_blank" rel="noopener noreferrer">${k.cta[0]}</a>`}</div>`}
+
+/* ───── 帮我写给俱乐部 ───── */
+const LEAGUE={club:'内部联赛',sat:'周末联赛',night:'平日夜场',day:'平日白天',pennant:'Pennant'};
+const LEVEL=[['刚能对打','beginner','刚能对打'],['能来回几拍','lower-intermediate','中级偏下'],['比较稳','intermediate','中级'],['有攻有守','upper-intermediate','中级偏上'],['高手','advanced','高级']];
+const FREE={wkday:['平日白天','weekdays during the day'],wknight:['平日晚上','weekday evenings'],satam:['周六上午','Saturday mornings'],satpm:['周六下午','Saturday afternoons'],sun:['周日','Sundays']};
+const WHO={solo:'就我一个',pair:'和搭档',club:'已是会员'};
+const EXP=QS[2][2];
+function season(k){const[y,m]=S.today.split('-').map(Number),d=S.today;   // 按「今天」推下一季，不写死
+  if(k==='club')return['your next in-house club competition','你们下一季的内部联赛'];
+  if(k==='day')return['a weekday daytime competition','平日白天的联赛'];
+  if(k==='pennant')return m<=3?[`the ${y} Pennant season`,` ${y} 年的 Pennant`]:[`the ${y+1} Pennant season`,` ${y+1} 年的 Pennant`];
+  if(k==='night')return m<=6?m<=3?['the autumn night competition','秋季夜场联赛']:['the upcoming spring night competition','接下来的春季夜场联赛']:m<=9?['the spring night competition','春季夜场联赛']:['the upcoming autumn night competition','接下来的秋季夜场联赛'];
+  return d.slice(5)<='03-25'||m>=10?['the upcoming winter weekend competition','接下来的冬季周末联赛']:['the upcoming summer weekend competition','接下来的夏季周末联赛']}
+const and=(l,j,z)=>l.length<2?l.join(''):l.slice(0,-1).join(j)+z+l.at(-1);
+function letter(m){const s=season(m.league),lv=LEVEL[m.level],fr=Object.keys(FREE).filter(k=>m.free.includes(k)),club=m.who==='club',two=m.who==='pair',inh=m.league==='club';
+  const art=/^[aeiou]/.test(lv[1])?'an':'a',We=two?'We':'I',we=two?'we':'I',re=two?"We're":"I'm";
+  const en=[
+    `Hi,`,
+    (club?`I'm a member of the club and I'd like to join a team for ${s[0]}.`:two?`A friend and I are looking to ${inh?'join':'join a team for'} ${s[0]}.`:`I'm looking to ${inh?'join':'join a team for'} ${s[0]}.`)+
+    ` ${We} play at around ${art} ${lv[1]} level${fr.length?` and ${we==='I'?"I'm":"we're"} usually free on ${and(fr.map(k=>FREE[k][1]),', ',' and ')}`:''}. `+
+    ({none:two?"We haven't played competition here before.":"I haven't played competition here before.",some:two?"We've played a few competition matches before.":"I've played a few competition matches before.",often:two?'We play competition matches regularly.':'I play competition matches regularly.'}[m.exp]),
+    inh?(club?`Are there any spots left? If so, could you let me know about grading and fees?`:`Are there any spots left, and is it open to non-members? If so, could you let ${two?'us':'me'} know about grading and fees?`)
+      :`Are any of ${club?'our':'your'} teams looking for players or emergencies? If so, could you let ${two?'us':'me'} know about trials${club?' and fees':', membership and fees'}?`,
+    `Thanks,\n${m.name.trim()||'[Your name]'}`].join('\n\n');
+  const wo=two?'我们':'我',zh=[
+    '你好：',
+    (club?`我是俱乐部会员，想参加${s[1]}。`:two?`我和一个朋友想参加${s[1]}。`:`我想参加${s[1]}。`)+`${wo}的水平大约是${lv[2]}${fr.length?`，通常${and(fr.map(k=>FREE[k][0]),'、','和')}有空`:''}。`+({none:'以前没在这里比过赛。',some:'以前打过几次比赛。',often:'平时经常比赛。'}[m.exp]),
+    inh?(club?'还有名额吗？有的话，想了解一下分级和费用。':'还有名额吗？收不收非会员？可以的话，想了解一下分级和费用。')
+      :`${club?'俱乐部':'你们'}有没有哪支队缺人，或者缺替补？有的话，想了解一下试打${club?'和费用':'、入会和费用'}。`,
+    `谢谢，\n${m.name.trim()||'[你的名字]'}`].join('\n\n');
+  return{en,zh}}
+const chips=(key,o,multi)=>`<div class="chips" role="${multi?'group':'radiogroup'}">${Object.entries(o).map(([v,n])=>`<button role="${multi?'checkbox':'radio'}" data-m="${key}" data-v="${v}" aria-checked="${multi?S.mail[key].includes(v):String(S.mail[key])===v}">${Array.isArray(n)?n[0]:n}</button>`).join('')}</div>`;
+function drawMail(){const m=S.mail;
+  $('#mail').innerHTML=`<div class="top"><button class="ic" data-close aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span>写给俱乐部</span></div>
+  <div class="body"><div class="f"><span>想打</span>${chips('league',LEAGUE)}</div><div class="f"><span>水平</span>${chips('level',Object.fromEntries(LEVEL.map((l,i)=>[i,l[0]])))}</div>
+  <div class="f"><span>有空</span>${chips('free',FREE,1)}</div><div class="f"><span>经验</span>${chips('exp',EXP)}</div><div class="f"><span>谁报</span>${chips('who',WHO)}</div>
+  <label class="f"><span>名字</span><input id="nm" maxlength="30" autocomplete="name" placeholder="英文名或拼音"></label>
+  <div class="mail"><p class="en" lang="en" id="en"></p><p class="zh" id="zh"></p></div>
+  <p class="after">同时问两三家。一周没回，就打电话，或周六下午直接去俱乐部看看。</p></div>
+  <div class="bar"><button class="btn" id="copy">复制英文</button><p id="cp" aria-live="polite">发到俱乐部官网上的邮箱或留言框。</p></div>`;
+  $('#nm').value=m.name;drawLetter();$$('#mail .chips').forEach(c=>{const b=c.querySelector('[aria-checked=true]');if(b)c.scrollLeft=b.offsetLeft-c.offsetLeft-60})}
+function drawLetter(){const l=letter(S.mail);$('#en').textContent=l.en;$('#zh').textContent=l.zh;$('#copy').textContent='复制英文'}
+async function copy(){const t=letter(S.mail).en;let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch(e){}a.remove()}
+  $('#copy').textContent=ok?'已复制':'复制英文';$('#cp').textContent=!ok?'没复制成功，请长按上面的英文手动复制。':S.mail.name.trim()?'发到俱乐部官网上的邮箱或留言框。':'发之前，把 [Your name] 换成你的名字。'}
+
+/* ───── 演示：全部组合 ───── */
+function drawAll(){const c=[];for(const time in QS[0][2])for(const mate in QS[1][2])for(const exp in QS[2][2])c.push({time,mate,exp});
+  $('#all').innerHTML=`<div class="top">${X}<span>演示：27 种组合</span></div><div class="body"><table><tr><th>三个答案</th><th>首选</th><th>备选</th></tr>${c.map(a=>{const[b,d]=suggest(a);return`<tr><td><button data-combo="${a.time},${a.mate},${a.exp}">${QS.map(q=>q[2][a[q[0]]]).join('<br>')}</button></td><td><b>${b.name}</b></td><td>${d.name}</td></tr>`}).join('')}</table></div>`}
+
+/* ───── 开关弹层：后开的在上面，关掉后焦点回原处 ───── */
+function open(id){const el=$('#'+id);if(S.stack.some(s=>s.id===id))return;S.stack.push({id,from:document.activeElement});el.style.zIndex=id==='word'?'':80+S.stack.length;el.classList.add('on');sync();const f=el.querySelector('.ic');f&&f.focus({preventScroll:true});const b=el.querySelector('.body');if(b)b.scrollTop=0}
+function close(){const s=S.stack.pop();if(!s)return;$('#'+s.id).classList.remove('on');sync();let f=s.from;if(f&&!f.isConnected)f=null;f&&f.focus({preventScroll:true})}
+function sync(){const t=S.stack.at(-1);$('#scrim').className='scrim'+(t?' on':'')+(t&&t.id==='word'?' hi':'');$('#page').inert=!!t;for(const i of['det','mail','all'])$('#'+i).inert=!t||t.id!==i}
+function showKind(id){drawDet(id);open('det')}
+function setDay(d){S.today=d;$('#dd').innerHTML=DAYS.map(([v,n])=>`<button data-day="${v}" aria-pressed="${v===d}">${n}</button>`).join('');drawNow();drawRes(false)}
+function setW(w){$('#app').className=w;$$('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===w))}
+function pick(k,v){S.a[k]=v;$$(`[data-q="${k}"]`).forEach(b=>b.setAttribute('aria-checked',b.dataset.v===v));drawRes(true);
+  if(QS.every(q=>S.a[q[0]])){const p=$('#page'),r=$('#res .alt').getBoundingClientRect(),o=p.getBoundingClientRect().bottom-r.bottom-12;if(o<0)p.scrollBy({top:-o,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button,a,#scrim');if(!t)return;const d=t.dataset;
+  if(t.id==='scrim'||'close'in d)return close();
+  if(d.q)return pick(d.q,d.v);
+  if(d.term){const w=WORDS[d.term];$('#word').innerHTML=`<b>${esc(d.term)}</b><small>${w[0]}</small><p>${w[1]}</p>${X}`;return open('word')}
+  if(d.write){const m=S.mail,a=S.a;m.league={club:'club',assoc:'sat',pennant:'pennant'}[d.write];if(a.exp)m.exp=a.exp;if(a.mate)m.who=a.mate;if(d.write==='club'&&m.free.join()==='satpm')m.free=['wknight'];drawMail();return open('mail')}
+  if(d.m){const m=S.mail;if(d.m==='free'){m.free=m.free.includes(d.v)?m.free.filter(x=>x!==d.v):[...m.free,d.v];t.setAttribute('aria-checked',m.free.includes(d.v))}
+    else{m[d.m]=d.m==='level'?+d.v:d.v;$$(`[data-m="${d.m}"]`).forEach(b=>b.setAttribute('aria-checked',b===t))}return drawLetter()}
+  if(t.id==='copy')return copy();
+  if(d.kind)return showKind(d.kind);
+  if(d.day)return setDay(d.day);
+  if('w'in d)return setW(d.w);
+  if(t.id==='bAll'){while(S.stack.length)close();drawAll();return open('all')}
+  if(d.combo){const[x,y,z]=d.combo.split(',');S.a={time:x,mate:y,exp:z};close();drawQ();drawRes(true);$('#page').scrollTop=0;return}
+  if('social'in d||t.id==='back'){e.preventDefault();$('#word').innerHTML=`<b>原型到这里</b><p>${t.id==='back'?'正式版回到上一页。':'正式版跳到现有的 Club Social。'}</p>${X}`;return open('word')}
+});
+document.addEventListener('input',e=>{if(e.target.id==='nm'){S.mail.name=e.target.value;drawLetter()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+const wide=()=>{$('#wd').hidden=innerWidth<900;if(innerWidth<900)setW('')};
+addEventListener('resize',wide);
+drawQ();drawSix();setDay((location.hash.match(/d=(\d{4}-\d\d-\d\d)/)||[])[1]||DAYS[0][0]);setW('');wide();sync();
+</script>
+</body>
+</html>
