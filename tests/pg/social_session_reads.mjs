@@ -9,7 +9,7 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270230_social_read_strict.sql')));
+  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270302_social_live_reads.sql')));
   T('迁移可重复运行', !again.length, again);
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
@@ -64,8 +64,8 @@ try {
   const batch = nos => op(`select admin_social_verify_batch($1::bigint[]) as r`, [nos]);
   const r2 = await batch([a.no, b.no, cOther.no]);
   T('整批通过：证据成立的上线，其余跳过', r2.ok && JSON.stringify(r2.r.applied) === JSON.stringify([a.no]) && r2.r.skipped.length === 2, r2);
-  const live = await one(`select status, verified_at from venue_sessions where id = $1`, [a.id]);
-  T('上线了、有核对日', live.status === 'active' && !!live.verified_at, live);
+  const liveRow = await one(`select status, verified_at from venue_sessions where id = $1`, [a.id]);
+  T('上线了、有核对日', liveRow.status === 'active' && !!liveRow.verified_at, liveRow);
   T('操作记录写明程序读的、接受条款风险', !!(await one(`select 1 x from admin_audit_log where detail->>'action' = 'social_read_source' and detail->>'session' = $1 and detail->>'read_by' = 'program'`, [String(a.no)])));
   T('没被选中的草稿不动', (await one(`select status from venue_sessions where id = $1`, [b.id])).status === 'draft');
   T('已上线的不再列', (await list()).length === 0);
@@ -76,5 +76,29 @@ try {
   T('权限：上报只给服务 / 采集角色；前台都不能调', await priv('nbq_service', 'svc_social_session_reads(jsonb)') && await priv('nbq_collector', 'svc_social_session_reads(jsonb)')
     && !(await priv('nbq_user', 'svc_social_session_reads(jsonb)')) && !(await priv('nbq_admin', 'svc_social_session_reads(jsonb)')) && !(await priv('nbq_user', 'admin_social_read_matches()')));
   T('表只给服务角色', !(await one(`select has_table_privilege('nbq_admin', 'venue_session_reads', 'select') x`)).x && !(await one(`select has_table_privilege('nbq_user', 'venue_session_reads', 'select') x`)).x);
+
+  // 已上线的也比对（20270302）：对不上只放一条提醒，场次一个字不改
+  const now = async () => one(`select status, rev, next_check_at::text, verified_at::text from venue_sessions where id = $1`, [a.id]);
+  const before = await now(), L = (await svc(`select svc_social_session_times($1::uuid[]) as r`, [[S1]])).r;
+  T('取时间：已上线的也给，带状态；草稿照旧', L.find(x => x.session === a.id)?.status === 'active' && L.find(x => x.session === b.id)?.status === 'draft', L);
+  await q(`update venue_sessions set status = 'paused', verified_at = current_date, next_check_at = current_date + 30 where id = $1`, [off.id]);
+  T('取时间：暂停的不给', !(await svc(`select svc_social_session_times($1::uuid[]) as r`, [[S1]])).r.some(x => x.session === off.id));
+  const flags = async (id = a.id) => (await q(`select id, op, origin, status, changes, evidence, base_rev from venue_suggestions where target = 'session' and target_id = $1 order by created_at`, [id])).rows;
+  const live = (o, rule) => rep([{ session: a.id, source: S1, rev: before.rev, run: '2027-01-03T00:00:00Z', ...o }], rule), halt = { level: 'conflict', why: '停办', line: 'No social until further notice' };
+  for (const level of ['match', 'day', 'none']) await live({ level, line: 'x' });
+  T('已上线：吻合 / 只对上星期 / 没提 → 不提醒', (await flags()).length === 0, await flags());
+  await live(halt, 1); T('旧规则的比对不提醒', (await flags()).length === 0);
+  await rep([{ session: b.id, source: S1, rev: b.rev, level: 'conflict', line: 'x' }]); T('草稿有矛盾 → 不提醒', (await flags(b.id)).length === 0);
+  await live(halt); await live(halt);
+  let f = await flags();
+  T('已上线有矛盾：同一场只留一条待审提醒，写明哪里矛盾、两边各写什么、来源和批次', f.length === 1 && f[0].op === 'flag' && f[0].origin === 'machine' && f[0].status === 'pending' && JSON.stringify(f[0].changes) === '{}' && f[0].evidence.url === 'https://play.tennis.com.au/tatc/social'
+    && f[0].evidence.run === '2027-01-03T00:00:00Z' && ['停办', '每周三 19:00–21:00', '会员 5 / 外人 10', 'No social until'].every(w => f[0].evidence.note.includes(w)), f);
+  await live({ level: 'differs', line: 'Wednesday 8pm' }); f = await flags();
+  T('再读到别的矛盾：更新那一条，不加新的', f.length === 1 && f[0].evidence.note.includes('时间不同') && f[0].evidence.note.includes('8pm'), f);
+  T('只放提醒：状态、版本、核对日都没动', JSON.stringify(await now()) === JSON.stringify(before), await now());
+  T('后台按批次整批驳回', (await op(`select admin_social_reject_run($1) as r`, ['2027-01-03T00:00:00Z'])).r.rejected === 1);
+  await live({ level: 'differs', line: 'Wednesday 8pm' }); T('驳回过、两边都没变 → 不再提', (await flags()).length === 1);
+  await live(halt); T('页面又变了 → 再提一条', (await flags()).filter(x => x.status === 'pending').length === 1);
+  T('批次号不合法 → 报错', !(await live({ ...halt, run: 'bad run!' })).ok);
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
 console.log(`social_session_reads: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

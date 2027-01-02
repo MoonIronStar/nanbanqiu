@@ -152,10 +152,15 @@ try {
     await p.route(/admin\/api\/map\/review\?.*status=verified/, async r => { await sleep(1500); await r.continue() });
     await p.click('[data-mpm="status"][data-v="verified"]');
     await until(async () => /球友标的 Carlson/.test(await txt(p, '#page')));   // 等「已上线」列表读回：旧列表里也有这一行，晚回来的重画会清掉刚填的表单
+    await p.click('[data-mpm="reload"]'); await p.fill('#mpmQ', 'Carl');   // 读取中就开始打筛选词，列表晚到
+    T('3b.7a 读取中打的筛选词：列表晚到的重画后还在，光标也还在框里', await until(async () => /球友标的 Carlson/.test(await txt(p, '#page'))) && await p.evaluate(() => document.getElementById('mpmQ').value === 'Carl' && document.activeElement.id === 'mpmQ'));
+    await p.fill('#mpmQ', '');
     const erow = async nm => p.evaluate(nm => { const tr = [...document.querySelectorAll('[data-mpm="edit"]')].map(b => b.closest('tr')).find(tr => tr.innerText.includes(nm)); return tr ? +tr.querySelector('[data-mpm="edit"]').dataset.i : -1 }, nm);
     await until(async () => (await erow('要下线的球场')) >= 0); i = await erow('要下线的球场'); await p.click(`[data-mpm="edit"][data-i="${i}"]`);
     await p.fill(`[data-mpm-form="${i}"] [data-mpm-f="name"]`, 'Princes Park 球场'); await p.selectOption(`[data-mpm-form="${i}"] [data-mpm-f="fee"]`, 'free');
     await p.selectOption(`[data-mpm-form="${i}"] [data-mpm-f="light"]`, 'yes'); await p.fill(`[data-mpm-form="${i}"] [data-mpm-f="courts"]`, '4');
+    await p.evaluate(() => render());   // 别的卡片读回时整页重画
+    T('3b.7b 改到一半遇到整页重画：表单里填的都还在', await p.evaluate(i => ['name', 'fee', 'light', 'courts'].map(k => document.querySelector(`[data-mpm-form="${i}"] [data-mpm-f="${k}"]`).value).join('|'), i) === 'Princes Park 球场|free|yes|4');
     await p.click(`[data-mpm="save"][data-i="${i}"]`);
     T('3b.8 改信息：名字、费用、灯光、片数存进库里，状态不变', await until(async () => { const r = await one(`select name, attrs, status from map_places where id=$1`, [H.id]); return r.name === 'Princes Park 球场' && r.attrs.fee === 'free' && r.attrs.light === 'yes' && r.attrs.courts === '4' && r.status === 'verified' })
       && await until(async () => /Princes Park 球场/.test(await txt(p, '#page')) && /免费/.test(await txt(p, '#page'))));

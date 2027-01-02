@@ -7,6 +7,7 @@
 // 注意：SQL 里的两步验证密钥是明文（表结构如此）；运行后清掉 SQL Editor 的历史。同一邮箱已存在时什么都不做（on conflict do nothing），不会覆盖别人。
 import { hashPassword, newTotpSecret, newRecoveryCodes, totpURI } from '../server/admin/auth.mjs';
 import { qrTerminal } from './lib/qr.mjs';
+{ const bad = process.argv.slice(2).find(a => !/^--((email|name|role|qr-of)=|(no-)?qr$)/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只有 --email= --name= --role= --qr-of= --qr --no-qr；名字有空格要加引号）。没有生成 SQL。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
 const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
 const flag = k => process.argv.includes(`--${k}`);
 const wantQr = flag('qr') || (!flag('no-qr') && process.stdout.isTTY);       // 在终端里运行默认画二维码；--no-qr 关掉；--qr 在管道里也画

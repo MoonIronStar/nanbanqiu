@@ -2,7 +2,8 @@
 # 合并 PR（11-04）：只允许「快进」——把 PR 最新提交原样推成 main，main 上的提交号 = 测过的提交号，
 # 所以合并后 tests / tests-fast 直接复用 PR 上的结果（tools/ci_reuse.sh），不重跑；GitHub 会自动把 PR 标成已合并。
 #   bash tools/pr_merge.sh <PR 号>            核对全部通过才推；任何一项不满足就停，并说明怎么补
-#   bash tools/pr_merge.sh <PR 号> --check    只核对，不推
+#   bash tools/pr_merge.sh <PR 号> --check    只核对，不推；--dry 是同义词（和 land_pr.sh 一致）
+#   别的旗标、多余参数、缺 PR 号 → 退出 2，一次 GitHub 请求都不发（01-02 逃逸：--dry 被静默忽略，误合红线 #2231）
 # 核对：① PR 打开着、目标是 main；② main 是 PR 提交的祖先（能快进；不能就先 rebase 到最新 main 再推，等测试重跑）；
 #   ③ 这个提交的 tests-fast、tests 都通过（没跑完 / 失败 / 取消都不行）；
 #   ④ 动到了 schema.sql 或 server/migrations：db-parity 在库结构最后一次改动之后跑过且通过（迁移先在正式库跑；只多合并 main 不作废）；
@@ -14,7 +15,10 @@
 # 全部满足才推；推送时自动带 NBQ_UNTESTED="PR #N CI 已绿 tests-fast#运行号 tests#运行号 @提交号"（pre-push 闸门认作 PR 上已测过，不再要求本地戳）。
 # 合并后再跑：bash tools/gate.sh <提交号>（tests-fast · tests · smoke 三项）才算上线。
 set -u
-R=$(node "$(dirname "$0")/lib/repo.mjs"); N="${1:?用法：bash tools/pr_merge.sh <PR 号> [--check]}"; CHECK="${2:-}"
+N=""; CHECK=""   # 参数先认完再做别的：认不出就停，绝不当成「真合并」往下走
+for a in "$@"; do case "$a" in --dry|--check) CHECK="--check";; -*) echo "❌ 不认识的旗标：${a}（只有 --check / --dry：只核对不合并）。没有合并。"; exit 2;; *) [ -z "$N" ] && [ -n "$a" ] && N="$a" || { echo "❌ 多余参数：${a:-（空）}。没有合并。"; exit 2; };; esac; done
+[ -n "$N" ] || { echo "用法：bash tools/pr_merge.sh <PR 号> [--check|--dry]"; exit 2; }
+R=$(node "$(dirname "$0")/lib/repo.mjs")
 cd "$(dirname "$0")/.."
 . tools/lib/gh_read.sh
 CI_IDS=""; bad=0; no() { gh_stop; echo "❌ $*"; bad=1; }; yes() { gh_stop; echo "✅ $*"; }   # 下结论前先看读接口有没有失败

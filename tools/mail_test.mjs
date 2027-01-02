@@ -4,6 +4,7 @@
 // key 只放在这条命令的环境变量里，不要写进文件、不要贴到聊天里。
 import { resend } from '../server/notify/adapters.mjs';
 import { emailSubject } from '../server/notify/rules.mjs';
+{ const bad = process.argv.slice(2).find(a => !/^[^-\s][^@\s]*@[^@\s]+$/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只能是邮箱地址，没有旗标）。一封都没发。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
 
 const key = process.env.RESEND_KEY, to = process.argv.slice(2);
 if (!key || !to.length) { console.error('用法：RESEND_KEY=re_xxx node tools/mail_test.mjs 邮箱1 [邮箱2 …]'); process.exit(1) }

@@ -66,15 +66,18 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
   // 官网候选（库里有 20270227 才做）：官网空着、俱乐部自己的网页读得到 → 进后台待审核；熔断时不提
   if (web && !dry && !out.tripped) try { out.web = await call('select svc_social_website_candidates($1) as r', [runId || null]) }
   catch (e) { out.failed.push(`官网建议上报失败：${String(e.message).slice(0, 60)}`) }
-  // 逐场比对（库里有 20270225 才做）：读到的来源下的草稿，比星期和开始时间，再看有没有停办 / 仅限会员 / 结束时间或价格不同（verify.mjs compare），上报给后台「整批通过」当证据（人点，ADR 0036 不变）
+  // 逐场比对（库里有 20270225 才做）：读到的来源下的草稿和已上线的，比星期和开始时间，再看有没有停办 / 仅限会员 / 结束时间或价格不同（verify.mjs compare），上报：草稿给后台「整批通过」当证据（人点）；已上线的对不上就由库里放一条待审提醒（20270302），场次不动（ADR 0036 不变）
   if (reads && !out.tripped) {
     const okSrc = reps.filter(x => x.rep.status === 'ok' && x.rep.facts?.length), lines = new Map(okSrc.map(x => [x.s.id, [...new Set([...x.rep.facts, ...x.notes])]]));
     try {
       const times = okSrc.length ? await call('select svc_social_session_times($1::uuid[]) as r', [okSrc.map(x => x.s.id)]) : [];
-      const rows = times.map(t => { const c = compare(t.when, lines.get(t.source) || [], t);
-        if (c.why) out.conflict.push(`#${t.no ?? '?'}（${c.why}；${c.why === '价格不同' ? `草稿 会员 ${t.fee_member ?? '没写'} / 外人 ${t.fee_visitor ?? '没写'}；` : ''}页面 \`${publicLine(c.text)}\`）`);
-        return { session: t.session, source: t.source, rev: t.rev, rule: RULE, level: c.level, line: String(c.text || '').slice(0, 400) } });
-      out.compared = rows.length; out.matched = rows.filter(r => r.level === 'match').length;
+      const live = { n: 0, matched: 0, off: [] };   // 已上线的分开计数（20270302 起才给 status，没有就都是草稿）
+      const rows = times.map(t => { const c = compare(t.when, lines.get(t.source) || [], t), on = t.status === 'active';
+        if (on) { live.n++; if (c.level === 'match') live.matched++ }
+        const why = c.why || (on && c.level === 'differs' ? '时间不同' : '');
+        if (why) (on ? live.off : out.conflict).push(`#${t.no ?? '?'}（${why}；${why === '价格不同' ? `${on ? '上线' : '草稿'} 会员 ${t.fee_member ?? '没写'} / 外人 ${t.fee_visitor ?? '没写'}；` : ''}页面 \`${publicLine(c.text)}\`）`);
+        return { session: t.session, source: t.source, rev: t.rev, rule: RULE, level: c.level, line: String(c.text || '').slice(0, 400), ...(why ? { why } : {}), ...(runId ? { run: runId } : {}) } });
+      out.live = live; out.compared = rows.length - live.n; out.matched = rows.filter(r => r.level === 'match').length - live.matched;
       if (!dry) for (let i = 0; i < rows.length; i += 500) await call('select svc_social_session_reads($1::jsonb) as r', [JSON.stringify(rows.slice(i, i + 500))]);
     } catch (e) { out.failed.push(`逐场比对上报失败：${String(e.message).slice(0, 60)}`) }
   }
@@ -95,6 +98,7 @@ export function summary(out, h, dry) {
     Object.keys(out.why || {}).length ? `- 没读到的原因：${Object.entries(out.why).sort((a, b) => sum(b[1]) - sum(a[1])).slice(0, 15).map(([h, w]) => `${h}：${Object.entries(w).map(([k, n]) => `${k} ${n} 个`).join('、')}`).join('；')}` : '',
     out.compared ? `- 逐场比对：草稿 ${out.compared} 场，和原页吻合 ${out.matched} 场（后台「程序读到一致」可整批上线）` : '',
     out.conflict?.length ? `- 时间对上但页面有矛盾，留在草稿等人核对：${out.conflict.join('、')}` : '',
+    out.live?.n ? `- 已上线逐场比对：${out.live.n} 场，和原页吻合 ${out.live.matched} 场${out.live.off.length ? `；对不上 ${out.live.off.length} 场（只放提醒，场次没动，后台「待审核」核对）：${out.live.off.join('、')}` : ''}` : '',
     out.club ? `- 俱乐部资料建议：${out.club} 条（电话 / 邮箱 / 社交链接）` : '',
     out.web ? `- 官网建议：${out.web} 条（库里官网空着、俱乐部自己的网页读得到）` : '',
     `- 页面有变化：${out.changed.length ? [...new Set(out.changed)].join('、') : '无'}`,
