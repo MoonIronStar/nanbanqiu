@@ -27,7 +27,7 @@ function realCitiesPage(){if(!RC.d&&!RC.err&&!RC.loading)rcLoad();
     <ul class="cap" style="margin:10px 0;padding-left:18px">${ck.map(x=>`<li>${x.ok?'✓':'✗'} ${esc(x.label)}${x.value!=null?`（现在 ${esc(String(x.value))}）`:''} <small style="color:var(--mut)">进入「${esc(RC_ST[x.need]?RC_ST[x.need][0]:x.need)}」前要过</small></li>`).join('')}</ul>
     <div class="rowacts" style="flex-wrap:wrap">${acts}${wla}</div>${form}</div>`};
   return RC.d.map(card).join('')+`<p class="cap">${own?'改状态、资料都要写理由并记进操作日志；往前要先过检查清单，往回退不检查。':'城市的上线状态和资料只有超级管理员能改。'}导出的邮箱只用于「开放了」的一次性通知，发完点「标记已通知」。</p>`}
-if(NBQ_MODE==='real'){REAL_PAGES.cities=()=>realCitiesPage();REAL_RESET.push(()=>Object.assign(RC,{d:null,err:null,loading:false,busy:false,edit:null}));
+if(NBQ_MODE==='real'){REAL_REREAD.cities=()=>rcLoad();REAL_PAGES.cities=()=>realCitiesPage();REAL_RESET.push(()=>Object.assign(RC,{d:null,err:null,loading:false,busy:false,edit:null}));
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-rc2]');if(!t||t.disabled)return;const k=t.dataset.rc2,c=t.dataset.c;
     if(k==='reload'){RC.err=null;render();return rcLoad()}
     if(k==='edit'){RC.edit=c;return render()}if(k==='unedit'){RC.edit=null;return render()}

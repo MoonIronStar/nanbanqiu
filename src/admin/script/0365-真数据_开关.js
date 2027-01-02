@@ -33,7 +33,7 @@ function realSwitchesPage(){if(!realCan('switch.set'))return `<div class="card n
       return `<div class="card"><div class="ch"><b>${esc(name)}</b><span class="pill ${on?'w':'g'}">${on?'已远程关闭':idle?'未开放':'正常'}</span><small>${by[k]&&by[k].updated_at?'上次改动 '+esc(admStamp(by[k].updated_at)):'还没改过'}</small></div>
       <div class="rowacts"><button class="btn sm ${on?'p':''}" data-rsw="set" data-k="${k}" data-v="${on?0:1}"${b}>${on?'恢复':'远程关闭'}</button></div></div>`}).join('')
     +`<p class="cap">每次开关都要写理由，和你的名字一起记进操作日志。前台最多约 5 秒内生效；开启「维护页」后别忘了关。</p>`}
-if(NBQ_MODE==='real'){REAL_PAGES.switches=()=>realSwitchesPage();REAL_RESET.push(()=>Object.assign(RSW,{d:null,err:null,loading:false,busy:false}));
+if(NBQ_MODE==='real'){REAL_REREAD.switches=()=>rswLoad();REAL_PAGES.switches=()=>realSwitchesPage();REAL_RESET.push(()=>Object.assign(RSW,{d:null,err:null,loading:false,busy:false}));
   document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-rsw]');if(!t||t.disabled)return;const k=t.dataset.rsw;
     if(k==='reload'){RSW.err=null;render();return rswLoad()}
     if(k==='set'){const rel=RSW_ON.find(x=>x[0]===t.dataset.k),ff=RSW_FF.find(x=>x[0]===t.dataset.k),it=rel||ff||RSW_ITEMS.find(x=>x[0]===t.dataset.k);if(!it)return;const on=t.dataset.v==='1';

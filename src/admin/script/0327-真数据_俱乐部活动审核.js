@@ -66,7 +66,7 @@ async function scrSave(){const x=(SCR.items||[]).find(k=>k.id===SCR.edit);if(!x|
 // 停这一次：写一条单场停办记录，再把这条提交标成处理过
 async function scrStop(x){const m=/\d{4}-\d{2}-\d{2}/.exec((x.evidence||{}).note||''),date=prompt('停哪一天（年-月-日）？',m?m[0]:'');if(!date)return;
   const r=await admApi('POST','/social/date',{no:x.session.no,date:date.trim(),change:'cancel'});if(r.status===401)return toLogin('登录已过期，请重新登录');
-  if(!r.ok)return admToast('没记上：'+realErr(r));
+  if(!r.ok)return admToast((r.status===0?'':'没记上：')+realErr(r));
   if(x.op==='flag')return scrReview(x,'apply');
   // 「说不办了」或带改动的提交不能跟着停场一起通过（通过 = 结束整场活动 / 改费用），留在队列里另外处理
   admToast('这一次停办已记下；这条提交里还有别的内容，请另外通过或驳回');await scrLoad()}

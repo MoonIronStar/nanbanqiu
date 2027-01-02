@@ -11,17 +11,25 @@ const REAL_PAGES={account:()=>realAccountPage(),review:()=>realReviewPage(),venu
 if(NBQ_MODE==='real'){PAGES.unshift(['h','账号'],['account','我的账号']);TITLES.account='我的账号';IC.account='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'}
 
 // ---------- 接口 ----------
-// 返回 {ok,status,body,error,retry}；网络不通 / 超时 status=0。带自定义头 X-NBQ-Admin（服务端的防跨站请求要求），Origin 由浏览器自己带
+// 返回 {ok,status,body,error,retry}；没等到回应 status=0：error=timeout（超时）/ network（断线）/ unsure（写操作发出去了、不知道成没成，见 REAL_REREAD）。带自定义头 X-NBQ-Admin（服务端的防跨站请求要求），Origin 由浏览器自己带
+// 写操作没等到回应：服务端可能已经写完，自动重读当前页（页面 → 重读函数，各页自己登记；失败后本来就重读的、有没保存草稿的编辑页不登记）
+const REAL_REREAD={games:()=>gpLoad(false)};
+const admUnsure=(method,path)=>method!=='GET'&&path!=='/login'&&path!=='/logout'&&navigator.onLine!==false;
 async function admApi(method,path,body){
   const init={method,credentials:'same-origin',headers:{'X-NBQ-Admin':'1'}};
   if(body!==undefined){init.headers['Content-Type']='application/json';init.body=JSON.stringify(body)}
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);init.signal=ac.signal;
   try{const r=await fetch('/admin/api'+path,init);let j=null;try{j=await r.json()}catch(_){}
     return {ok:r.ok,status:r.status,body:j,error:(j&&j.error)||null,retry:(j&&j.retry_after)||null}}
-  catch(_){return {ok:false,status:0,body:null,error:'network',retry:null}}
+  catch(_){const un=admUnsure(method,path);
+    if(un)setTimeout(()=>{const f=RL.me&&REAL_REREAD[S.page];f&&f()},0);                       // 等调用方收完尾（清掉忙碌标记）再读
+    return {ok:false,status:0,body:null,error:un?'unsure':ac.signal.aborted?'timeout':'network',retry:null}}
   finally{clearTimeout(tm)}}
 // 错误 → 给人看的话。服务不可用 / 网络不通不能说成「密码不对」
 function realErr(r){const e=r.error;
+  if(e==='unsure')return '没等到服务器回应，不确定有没有成功。请先看最新内容，再决定要不要重做';
+  if(e==='timeout')return '服务器太久没有回应，请稍后再试';
+  if(e==='db_timeout')return '服务器处理太慢，已自动取消，没有改动。请稍后再试';
   if(r.status===0)return '网络不通，检查网络后再试';
   if(e==='admin_locked'||e==='rate_limited'){const m=r.retry?Math.max(1,Math.ceil(r.retry/60)):15;return `输错次数太多，请 ${m} 分钟后再试`}
   if(e==='db_unavailable'||r.status===503)return '服务暂时不可用，请稍后再试（不是密码的问题）';

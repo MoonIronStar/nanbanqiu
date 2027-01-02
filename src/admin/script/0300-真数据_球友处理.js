@@ -57,7 +57,7 @@ function rudOp(k){const L={nickname:['重置昵称','/users/reset',{what:'nickna
     gclear:['清除性别','/users/gender',{action:'clear'},'已清除性别'],gunlock:['解除「男改女」限制','/users/gender',{action:'unlock'},'已解除限制']}[k];if(!L)return;
   admAskReason(L[0],reason=>rudPost(L[1],{...L[2],reason},L[3]))}
 function rudPhone(){admAskReason('查看完整手机号',async reason=>{const r=await rudPost('/users/phone',{reason},'已显示（已记进操作日志）');if(r&&r.body&&r.body.phone){RUD.phone=r.body.phone;rudPaint()}})}
-if(NBQ_MODE==='real'){REAL_RESET.push(()=>rudClose());
+if(NBQ_MODE==='real'){REAL_REREAD.users=()=>{RUD.no!=null&&rudLoad();upLoad(false)};REAL_RESET.push(()=>rudClose());
   document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
     const row=t.closest('tr[data-rud]');if(row){rudOpen(+row.dataset.rud);return}
     const b=t.closest('[data-rux]');if(!b||b.disabled)return;const k=b.dataset.rux,v=b.dataset.v;

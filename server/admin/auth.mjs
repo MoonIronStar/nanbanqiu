@@ -86,16 +86,18 @@ export async function adminLogin(src, { email, password, code, recovery, ip = nu
     return { token: s.token, role: a.role, cookie: COOKIE(s.token) };
   } catch (e) { await db.query('rollback').catch(() => { }); throw codeOf(e) } finally { await release() }
 }
+// 语句最多跑 10 秒（后台诊断 A2）：短于浏览器的 15 秒，超时整个事务回滚，不会出现「页面说失败、库里后来写成了」
+const BEGIN = "begin; set local statement_timeout = '10s'";
 // 每个后台请求：校验 Cookie 里的令牌 → 以对应数据库角色、带上管理员 id 开事务执行 fn(db, admin)
 export async function adminRequest(src, token, fn, { ip = null, route = null, perm = null } = {}) {
   const { db, release } = await acquire(src);
   let admin = null;
   try {
-    await db.query('begin');
+    await db.query(BEGIN);
     const a = (await db.query('select admin_session_check($1) j', [tokenHash(token || '')])).rows[0].j;
     await db.query('commit');
     admin = a.id;
-    await db.query('begin'); await db.query(`set local role ${a.db_role === 'nbq_viewer' ? 'nbq_viewer' : 'nbq_admin'}`);
+    await db.query(BEGIN); await db.query(`set local role ${a.db_role === 'nbq_viewer' ? 'nbq_viewer' : 'nbq_admin'}`);
     await db.query(`select set_config('nbq.admin', $1, true), set_config('nbq.admin_ip', $2, true)`, [a.id, ip || '']);
     const out = await fn(db, a); await db.query('commit'); return out;
   } catch (e) {
