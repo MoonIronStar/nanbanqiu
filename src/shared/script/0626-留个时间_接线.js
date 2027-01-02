@@ -52,7 +52,11 @@ function avPaintEmpty(){
   const title=over?'今天的球局已结束':`${o===0?'今天':o===1?'明天':avDayName(day)}暂无${none.classList.contains('csn-nogame')?'球友局':'球局'}`;
   none.classList.add('av-hidden');
   if(NBQ_AVAIL_DAY_ON&&!over&&avDayParts(o).length&&(!AV.st||avReady())){clearTimeout(AV_LIT.timer);AV_LIT.day='';   // 「还没有」比「暂无」更贴切：这天还可能有人发起
-    none.insertAdjacentHTML('afterend',`<div class="av-host">${avDayHTML(title.replace('暂无','还没有'),o,!AV.woke)}</div>`);AV.woke=1;return}
+    none.insertAdjacentHTML('afterend',`<div class="av-host">${avDayHTML(title.replace('暂无','还没有'),o,!AV.woke)}</div>`);AV.woke=1;
+    {const m=avMem(),r=box.querySelector('.av-row.match,.av-row.wait');   // 配上的那一格：记下看过（第二盏灯只亮起一次）、记下是哪一格（没成时好让它熄掉）
+     if(r){if(!m.done.includes('met:'+r.dataset.i))m.done.push('met:'+r.dataset.i);m.met={id:r.dataset.i,k:r.dataset.k};avMemSave(m)}
+     else if(m.met&&box.querySelector('.av-row.met-gone')){delete m.met;avMemSave(m)}}
+    return}
   none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
   if(AV_LIT.on||!ok||AV_LIT.day===day)return;
   clearTimeout(AV_LIT.timer);AV_LIT.day=day;AV_LIT.days.add(day);
@@ -143,6 +147,8 @@ const AV_ACT={
   own:()=>avPick('meet'),
   same:b=>{avNextWeek().forEach(k=>{const el=document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`);if(el&&!el.classList.contains('on'))avToggle(el,true)});b.remove()},
   lamp:b=>avLamp(b),
+  decline:()=>avOpenSheet('decline'),noTime:()=>avAnswer('time'),noFit:()=>avAnswer('nofit'),
+  resume:()=>{AV.want=new Set(AV.sel);avDaySave().then(()=>{AV.at=0;avLoad(true)})},
   close:()=>avClose(),
   view:b=>{avEv('avail_found',{act:'view'});AV.sheet=null;INV_CLOSE();avOpenGame(b.dataset.g)},
   open:()=>avOpenIntro(),
