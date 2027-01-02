@@ -1,0 +1,1 @@
+{"id": "compete-diff-on", "title": "比赛来源页变化提醒空跑满 4 周后（最早 2027-02-01）：看 Issue「比赛数据 · 待核对」和 Actions 日志里的误报，少到能接受就在 GitHub 仓库 Settings → Variables 新建 NBQ_COMPETE_DIFF = 1", "blocks": "程序读到官网改了日期，只进日志，不写进提醒", "who": "owner"}
