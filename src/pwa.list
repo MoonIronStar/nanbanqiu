@@ -92,6 +92,8 @@ shared/style/0399-留个时间_邀请.css
 pwa/style/0391-地图_外壳.css
 shared/style/0392-社交夜.css
 pwa/style/0393-社交夜_外壳.css
+shared/style/0407-比赛.css
+pwa/style/0408-比赛_外壳.css
 pwa/style/0394-看澳网收行.css
 pwa/page/0020-页面.html
 shared/page/0010-页面.html
@@ -261,6 +263,10 @@ shared/script/0636-社交夜_问清再去.js
 shared/script/0650-球局单.js
 shared/script/0651-球局单_发起.js
 shared/script/0660-比赛_规则.js
+shared/script/0661-比赛_页面.js
+shared/script/0662-比赛_内容.js
+shared/script/0663-比赛_入口.js
+pwa/script/0664-比赛_外壳.js
 pwa/script/0632-社交夜_外壳.js
 pwa/script/0260-分享球员卡.js
 pwa/script/0262-添加到桌面_提示规则.js

@@ -1,0 +1,16 @@
+{
+ "flags": {
+  "NBQ_COMPETE_ON": false
+ },
+ "flag_meta": {
+  "NBQ_COMPETE_ON": {
+   "owner": "MDD1102",
+   "review_by": "2027-03-31",
+   "remove_when": "比赛页（ADR 0041）：事实由人核对到页面站得住、真机看过、3 位不打比赛的球友试读过 → 正式站打开；开着满 4 周、期间没收回过 → 删开关（含 nbq_ff_compete、后台 off_compete）"
+  }
+ },
+ "storage_known": [
+  "nbq_ff_compete",
+  "nbq_compete_hide"
+ ]
+}

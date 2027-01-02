@@ -55,5 +55,11 @@ T('文档里混进不在办的：比赛和赛季都不显示', (v => !v.comps.le
 T('打完的赛季不显示', (d => { const q = JSON.parse(JSON.stringify(doc)); Object.values(q.seasons[0].facts).forEach(f => { f.on = d }); q.competitions[0].facts.running.on = d; return X.cpView(q, noon('2027-09-04')).seasons.length === 1 && X.cpView(q, noon('2027-09-05')).seasons.length === 0 })('2027-08-20'));
 T('名词的解释过期：整条不显示', X.cpView(doc, noon('2027-07-20')).terms.length === 0 && X.cpView(doc, noon('2027-03-01')).terms.length === 1);
 T('空文档不报错', (v => v.types.length === 0 && v.comps.length === 0)(X.cpView({}, noon('2027-01-02'))));
+// 已拍板（D:no-letter-writing）：不代写、不帮写信给主办方。前台和服务端的比赛代码里都不许出现写信入口和可复制的话术
+const mine = ['src/shared/script', 'src/pwa/script', 'src/web/script'].flatMap(d => fs.readdirSync(path.join(DIR, d)).filter(f => /^\d+-比赛_/.test(f)).map(f => d + '/' + f)), letter = mine.filter(f => /mailto:|复制(文案|英文|询问)|Hi there|Dear /i.test(fs.readFileSync(path.join(DIR, f), 'utf8')));
+T('比赛页没有写信入口、没有可复制的话术', mine.length >= 1 && letter.length === 0, letter);
+// 开关：正式站关、预览站开；本机 1 / 0 两边都压得住；后台熄灭压过一切
+const on = (fs.readFileSync(path.join(DIR, 'src/shared/script/0661-比赛_页面.js'), 'utf8').match(/^const NBQ_COMPETE_ON=(.*);$/m) || [])[1], sw = (NBQ_ENV, mine, off) => vm.runInNewContext(on, { NBQ_ENV, localStorage: { getItem: () => mine }, nbqFF: (n, v) => !!v && !off });
+T('开关：正式站默认关、预览站默认开、本机设置和后台熄灭都管用', !sw('prod', null) && sw('staging', null) && sw('prod', '1') && !sw('staging', '0') && !sw('staging', '1', true));
 if (!process.env.NBQ_TZ_CHILD) for (const TZ of ['Asia/Shanghai', 'America/Los_Angeles']) { const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, TZ, NBQ_TZ_CHILD: '1' }, encoding: 'utf8' }); T('手机在 ' + TZ + ' 结果一样', r.status === 0, r.stdout) }
 console.log(`compete_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

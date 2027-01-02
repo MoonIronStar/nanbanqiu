@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { load as competeLoad, validate as competeCheck, publish as competePublish } from '../server/compete/data.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 发布路径 ← 仓库里的文件
@@ -112,7 +113,8 @@ for (const e of elementItems()) if (e.img) FILES[e.img] = e.from;
 // 代码里最新的数据库迁移（文件名去掉 .sql）；线上库执行到的版本要等于它（/api/version 的 schema.latest）
 export function migrations() { try { return fs.readdirSync(path.join(ROOT, 'server', 'migrations')).filter(f => f.endsWith('.sql') && !f.startsWith('_')).sort().map(f => f.replace(/\.sql$/, '')) } catch { return [] } }
 export const latestMigration = () => migrations().pop() || null;
-export const GENERATED = ['index.html', 'materials.html', '_headers', 'manifest.webmanifest', 'version.json', '_routes.json', 'build.json'];
+export function competeJson() { const d = competeLoad(path.join(ROOT, 'data', 'compete')), e = competeCheck(d); if (e.length) throw new Error('比赛数据有错：\n' + e.join('\n')); return JSON.stringify(competePublish(d)) }
+export const GENERATED = ['index.html', 'materials.html', '_headers', 'manifest.webmanifest', 'version.json', '_routes.json', 'build.json', 'compete.json'];
 // Pages Functions 只在这些路径上运行（其余静态文件直接给，不算函数调用次数）：
 //   /（跳城市网址）· /melbourne/ 等（按宽度载入手机版 / 网页版）· 旧 /pwa.html /web.html（导航请求跳城市网址）· server/site_route.mjs · 正式站 /materials 回首页 · /api · 分享短链接 /g、/p
 export const ROUTES = { version: 1, include: ['/', '/melbourne', '/melbourne/', '/sydney', '/sydney/', '/pwa', '/pwa.html', '/web', '/web.html', '/materials', '/materials.html', '/api/*', '/admin/api/*', '/g/*', '/p/*', '/w/*', '/c/*', '/a/*', '/b/*', '/melbourne/walls', '/melbourne/walls/', '/melbourne/courts', '/melbourne/courts/', '/robots.txt', '/sitemap.xml'], exclude: [] };
@@ -280,6 +282,7 @@ export function build(out = path.join(ROOT, 'site')) {
   fs.writeFileSync(path.join(out, '_routes.json'), JSON.stringify(ROUTES, null, 2) + '\n');
   fs.writeFileSync(path.join(out, 'materials.html'), materialsHTML(posters(), commit(), when + ' 墨尔本'));
   fs.writeFileSync(path.join(out, '_headers'), HEADERS);
+  fs.writeFileSync(path.join(out, 'compete.json'), competeJson());   // 比赛页数据（ADR 0041）：只含可发布的值，校验不过就不让发布
   // 这次部署对应哪次提交（线上核对用：https://…/version.json 的 sha 要等于仓库 HEAD）
   fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify({ sha: commit(), schema: latestMigration(), migrations: migrations(), built: new Date().toISOString() }) + '\n');
   return out;

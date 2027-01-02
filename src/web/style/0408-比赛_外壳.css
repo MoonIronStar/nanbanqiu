@@ -1,0 +1,6 @@
+/* 比赛页电脑外壳：铺在顶部导航下面，正文 960 宽居中 */
+.cp-page{position:fixed;left:0;right:0;bottom:0;top:var(--nav);z-index:45}html.cp-on body{overflow:hidden}
+.cp-bar{width:100%;max-width:976px;margin:0 auto;padding-top:12px}.cp-in{max-width:960px;margin:0 auto}
+.cp-cards,.cp-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.cp-card{cursor:pointer}.cp-card:hover{border-color:var(--g)}
+.cp-map thead td{width:140px}.cp-yr{grid-template-columns:150px repeat(12,1fr)}
+.cp-entry{width:max-content;margin:12px 20px 0}body:not(.is-disc) .cp-entry{display:none}
