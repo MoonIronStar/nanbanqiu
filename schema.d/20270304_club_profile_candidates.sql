@@ -26,21 +26,24 @@ begin
   end if;
 end $$;
 
+-- 空库（没有球场）整段跳过
+do $$ begin
+if not exists (select 1 from venues) then return; end if;
 insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence)
 select v.id, null, jsonb_build_object('v', 2), 'machine', 'venue', v.id, 'update',
        jsonb_build_object(x.field, jsonb_build_object('old', o.val, 'new', x.val)),
        jsonb_build_object('kind', 'other', 'url', x.url, 'note', x.note || '（核对日 2027-01-02）', 'run', 'club-profile-20270102')
   from (values
   -- 坐标
-  ('Altona Meadows Tennis Club', 'Altona Meadows', 'geo', '{"lat":-37.863624,"lng":144.779072}'::jsonb, 'https://www.openstreetmap.org/way/504478592', '地图上叫 Laverton Park Tennis Club（官网 lptc.org.au 同一家），2 Merton Street；名字要不要改请一并看'),
-  ('Diggers Rest Tennis Club', 'Diggers Rest', 'geo', '{"lat":-37.619926,"lng":144.707208}', 'https://www.openstreetmap.org/way/528956207', 'Diggers Rest Recreation Reserve 里的 4 片场；市政府目录写 48 Plumpton Road'),
-  ('Mornington Tennis Club', 'Mornington', 'geo', '{"lat":-38.236342,"lng":145.054061}', 'https://www.openstreetmap.org/way/28483951', 'Civic Reserve 里的网球场；市政府目录写 350 Dunns Road'),
-  ('Yamala Park Tennis Club', 'Frankston South', 'geo', '{"lat":-38.165803,"lng":145.104464}', 'https://www.openstreetmap.org/way/872147456', '地图上同名俱乐部的 4 片场；俱乐部页面写 1 Bowes Street'),
-  ('Crib Point Tennis Club', 'Crib Point', 'geo', '{"lat":-38.360063,"lng":145.205245}', 'https://www.openstreetmap.org/way/143518069', '把握较低：Crib Point Recreation Reserve 里的网球场地块，没标俱乐部名；市政府目录写 1 Colin Parade，通过前看一眼地图'),
-  ('Coburg Tennis Club', 'Coburg', 'geo', '{"lat":-37.740963,"lng":144.954117}', 'https://www.openstreetmap.org/way/18954222', '现有坐标附近没有球场，差约 1.6 公里；俱乐部页面写 Bellevue / Victoria 街口，地图上在 Bush Reserve'),
-  ('East Camberwell Tennis Club', 'Camberwell', 'geo', '{"lat":-37.831271,"lng":145.071487}', 'https://www.openstreetmap.org/way/307805938', '现有坐标落在约 1.2 公里外的另一家（地图上叫 Camberwell Tennis Club）；俱乐部页面写 2A Spencer Road，Riversdale Park'),
-  ('North Kew Tennis Club', 'Kew', 'geo', '{"lat":-37.791237,"lng":145.039631}', 'https://www.openstreetmap.org/way/506204946', '现有坐标差约 1.5 公里；俱乐部页面写 177-179 Willsmere Road，和地图上的会所一致'),
-  ('East Croydon Kilsyth Tennis Club', 'Croydon', 'geo', '{"lat":-37.792117,"lng":145.303371}', 'https://www.openstreetmap.org/node/12054106420', '现有坐标差约 2 公里；市政府目录写 119-131 Hull Road（Sabato Street 路口），和地图上一致'),
+  ('Altona Meadows Tennis Club', 'Altona Meadows', 'geo', '-37.863624 144.779072', 'https://www.openstreetmap.org/way/504478592', '地图上叫 Laverton Park Tennis Club（官网 lptc.org.au 同一家），2 Merton Street；名字要不要改请一并看'),
+  ('Diggers Rest Tennis Club', 'Diggers Rest', 'geo', '-37.619926 144.707208', 'https://www.openstreetmap.org/way/528956207', 'Diggers Rest Recreation Reserve 里的 4 片场；市政府目录写 48 Plumpton Road'),
+  ('Mornington Tennis Club', 'Mornington', 'geo', '-38.236342 145.054061', 'https://www.openstreetmap.org/way/28483951', 'Civic Reserve 里的网球场；市政府目录写 350 Dunns Road'),
+  ('Yamala Park Tennis Club', 'Frankston South', 'geo', '-38.165803 145.104464', 'https://www.openstreetmap.org/way/872147456', '地图上同名俱乐部的 4 片场；俱乐部页面写 1 Bowes Street'),
+  ('Crib Point Tennis Club', 'Crib Point', 'geo', '-38.360063 145.205245', 'https://www.openstreetmap.org/way/143518069', '把握较低：Crib Point Recreation Reserve 里的网球场地块，没标俱乐部名；市政府目录写 1 Colin Parade，通过前看一眼地图'),
+  ('Coburg Tennis Club', 'Coburg', 'geo', '-37.740963 144.954117', 'https://www.openstreetmap.org/way/18954222', '现有坐标附近没有球场，差约 1.6 公里；俱乐部页面写 Bellevue / Victoria 街口，地图上在 Bush Reserve'),
+  ('East Camberwell Tennis Club', 'Camberwell', 'geo', '-37.831271 145.071487', 'https://www.openstreetmap.org/way/307805938', '现有坐标落在约 1.2 公里外的另一家（地图上叫 Camberwell Tennis Club）；俱乐部页面写 2A Spencer Road，Riversdale Park'),
+  ('North Kew Tennis Club', 'Kew', 'geo', '-37.791237 145.039631', 'https://www.openstreetmap.org/way/506204946', '现有坐标差约 1.5 公里；俱乐部页面写 177-179 Willsmere Road，和地图上的会所一致'),
+  ('East Croydon Kilsyth Tennis Club', 'Croydon', 'geo', '-37.792117 145.303371', 'https://www.openstreetmap.org/node/12054106420', '现有坐标差约 2 公里；市政府目录写 119-131 Hull Road（Sabato Street 路口），和地图上一致'),
   -- 场地数：俱乐部 / 市政府写明的
   ('Altona Meadows Tennis Club', 'Altona Meadows', 'courts', '6', 'https://www.melbourneplaygrounds.com.au/laverton-park-tennis-club-altona-meadows', '第三方目录写硬地 4 片、人工草 2 片，地图上也是 6 片'),
   ('Diggers Rest Tennis Club', 'Diggers Rest', 'courts', '4', 'https://play.tennis.com.au/diggersresttennisclub', '俱乐部页面写 4 片，地图上也是 4 片'),
@@ -67,10 +70,12 @@ select v.id, null, jsonb_build_object('v', 2), 'machine', 'venue', v.id, 'update
   ('Patterson Lakes Tennis Club', 'Patterson Lakes', 'courts', '3', 'https://www.openstreetmap.org/way/345411902', null),
   ('Yarraville Tennis Club', 'Yarraville', 'courts', '8', 'https://www.openstreetmap.org/way/481169084', null),
   -- 座机（手机号、个人邮箱不收）
-  ('Beaconsfield Tennis Club', 'Beaconsfield', 'contact_phone', '"03 8820 5853"', 'https://www.openstreetmap.org/way/1460030201', '地图上登记的座机，打之前先对一下俱乐部官网'),
-  ('Bundoora Tennis Club', 'Bundoora', 'contact_phone', '"03 9467 6769"', 'https://www.openstreetmap.org/way/485522416', '地图上登记的座机，打之前先对一下俱乐部官网')
+  ('Beaconsfield Tennis Club', 'Beaconsfield', 'contact_phone', '03 8820 5853', 'https://www.openstreetmap.org/way/1460030201', '地图上登记的座机，打之前先对一下俱乐部官网'),
+  ('Bundoora Tennis Club', 'Bundoora', 'contact_phone', '03 9467 6769', 'https://www.openstreetmap.org/way/485522416', '地图上登记的座机，打之前先对一下俱乐部官网')
   ) r(club, suburb, field, val, url, why)
-  cross join lateral (select r.*, coalesce(r.why, '地图上这家俱乐部的地块里画了 ' || (r.val #>> '{}') || ' 片，可能没画全') as note) x
+  cross join lateral (select r.club, r.suburb, r.field, r.url, case r.field when 'courts' then to_jsonb(r.val::int) when 'contact_phone' then to_jsonb(r.val)
+      else jsonb_build_object('lat', split_part(r.val, ' ', 1)::numeric, 'lng', split_part(r.val, ' ', 2)::numeric) end as val,
+      coalesce(r.why, '地图上这家俱乐部的地块里画了 ' || r.val || ' 片，可能没画全') as note) x
   join venues v on v.name = x.club and v.suburb = x.suburb and v.status = 'active'
   cross join lateral (select case x.field
       when 'geo' then jsonb_build_object('lat', round(st_y(v.location::geometry)::numeric, 6), 'lng', round(st_x(v.location::geometry)::numeric, 6), 'source', v.geo_source)
@@ -86,5 +91,6 @@ select v.id, null, jsonb_build_object('v', 2), 'machine', 'session', s.id, 'clos
   from venue_sessions s join venues v on v.id = s.venue_id left join venue_sources x on x.id = s.source_id
  where v.name = 'Brighton Tennis Club' and v.suburb = 'Brighton' and s.status <> 'ended' and (x.url is null or x.url ~* '/brightontennisclub(/|$)')
    and not exists (select 1 from venue_suggestions g where g.target_id = s.id and g.op = 'close');
+end $$;
 
 insert into schema_migrations(version) values ('20270304_club_profile_candidates') on conflict do nothing;
