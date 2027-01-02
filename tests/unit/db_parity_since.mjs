@@ -23,7 +23,7 @@ fs.mkdirSync(path.join(tmp, 'tools'), { recursive: true }); fs.mkdirSync(bin); f
 fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\ncat "${fx}"\n`, { mode: 0o755 });
 const G = (d, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...a], { cwd: tmp, env: { ...env, GIT_COMMITTER_DATE: d, GIT_AUTHOR_DATE: d }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const cm = (f, d) => { fs.mkdirSync(path.dirname(path.join(tmp, f)), { recursive: true }); fs.writeFileSync(path.join(tmp, f), d + Math.random() + '\n'); G(d, 'add', '-A'); G(d, 'commit', '-qm', f); return G(d, 'rev-parse', 'HEAD').trim() };
-const runs = (...a) => fs.writeFileSync(fx, JSON.stringify({ workflow_runs: a.map(([c, s, k], i) => ({ id: 100 + i, created_at: c, status: s, conclusion: k })) }));
+const runs = (...a) => fs.writeFileSync(fx, JSON.stringify({ workflow_runs: a.map(([c, s, k, t], i) => ({ id: 100 + i, created_at: c, status: s, conclusion: k, display_title: t })) }));
 const at = sha => { const r = spawnSync('bash', ['tools/merge_drift.sh', '--db-parity', sha], { cwd: tmp, env: { ...env, PATH: bin + ':' + process.env.PATH }, encoding: 'utf8' }); return { code: r.status, out: r.stdout.trim() } };
 G('2026-10-01T00:00:00Z', 'init', '-q', '-b', 'main'); cm('a.js', '2026-10-01T00:00:00Z');
 G('2026-10-01T00:00:00Z', 'checkout', '-q', '-b', 'db'); cm('server/migrations/9.sql', '2026-11-01T10:00:00Z'); const after = cm('a.js', '2026-11-02T10:00:00Z');
@@ -35,6 +35,10 @@ r = at(synced); T('只多合并了 main（main 没动库结构）→ 仍算数�
 runs(['2026-10-31T12:00:00Z', 'completed', 'success']); r = at(synced); T('db-parity 在迁移之前跑的 → 不算', r.code === 1 && /^no 没有 2026-11-01/.test(r.out), r);
 runs(['2026-11-01T12:00:00Z', 'completed', 'success'], ['2026-11-02T12:00:00Z', 'completed', 'failure']); r = at(synced); T('之后最近一次失败 → 不算（以最近一次为准）', r.code === 1 && /completed\/failure/.test(r.out), r);
 runs(['2026-11-01T12:00:00Z', 'completed', 'success'], ['2026-11-05T12:00:00Z', 'in_progress', null]); r = at(synced); T('最近一次还在跑 → 不算', r.code === 1 && /in_progress/.test(r.out), r);
+// 12-21（#1603）：范围运行只核对了 mine 里的迁移——要包含本 PR 新增的全部版本才算数；full / 旧运行名照旧算
+runs(['2026-11-01T12:00:00Z', 'completed', 'success', 'db-parity scoped 9']); r = at(synced); T('范围运行包含本 PR 的迁移 → 算数', r.code === 0, r);
+runs(['2026-11-01T12:00:00Z', 'completed', 'success', 'db-parity scoped 20990101_other']); r = at(synced); T('范围运行是别的 PR 的迁移 → 不算（不能借别人的绿）', r.code === 1, r);
+runs(['2026-11-01T12:00:00Z', 'completed', 'success', 'db-parity full']); r = at(synced); T('完整比对 → 算数', r.code === 0, r);
 const re = cm('schema.sql', '2026-11-05T10:00:00Z'); runs(['2026-11-01T12:00:00Z', 'completed', 'success']); r = at(re); T('库结构又改了 → 锚点后移，旧的 db-parity 作废', r.code === 1 && /2026-11-05/.test(r.out), r);
 cm('server/migrations/_bundle.sql', '2026-11-06T10:00:00Z'); runs(['2026-11-05T12:00:00Z', 'completed', 'success']); r = at(G('x', 'rev-parse', 'HEAD').trim()); T('只重新生成 _bundle.sql → 不算库结构改动', r.code === 0, r);
 fs.writeFileSync(fx, 'not json'); r = at(synced); T('运行记录读不懂 → 不算（宁严）', r.code === 1, r);

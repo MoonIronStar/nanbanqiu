@@ -14,7 +14,7 @@ const V1 = '11111111-1111-4111-8111-111111111111', ME = 'aaaaaaaa-aaaa-4aaa-8aaa
 const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date(Date.now() - 864e5).toISOString(), gender: 'f', club_ids: [], pact_accepted_at: new Date().toISOString() };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  const _nc = b.newContext.bind(b); b.newContext = async o => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0') } catch (_) { } }); return c };   // 本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
+  const _nc = b.newContext.bind(b); b.newContext = async o => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('nbq_ff_a2hs2', '0'); localStorage.setItem('nbq_ff_a2hs_policy', '0'); localStorage.setItem('nbq_ff_intro', '1') } catch (_) { } }); return c };   // 引导条：12-22 起澳网期间环境默认关（到 2027-02-01），这里显式开，测试不随日期变；本文件测的是旧引导（开关关）：2026-11-27 起正式站默认开，要显式写 0
   const open = async (ua, url, S = {}) => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, userAgent: ua }), pg = await ctx.newPage(), errs = [], api = []; pg.on('pageerror', e => errs.push(e.message));
     if (S.init) await (S.initRaw ? ctx.addInitScript(S.init) : ctx.addInitScript(S.init, S.initArg));
     S = Object.assign({ handoff: 200, redeem: 200, manifest: 200, n: 0, revoked: 0, check: true, checks: 0, code: CODE }, S);
@@ -138,7 +138,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
 
   // ③ 码不对
   s = await open(IOS, 'https://nanbanqiu.app/melbourne/?h=' + CODE, { redeem: 401 }); await s.pg.settle(800);
-  T('③ 码不对（用过 / 过期）：说明一句，让用户登录一次', await s.pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '').then(t => t.includes('没能自动登录')), await s.pg.evaluate(() => (document.querySelector('#toast') || {}).textContent));
+  T('③ 码不对（用过 / 过期）：说明一句，让用户登录一次', await s.pg.evaluate(() => (document.querySelector('#toast') || {}).textContent || '').then(t => t.includes('自动登录失败')), await s.pg.evaluate(() => (document.querySelector('#toast') || {}).textContent));
   T('③ 码不对：未登录的首页，不卡在「正在恢复登录」，地址栏没有码', await s.pg.evaluate(() => !ME && !sbaWaiting() && !location.href.includes('h=') && localStorage.getItem('nbq_sb') === null));
   T('③ 没有页面报错', !s.errs.length, s.errs); await s.ctx.close();
   s = await open(IOS, 'https://nanbanqiu.app/melbourne/?h=bad%20code'); await s.pg.settle(500);
@@ -151,7 +151,7 @@ const USER = { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr:
   T('③ 回到前台再试：换成功、自动登录', await s.pg.evaluate(() => !!ME && localStorage.getItem('nbq_ho_done') !== null), s.api); await s.ctx.close();
 
   // ④ 本机已有登录
-  s = await open(IOS, 'https://nanbanqiu.app/'); await s.login(); s.api.length = 0;
+  s = await open(IOS, 'https://nanbanqiu.app/'); await s.login(); await s.pg.settle(3000); s.api.length = 0;
   await s.pg.goto('https://nanbanqiu.app/melbourne/?h=' + CODE); await s.pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 10000 }).catch(() => { }); await s.pg.settle(500);
   T('④ 本机已有登录：不去换码，仍是原来的登录', !s.api.some(a => a.includes('/api/session/redeem')) && await s.pg.evaluate(() => !!ME && !JSON.parse(localStorage.getItem('nbq_sb')).own), s.api); await s.ctx.close();
 

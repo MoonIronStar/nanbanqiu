@@ -1,0 +1,1 @@
+{"id":"migrate-irreversible-approval-policy","title":"决定「丢数据类」迁移（删表 / 删列 / 改列类型 / delete / truncate / 判断不了的顶层 select）是否也取消人工批准：默认保留人工批准（#1652 已让其余迁移自动执行）；回退与扩展点见 ADR 0012 补充 14；决定后在对话里说一声，AI 记回执"}

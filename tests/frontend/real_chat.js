@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 5g-3 前台接入第 6 轮（6b）：聊天在真实模式（nanbanqiu.app）走接口（两端，假 Supabase + 有状态的假 /api）：
 //   会话列表读入（最后一句 / 未读）· 点开读消息并标已读 · 发消息（失败提示、输入框保留）· 新消息轮询（输入到一半的字保留）· 球局群聊首次点开才在服务器建。
 //   流程：先调接口 → 成功后重新读入 → 页面以服务器为准；点击走真实的 data-a 事件处理，不是直接调函数
@@ -45,7 +46,7 @@ const inputKit = pg => {
         if (p === '/api/notifications') return J(200, { notifications: [] });
         if (p === '/api/profiles') return J(200, { profiles: { [HOST]: card(HOST, 'Host', 1200) } });
         if (p === '/api/threads') return J(200, { threads: threads() });
-        if (p === `/api/threads/${T1}/messages`) { S.msgGets++; if (S.holdGet) await S.holdGet; return J(200, { messages: S.msgs[T1] }) }
+        if (p === `/api/threads/${T1}/messages`) { S.msgGets++; const snap = S.msgs[T1].slice(); if (S.holdGet) await S.holdGet; return J(200, { messages: S.snap ? snap : S.msgs[T1] }) }
         if (p === `/api/threads/${T2}/messages`) return J(200, { messages: [] });
         return J(404, { error: 'not_found' }) }
       if (p === '/api/me/pact') return J(200, { ok: true });
@@ -72,8 +73,15 @@ const inputKit = pg => {
 
     // 点开：读消息、标已读
     S.log.length = 0; await pg.evaluate(t => openThread(t), T1); await until(() => pg.evaluate(() => !!document.getElementById('cxMsgs')));
+    // #1630 第 2 项：先画后补，消息随后到；按真实时间等到两句和已读请求都出现
+    await until(async () => /周六见/.test(await msgsText()) && /好的，我订场/.test(await msgsText()) && S.log.includes('POST /api/threads/T1/read'));
     T(tag('点开：读到 2 条消息并显示'), /周六见/.test(await msgsText()) && /好的，我订场/.test(await msgsText()), await msgsText());
     T(tag('点开：POST read 标已读，未读清零'), S.log.includes('POST /api/threads/T1/read') && (await pg.evaluate(() => chatUnread())) === 0, S.log);
+
+    // #1630 第 3 项：开会话只刷红点和列表，不整页重画
+    { await pg.evaluate(() => { window.__n = 0; const r = render; render = function () { window.__n++; return r.apply(this, arguments) } });
+      await pg.evaluate(t => { LASTREAD[ME.id + '|' + t] = 0; if (typeof UI !== 'undefined') cxDraw(t) }, T1); await pg.settle(300);
+      T(tag('画会话：不整页 render()，红点清掉'), await pg.evaluate(() => window.__n === 0 && document.querySelector('#nBadge').hidden), await pg.evaluate(() => [window.__n, document.querySelector('#nBadge').textContent])) }
 
     // 发消息
     S.log.length = 0; await pg.fill('#cxIn', '我带球'); await pg.click('[data-cx="send"]'); await until(() => msgsText().then(t => /我带球/.test(t)));
@@ -116,6 +124,15 @@ const inputKit = pg => {
     await pg.evaluate(() => { try { CX_CLOSE() } catch (e) { } }); await pg.settle(500);
     S.log.length = 0; await pg.evaluate(g => openThread(gameThread(g, true).id), G1); await until(() => pg.evaluate(() => THREADS.length > 0 && !THREADS.some(t => t.tmp)));
     T(tag('球局群聊：POST /api/threads 带球局，建好后能打开'), S.log[0] === 'POST /api/threads' && S.bodies['POST /api/threads'].game_id === G1 && (await pg.evaluate(() => THREADS.some(t => t.type === 'game' && t.id !== undefined && !t.tmp && t.srv))), [S.log, await pg.evaluate(() => THREADS.map(t => [t.id, t.type, !!t.tmp]))]);
+    // 开着球局聊天时球局换了场地（对方定好场地，本机数据刷新后）：没有新消息，标题行的场名也要跟着换
+    { const hd = () => pg.evaluate(() => (document.querySelector('#sheet .cx-hd b, #mbg .cx-hd b') || {}).textContent || '');
+      await until(() => hd().then(t => /Test TC/.test(t))); await pg.settle(500);
+      const old = await pg.evaluate(g => { const x = GAMES.find(y => y.id === g), v = x.venue_id; VEN.moved = { ...VEN[v], id: 'moved', short: 'Moved Courts', name: 'Moved Courts' }; x.venue_id = 'moved'; return v }, G1);
+      await pg.evaluate(() => nbqChatLive()); await until(() => hd().then(t => /Moved Courts/.test(t)));
+      T(tag('开着球局聊天、没有新消息：换了场地，标题行跟着换'), /Moved Courts/.test(await hd()), await hd());
+      await pg.evaluate(([g, v]) => { GAMES.find(y => y.id === g).venue_id = v; delete VEN.moved }, [G1, old])
+      const err = await pg.evaluate(async g => { const i = GAMES.findIndex(y => y.id === g), [x] = GAMES.splice(i, 1); try { await nbqChatLive(); return '' } catch (e) { return String(e) } finally { GAMES.splice(i, 0, x) } }, G1);
+      T(tag('开着球局聊天、球局已不在本机列表：轮询不报错'), err === '', err) }
     // #1021：等网络时换了会话 / 关了聊天，晚到的返回只更新数据和列表，不切画面、不动输入框、不标已读
     { const th = () => pg.evaluate(() => { const e = document.querySelector('#mbg.show .cx-th') || (document.querySelector('#sbg.show') && document.querySelector('#sheet .cx-th')); return e ? e.dataset.t : null });
       const open = async t => { await pg.evaluate(t => openThread(t), t); await until(() => th().then(x => x === t)); await pg.settle(500) };
@@ -168,9 +185,16 @@ const inputKit = pg => {
       const dropSheet = async () => { await pg.evaluate(() => { sbaDropLayers() }); await pg.settle(500) };
       await tab('mine'); await dropSheet(); await tab('disc'); await dropSheet();
       await incoming('切页签时的新消息'); await tab('mine');
+      await pg.evaluate(t => { THREADS.find(x => x.id === t).tmp = true }, T1);   // 已有的会话立刻打开（盖住页签）；要等返回的只剩还没在服务器建好的
       await lateGet(() => start(T1), () => tab('disc'));
       T(tag('在别的页签点开会话、返回前切回首页：不盖上去、不标已读'), (await th()) === null && reads() === 0 && (await unread()) > 0, [await th(), S.log, await unread()]);
       await close(); await tab('disc');
+      // 先画后取（#1630 第 2 项）
+      { S.snap = true; const go = hold('holdGet'); await start(T1); await until(() => th().then(x => x === T1));
+        T(tag('消息还没回来：弹层已打开，缓存里的消息可见'), /好的，我订场/.test(await msgsText()), await msgsText());
+        await typeIn('等的时候发'); await tapSend(); await until(() => pg.evaluate(() => MSGS.some(m => m.text === '等的时候发')));
+        go(); await pg.settle(700); S.snap = false;   // 旧返回按「发出请求那一刻」的快照回，里面还没有刚发的那条；发完之后才发出的读取看到的是真实状态
+        T(tag('读的途中发出的消息，不被旧返回盖掉'), /等的时候发/.test(await msgsText()), await msgsText()); await close() }
       await open(T1);
       T(tag('之后再点开：正常打开并标已读'), /点开时的新消息/.test(await msgsText()) && (await unread()) === 0, [await msgsText(), await unread()]);
     }

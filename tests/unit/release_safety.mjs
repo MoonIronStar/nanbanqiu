@@ -5,18 +5,19 @@
 // 登记表 tests/spec/release_contract.json 是棘轮：新增开关 / 存储键要先登记（逼人写明默认值与兼容性）；删接口、改默认值会红。
 //   重新生成建议值：NBQ_SNAPSHOT=1 node tests/unit/release_safety.mjs
 // 查不到：新功能对不对、真机（iOS 安装 / 微信 / 键盘）、旧前端 + 新库实测（docs/演练记录.md 标未测）。
-import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { loadReleaseContract } from '../lib/release_contract.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const walk = d => fs.readdirSync(path.join(DIR, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(js|html)$/.test(e.name) ? [path.join(d, e.name)] : []);
 const SRC = walk('src').map(f => [f, rd(f)]), ALL = SRC.map(x => x[1]).join('\n'), SW = rd('sw.js'), HANDLER = rd('server/api/handler.mjs'), MANUAL = rd('出事处理手册.md');
-const C = JSON.parse(rd('tests/spec/release_contract.json'));
+const C = loadReleaseContract(DIR);   // 12-25（T4）：主文件 + release_contract.d/*.json 合并后的整张表
 const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
 // ① 功能开关：登记的「正式站默认值」必须等于代码实际求值（NBQ_ENV=prod、本机没有任何覆盖）
 const flags = {};
-for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null }, nbqFF: (k, v) => v }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
+for (const m of ALL.matchAll(/^\s*const (NBQ_[A-Z0-9_]+_ON)=(.*);\s*$/gm)) { try { flags[m[1]] = !!vm.runInNewContext(m[2], { NBQ_ENV: 'prod', localStorage: { getItem: () => null }, nbqFF: (k, v) => v, nbqRemoteOn: () => false, nbqIntroPaused: () => false }) } catch (e) { flags[m[1]] = 'ERR ' + e.message } }
 for (const m of ALL.matchAll(/sbFlag\('(NBQ_[A-Z0-9_]+)',(true|false)\)/g)) flags[m[1]] = m[2] === 'true';   // 场边开关不一定以 _ON 结尾（NBQ_SB_PHOTO_POST，#603）：按 sbFlag 调用认，不按后缀认
 const declared = new Set([...ALL.matchAll(/(?:const|let|var)\s+(NBQ_[A-Z0-9_]+_ON)\b|window\.(NBQ_[A-Z0-9_]+_ON)\s*=[^=]|sbFlag\('(NBQ_[A-Z0-9_]+)'/g)].map(m => m[1] || m[2] || m[3]));   // 不管写在哪一行，只要出现声明就必须登记
 // ③ 远程熄灭（ADR 0017）：登记的开关在前台都走同一个求值入口 nbqFF（本地值 AND 未被远程关；读不到按没关）
@@ -28,11 +29,27 @@ T('③ sbFlag（场边开关）走 nbqFF', /const sbFlag=[^\n]*nbqFF\(k,/.test(A
   T('③ 本地开 + 没被关 = 开', a.nbqFF('NBQ_BUDDIES_ON', true) === true);
   T('③ 本地开 + 远程关 = 关', b.nbqFF('NBQ_BUDDIES_ON', true) === false && b.nbqFF('NBQ_SB_PHOTOS_ON', true) === false);
   T('③ 本地关 = 关（远程不能把本地关着的打开）', a.nbqFF('NBQ_UTR_ON', false) === false);
-  T('③ 别的功能不受影响', b.nbqFF('NBQ_RACKETS_ON', true) === true);
+  T('③ 别的功能不受影响', b.nbqFF('NBQ_UTR_ON', true) === true);
   T('③ 键名映射 NBQ_A2HS2_ON → off_a2hs2', a.nbqOffKey('NBQ_A2HS2_ON') === 'off_a2hs2');
   T('③ 接口返回只取 off_* 且为 true', JSON.stringify(a.nbqOffPick({ switches: { maintenance: true, off_x: true, off_y: false, 'off_Bad': true } })) === '["off_x"]');
   T('③ 接口返回异常 = null（调用方不改已记的）', a.nbqOffPick(null) === null && a.nbqOffPick({}) === null && a.nbqOffPick({ switches: 1 }) === null);
+  T('③ 库读不到时接口回空 switches = 没读到，不当成全部没关', a.nbqOffPick({ switches: {} }) === null);
 }
+// ③a 远程开放名单（ADR 0017 修订 1）：后台接口放行的 on_* = 登记的 remote_on，每个都对应一个已登记、正式站默认关、另有 off_* 能熄灭的开关
+{ const on = C.remote_on || [], api = ((rd('server/admin/api.mjs').match(/^const REMOTE_ON = \[([^\]]*)\];/m) || [, ''])[1].match(/\w+/g) || []);
+  T('③a 后台接口放行的 on_* = 登记的 remote_on', on.length > 0 && same(api, on), { api, on });
+  for (const k of on) T(`③a ${k} 键名合法，对应的开关已登记且正式站默认关`, /^on_[a-z0-9_]{1,40}$/.test(k) && C.flags['NBQ_' + k.slice(3).toUpperCase() + '_ON'] === false, k);
+  // 前台求值真值表：本机 1/0/无 × on_social × off_social × 预览/正式
+  const line = p => ALL.split('\n').find(l => l.startsWith(p)) || '', adm = rd('src/admin/script/0365-真数据_开关.js');
+  const ev = (env, local, sw) => vm.runInNewContext(['const NBQ_OFF=', 'const NBQ_ON=', 'const NBQ_REMOTE_KEYS=', 'const nbqOffKey=', 'const nbqFF=', 'const nbqRemoteOn=', 'const NBQ_SOCIAL_ON=', 'const NBQ_SOCIAL_ASK_ON='].map(line).join('\n') + ';[NBQ_SOCIAL_ON,NBQ_SOCIAL_ASK_ON,nbqRemoteOn("NBQ_BUDDIES_ON")]',
+    { NBQ_ENV: env, localStorage: { getItem: k => k === 'nbq_ff_social' ? local : k === 'nbq_off' ? JSON.stringify(sw.filter(x => x.startsWith('off_'))) : k === 'nbq_on' ? JSON.stringify(sw.filter(x => x.startsWith('on_'))) : null } });
+  for (const env of ['prod', 'staging']) for (const local of ['1', '0', null]) for (const on1 of [0, 1]) for (const off of [0, 1]) {
+    const sw = [...(on1 ? ['on_social', 'on_buddies', 'on_social_ask'] : []), ...(off ? ['off_social'] : [])], want = !off && (local === null ? env === 'staging' || !!on1 : local === '1'); let got; try { got = ev(env, local, sw) } catch (e) { got = [e.message] }
+    T(`③a ${env} 本机=${local} on=${on1} off=${off} → ${want ? '显示' : '不显示'}；没登记的功能远程打不开，「问清再去」两个环境都关（#2094）`, got[0] === want && got[1] === false && got[2] === false, got); }
+  const list = (src, re) => ((src.match(re) || [, ''])[1].match(/on_[a-z0-9_]+/g) || []);
+  T('③a 前台认的名单 = 登记的 remote_on', same(list(line('const NBQ_REMOTE_KEYS='), /=\[([^\]]*)\]/), on));
+  T('③a 后台「开放新功能」清单 = 登记的 remote_on', same([...((adm.match(/const RSW_ON=\[(.*?)\]\];/s) || [, ''])[1]).matchAll(/\['(on_[a-z0-9_]+)','/g)].map(m => m[1]), on));
+  T('③a 用了 nbqRemoteOn 的开关 = 登记的 remote_on', same([...ALL.matchAll(/^const (NBQ_[A-Z0-9_]+_ON)=.*nbqRemoteOn\('\1'\)/gm)].map(m => 'on_' + m[1].slice(4, -3).toLowerCase()), on)); }
 // ③ 后台「前台功能」清单（ADR 0017）：必须等于登记的开关（登记 = 可被远程关），键名 = off_<去前后缀小写>
 { const adm = rd('src/admin/script/0365-真数据_开关.js'), ff = (adm.match(/const RSW_FF=\[(.*?)\];/s) || [, ''])[1], items = (adm.match(/const RSW_ITEMS=\[(.*?)\]\];/s) || [, ''])[1];
   const ks = [...ff.matchAll(/\['(off_[a-z0-9_]+)','/g)].map(m => m[1]);   // 只扫 RSW_FF 一段：流程闸门开关在 RSW_ITEMS，不是前台功能
@@ -139,7 +156,7 @@ T('④ 全站不出现 localStorage / sessionStorage .clear() / deleteDatabase',
 
 // ⑤ 可观察
 const alertKeys = [...new Set([...(MANUAL.split('## 3.')[0].matchAll(/^###\s+2\.\d+.*$/gm))].flatMap(m => [...m[0].matchAll(/（([a-z_]+)）/g)].map(x => x[1])))];
-const SERVER = ['server', 'notify-worker', 'worker'].filter(d => fs.existsSync(path.join(DIR, d))).flatMap(d => { const w = x => fs.readdirSync(path.join(DIR, x), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : w(path.join(x, e.name))) : [path.join(x, e.name)]); return w(d) }).filter(f => /\.(mjs|js|sql)$/.test(f)).map(f => rd(f)).join('\n') + rd('schema.sql');
+const SERVER = ['server', 'notify-worker', 'worker'].filter(d => fs.existsSync(path.join(DIR, d))).flatMap(d => { const w = x => fs.readdirSync(path.join(DIR, x), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : w(path.join(x, e.name))) : [path.join(x, e.name)]); return w(d) }).filter(f => /\.(mjs|js|sql)$/.test(f)).map(f => rd(f)).join('\n') + readSchema(DIR);
 T('⑤ 手册 §2 的报警键能读出来（防正则失效）', alertKeys.length >= 10, alertKeys);
 for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库里真实存在（防手册与代码漂移）`, SERVER.includes(k));
 { const body = (fs.readFileSync(path.join(DIR, 'tools/site.mjs'), 'utf8').match(/version\.json'\), JSON\.stringify\(\{([^}]*)\}/) || [, ''])[1];
@@ -151,7 +168,8 @@ for (const k of alertKeys) T(`⑤ 手册里的报警键 ${k} 在服务端 / 库�
   T('⑥ 发布标记：同提交已有标记就跳过（ls-remote）', /ls-remote --tags origin/.test(st) && /deploy-\*-\$short/.test(st));
   T('⑥ 发布标记名 deploy-<UTC日期>-<7位提交号>', /tag="deploy-\$\(date -u \+%Y%m%d\)-\$short"/.test(st) && /short=\$\{GITHUB_SHA::7\}/.test(st));
   T('⑥ 标记是最后一步（冒烟失败时不会走到）', !/\n      - name:/.test(st.slice(st.indexOf('\n', 0) + 1)));
-  T('⑥ 全局权限仍是只读，只有 smoke job 给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 1); }
+  const sm = y.slice(y.indexOf('\n  smoke:'), y.indexOf('\n  backup:')), rv = y.slice(y.indexOf('\n  revert-draft:'), y.indexOf('\n  stale-alert:'));
+  T('⑥ 全局权限仍是只读，只有 smoke（打标记）和 revert-draft（推回退分支，#1912 第 7 项）给 contents: write', /^permissions:\n  contents: read/m.test(y) && (y.match(/contents: write/g) || []).length === 2 && /contents: write/.test(sm) && /contents: write/.test(rv)); }
 
 // ⑦ 线上没更新就报警（#1398 ③）：push 冒烟红且线上 ≠ 本次提交 → 固定标题 Issue 留言 @ 所有者；连续两次同一线上版本 = 事故
 { const y = rd('.github/workflows/smoke.yml'), j = y.slice(y.indexOf('\n  stale-alert:'));

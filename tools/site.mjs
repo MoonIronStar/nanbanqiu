@@ -115,7 +115,7 @@ export const latestMigration = () => migrations().pop() || null;
 export const GENERATED = ['index.html', 'materials.html', '_headers', 'manifest.webmanifest', 'version.json', '_routes.json', 'build.json'];
 // Pages Functions 只在这些路径上运行（其余静态文件直接给，不算函数调用次数）：
 //   /（跳城市网址）· /melbourne/ 等（按宽度载入手机版 / 网页版）· 旧 /pwa.html /web.html（导航请求跳城市网址）· server/site_route.mjs · 正式站 /materials 回首页 · /api · 分享短链接 /g、/p
-export const ROUTES = { version: 1, include: ['/', '/melbourne', '/melbourne/', '/sydney', '/sydney/', '/pwa', '/pwa.html', '/web', '/web.html', '/materials', '/materials.html', '/api/*', '/admin/api/*', '/g/*', '/p/*', '/w/*', '/melbourne/walls', '/melbourne/walls/', '/robots.txt', '/sitemap.xml'], exclude: [] };
+export const ROUTES = { version: 1, include: ['/', '/melbourne', '/melbourne/', '/sydney', '/sydney/', '/pwa', '/pwa.html', '/web', '/web.html', '/materials', '/materials.html', '/api/*', '/admin/api/*', '/g/*', '/p/*', '/w/*', '/c/*', '/a/*', '/b/*', '/melbourne/walls', '/melbourne/walls/', '/melbourne/courts', '/melbourne/courts/', '/robots.txt', '/sitemap.xml'], exclude: [] };
 
 // 预览站的 manifest：仓库里的 manifest 是给正式站用的（根网址 / 就是应用）；预览站的根是入口页，
 // 应用在 /pwa.html，所以「添加到主屏幕」后要从 /pwa.html 打开（不然会打开入口页）
@@ -150,8 +150,10 @@ export function indexHTML(sha, when) {
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>南伴球 预览</title>
-<script>/* 分享短链接 /g/码、/p/编号：预览站没有后端，落到入口页后按屏幕宽度转到手机端 / 网页端，用 #/g/码 的写法交给页面 */
-(function(){var m=location.pathname.match(/^[/]([gp])[/]([A-Za-z0-9]+)/);if(m)location.replace((innerWidth<=820?'/pwa.html':'/web.html')+location.search+'#/'+m[1]+'/'+m[2])})()</script>
+<script>/* 正式站打错网址：Pages 回落到本页，直接回首页（参数和 # 带上；/ 本身不跳，防死循环）。
+分享短链接 /g/码、/p/编号：预览站没有后端，落到入口页后按屏幕宽度转到手机端 / 网页端，用 #/g/码 的写法交给页面 */
+(function(){var l=location;if(/^(www[.])?nanbanqiu[.]app$/.test(l.hostname)&&l.pathname!=='/'){l.replace('/'+l.search+l.hash);return}
+var m=location.pathname.match(/^[/]([gp])[/]([A-Za-z0-9]+)/);if(m)location.replace((innerWidth<=820?'/pwa.html':'/web.html')+location.search+'#/'+m[1]+'/'+m[2])})()</script>
 <style>
 :root{--bg:#F2F4F2;--ink:#1B2620;--mut:#5F6D66;--g:#176B4D;--line:#E5E8E5}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
@@ -205,6 +207,7 @@ h1{margin:0 0 4px;font-size:22px;color:var(--g)}.note{margin:0 0 14px;color:var(
 <header><a class="back" href="index.html">← 预览首页</a><h1>宣传物料与素材索引</h1>
 <p class="note">${list.length} 张海报 + ${icons.length} 个空状态图标${topics.length ? ` + ${topics.length} 张专题设计` : ''} · 按标签筛选 · 点开看大图，长按或「保存大图」存到手机 · 带「示意」的海报里，时间、人数、位置只是排版示例${sha ? ` · 提交 ${esc(sha)}` : ''}${when ? ` · ${esc(when)}` : ''}</p>
 <div class="chips tabs" id="tabs"><button type="button" aria-pressed="true" data-t="g">素材</button><button type="button" aria-pressed="false" data-t="t">专题 ${topics.length}</button><button type="button" aria-pressed="false" data-t="a">资产库 ${assets.length}</button><button type="button" aria-pressed="false" data-t="e">元素库 ${elements.length}</button><button type="button" aria-pressed="false" data-t="i">待做方向</button></div>
+<input id="q" type="search" placeholder="搜文字、标题、风格、专题" aria-label="搜索海报" style="width:100%;max-width:420px;font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin:0 0 10px">
 <div class="chips" id="chips"></div></header>
 <main><div class="grid" id="grid"></div>
 <section id="assets" hidden><p class="note">做新海报时直接引用这些图层（配置里写 a='名字'）；定稿即冻结，要改另起 _v2。「用过」= 被几张现有海报引用。</p><div class="alist">${assets.map(a => `<div class="ai"><b>${esc(a.name)}</b><span class="k">${esc(a.kind)}</span><span class="u">${a.uses ? '用过 ' + a.uses + ' 张' : '未被海报用过'}</span><p>${esc(a.doc || '（无说明）')}</p><code>${esc(a.args)}</code></div>`).join('')}</div></section>
@@ -222,7 +225,9 @@ let mode='g';
 const P=D.filter(p=>!p.topic),T=D.filter(p=>p.topic),topics=[...new Set(T.map(p=>p.topic))];
 function chipsFor(list){$('chips').textContent='';list.forEach(t=>{const b=el('button','',t);b.type='button';b.setAttribute('aria-pressed',t===flt);b.onclick=()=>{flt=t;[...$('chips').children].forEach(c=>c.setAttribute('aria-pressed',c.textContent===t));draw()};$('chips').append(b)})}
 chipsFor(['全部',...[...new Set(P.flatMap(p=>[p.tone,...p.style]))]]);
-const vis=()=>mode==='t'?T.filter(p=>p.topic===flt):P.filter(p=>flt==='全部'||p.tone===flt||p.style.includes(flt));
+const words=()=>$('q').value.toLowerCase().split(/\\s+/).filter(Boolean);
+const hay=p=>[p.id,p.title,p.lines,p.style,p.tone,p.concept,p.use,p.topic,p.st].join(' ').toLowerCase();
+const vis=()=>words().length?D.filter(p=>words().every(w=>hay(p).includes(w))):mode==='t'?T.filter(p=>p.topic===flt):P.filter(p=>flt==='全部'||p.tone===flt||p.style.includes(flt));
 const src=(p,k)=>p.icon?'materials/icons/'+p.f+'.svg':(k==='thumb'&&p.th)||p.src||'materials/'+k+'/'+p.f+'.webp';
 function draw(){const g=$('grid');g.textContent='';vis().forEach(p=>{const c=el('button','card');c.type='button';const im=el('div','im'),i=new Image();if(p.size){const z=p.size.split(':');im.style.aspectRatio=z[0]+'/'+z[1]}if(p.icon){im.classList.add('ic');i.style.objectFit='contain'}i.src=src(p,'thumb');i.alt=p.title;i.loading='lazy';im.append(i);if(p.demo)im.append(el('span','bd','示意'));if(p.st)im.append(el('span','bd st',p.st));c.append(im,el('b','',p.title),el('small','',p.tone+' · '+p.style.join(' / ')));c.onclick=()=>open(p.id);g.append(c)})}
 function open(id){const v=vis();cur=v.findIndex(p=>p.id===id);if(cur<0)return;show();$('lb').classList.add('on');document.body.style.overflow='hidden'}
@@ -235,6 +240,7 @@ let x0=null;$('lb').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{
 function fromHash(){const h=location.hash.match(/^#(\\d+)$/);if(!h)return;const q=D.find(p=>p.id===+h[1]);if(q&&q.topic){if(mode!=='t')$('tabs').querySelector('[data-t=t]').click();flt=q.topic;chipsFor(topics);draw()}open(+h[1])}
 $('tabs').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(!t)return;[...$('tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));if(t==='g'||t==='t'){mode=t;flt=t==='t'?topics[0]||'':'全部';chipsFor(t==='t'?topics:['全部',...[...new Set(P.flatMap(p=>[p.tone,...p.style]))]]);draw()}$('chips').hidden=$('grid').hidden=t!=='g'&&t!=='t';$('assets').hidden=t!=='a';$('elements').hidden=t!=='e';$('ideas').hidden=t!=='i'};
 $('elements').onclick=e=>{const b=e.target.closest('button[data-say]');if(!b)return;const s=b.dataset.say;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>{b.textContent='已复制'},()=>{b.textContent=s});setTimeout(()=>{if(b.textContent==='已复制')b.textContent='复制指令'},1500)};
+$('q').oninput=()=>{if(!$('assets').hidden||!$('elements').hidden||!$('ideas').hidden)$('tabs').firstElementChild.click();draw()};
 draw();fromHash();addEventListener('hashchange',fromHash);
 </script></body></html>
 `;

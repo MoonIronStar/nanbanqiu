@@ -1,6 +1,6 @@
 {
   "说明": "ADR 0030 决定 4 两臂测试：键盘契约类浏览器测试在 aria 臂再跑一遍（run_all 自动注册 <id>@aria，环境变量 NBQ_KBARM=aria → preload 让页面当成 iOS 且开关强制开 = 默认 aria4）。三张表互斥：aria = 两臂都要绿；todo = aria 臂已知会红，修好后挪进 aria（只许减），写原因与期限；js_only = 测的是 js 机制本身，K7 删 js 时随之删改。用键盘替身（iosKbInit / kb_page / 模拟 visualViewport / 手动加 .kb）的测试文件必须出现在其中一张表里（unit/kb_two_arm 守）。K7（S5）删旧时整份删掉。来源：12-15 探测运行 49486672428（默认强制 aria4，280 项红 8 项）。",
-  "aria": ["frontend/growth_kb", "frontend/venue_pick", "frontend/invite_form", "frontend/kb_anchor", "frontend/rackets", "frontend/input_visible", "frontend/growth_write", "frontend/side", "frontend/side_scroll", "frontend/side_bar"],
+  "aria": ["frontend/growth_kb", "frontend/venue_pick", "frontend/invite_form", "frontend/kb_anchor", "frontend/rackets", "frontend/input_visible", "frontend/input_visible_2", "frontend/growth_write", "frontend/side", "frontend/side_scroll", "frontend/side_bar"],
   "todo": {},
   "js_only": {
     "frontend/kb_native": "断言默认 = js 与 js 外壳会动（对照臂本身）",

@@ -7,7 +7,7 @@ import { REPO } from './lib/repo.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 需要独立复核的路径（ADR 0012，11-13 收窄：只留公共层 / 接口 / 迁移；tools、.github、skills、测试辅助改为自助 + CI + 每周抽查）
 // 12-15（省额度）：只改 docs/ 与 .claude/skills/ 的 PR 不进这里 = 免独立复核，不开复核会话；tests/unit/decision_card.mjs 守着，别往这里加文档路径
-export const REVIEW = [/^src\/shared\/script\/(0130|0140|0155|0495)/, /^server\/(api|admin)\//, /^server\/migrations\//, /^schema\.sql$/, /^tests\/(run_all\.mjs|lib\/)/, /^functions\//];
+export const REVIEW = [/^src\/shared\/script\/(0130|0140|0155|0495)/, /^server\/(api|admin)\//, /^server\/migrations\//, /^schema\.sql$/, /^schema\.d\//, /^tests\/(run_all\.mjs|lib\/)/, /^functions\//];
 const toRe = p => { const d = p.endsWith('/'); let s = p.replace(/^\//, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'); return new RegExp('^' + s + (d ? '' : '$|^' + s + '/')) };
 // CODEOWNERS 里写了 @SMG562 的行 = 红线
 export const redLines = text => text.split('\n').filter(l => /^\//.test(l) && /@SMG562/.test(l)).map(l => toRe(l.trim().split(/\s+/)[0]));
@@ -32,7 +32,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pr = JSON.parse(gh(`${R}/pulls/${a}`));
   const files = JSON.parse(gh('--paginate', `${R}/pulls/${a}/files`, '--jq', '[.[]|{f:.filename,a:.additions,d:.deletions}]').replace(/\]\s*\[/g, ','));
   const L = levelOf(files.map(x => x.f), CO());
-  const runs = JSON.parse(gh(`${R}/actions/runs?head_sha=${pr.head.sha}&per_page=50`)).workflow_runs;
+  const runs = JSON.parse(gh(`${R}/actions/runs?head_sha=${pr.head.sha}&per_page=100`)).workflow_runs;
   const st = w => { const r = runs.filter(x => x.path === `.github/workflows/${w}.yml`).sort((x, y) => x.created_at < y.created_at ? 1 : -1)[0]; return r ? (r.status === 'completed' ? (r.conclusion === 'success' ? '✅' : '❌') : '⏳') : '—' };
   const add = files.reduce((s, x) => s + x.a, 0), del = files.reduce((s, x) => s + x.d, 0);
   const mig = files.some(x => /^server\/migrations\//.test(x.f));

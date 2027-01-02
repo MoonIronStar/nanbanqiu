@@ -33,12 +33,21 @@ T('nbqIntroIsNew：第一次显示 15 天前 → 老用户', ctx.nbqIntroIsNew({
 // 开关按环境（#203，11-13 正式站打开）：把 0502 的 NBQ_INTRO 放进沙盒，按 NBQ_ENV 逐个核对
 { const src = fs.readFileSync(path.join(DIR, 'src/shared/script/0502-首页引导条.js'), 'utf8');
   const i = src.indexOf('const NBQ_INTRO_ON='), j = src.indexOf('})();', i) + 5;
-  const on = (env, ff, off) => { const c = vm.createContext({ nbqFF: (k, v) => !!v && !off, NBQ_ENV: env, localStorage: { getItem: k => k === 'nbq_ff_intro' ? ff : null }, location: { hash: '', pathname: '/' } });
-    vm.runInContext(src.slice(i, j) + ';this.r=NBQ_INTRO.on', c); return c.r };
+  const rules = fs.readFileSync(path.join(DIR, 'src/shared/script/0501-首页引导条_规则.js'), 'utf8');
+  const on = (env, ff, off, at) => { const NOW = at === undefined ? Date.parse('2027-03-01T00:00:00Z') : at;   // 默认假装已过恢复时间；澳网期间的用例单独传时刻
+    const c = vm.createContext({ nbqFF: (k, v) => !!v && !off, NBQ_ENV: env, localStorage: { getItem: k => k === 'nbq_ff_intro' ? ff : null }, location: { hash: '', pathname: '/' }, Date: class extends Date { static now() { return NOW } }, String });
+    vm.runInContext(rules + ';' + src.slice(i, j) + ';this.r=NBQ_INTRO.on', c); return c.r };
   const force = (env, search) => { const c = vm.createContext({ nbqFF: (k, v) => v, NBQ_ENV: env, localStorage: { getItem: () => null }, location: { hash: '', pathname: '/', search } });
     vm.runInContext(src.slice(i, j) + ';this.r=NBQ_INTRO.force', c); return c.r };
   T('开关：源码里找得到 NBQ_INTRO', i > 0 && j > i);
   for (const e of ['prod', 'staging', 'preview']) T('开关：' + e + ' 默认开', on(e, null) === true);
+  // 澳网期间暂停（12-22）：2027-02-01 00:00 墨尔本 = 2027-01-31T13:00:00Z 之前环境默认关，到点自动开
+  const AT = t => Date.parse(t);
+  for (const e of ['prod', 'staging', 'preview']) T('暂停：' + e + ' 在 12-22 / 澳网期间 → 关', on(e, null, false, AT('2026-12-22T00:00:00Z')) === false && on(e, null, false, AT('2027-01-20T00:00:00Z')) === false);
+  T('暂停：到点前 1 毫秒仍关，整点起开（2 月 1 日 0 点墨尔本）', on('prod', null, false, AT('2027-01-31T12:59:59.999Z')) === false && on('prod', null, false, AT('2027-01-31T13:00:00Z')) === true);
+  T('暂停：之后一直开', on('prod', null, false, AT('2027-06-01T00:00:00Z')) === true);
+  T('暂停期间本机 nbq_ff_intro=1 仍可强制开（预览 / 测试用）', on('none', '1', false, AT('2026-12-22T00:00:00Z')) === true && on('staging', '1', false, AT('2026-12-22T00:00:00Z')) === true);
+  T('暂停期间远程熄灭仍有效', on('prod', null, true, AT('2027-03-01T00:00:00Z')) === false);
   T('开关：本地 / 测试域名（none）默认关', on('none', null) === false);
   T('开关：本地设 nbq_ff_intro=1 打开', on('none', '1') === true);
   T('开关：后台远程熄灭（off_intro，#602）→ 关，正式站也一样', on('prod', null, true) === false && on('none', '1', true) === false);

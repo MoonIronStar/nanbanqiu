@@ -1,5 +1,6 @@
 // 11-04 开打后 30 分钟内仍可申请：发送程序的「已开打就不推」规则要和数据库、前台的 30 分钟一致。
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); };
 const R = await import(pathToFileURL(path.join(DIR, 'server/notify/rules.mjs')).href);
@@ -18,9 +19,12 @@ T('申请已被处理 → 仍判已处理', stale('request', 5, { applicantStatu
 const A = R.pushText({ kind: 'request' }, { actorName: 'Han', applicantEta: 15, game: { starts_at: at(1), tz: 'Australia/Melbourne', venue: 'TW' }, now });
 T('开打后的申请推送：标题带预计到场分钟', A.title === 'Han 想加入，预计 15 分钟到', A.title);
 T('开打前的申请推送：不带预计分钟（保持原样）', R.pushText({ kind: 'request' }, { actorName: 'Han', applicantEta: 15, game: { starts_at: at(-60), tz: 'Australia/Melbourne' }, now }).title === 'Han 申请加入你的球局');
+const C = { actorName: 'Han', userId: 'u1', game: { starts_at: at(-60), tz: 'Australia/Melbourne', called_off_at: at(0) } };
+T('全场没打成：推送和邮件主题不说「取消」', R.pushText({ kind: 'game_cancelled' }, C).title === 'Han 说这场没打成' && R.emailSubject('change', [{ kind: 'game_cancelled' }], C).startsWith('这场没打成'));
+T('真取消：文案照旧', R.pushText({ kind: 'game_cancelled' }, { ...C, game: { ...C.game, called_off_at: null } }).title === 'Han 取消了球局');
 T('申请超时的推送文案不再写「失效」', !R.pushText({ kind: 'expired' }, { game: { starts_at: at(1), tz: 'Australia/Melbourne' } }).title.includes('失效'));
 // 和数据库 / 前台写同一个数
-const sql = rd('server/migrations/20261104_late_join.sql'), schema = rd('schema.sql');
+const sql = rd('server/migrations/20261104_late_join.sql'), schema = readSchema(DIR);
 T('迁移和 schema.sql 都用「开打 + 30 分钟」', sql.includes("starts_at + interval '30 minutes' <= now()") && schema.includes("starts_at + interval '30 minutes' <= now()"));
 T('申请截止不再被开打截断（迁移、schema 都没有 least(…, p_start)）', !/least\(greatest\(p_created/.test(sql) && !/least\(greatest\(p_created/.test(schema));
 T('迁移带上预计到场分钟列、开打后不能直接加入、人齐了只许改 filled', sql.includes('eta_min smallint') && sql.includes("join_not_allowed', 'started'") && sql.includes("p - 'filled' = '{}'::jsonb"));

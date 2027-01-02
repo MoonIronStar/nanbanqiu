@@ -8,7 +8,7 @@ function passHTML0(c){const st=stateOf(c);
   const people=seatsHTML(c,st);
   return `<div class="pass">${BAND?`<div class="pass-band ${BAND[0]}">${BAND[1]?`<svg><use href="#${BAND[1]}"/></svg>`:''}${esc(BAND[2])}</div>`:''}
     <div class="pass-main"><div class="pass-day">${dateLine(c.start)}</div><div class="pass-time num"><b>${hm(c.start)}</b><span>– ${hm(c.end)}</span>${lt(c.start)}</div>
-      <a class="pass-place" href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)} · ${c.dist.toFixed(1)} km</small></span><svg class="go" width="16" height="16"><use href="#i-ch"/></svg></a>
+      <a class="pass-place"${c.v.tbd?'':` href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"`}><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)}${c.v.tbd?'':` · ${c.dist.toFixed(1)} km`}</small></span>${c.v.tbd?'':'<svg class="go" width="16" height="16"><use href="#i-ch"/></svg>'}</a>
       <div class="pass-meta"><div><small>玩法</small><b>${TYPE[c.game_type]}</b></div><div><small>水平</small><b>${lvl(c)}</b></div><div><small>场地</small><b>${surfTxt(c.v)}</b></div></div>
       ${gxHTML(c)}${c.note?`<div class="note">${esc(c.note)}</div>`:''}</div>
     ${privHTML(c)}
@@ -26,7 +26,7 @@ function renderDetail(){
   $('#dAct').innerHTML={
     open:`${lateNote(c)}<button class="btn btn-p" data-a="apply">申请加入</button>`,
     pending:`<button class="btn btn-s" data-a="leave">撤回申请</button>${safe}`,
-    approved:`<div class="row2"><button class="btn btn-s" data-a="ics"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div><button class="btn btn-link red" data-a="leave">取消参加</button>${safe}`,
+    approved:`<div class="row2"><button class="btn btn-s" data-a="ics"><svg><use href="#i-cal"/></svg>加入日历</button>${c.v.tbd?'':`<a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a>`}</div>${+c.start+LATE_JOIN>NOW?'<button class="btn btn-link red" data-a="leave">取消参加</button>':''}${safe}`,
     host:`<button class="btn btn-p" data-a="share"><svg><use href="#i-share"/></svg>分享球局</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame">取消球局</button></div>`,
     full:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button><button class="btn btn-link" data-a="create">自己发起一局</button>`,
     rejected:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button>`,cancelled:`<button class="btn btn-p" data-a="explore">看看附近其他球局</button>`,
@@ -39,7 +39,8 @@ function renderDetail(){
 // 底栏 #dAct 高度会变（发起人快开打时叠分享 + 链接 + 自动失效提示 + 还缺人卡，约 250–330px）：
 // 量它的真实高度写进 --act-h，.pscroll 底部留白跟着走，最后一个申请行才不会被盖住（12-18 逃逸缺陷，tests/frontend/dact_overlap.js）
 (function(){const bar=document.getElementById('dAct'),box=document.getElementById('detail');if(!bar||!box)return;
-  const set=()=>{const h=Math.ceil(bar.getBoundingClientRect().height);if(h>0)box.style.setProperty('--act-h',h+'px');else box.style.removeProperty('--act-h')};
+  // --dact-h 写在外层：底部提示条（#pnbar）是详情页的兄弟节点，读不到 --act-h
+  const set=()=>{const h=Math.ceil(bar.getBoundingClientRect().height),out=box.parentNode.style;if(h>0){box.style.setProperty('--act-h',h+'px');out.setProperty('--dact-h',h+'px')}else{box.style.removeProperty('--act-h');out.removeProperty('--dact-h')}};
   if(typeof ResizeObserver==='function')new ResizeObserver(set).observe(bar);
   if(typeof MutationObserver==='function')new MutationObserver(set).observe(bar,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
   set()})();

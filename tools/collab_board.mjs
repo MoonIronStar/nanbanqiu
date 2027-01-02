@@ -5,7 +5,7 @@
 // 做三件事：① 给 PR 打标签（球在作者 / 球在所有者 / 球在复核 / 等CI / 可合并）；② 球换手时在 PR 上评论一次（按 球+原因+提交号 去重；每周最多一次「久没动」提醒）；
 //   ③ 更新置顶 Issue「协作看板」的正文（内容没变不写）；红线集合变了就在看板里 @所有者 一次。
 // 安全：只读 PR 元数据，不执行 PR 里的任何代码（工作流只用默认分支的版本）；评论正文只做正则匹配，不进 shell；机器人的评论不算「独立复核」（pr_merge.sh 认的字符串在提醒里写成占位符）。
-import { collect } from './review_state.mjs';
+import { collect, trusted } from './review_state.mjs';
 import { REPO } from './lib/repo.mjs';
 import { execFile, execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { levelOf, redLines, coOwns } from './decision_card.mjs'; import { carries } from './review_carry.mjs';
@@ -19,6 +19,11 @@ export const SYNC_LOOP = 2;
 // 11-13（#266）：也认 sync_main.sh 写的「合并 origin/main，为快进合并做准备」（以前只认英文，脚本同步全算 0 次，提示从没触发）
 export const syncsOf = commits => commits.filter(c => (c.parents || []).length > 1 && /^(Merge (remote-tracking )?(branch )?'?(origin\/)?main\b|合并 (origin\/)?main(?![\w\/-]))/.test(c.message || '')).length;
 export const syncText = (p, n) => `<!-- nbq-syncloop:${p.number} -->\n@${p.author} 这个 PR 已经合并 main ${n} 次了。CI 绿、能快进时**不要再同步**：在这里留一句「【可合 ${p.sha.slice(0, 7)}】」，所有者会话当场 \`bash tools/pr_merge.sh ${p.number}\`（GitHub 的 Approve 不是闸门，不用对头提交）。只有 \`pr_merge.sh ${p.number} --check\` 明确报「不能快进」才再 \`bash tools/sync_main.sh\` 一次。\n\n> 自动消息（协作看板），每个 PR 只提醒一次。`;
+// 12-21（#1603）：PR 太大 / 活太久 = 该拆。提交数 > SPLIT_COMMITS（相对 main 领先的提交）或存活 > SPLIT_HOURS 小时，提示拆小（一个 PR 一件事）；每个 PR 只提示一次，机器人的 PR 不发；看板里一律标 ✂️，PR 上的评论只发「提交 > 8」或「已转 Ready 且存活 > 24h」的（旧草稿太多，一次性全发太吵）。
+export const SPLIT_COMMITS = 8, SPLIT_HOURS = 24;
+export const splitOf = (p, now) => { const why = []; if ((p.ahead || 0) > SPLIT_COMMITS) why.push(`${p.ahead} 个提交（> ${SPLIT_COMMITS}）`); const h = (now - Date.parse(p.created || now)) / 36e5; if (h > SPLIT_HOURS) why.push(`已存活 ${Math.floor(h)} 小时（> ${SPLIT_HOURS}）`); return why.length ? why : null };
+export const splitKey = p => `nbq-split:${p.number}`;
+export const splitText = (p, why) => `<!-- ${splitKey(p)} -->\n@${p.author} 这个 PR ${why.join('、')}，提示拆分：一个 PR 一件事、手写改动 ≤ 200 行。默认方案：${(p.ahead || 0) > SPLIT_COMMITS ? '把已经做完的一块先合掉（land_pr），剩下的另开分支' : '本周内合掉（land_pr）或关闭；内容多就先合一块再拆'}；不拆请在这里留一句理由。\n\n> 自动消息（协作看板，每个 PR 只提示一次）。`;
 export const BALL = { author: '球在作者', owner: '球在所有者', review: '球在复核', ci: '等CI', merge: '可合并' };
 const COLOR = { author: 'fbca04', owner: 'd93f0b', review: '5319e7', ci: 'c5def5', merge: '0e8a16' };
 const NAME = { tests: '浏览器测试', fast: 'tests-fast' };
@@ -32,7 +37,7 @@ export const stuckText = p => `<!-- ${stuckKey(p)} -->\n@${p.author} 这个提�
 // carry(旧提交) → 真/假：旧提交的「通过」能否沿用到当前提交（只多合并了 main，判据 = tools/review_carry.mjs，和 pr_merge.sh 同一份）。
 //   11-12：以前看板不认沿用，pr_merge 放行的 PR 看板仍喊「需要独立复核」（#197）
 export function reviewState(comments, sha, carry = () => false) {
-  const { pass, fix } = collect(comments.filter(c => !c.bot).map(c => c.body)), cur = sha.slice(0, 7);   // 解析统一在 tools/review_state.mjs（#201）
+  const { pass, fix } = collect(comments.filter(c => !c.bot && !c.outsider).map(c => c.body)), cur = sha.slice(0, 7);   // 解析统一在 tools/review_state.mjs（#201）
   if (pass.includes(cur)) return 'pass';
   if (fix.includes(cur)) return 'fix';
   if (pass.some(o => carry(o))) return 'pass';
@@ -44,7 +49,7 @@ const fetchPr = n => { if (!fetched.has(n)) { try { execFileSync('git', ['fetch'
 export const gitCarry = (n, sha) => old => fetchPr(n) && carries(old, sha, 'origin/main').carry;
 // 11-16（#310）：含数据库改动的 PR，db-parity 在「库结构最后一次改动」之后有没有通过——和 pr_merge.sh ④ / merge_gate.mjs 同一份实现（tools/merge_drift.sh --db-parity），这里只取结果。
 //   取不到（没拉到提交 / 读不到运行记录）= null（不确定）：看板不替所有者「认定在等」，宁可不提醒也不乱提醒
-export const dbFiles = files => files.filter(f => /^(schema\.sql|server\/migrations\/)/.test(f) && f !== 'server/migrations/_bundle.sql');   // _bundle.sql 是生成文件（ADR 0011），不算
+export const dbFiles = files => files.filter(f => /^(schema\.sql|schema\.d\/|server\/migrations\/)/.test(f) && f !== 'server/migrations/_bundle.sql');   // _bundle.sql 是生成文件（ADR 0011），不算
 // 取 db-parity 结果：运行的是 **origin/main 上的** merge_drift.sh（不依赖检出：协作看板 job 是稀疏检出，只有几个脚本；也不运行 PR 里的代码）。
 //   `bash -c <脚本内容> tools/merge_drift.sh ...`：$0 仍是 tools/merge_drift.sh，脚本里的 cd "$(dirname "$0")/.." 才回到仓库根。
 //   11-16 教训：第一版直接 `bash tools/merge_drift.sh`，在 Actions 里「找不到文件」（退出码 127），被当成「不确定」悄悄放过，功能在线上整个失效而没人知道——
@@ -71,17 +76,19 @@ export function classify(p, now = Date.now()) {
   const bad = Object.keys(NAME).filter(k => p.ci[k] === 'failure');
   if (bad.length) return R('author', `CI 红（${bad.map(k => NAME[k]).join('、')}）`, '看注解修；偶发失败先只重跑失败项一次');
   if (Object.keys(NAME).some(k => p.ci[k] === 'stuck')) return R('author', `CI 卡在排队超过 ${STUCK_MIN} 分钟（多半是 GitHub 平台故障）`, stuckNext);
+  // 12-25（复盘 12-24 §11.7，提速）：要独立复核的 PR，CI 还在跑时就把球给复核——复核和 CI 同时进行，不再等 CI 绿了才喊（#1885 因此多等一轮）
+  if (Object.keys(NAME).some(k => p.ci[k] === 'pending') && p.level === 'review' && !['pass', 'fix'].includes(p.review)) return R('review', p.review === 'rereview' ? '改动后需要重新复核（CI 在跑，复核可以同时做）' : '需要独立复核（CI 在跑，复核可以同时做）', '现在就另开一个没看过过程的会话只读复核，不用等 CI；在 PR 留言复核结论（通过就写「独立复核：通过 <提交号前7位>」）');
   if (Object.keys(NAME).some(k => p.ci[k] === 'pending')) return R('ci', 'CI 在跑', '等待，无需操作');
   if ([p.ci.tests, p.ci.fast].filter(v => v === 'none').length === 1) return R('author', 'CI 没有对这个提交跑完（转 Ready 没触发 / 被取消）', '转回草稿再转 Ready，或推一个小提交');
   if (p.level === 'review' && p.review !== 'pass') {
     if (p.review === 'fix') return R('author', '独立复核结论「要改」', '按复核意见改，推完在 PR 留言「已改，请重新复核 <提交号前7位>」');
     return R('review', p.review === 'rereview' ? '改动后需要重新复核' : '需要独立复核', '另开一个没看过过程的会话只读复核，在 PR 留言复核结论（通过就写「独立复核：通过 <提交号前7位>」，写明看了什么、风险、怎么回退）');
   }
-  // 11-16（#310）：含数据库改动、db-parity 还没在库结构最后一次改动之后通过 = 球在所有者（只有所有者能在正式库跑迁移）。
-  //   以前这里会对共同所有者说「可以合并了」，作者撞上 pr_merge.sh 的闸门才发现要等迁移，所有者也没人通知。判断来自事实（db-parity 运行记录），不靠「迁移已跑」留言约定。
-  if (p.db?.changed && p.db.parity === false) return { ...R('owner', '含数据库改动：等所有者先在正式库跑迁移，再跑 db-parity', `所有者：在正式库 nanbanqiu-au 跑迁移（${p.db.files.join('、')}），再在 Actions 手动跑 db-parity；✅ 后看板自动放行。作者先别合前端`), ownerAct: 'migrate' };
+  // 12-22（#1636）：正式库迁移已自动（ADR 0012 第 10 条）：land_pr.sh 自己先跑测试库、再跑正式库并等 db-parity；只有被检查拦下才 @ 所有者。
+  //   所以含库改动、db-parity 还没过时球不再给所有者，只在下一步里提醒作者用 land_pr.sh（ownerActPost 保留给将来「被拦下」的情形）。
+  const dbn = p.db?.changed && p.db.parity === false ? `；含库结构改动（${p.db.files.join('、')}）：用 \`bash tools/land_pr.sh ${p.number}\`，它会自动在正式库跑迁移并等 db-parity，只有迁移被检查拦下才会 @ 所有者` : '';
   // 11-11：落后 main 不再把球推给作者——pr_merge.sh 自己判断（只多文档 / 文件不重叠自动放行，否则提示 sync_main.sh），省掉不必要的合 main 和重跑
-  const bh = p.behind > 0 ? `（main 前进了 ${p.behind} 个提交：只多文档 / 文件不重叠会自动放行，否则它会提示 \`bash tools/sync_main.sh\`）` : '';
+  const bh = dbn + (p.behind > 0 ? `（main 前进了 ${p.behind} 个提交：只多文档 / 文件不重叠会自动放行，否则它会提示 \`bash tools/sync_main.sh\`）` : '');
   const loop = (p.syncs || 0) >= SYNC_LOOP ? `（已合并 main ${p.syncs} 次，别再同步，留【可合 ${p.sha.slice(0, 7)}】）` : '';
   // 11-13（#241 同类第二次）：作者本人在 .github/CO_OWNERS 里 = 共同所有者，红线 PR 自己就能合，不用等所有者、不用 Approve
   if (p.level === 'owner' && p.coOwner) return R('merge', '红线文件：你是共同所有者，可自行合并（不用等 Approve）' + loop, `CI 全绿后 \`bash tools/pr_merge.sh ${p.number}\`${bh}；只有正式库迁移 / 登录密钥权限 / 部署 / 删除才找所有者`);
@@ -123,12 +130,17 @@ export function ownerActPost(p, c, comments, now) {
 }
 export const idleText = (p, c, now) => `<!-- nbq-idle:${isoWeek(now)} -->\n@${p.author} 这个 PR 已 ${c.idle} 天没动（${c.reason}）。默认方案：本周内推进；不做了就转草稿并在这里留一句结论，或关闭。`;
 export const already = (comments, key) => comments.some(c => c.body.includes(`<!-- ${key} -->`));
-export const labelsFor = (current, ball) => [...current.filter(l => !Object.values(BALL).includes(l)), BALL[ball]];
+// 01-02（#2207）：只加新球标签、去掉旧球标签，绝不整组覆盖（PUT）——读标签到写回隔了十几秒，覆盖会冲掉这期间别人贴的「自动合并」，或把人摘掉的贴回来
+export function setBall(url, current, ball, call) {
+  const want = BALL[ball], old = current.filter(l => l !== want && Object.values(BALL).includes(l));
+  if (!current.includes(want)) call('-X', 'POST', url, '-f', `labels[]=${want}`);
+  for (const l of old) { try { call('-X', 'DELETE', `${url}/${encodeURIComponent(l)}`) } catch (e) { if (!/HTTP 404/.test(String(e.stderr || e.message))) throw e } }   // 404 = 已经不在了
+}
 export const ownerKey = rows => rows.filter(r => r.c.ball === 'owner').map(r => r.p.number).sort((a, b) => a - b).join(',');
 
 const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、复核留言、红线级别自动推出；球换手时机器人会在 PR 上 @ 对应的人并给出下一步命令，所以**不用另外汇报进度**。
 - 标签 \`球在作者 / 球在复核 / 球在所有者 / 等CI / 可合并\` 随状态自动更新，可直接按标签筛选。
-- **所有者只处理四类事**：红线 PR（当场点头）、含数据库改动的 PR（先在正式库跑迁移，再跑 db-parity；PR 上会直接 @ 你并每天提醒，最多 3 次）、每日真机、每周一周报；需要你处理的 PR 集合变化时这里会 @ 一次。
+- **所有者只处理四类事**：红线 PR（当场点头）、迁移被安全检查拦下的 PR（手动执行；正常的库改动由 land_pr.sh 自动跑，不用管）、每日真机、每周一周报；需要你处理的 PR 集合变化时这里会 @ 一次。
 - 提问格式固定「默认方案 + 一句理由 + 不回复就按它做」，24 小时无异议即生效（#87）；协作者在 Issue 里只回「N 做完 / N 不做 + 理由 / N 卡住 + 在哪」。
 - **这套通知本身也能改**：哪类消息漏了 / 太吵 / 写得不清，在 #216 回「通知：想改什么 + 理由」，两边都能提 PR（说明见 docs/协作分工.md §6）；改了会自动通知对方。
 - 在制品（非草稿 PR）上限：**每个作者 ${WIP_LIMIT} 个**（#229，11-13：两人都能合并后不再全仓共 ${WIP_LIMIT} 个）。`;
@@ -138,6 +150,7 @@ const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、
 //   规则：每个提交在 PR 评论里留标记 nbq-main:<提交号前 7 位>，重复运行不重发；一次运行一个 PR 最多一条（汇总这次的所有相关提交）；
 //   机器人的 PR 不发；一律 @ PR 作者（提交作者是会话署名，对不上 PR 作者，不按它判断）；跳过合并提交（「合并 origin/main」的改动文件是另一条线的全部改动，
 //   会把没改的文件说成同改；那些改动的原始提交本身也在时间窗里）。纯函数，网络在 main() 里。
+//   12-24（复盘 12-24 L4）：草稿 PR 只发「提到你」，不发「同改」（等人时不动底座，Ready 前只同步一次；草稿的同改提醒只会叫醒会话、诱导反复并 main）。
 export const MAIN_WINDOW_H = 12;                                  // 看板每 6 小时兜底跑一次：看最近 12 小时，漏一次也补得上（评论按提交去重）
 export const mainKey = sha => `nbq-main:${sha.slice(0, 7)}`;
 const mentionRe = n => new RegExp(`(^|[^\\w&/#])#${n}(?!\\d)`);
@@ -148,7 +161,7 @@ export function mainNotices(prs, commits) {
     const re = mentionRe(pr.number), mine = new Set(pr.files || []), hits = [];
     for (const c of commits) {
       if (c.parents > 1 || already(pr.comments || [], mainKey(c.sha))) continue;
-      const same = c.files.map(f => f.filename).filter(f => mine.has(f));
+      const same = pr.draft ? [] : c.files.map(f => f.filename).filter(f => mine.has(f));   // 12-24（复盘 L4，R038）：草稿不报「同改」——三天半 903 条、111 个草稿每次都被叫醒；转 Ready 时 land_pr / sync_main 会一次并好。「提到你」照发
       const lines = [...String(c.message || '').split('\n'), ...c.files.flatMap(f => String(f.patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1)))];
       const said = lines.find(l => re.test(l));
       if (same.length || said) hits.push({ c, same, said });
@@ -164,7 +177,7 @@ export function mainNotices(prs, commits) {
 //   从 PR 描述「依赖 PR：…」那一行取 #号；依赖的 PR 已合并 → 在这个 PR 上 @ 作者一次（按依赖号去重），写明三步。草稿 / Ready 都发，所有者自己的 PR 和机器人不发。
 export const depsOf = body => { const m = /依赖 PR[：:][ \t]*([^\n]*)/.exec(body || ''); return m ? [...new Set([...m[1].matchAll(/#(\d+)/g)].map(x => +x[1]))] : [] };
 export const depKey = dep => `nbq-dep:${dep}`;
-export const depText = (p, dep) => `<!-- ${depKey(dep)} -->\n@${p.author} #${dep} 已合并，这个 PR 依赖它，可以往下走了：\n1. \`bash tools/sync_main.sh\` 把 main 合进来（GitHub 若已把基改成 main 就不用再改基）；\n2. 看 PR 的 Files changed：只该剩你自己的改动，不该再出现 #${dep} 的文件，再本地测；\n3. 测过后 \`bash tools/pr_state.sh ${p.number} ready\` 转 Ready（你的非草稿在制品 ≤ ${WIP_LIMIT}）。\n\n> 自动消息（协作看板，依赖链）。每个依赖只提醒一次，不用回复。`;
+export const depText = (p, dep) => `<!-- ${depKey(dep)} -->\n@${p.author} #${dep} 已合并，这个 PR 依赖它，可以往下走了：\n1. \`bash tools/sync_main.sh --always\` 把 main 合进来（GitHub 若已把基改成 main 就不用再改基）；\n2. 看 PR 的 Files changed：只该剩你自己的改动，不该再出现 #${dep} 的文件，再本地测；\n3. 测过后 \`bash tools/pr_state.sh ${p.number} ready\` 转 Ready（你的非草稿在制品 ≤ ${WIP_LIMIT}）。\n\n> 自动消息（协作看板，依赖链）。每个依赖只提醒一次，不用回复。`;
 export function depNotices(prs, merged) {
   const out = [];
   for (const p of prs) {
@@ -178,7 +191,7 @@ export function render(rows, now = Date.now()) {
   const order = ['owner', 'review', 'author', 'merge', 'ci'], wipBy = {};
   for (const r of rows) if (!r.p.draft && !/\[bot\]$/.test(r.p.author)) wipBy[r.p.author] = (wipBy[r.p.author] || 0) + 1;
   const wipTxt = Object.entries(wipBy).map(([a, n]) => `${a} ${n} / ${WIP_LIMIT}${n > WIP_LIMIT ? ' ⚠ 超限：先合并 / 转草稿 / 关掉旧的' : ''}`).join(' · ') || '0';
-  const line = r => `| #${r.p.number} | ${r.p.author} | ${r.p.draft ? '草稿' : BALL[r.c.ball]} | ${r.c.reason} | ${r.c.next.replace(/\|/g, '/')} | ${r.c.idle} 天 |`;
+  const line = r => `| #${r.p.number} | ${r.p.author} | ${r.p.draft ? '草稿' : BALL[r.c.ball]} | ${r.c.reason}${r.p.author.endsWith('[bot]') || !splitOf(r.p, now) ? '' : ' ✂️该拆：' + splitOf(r.p, now).join('、')} | ${r.c.next.replace(/\|/g, '/')} | ${r.c.idle} 天 |`;
   const body = order.map(b => [b, rows.filter(r => r.c.ball === b && !r.p.draft)]).filter(([, g]) => g.length).map(([b, g]) => `### ${BALL[b]}（${g.length}）\n| PR | 作者 | 状态 | 原因 | 下一步 | 闲置 |\n|---|---|---|---|---|---|\n${g.map(line).join('\n')}`);
   const dr = rows.filter(r => r.p.draft); if (dr.length) body.push(`### 草稿（${dr.length}）\n| PR | 作者 | 状态 | 原因 | 下一步 | 闲置 |\n|---|---|---|---|---|---|\n${dr.map(line).join('\n')}`);
   return `${GUIDE}\n\n**在制品**（每人 ≤ ${WIP_LIMIT}）：${wipTxt}\n\n${body.join('\n\n') || '（没有开着的 PR）'}`;
@@ -199,8 +212,8 @@ export async function gather(R, now = Date.now()) {
   const reads = await pool(await listA(`repos/${R}/pulls?state=open&per_page=100`), CONCURRENCY, async x => {
     // 改动文件用 compare（main...提交，和 pr_merge.sh 看到的一致）；PR 的 files 接口在 main 前进后会滞后，把别人已合并的文件也算进来
     const [cmp, runs, comments, commits, mergeable] = await Promise.all([
-      ghA(`repos/${R}/compare/main...${x.head.sha}`, '--jq', '{files:[.files[].filename],behind:.behind_by}').then(JSON.parse),
-      ghA(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=50`).then(t => JSON.parse(t).workflow_runs),
+      ghA(`repos/${R}/compare/main...${x.head.sha}`, '--jq', '{files:[.files[].filename],behind:.behind_by,ahead:.ahead_by}').then(JSON.parse),
+      ghA(`repos/${R}/actions/runs?head_sha=${x.head.sha}&per_page=100`).then(t => JSON.parse(t).workflow_runs),
       listA(`repos/${R}/issues/${x.number}/comments?per_page=100`),
       x.draft ? [] : listA(`repos/${R}/pulls/${x.number}/commits?per_page=100`),
       x.draft ? '' : ghA(`repos/${R}/pulls/${x.number}`, '--jq', '.mergeable_state').then(t => t.trim()),
@@ -209,10 +222,10 @@ export async function gather(R, now = Date.now()) {
   });
   return reads.map(({ x, cmp, runs, commits, mergeable, ...r }) => {
     const files = cmp.files, st = w => runState(runs, w, now);
-    const comments = r.comments.map(c => ({ body: c.body || '', bot: c.user?.type === 'Bot', at: c.created_at }));
+    const comments = r.comments.map(c => ({ body: c.body || '', bot: c.user?.type === 'Bot', outsider: !trusted(c), at: c.created_at }));
     const syncs = syncsOf(commits.map(c => ({ parents: c.parents, message: c.commit.message })));
     const lv = levelOf(files, CO), isCo = coList.includes(x.user.login);
-    const p = { number: x.number, title: x.title, branch: x.head.ref, author: x.user.login, draft: x.draft, sha: x.head.sha, mergeable, behind: cmp.behind, syncs, files, coOwner: isCo && lv.level === 'owner' && coOwns(lv.owner, CO, x.user.login), updated: x.updated_at, level: lv.level, ci: { tests: st('tests'), fast: st('tests-fast') }, labels: x.labels.map(l => l.name), deps: depsOf(x.body), comments };
+    const p = { number: x.number, title: x.title, branch: x.head.ref, author: x.user.login, draft: x.draft, sha: x.head.sha, mergeable, behind: cmp.behind, syncs, files, coOwner: isCo && lv.level === 'owner' && coOwns(lv.owner, CO, x.user.login), updated: x.updated_at, created: x.created_at, ahead: cmp.ahead, level: lv.level, ci: { tests: st('tests'), fast: st('tests-fast') }, labels: x.labels.map(l => l.name), deps: depsOf(x.body), comments };
     p.db = x.draft ? { changed: false, files: [], parity: null } : dbFacts(x.number, p.sha, files); if (p.db.changed && p.db.parity === null) console.log(`::warning title=协作看板::#${x.number} 含数据库改动，但 db-parity 的判断取不到：${p.db.why}。看板暂不提醒所有者，请查原因（别让这个功能静默失效）`);   // 只有含库结构文件的 PR 才会去调 merge_drift.sh（很少）
     p.review = reviewState(comments, p.sha, p.level === 'review' && !x.draft ? gitCarry(x.number, p.sha) : undefined); return { p, c: classify(p, now) };
   });
@@ -223,8 +236,7 @@ async function main() {
   const rows = await gather(R, now);
   const board = render(rows, now); console.log(board);
   for (const { p, c } of rows) {
-    const want = labelsFor(p.labels, c.ball);
-    if (want.slice().sort().join() !== p.labels.slice().sort().join()) { console.log(`[标签 #${p.number}] ${BALL[c.ball]}`); if (!dry) for (const b of Object.keys(BALL)) { try { gh('-X', 'POST', `repos/${R}/labels`, '-f', `name=${BALL[b]}`, '-f', `color=${COLOR[b]}`) } catch { } } if (!dry) gh('-X', 'PUT', `repos/${R}/issues/${p.number}/labels`, ...want.flatMap(l => ['-f', `labels[]=${l}`])) }
+    if (!p.labels.includes(BALL[c.ball]) || p.labels.some(l => l !== BALL[c.ball] && Object.values(BALL).includes(l))) { console.log(`[标签 #${p.number}] ${BALL[c.ball]}`); if (!dry) for (const b of Object.keys(BALL)) { try { gh('-X', 'POST', `repos/${R}/labels`, '-f', `name=${BALL[b]}`, '-f', `color=${COLOR[b]}`) } catch { } } if (!dry) setBall(`repos/${R}/issues/${p.number}/labels`, p.labels, c.ball, gh) }
     // 状态抖动告警（只查最近 1 小时动过的 PR，省 API）：同一次抖动只提醒一次（按最后一次改状态的时间去重）
     if (now - Date.parse(p.updated) < 36e5) {
       const tl = list(`repos/${R}/issues/${p.number}/timeline?per_page=100`).map(e => ({ event: e.event, actor: e.actor?.login || '', at: e.created_at })), f = flapOf(tl, now);
@@ -232,6 +244,7 @@ async function main() {
     }
     if (Object.values(p.ci).includes('stuck') && p.author !== OWNER && !p.author.endsWith('[bot]') && !already(p.comments, stuckKey(p))) post(p.number, stuckText(p));
     if ((p.syncs || 0) >= SYNC_LOOP && ['owner', 'merge'].includes(c.ball) && !p.draft && p.author !== OWNER && !p.author.endsWith('[bot]') && !already(p.comments, `nbq-syncloop:${p.number}`)) post(p.number, syncText(p, p.syncs));
+    const sp = p.author.endsWith('[bot]') ? null : splitOf(p, now); if (sp && ((p.ahead || 0) > SPLIT_COMMITS || !p.draft) && !already(p.comments, splitKey(p))) post(p.number, splitText(p, sp));   // 太大 / 活太久：提示拆分（#1603）
     const oa = ownerActPost(p, c, p.comments, now); if (oa) post(p.number, oa.body);   // 所有者要做的事：在 PR 上 @ 他（作者是所有者本人也一样要提醒，所以放在下面的 continue 之前）
     if (!c.ping || p.author === OWNER || p.author.endsWith('[bot]')) continue;
     if (!already(p.comments, pingKey(p, c))) post(p.number, pingText(p, c));

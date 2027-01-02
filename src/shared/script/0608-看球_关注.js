@@ -30,7 +30,7 @@ async function aoPut(kind,k,on){const[ls,fld]=AO_PUT[kind];if(!aoUid()){openAuth
   if(!r.ok){AOM[ls]=AOM[ls].filter(x=>x!==k);if(was)AOM[ls].push(k);aoMarks();toast(r.code==='watch_session_past'?'这一场已经过去了':r.code==='login_required'?'登录已失效，请重新登录':'没成功，请再试一次',{kind:'err'});return false}
   return true}
 const aoName=k=>{const p=AO.doc&&aoPlayer(AO.doc,k);return p?p.name:''};
-function aoAfterPut(kind,k,on){if(kind==='follow'){if(on)toast('已关注 '+aoName(k)+'，他出场的日子会标橙点');else aoUndo('已取消关注 '+aoName(k),'follow',k)}
+function aoAfterPut(kind,k,on){if(kind==='follow'){if(on)toast('已关注 '+aoName(k)+'，有比赛的日子会标橙点');else aoUndo('已取消关注 '+aoName(k),'follow',k)}
   else if(on)toast('已加入，可以看看还有谁去');else aoUndo('已取消「我要去」','attend',k)}
 const aoFollow=async(k,on,quiet)=>{const r=await aoPut('follow',k,on);if(r&&!quiet)aoAfterPut('follow',k,on)};
 const aoAttend=async(k,on,quiet)=>{const r=await aoPut('attend',k,on);if(r&&!quiet)aoAfterPut('attend',k,on)};
@@ -40,3 +40,8 @@ aoClicks.attend=b=>AOM.attend.includes(b.dataset.s)?aoViewOpen('s',b.dataset.s):
 aoClicks.follow=b=>aoFollow(b.dataset.k,!AOM.follows.includes(b.dataset.k));
 aoClicks.unundo=b=>{const e=document.getElementById('aoUndo');if(e)e.hidden=true;(b.dataset.kind==='attend'?aoAttend:aoFollow)(b.dataset.k,true,true)};
 aoAfter.push(()=>{aoMine().catch(e=>console.error(e))});
+/* 关注球员有比赛（E4）：消息列表的字、点开去场次页 */
+if(typeof ntfText==='function'){const _t=ntfText;ntfText=function(n){if(!n||n.kind!=='watch_player')return _t.apply(this,arguments);const a=n.aop||[],s=(a[0]||{}).s||'';
+  return[a.slice(0,2).map(x=>x.n).join('、')+(a.length>2?' 等 '+a.length+' 位 ':' ')+(s?+s.slice(5,7)+'月'+ +s.slice(8,10)+'日':'')+'有比赛','看这一场 ›']}}
+if(typeof nrOpen==='function'){const _o=nrOpen;nrOpen=function(n){if(!n||n.kind!=='watch_player')return _o.apply(this,arguments);n.read=true;nrBadge();const s=((n.aop||[])[0]||{}).s;
+  if(NBQ_AO_ON&&s){nbqPushShut();try{closeModal()}catch(_){}document.getElementById('pop')?.classList.remove('show');if(location.hash!=='#/ao/s/'+s){location.hash='#/ao/s/'+s;AOV.depth++}}};if(NR_PLAT==='mobile')ntfOpen=nrOpen}

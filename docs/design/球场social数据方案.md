@@ -1,3 +1,4 @@
+> 俱乐部模块的入口文档：`俱乐部模块_总方案.md`（全貌、决定汇总、全部分文档索引）。
 
 > 状态：**已定稿**（2026-12-20，Liu / MDD1102 共同所有者在任务线程回「定稿，开始东区」）。架构决定见 ADR 0034（docs/adr/0034-球场social-挂球场主档与统一修改队列.md）。实现按 §11 分片，迁移和接口各自单独 PR。
 > 方案的讨论稿、东南区试点数据、291 家俱乐部总表和采集的批次表格放在项目文件夹 tennis-tonight/，不进仓库；导入正式库时走 §6.1 的导入脚本。
@@ -30,7 +31,7 @@
 | 方面 | 现有做法 |
 |---|---|
 | 单一来源 | `schema.sql` 全貌 + 每次一份可重复跑的迁移（结尾记 `schema_migrations`、更新 `_bundle.sql`） |
-| 迁移 | 只往前、先加后删；纯新增自动上正式库，丢数据 / 改写数据的人工批；迁移单独小 PR，正式库跑完 + `db-parity` 一致再合 |
+| 迁移 | 只往前、先加后删；纯新增自动上正式库，丢数据 / 改写数据的执行前自动备份、不等人批；迁移单独小 PR，正式库跑完 + `db-parity` 一致再合 |
 | 接口 | 只加不改（ADR 0013）；`handler.mjs` 的 `ROUTES` → `whoIs` + `db.asUser` → `api_*` 函数；只回错误码 |
 | 权限（新做法） | 表开 RLS、只给 `nbq_service` 一条策略、对前台后台角色 `revoke all`，读写全走 `security definer` 函数（场边、看球、`venue_aliases`、`map_*`） |
 | 后台 | 一律经 `nbq_admin_act` → 查 `admin_perms` → 写 `admin_audit_log`；限城市的管理员只能动本城 |
@@ -120,7 +121,7 @@ public_holidays（可选，第二期）
 | `title` | text not null, 1–80 字 | 官方名称原文 |
 | `title_zh` | text, ≤ 30 字 | 中文叫法 |
 | `kind` | text not null check (`social`,`social_comp`,`cardio`,`round_robin`,`open_day`,`come_try`) | |
-| `access` | text not null check (`drop_in`,`weekly_signup`,`season_team`,`booking`,`members`,`members_guest`) | 列表上最大的那行字 |
+| `access` | text not null check (`drop_in`,`weekly_signup`,`season_team`,`booking`,`members`,`members_guest`,`unknown`) — `unknown` = 官网写了有这场、没写怎么参加（12-20 采集东区时补），只能停在草稿 | 列表上最大的那行字 |
 | `visitors` | text not null default `unknown` check (`yes`,`trial`,`guest`,`sub_only`,`no`,`unknown`) | 非会员能不能来 |
 | `audience` | text[] not null default `{all}`，`<@ array['all','women','men','seniors','juniors','beginners']` | 多选 |
 | `level_band` | text not null default `unknown` check (`all`,`beginner`,`intermediate`,`advanced`,`mixed`,`unknown`) | |
@@ -251,9 +252,11 @@ public_holidays（可选，第二期）
 | `GET /api/venues/:id/social` | 任何人 | `api_venue_social` | 一家俱乐部的全部活动（俱乐部页、搜索页用） |
 | `POST /api/venues/suggest` | 登录 | `api_venue_suggest` | 补充 / 纠错 / 信息不对；结构化字段；幂等键；新号 24 小时不能提交（接口文档早有这一条，第一次实现） |
 | `GET /api/social/:no.ics`（第二期） | 任何人 | 同 get | 「加到手机日历」 |
-| `GET /admin/api/social/queue`、`POST /admin/api/social/apply`、`POST /admin/api/social/revert` | `venue.review` | `admin_venue_suggestion_*` | 待审队列按来源筛选；通过时可改值 |
+| `GET /admin/api/social/queue`、`POST /admin/api/social/review`（apply / reject / duplicate / revert） | `venue.review` | `admin_social_queue` / `admin_social_review` | 待审队列；通过时可改值；版本变了 409 `venue_stale`，确认后带 `force` |
 | `POST /admin/api/social/session`、`/time`、`/date` | `venue.review` | `admin_venue_session_*` | 后台编辑 = 提交即通过的修改 |
-| `POST /admin/api/social/verify` | `venue.review` | `admin_venue_session_verify` | 「核对过，没变化」：只顺延核对日 |
+| `POST /admin/api/social/verify` | `venue.review` | `admin_social_verify` | 改状态（上线 / 暂停 / 季节停 / 结束）+ 记核对日、顺延下次核对 |
+| `GET /admin/api/social/venue/:id` | `venue.review`（只读也能看） | `admin_social_venue` | 一家的全部活动（含草稿）+ 来源 |
+| 导入脚本 | `nbq_service` | `svc_social_import` | 采集批次 → 草稿；已上线的改成 import 待审核；可重跑 |
 | 机器任务 | `nbq_service` | `job_social_watch` | 写 `origin = machine` 的修改建议 |
 
 ### 5.3 接口规矩
@@ -350,8 +353,9 @@ public_holidays（可选，第二期）
 |---|---|---|
 | D0 | 本方案定稿 → 本文件、ADR 0034、决定台账 | ✅ 2026-12-20 |
 | D1 | 按 §6.2 分批采集（不碰代码，可马上开始） | 每批：词表外值为零、每行有来源、抽 3 家复核 |
-| S1 | M1 + M2 + 测试 | §9 库测试全绿，测试库跑过，db-parity 一致 |
-| S2 | M3 + 接口 + 后台「social」栏 + 导入脚本 | 接口用例、后台能编辑和审核、导入可重跑 |
+| S1 | M1 + M2 + M3 + 测试（12-21 Liu 要加快，三个迁移都是能自动跑的，并成一个迁移 PR；HTTP 路由仍在 S2） | `pg/venue_social` 全绿，测试库跑过，db-parity 一致 |
+| S2a | 采集数据导入：`server/seed/social/`（E1–E11 批次 CSV + 名录）→ `server/seed/social_seed.mjs` → 迁移 `20270101_venue_social_seed_1`–`_3`（一份不超过 100KB，按球场整家切开；只 insert：来源、草稿活动、时间规则；球场档案每家一条 import 待审核修改）。网址里有 `.net.au` 等的 7 家，迁移检查按规则当成碰 Supabase 内部 schema，另出 `20270102_venue_social_seed_owner`（`--owner` 生成，单独 PR，等所有者） 同 PR 加 `admin_social_sessions(status, limit)`（迁移 `20270101_venue_social_admin_list`，后台「活动待核对」按状态列活动） | `pg/venue_social_seed`：跑两遍不重复、全草稿、每条档案改动都能生效、后台能按状态列 |
+| S2b | HTTP 路由 + 后台「social」栏 | 接口用例、后台能编辑和审核 |
 | S3 | 前台（产品方案） | Liu 手机看 |
 | S4 | 自动更新 | 30 家样本机器抽取和人工一致率 ≥ 90%，没有一条不经审核上线 |
 | S5（第二期） | 公共假日、日历导出、到场打卡、适合谁标签、俱乐部认领、统一出口 `/api/tonight` | 另定 |

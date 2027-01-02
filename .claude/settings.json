@@ -34,6 +34,7 @@
       "Bash(bash tools/ci_wait.sh:*)",
       "Bash(bash tools/gate.sh:*)",
       "Bash(bash tools/sync_main.sh:*)",
+      "Bash(bash tools/land_pr.sh:*)",
       "Bash(node tests/run_all.mjs:*)"
     ],
     "deny": [
@@ -77,6 +78,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/role_guard.mjs\"",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "bash -c 'p=\"$HOME/Pictures/南伴球海报库/.程序/library.py\"; [ -f \"$p\" ] && /usr/bin/python3 \"$p\" hook; true'",
+            "timeout": 15
           }
         ]
       }
@@ -93,7 +99,7 @@
         ]
       },
       {
-        "matcher": "Read|.*subscribe_pr_activity.*|.*send_later.*|ScheduleWakeup|CronCreate",
+        "matcher": "Read|.*subscribe_pr_activity.*|.*send_later.*|ScheduleWakeup|CronCreate|.*create_trigger.*",
         "hooks": [
           {
             "type": "command",

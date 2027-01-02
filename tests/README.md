@@ -38,6 +38,7 @@ node tests/run_all.mjs --jobs=2 --list --update-snapshots
 ## 3. 可重复性（同样的代码，每次结果一样）
 所有浏览器测试经 `lib/preload.js` 启动（`node -r lib/preload.js 脚本`），脚本本身不用改：
 - **固定时钟**：页面时间从 `NBQ_TS` 起（默认 2026-10-14 15:10 墨尔本）；**固定时区**墨尔本（`NBQ_TZ`），与机器无关。「几天前」之类断言按页面时间算（`pg.evaluate(() => Date.now())`）。
+- **本机浏览器卡住自动重开**：Mac 上偶发 `launch` 成功但第一个 `newContext` 永远不回（`lib/launch_retry.js`：探一次，10 秒没回就换一个，最多 3 次；CI 不探）。
 - **固定随机数**：`Math.random` 换成带种子的伪随机（`NBQ_SEED`），快照才可比。
 - **断网**：外网请求一律拦掉，结果不受网络影响（第三方库已由 `vendor/` 本站托管，`frontend/vendor_load` 盯着）。
 - **文件位置**：脚本里写死的 `/mnt/user-data/outputs/` 自动改到 `NBQ_DIR`。
@@ -49,7 +50,7 @@ node tests/run_all.mjs --jobs=2 --list --update-snapshots
 1. **先写会失败的测试**（含所有者反馈的问题），看它红，再改代码；改完单独跑那一项。
 2. **文件开头必写注释**：测什么 · 为什么（哪个事故 / 需求）· 查什么 · 查不到什么。
 3. **正例 + 反例 + 影响面**：不只测「我要它做的」，还要测「不该受影响的」和「谁用了这层」。
-4. **放哪**：有明确断言的写到 `frontend/` 或 `admin/`，最后一行输出 `<文件名>: N passed, M failed`，失败 `process.exit(1)`；`frontend/*.js` 自动加入 `run_all`（默认超时 300s），要别的判定 / 超时才在 `run_all.mjs` 写 `add()`；`admin/` 仍要登记。新 pg 接口测试从 `pg/api_events.mjs` 头部复制；新前台真实模式用例往 `real_data.js` / `real_write.js` 的假 /api 加路由，不另起浏览器。
+4. **放哪**：有明确断言的写到 `frontend/` 或 `admin/`，最后一行输出 `<文件名>: N passed, M failed`，失败 `process.exit(1)`；`static/` `unit/` `pg/` `frontend/` `admin/` 下的测试文件**自动加入** `run_all`，新增测试不改 `run_all.mjs`（pg / frontend 要输出「<文件名>: N 通过, 0 失败」或 `PASS <文件名>`，超时 300s；static / admin 输出「N passed, 0 failed」，超时 120s）；只有要别的判定 / 超时 / 环境变量才在 `run_all.mjs` 写 `add()`，和默认一样的 `add()` 会被 `unit/run_all_autodiscover` 拦。新 pg 接口测试从 `pg/api_events.mjs` 头部复制；新前台真实模式用例往 `real_data.js` / `real_write.js` 的假 /api 加路由，不另起浏览器。
 5. **新事件**先写进 `spec/events_spec.md`（唯一来源），static / schema / frontend / admin 四处按它核对。
 6. **新目录 / 新测试 / 新服务端目录** → 同步 `tests/lib/select.mjs` 的 `RULES`（`unit/select` 核对每个名字都匹配真实测试）。
 7. **很慢的测试（> 60s）** → 登记 `tests/spec/test_weights.json`（分片均衡用）；刷新：取该次运行每个任务日志里的实测用时（`gh api repos/<仓库>/actions/runs/<运行号>/jobs` 拿任务号，再 `gh api --allow-escape-sequences repos/<仓库>/actions/jobs/<任务号>/logs | grep "通过 "`），已登记的照实更新、没登记的 ≥30s 补上。各片用时差 3 分钟以上就刷一次（没登记的按 15s 分，12-17 `input_visible@aria` 实跑 690s 漏登记）。

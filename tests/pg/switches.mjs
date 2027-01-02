@@ -32,8 +32,8 @@ try {
   const REG = { nickname: '新球友', last_initial: 'w', utr: 6.5, utr_estimated: true, avatar_kind: 'animal', avatar_animal: 'tiger', avatar_color: 'paper', card_theme: 'clay', adult: true };
 
   let r = await call('GET', '/api/switches');
-  T('默认：四个开关都是关，不需要登录，不缓存', r.s === 200 && Object.keys(r.j.switches).length === 4 && Object.values(r.j.switches).every(v => v === false) && /no-store/.test(r.h.get('Cache-Control')), r);
-  T('库里只有这四行', +(await admin.query('select count(*) from app_switches')).rows[0].count === 4);
+  T('默认：四个开关都是关、现场墙和俱乐部自动暂停是关闭状态（off_ao_wall、off_social_autopause=开），不需要登录，不缓存', r.s === 200 && Object.keys(r.j.switches).length === 6 && Object.entries(r.j.switches).every(([k, v]) => v === (k === 'off_ao_wall' || k === 'off_social_autopause')) && /no-store/.test(r.h.get('Cache-Control')), r);
+  T('库里只有这六行', +(await admin.query('select count(*) from app_switches')).rows[0].count === 6);
   r = await call('GET', '/api/me', tOld); T('默认：已注册的人照常读自己', r.s === 200, r.s);
 
   await set('register_paused', true);
@@ -58,6 +58,12 @@ try {
   r = await call('POST', '/api/client-errors', null, { msg: 'x' }); T('维护页：页面报错上报放行', r.s !== 503, r.s);
   await set('maintenance', false);
   r = await call('GET', '/api/me', tOld); T('关掉后恢复：接口照常', r.s === 200, r.s);
+
+  // 远程开放（ADR 0017 修订 1）：不登录也读得到已开的 on_*；收回后不出现；on_* 不影响任何接口
+  await admin.query(`insert into app_switches(key, is_on) values ('on_social', true)`);
+  r = await call('GET', '/api/switches'); T('on_social 开 → 公开读出现，别的接口照常', r.j.switches.on_social === true && Object.keys(r.j.switches).length === 7 && (await call('GET', '/api/me', tOld)).s === 200, r);
+  await set('on_social', false);
+  r = await call('GET', '/api/switches'); T('on_social 收回 → 公开读不列', r.s === 200 && !('on_social' in r.j.switches) && Object.keys(r.j.switches).length === 6, r);
 
   // 读不到开关（库里表不见了 / 连不上）→ 按全关，不把全站拦住；缓存：默认 5 秒内不重读
   await set('maintenance', true); await call('GET', '/api/me', tOld);   // 不缓存的依赖先把「维护开」读进内存缓存

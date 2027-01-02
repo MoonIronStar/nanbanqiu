@@ -1,0 +1,1 @@
+{"id":"gamify-p4-migration","title":"正式库执行 20270126_moments_anniv.sql（游戏化 P4 周年 + 时刻埋点，只加；在 20270125 之后）","verify":{"kind":"migration","file":"20270126_moments_anniv.sql"},"needs":["gamify-p3-migration"]}

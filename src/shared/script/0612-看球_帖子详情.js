@@ -16,14 +16,14 @@ function aoPostPage(){const p=AOV.post;
   const u=aoUserOf(AOF.profiles,p.user_id),pl=p.player_key&&aoPlayer(AO.doc,p.player_key),ses=p.session_key&&aoSesShort(p.session_key);
   const re=AOV.posts;
   if(p.meet&&typeof aoBuddyPage==='function'&&aoInGroup(p))return aoBuddyPage(p);
-  return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'','<button class="ao-back ao-more-b" data-ao="pmenu" aria-label="更多">⋯</button>')
+  return aoBar(p.meet?'约一起看':ses||(pl?pl.name:''),p.meet&&ses?ses:'',(p.meet&&typeof aoMeetInvBtn==='function'?aoMeetInvBtn(p):'')+'<button class="ao-back ao-more-b" data-ao="pmenu" aria-label="更多">⋯</button>')
     +`<article class="ao-art"><div class="ao-by">${av(u)}<div><b>${esc(u.name)}${p.meet?' 发起':''}</b><span>${aoInfo(u)}</span></div></div>
-  <h2 class="ao-title">${esc(p.body)}</h2><div class="ao-tags">${pl?`<button class="ao-pt who" style="--tone:${nbqColor(pl.color)}" data-ao="tagc" data-k="${esc(pl.key)}">${esc(pl.name)}</button>`:''}${ses?`<button class="ao-pt" data-ao="sess" data-s="${esc(p.session_key)}">${ses}</button>`:''}</div>${aoPostFacts(p)}
+  ${aoPostHead(p)}<div class="ao-tags">${pl?`<button class="ao-pt who" style="--tone:${nbqColor(pl.color)}" data-ao="tagc" data-k="${esc(pl.key)}">${esc(pl.name)}</button>`:''}${ses?`<button class="ao-pt" data-ao="sess" data-s="${esc(p.session_key)}">${ses}</button>`:''}</div>${aoPostFacts(p)}
   <h5 class="ao-vh2">${p.meet?'留言':re.length?re.length+' 条回复':'还没有回复'}</h5><ul class="ao-res">${re.map(aoReplyRow).join('')}</ul>${p.meet?`<div class="ao-say ao-inline">${aoSayHTML(p,'问一句，或打个招呼')}</div>`:''}</article>
   ${p.meet?typeof aoJoinDock==='function'?aoJoinDock(p):'':`<div class="ao-dock ao-say">${aoSayHTML(p,'说点什么')}</div>`}`}
 /* 回复输入条：普通帖钉在底部；约看帖跟在留言下面（底部留给「加入」，#27） */
 function aoSayHTML(p,ph){const to=AOV.to;if(p.replies_open===false&&!p.mine)return '<p class="ao-none">楼主关闭了回复</p>';
-  return `${to?`<div class="ao-chip">回复 ${esc(to.n)}<button data-ao="reto" data-u="" aria-label="不指定回复谁">×</button></div>`:''}<form data-ao-say><label><input id="aoSayIn" maxlength="60" value="${esc(AOV.draft)}" placeholder="${to?'回复 '+esc(to.n):ph}" aria-label="回复内容" autocomplete="off" enterkeyhint="send"></label><button${AOV.draft.trim()&&!AOV.sending?'':' disabled'}>发送</button></form>`}
+  return `${to?`<div class="ao-chip">回复 ${esc(to.n)}<button data-ao="reto" data-u="" aria-label="不指定回复谁">×</button></div>`:''}<form data-ao-say><label><input id="aoSayIn" value="${esc(AOV.draft)}" placeholder="${to?'回复 '+esc(to.n):ph}" aria-label="回复内容" autocomplete="off" enterkeyhint="send"></label><button${AOV.draft.trim()&&!AOV.sending?'':' disabled'}>发送</button></form>`}
 async function aoReply(){const p=AOV.post,body=AOV.draft.trim();if(!p||!body||AOV.sending)return;
   if(!aoUid()){openAuth(()=>{},'登录后可以回复');return}
   const seq=AOV.seq,to=AOV.to;AOV.sending=true;aoViewDraw();
@@ -31,8 +31,9 @@ async function aoReply(){const p=AOV.post,body=AOV.draft.trim();if(!p||!body||AO
   if(seq!==AOV.seq)return;
   if(!r.ok){toast(r.code==='login_required'?'登录已失效，请重新登录':apiErrText(r.code),{kind:'err'});aoViewDraw();return}
   AOV.draft='';AOV.to=null;aoViewDraw();aoPostLoad(p.id,seq)}
-addEventListener('input',e=>{const f=e.target.closest&&e.target.closest('[data-ao-say]');if(!f)return;AOV.draft=e.target.value;f.querySelector('button').disabled=!AOV.draft.trim()||AOV.sending});
-addEventListener('submit',e=>{if(!e.target.closest||!e.target.closest('[data-ao-say]'))return;e.preventDefault();aoReply()});
+/* 回车、禁用、字数（1–60，按码点，同服务端）交给发送输入条（0159，ADR 0037）：确认拼音的回车不再触发 form 隐式提交 */
+nbqComposer.bind('[data-ao-say]',{max:60,busy:()=>AOV.sending,send:()=>aoReply()});
+addEventListener('input',e=>{if(e.target.closest&&e.target.closest('[data-ao-say]'))AOV.draft=e.target.value});
 aoClicks.post=b=>aoViewOpen('t',b.dataset.id);
 aoClicks.tagc=b=>aoViewOpen('c',b.dataset.k);
 aoClicks.reto=b=>{AOV.to=b.dataset.u?{u:b.dataset.u,n:b.dataset.n}:null;aoViewDraw();const i=document.querySelector('#aoView [data-ao-say] input');if(i)i.focus({preventScroll:true})};

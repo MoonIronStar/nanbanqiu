@@ -1,0 +1,1 @@
+{"id":"social-monitor-migration","title":"在 Supabase SQL Editor 手动执行 20270172_venue_social_monitor.sql（分支 claude/social-monitor，新建数据库角色，自动流程不代跑）：先测试库 nanbanqiu-staging，再正式库 nanbanqiu-au；执行完说一声，AI 接着合 #1844","blocks":"Club Social 每日数据检查（#1844）进 main","who":"owner"}

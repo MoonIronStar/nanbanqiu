@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // 一月看球投票卡与邀朋友（#1006 §9 #20）：没投不给比例、投了长柱子、改票、失败回滚、没登录去登录、深链直接打开、邀朋友复制场次链接。接口一律 page.route 喂。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -42,7 +43,9 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.evaluate(() => { navigator.clipboard.writeText = async s => { window.__copied = s }; location.hash = '#/ao/s/2027-01-18:d' }); await p.settle(500);
     await p.click('#aoView [data-ao="invite"]'); await p.settle(200);
     const url = await p.evaluate(() => window.__copied);
-    T(f + ' 邀朋友复制场次链接', /#\/ao\/s\/2027-01-18:d$/.test(url) && /\?s=copy/.test(url), url);
+    T(f + ' 邀朋友复制场次链接 /a/<码>（E5：服务器给这一场自己的分享卡片）', /^https:\/\/nanbanqiu\.app\/a\/20270118d\?s=copy/.test(url) && !url.includes('#'), url);
+    await p.goto('https://nanbanqiu.test/a/20270118d?s=copy'); await p.settle(1200);
+    T(f + ' /a/<码> 直接打开：到场次页，地址换成 #/ao/s/', await p.isVisible('#aoView') && /18 日日场/.test(await p.innerText('#aoView')) && await p.evaluate(() => location.pathname === '/melbourne/' && location.hash === '#/ao/s/2027-01-18:d' && location.search === '?s=copy'), p.url());
     await p.goto('https://nanbanqiu.test/?s=copy#/ao/s/2027-01-18:d'); await p.reload(); await p.settle(1200);
     T(f + ' 链接直接打开就到场次页', await p.isVisible('#aoView') && /18 日日场/.test(await p.innerText('#aoView')), p.url());
     await ctx.close();

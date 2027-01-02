@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // Web 端保存反馈胶囊固定在视口底部（#951 交接 12-04）：
 //   web/style/0180-share.css 排在 shared/style/0345-保存反馈.css 前面，同优先级时 0345 的 position:absolute 赢，
 //   Web 页里胶囊跟着页面滚，滚远了看不见。此测试锁住：页面下滚后胶囊仍贴视口底部（position:fixed、bottom 28px）；

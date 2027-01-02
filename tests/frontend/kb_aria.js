@@ -62,8 +62,11 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
     T(`${kind} A1：复选框 / 只读输入框不拦截（不弹键盘的不碰）`, ro.every(x => x === false), ro); await p.ctx.close();
     // ---- A2：聚焦当刻不动，实测 inset ----
     for (const v of ['aria2', 'aria']) {
-      p = await setup(b, model, v); await p.pg.locator('#tq').tap(); await p.W(40); const c0 = await p.E(cls); const s0 = await p.E(snap); await p.W(900); const c1 = await p.E(cls); s = await p.E(snap);
-      T(`${kind} ${v}：聚焦当刻（vv 还没更新）不加 .kbn、弹层仍贴底`, !c0.kbn && s0.sB >= s0.ih - 1, { c0, sB: s0.sB });
+      p = await setup(b, model, v);
+      // 「聚焦当刻」在页面里聚焦后 30ms 读（主屏替身 50ms 就更新 vv）：同一套定时器、先建先到，机器忙也不会读晚；从外面等 40ms 再读会读到更新之后（#1280）
+      await p.E(`addEventListener('focusin', () => setTimeout(() => { window.__at = { c: (${cls})(), s: (${snap})() } }, 30), { capture: true, once: true })`);
+      await p.pg.locator('#tq').tap(); await p.W(60); const { c: c0, s: s0 } = await p.E(() => window.__at); await p.W(900); const c1 = await p.E(cls); s = await p.E(snap);
+      T(`${kind} ${v}：聚焦当刻（vv 还没更新）不加 .kbn、弹层仍贴底`, !c0.kbn && !s0.vvMoved && s0.sB >= s0.ih - 1, { c0, sB: s0.sB, moved: s0.vvMoved });
       T(`${kind} ${v}：H8 替身下键盘没被放弃（vv 更新到了，输入框仍聚焦）`, !s.gave && s.vvMoved && s.act === 'tq', s);
       T(`${kind} ${v}：vv 更新后加 .kb .kbn，--kbest = 实测 inset（不是静态 360）`, c1.kbn && c1.kb && Math.abs(parseFloat(c1.kbest) - (s.ih - s.vvB)) <= 1 && c1.kbest !== '360px', { c1, ih: s.ih, vvB: s.vvB });
       T(`${kind} ${v}：弹层底边 = 可视区底边（缝 ≤ 2px；lift 预估 360 会差一截）`, Math.abs(s.sB - s.vvB) <= 2, { sB: s.sB, vvB: s.vvB });
@@ -81,6 +84,9 @@ const snap = () => { const s = document.getElementById('sheet').getBoundingClien
     }
     p = await setup(b, model, 'aria3'); const tm = await p.E(() => { const sh = document.getElementById('sheet'), el = document.createElement('div'); el.style.cssText = 'height:30px'; sh.appendChild(el); const T = (t, y) => new TouchEvent(t, { bubbles: true, cancelable: true, touches: [new Touch({ identifier: 3, target: el, clientX: 9, clientY: y })], changedTouches: [new Touch({ identifier: 3, target: el, clientX: 9, clientY: y })] }); const typing = (document.getElementById('tq').focus(), true); const ev = T('touchmove', 20); document.querySelector('.device').dispatchEvent(ev); return { prevented: ev.defaultPrevented, typing } });
     T(`${kind} A3：打字时在不可滚动区域拖动被拦（不让页面被 pan）`, tm.prevented === true, tm);
+    // 聊天框长句挪光标：正在打字且有字的框，手指拖不拦；空框照旧拦
+    const cur = await p.E(() => { const el = document.getElementById('tq'); el.focus(); const drag = v => { el.value = v; const T = new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [new Touch({ identifier: 9, target: el, clientX: 30, clientY: 9 })] }); el.dispatchEvent(T); return T.defaultPrevented }; const out = { text: drag('场地定在哪里比较方便呢'), empty: drag('') }; return out });
+    T(`${kind} A3：正在打字的框里有字，拖动挪光标不拦（空框照旧拦）`, cur.text === false && cur.empty === true, cur);
     const ok = await p.E(() => { const sh = document.getElementById('sheet'); sh.style.overflowY = 'auto'; const el = document.createElement('div'); el.style.cssText = 'height:3000px;width:5px'; sh.appendChild(el); const T = (t, y) => new TouchEvent(t, { bubbles: true, cancelable: true, touches: [new Touch({ identifier: 4, target: el, clientX: 9, clientY: y })], changedTouches: [new Touch({ identifier: 4, target: el, clientX: 9, clientY: y })] }); const ev = T('touchmove', 20); el.dispatchEvent(ev); return ev.defaultPrevented });
     T(`${kind} A3：弹层内部能滚动的内容照常滑（不拦）`, ok === false, ok); await p.ctx.close();
     // ---- A3：键盘自己收了、输入框仍聚焦 → 再点输入框叫回键盘 ----

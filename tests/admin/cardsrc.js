@@ -3,7 +3,8 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
-const FILE = path.join(DIR, '南伴球_后台.html'), sch = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8');
+const { readSchema } = require('../lib/schema.mjs');   // schema.sql + schema.d/
+const FILE = path.join(DIR, '南伴球_后台.html'), sch = readSchema(DIR);
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }), p = await b.newPage({ viewport: { width: 1360, height: 900 } });

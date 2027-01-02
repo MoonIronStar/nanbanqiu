@@ -1,7 +1,7 @@
 /* ============================== 事件 ============================== */
 DEV.addEventListener('click',e=>{
   const t=e.target;
-  const tab=t.closest('[data-tab]');if(tab){go(tab.dataset.tab);if(UI.detail)closeDetail();return}
+  const tab=t.closest('[data-tab]');if(tab){const k=tab.dataset.tab;if(k!==UI.tab)perfStart('tab',k);go(k);if(UI.detail)closeDetail();perfDone(k);return}
   const md=t.closest('[data-mode]');if(md){UI.mode=md.dataset.mode;renderDisc();return}
   const dy=t.closest('[data-day]');if(dy){UI.day=+dy.dataset.day;UI.sel=null;UI._scrollNow=UI.day===0;renderDisc();if(UI.day!==0)$('#calView').scrollTop=0;return}
   const ex=t.closest('[data-exp]');if(ex){const k=ex.dataset.exp;UI.exp.has(k)?UI.exp.delete(k):UI.exp.add(k);renderDisc();return}
@@ -82,6 +82,7 @@ DEV.addEventListener('click',e=>{
     case'saveClubs':(async()=>{if(NBQ_NET){if(await nbqSetClubs(CL)===null)return}else api.setClubs(CL);closeSheet();toast('已更新我的 Club');render()})();break;
     case'addClub':(async()=>{const ids=[...myClubIds(),a.dataset.v];if(ids.length>CLUB_MAX){toast('最多选 '+CLUB_MAX+' 个 Club，请先在「编辑」里去掉一个');return}if(NBQ_NET){if(await nbqSetClubs(ids)===null)return}else api.setClubs(ids);toast('已加入我的 Club');render()})();break;
     case'enablePush':enablePush();break;
+    case'pushHelp':openPushHelp('noapi');break;
     case'pushDenied':openPushDenied();break;
     case'pushRecheck':pushRecheck();break;
     case'authAnyway':authAnyway();break;
@@ -96,9 +97,11 @@ DEV.addEventListener('click',e=>{
     case'a2hsBm':a2hsBookmark();break;
     case'a2hsBack':a2hsNav(-1);break;
     case'a2hsStep':a2hsStep(+a.dataset.i);break;
+    case'a2hsFlip':a2hsFlip();break;
     case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
-    case'create':closeDetail();openCreate();break;
+    case'create':closeDetail();openCreate(a.dataset.ngday);break;
+    case'reload':location.reload();break;   // 球局没读到时的「重试」（G1）
   }
 });
 function copy(t,m){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(m),()=>toast(m))}

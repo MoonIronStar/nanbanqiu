@@ -9,7 +9,7 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = ['20261228_map_api', '20261229_map_rate_day'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
+  const again = ['20261228_map_api', '20261229_map_rate_day', '20261230_map_court', '20261231_map_name_60', '20270106_map_import', '20270111_map_admin_merge', '20270112_pref_export_v3', '20270130_map_admin_unmerge_edit'].flatMap(f => loadSchema(c, 'nbq', path.join(DIR, `server/migrations/${f}.sql`)));   // 按顺序重跑：后一个替换了前一个的函数
   T('迁移可以重复运行', !again.length, again.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const one = async (s, p) => (await pool.query(s, p)).rows[0];
@@ -18,8 +18,9 @@ try {
       if (adm) await cl.query(`select set_config('nbq.admin', $1, true)`, [adm]);
       const r = await cl.query(sql, params); await cl.query('commit'); return { ok: true, rows: r.rows, r: r.rows[0] && Object.values(r.rows[0])[0] } }
     catch (e) { await cl.query('rollback').catch(() => { }); return { ok: false, err: e.message, detail: e.detail } } finally { cl.release() } };
+  let seq = 0;   // 手机号按顺序发：随机 4 位会撞唯一索引（CI 偶发红）
   const mkUser = async (n, old = true) => (await one(`insert into users(nickname, phone_e164, utr, gender, created_at) values ($1, $2, 5, 'm', now() - $3::interval) returning id`,
-    [n, '+6140000' + String(Math.random()).slice(2, 6), old ? '3 days' : '1 hour'])).id;
+    [n, '+6140000' + String(++seq).padStart(4, '0'), old ? '3 days' : '1 hour'])).id;
   const A = await mkUser('A'), B = await mkUser('B'), N = await mkUser('N', false);
   const a = as('nbq_user', A), b = as('nbq_user', B), n = as('nbq_user', N), anon = as('nbq_user', null);
   await pool.query(`insert into suburbs(name, postcode, centroid) values ('Albert Park','3206','SRID=4326;POINT(144.955 -37.845)'), ('Richmond','3121','SRID=4326;POINT(145.0 -37.82)')`);
@@ -47,7 +48,17 @@ try {
   T('城市服务范围外被拦', err(await sub(b, { lat: -33.86, lng: 151.2 }), 'map_out_of_city'));
   T('类型不在本层被拦', err(await sub(b, { kind: 'court' }), 'invalid'));
   T('本层没有客观信息：attrs 带键被拦', err(await sub(b, { attrs: { surface: 'brick' } }), 'invalid'));
-  T('名字超过 30 字被拦', err(await sub(b, { name: '墙'.repeat(31) }), 'invalid'));
+  { // 第二层公共球场（20261230_map_court）：同一套接口，客观信息按取值表存、读回原样；单独用一个号，不影响下面网球墙的计数
+    const K = await mkUser('K'), k = as('nbq_user', K), CW = { layer: 'court', kind: 'court', lat: -37.7865, lng: 144.983, body: '晚上八点以后基本没人' };
+    const ok1 = await sub(k, { ...CW, attrs: { fee: 'free', book: 'walkin', light: 'yes', courts: '2', surface: 'syn' } });
+    const got = ok1.ok && await k(`select api_map_get('court', $1) as r`, [ok1.r.no]);
+    T('公共球场：带客观信息标新点，详情读回原样', ok1.ok && got.ok && Object.entries(got.r.place.attrs).sort().join() === 'book,walkin,courts,2,fee,free,light,yes,surface,syn', [ok1, got]);
+    T('公共球场：值不在取值表里被拦（invalid）', err(await sub(k, { ...CW, lat: -37.80, attrs: { light: 'maybe' } }), 'invalid'));
+    T('名字 60 字能存（12-21 从 30 翻倍）', (await sub(k, { ...CW, lat: -37.81, name: '球'.repeat(60) })).ok);
+    T('公共球场：网球墙的类型不能用', err(await sub(k, { ...CW, lat: -37.80, kind: 'wall' }), 'invalid'));
+    T('公共球场的感受发在话题 courts', (await one(`select topic_id from sb_posts where id=$1`, [ok1.r && ok1.r.post_id])).topic_id === 'courts');
+  }
+  T('名字超过 60 字被拦（12-21 从 30 翻倍）', err(await sub(b, { name: '墙'.repeat(61) }), 'invalid'));
   T('感受为空被拦（必须有字）', err(await sub(b, { body: '  ' }), 'invalid'));
   T('感受带链接被拦', err(await sub(b, { body: '看 www.x.com' }), 'message_link'));
   T('照片超过本层上限（1 张）被拦', err(await sub(b, { photos: [{ key: key(B, 'aaaaaaaa') }, { key: key(B, 'bbbbbbbb') }] }), 'invalid'));
@@ -97,6 +108,8 @@ try {
   const rev = (f, id, act, x = {}) => f('select admin_map_review($1, $2, $3::jsonb) as r', [id, act, JSON.stringify(x)]);
   r = await vw(`select admin_map_list('wall') as r`);
   T('只读后台能看审核队列：4 个待审核、带感受和附近的点', r.ok && r.r.length === 4 && r.r[0].posts.length === 1 && r.r.find(x => x.no === p4.no).near.some(z => z.no === p1.no), r);
+  { const rc = await vw(`select admin_map_list('court') as r`);   // 第二层：审核时看得到提交人填的客观信息
+    T('后台审核队列（公共球场）带 attrs', rc.ok && rc.r.length === 2 && rc.r.some(x => x.attrs.fee === 'free' && x.attrs.courts === '2'), rc) }
   T('只读后台不能审核', !(await rev(vw, p1.id, 'verify')).ok && err(await rev(vwAsAdmin, p1.id, 'verify'), 'admin_forbidden'));
   T('前台不能调后台函数、不能调内部函数', !(await a(`select admin_map_review('${p1.id}', 'verify')`)).ok && !(await a(`select map_gate()`)).ok);
 
@@ -137,6 +150,71 @@ try {
   r = await rev(op, p1.id, 'hide');
   T('下线：地图上不再出现、打开 = 不存在', r.ok && (await list(anon)).r.places.length === 0 && err(await get(anon, p1.no), 'not_found'));
   T('下线后可以再通过（恢复）、不再发通知', (await rev(op, p1.id, 'verify')).ok && +(await one(`select count(*) n from notifications where kind='map_ok' and user_id=$1`, [A])).n === 1);
+
+  // ---- 已上线 / 已下线的点也能在后台直接合并（20270111，所有者 12-22：删一条数据不该走迁移、等批准）----
+  { const mk = async (lat, nm, st = 'verified') => one(`insert into map_places(layer, kind, name, location, city, status) select 'wall', 'wall', $3, st_setsrid(st_makepoint($2, $1), 4326)::geography, city, $4 from map_places where id = $5 returning id, no`, [lat, 144.9553, nm, st, p1.id]);
+    const q = await mk(-37.8479, '导入的重复墙'), old = await mk(-37.849, '更早并进来的', 'verified');   // q 离 p1 约 300 米
+    await pool.query(`update map_places set status = 'merged', merged_into = $1 where id = $2`, [q.id, old.id]);
+    await pool.query(`update map_places set submitted_by = $1 where id = $2`, [B, q.id]);   // 有提交人：合并已上线的点也不该再通知
+    await pool.query(`insert into map_place_sources(source, ref, place_id, tier) values ('osm', 'osm:way/1', $1, 'A')`, [q.id]);
+    const qp = (await one(`insert into sb_posts(user_id, city, body, topic_id, floor, forever, status, photo_count) values ($1,'melb','重复点上的感受','walls',98,true,'visible',1) returning id`, [B])).id;
+    await pool.query(`insert into map_place_posts(post_id, place_id) values ($1,$2)`, [qp, q.id]);
+    await pool.query(`update map_places set cover_post_id = $1 where id = $2`, [qp, q.id]);
+    await pool.query(`update map_places set cover_post_id = null where id = $1`, [p1.id]);
+    let lv = await vw(`select admin_map_list('wall', 'verified') as r`);
+    T('已上线列表：新的在前', lv.ok && lv.r[0].id === q.id && lv.r.at(-1).id === p1.id, lv.ok && lv.r.map(x => x.name));
+    T('已上线列表：只取 1 条时取最新的', (await vw(`select admin_map_list('wall', 'verified', 1) as r`)).r[0].id === q.id);
+    T('已上线列表：附近放宽到 500 米（300 米外的 p1 也列出来）', lv.ok && lv.r[0].near.some(z => z.id === p1.id && z.m > 250), lv.ok && lv.r[0].near);
+    { const o1 = await mk(-37.80, '待审核旧', 'pending'), o2 = await mk(-37.79, '待审核新', 'pending');
+      await pool.query(`update map_places set created_at = now() - interval '9 days' where id = $1`, [o1.id]);
+      lv = await vw(`select admin_map_list('wall') as r`); const ids = lv.ok ? lv.r.map(x => x.id) : [];
+      T('待审核列表仍是旧的在前', ids.indexOf(o1.id) >= 0 && ids.indexOf(o1.id) < ids.indexOf(o2.id), lv.ok && lv.r.map(x => x.name));
+      await pool.query(`delete from map_places where id = any($1)`, [[o1.id, o2.id]]) }
+    const nOk = +(await one(`select count(*) n from notifications where kind='map_ok'`)).n;
+    T('已上线的点不能并进自己、不能并进已合并的点', err(await rev(op, q.id, 'merge', { into: q.id }), 'invalid') && err(await rev(op, q.id, 'merge', { into: old.id }), 'invalid'));
+    r = await rev(op, q.id, 'merge', { into: p1.id });
+    T('已上线的点合并：状态 merged、指向目标', r.ok && r.r.status === 'merged' && (await one(`select merged_into from map_places where id=$1`, [q.id])).merged_into === p1.id, r);
+    T('已上线的点合并：感受和封面搬到目标', (await one(`select place_id from map_place_posts where post_id=$1`, [qp])).place_id === p1.id && (await one(`select cover_post_id from map_places where id=$1`, [p1.id])).cover_post_id === qp);
+    T('已上线的点合并：来源编号留在被合并的点上（收集器重跑认得出、不再导入）', (await one(`select place_id from map_place_sources where ref='osm:way/1'`)).place_id === q.id);
+    T('以前并进它的点改指新目标', (await one(`select merged_into from map_places where id=$1`, [old.id])).merged_into === p1.id);
+    T('已上线的点合并：不再给提交人发通知', +(await one(`select count(*) n from notifications where kind='map_ok'`)).n === nOk);
+    r = await get(anon, q.no); T('打开被合并的已上线点 → 跳到目标', r.ok && r.r.moved_to === p1.no, r);
+    T('已合并的点不能再合并', err(await rev(op, q.id, 'merge', { into: p1.id }), 'state_changed'));
+    const h = await mk(-37.8461, '下线过的');
+    T('下线', (await rev(op, h.id, 'hide')).ok);
+    r = await rev(op, h.id, 'merge', { into: p1.id });
+    T('已下线的点也能合并', r.ok && r.r.status === 'merged', r);
+    // ---- 撤销合并、改信息（20270130，所有者 12-23：合错了不用写 SQL 改回，已上线的点改名字 / 费用 / 灯光不用写迁移）----
+    lv = await vw(`select admin_map_list('wall', 'merged') as r`);
+    { const x = lv.ok && lv.r.find(z => z.id === q.id), y = lv.ok && lv.r.find(z => z.id === old.id);
+      T('已合并列表：带合并目标、能搬回几条感受', x && +x.into.no === +p1.no && x.into.id === p1.id && x.moved === 1 && y && y.into.id === p1.id && y.moved === 0, lv.ok ? lv.r : lv) }
+    T('撤销合并：只对已合并的点', err(await rev(op, p1.id, 'unmerge'), 'state_changed'));
+    const nN = +(await one(`select count(*) n from notifications`)).n;
+    r = await rev(op, q.id, 'unmerge');
+    T('撤销合并：回到已上线、不再指向目标', r.ok && r.r.status === 'verified' && (await one(`select merged_into from map_places where id=$1`, [q.id])).merged_into === null, r);
+    T('撤销合并：合并时搬走的感受搬回来', (await one(`select place_id, moved_from from map_place_posts where post_id=$1`, [qp])).place_id === q.id
+      && (await one(`select moved_from from map_place_posts where post_id=$1`, [qp])).moved_from === null);
+    T('撤销合并：封面跟着照片回来，目标不再用它当封面', (await one(`select cover_post_id from map_places where id=$1`, [q.id])).cover_post_id === qp
+      && (await one(`select cover_post_id from map_places where id=$1`, [p1.id])).cover_post_id !== qp);
+    T('撤销合并：来源编号还在它身上（收集器重跑认得出、不会再导入）', (await one(`select place_id from map_place_sources where ref='osm:way/1'`)).place_id === q.id);
+    T('撤销合并：别的点不受影响（更早并进来的仍并在目标上）、不发通知', (await one(`select merged_into from map_places where id=$1`, [old.id])).merged_into === p1.id
+      && +(await one(`select count(*) n from notifications`)).n === nN);
+    r = await get(anon, q.no); T('撤销后打开它：是它自己，不再跳走', r.ok && !r.r.moved_to && +r.r.place.no === +q.no, r);
+    T('撤销后可以再合并（又记下感受来处）', (await rev(op, q.id, 'merge', { into: p1.id })).ok && (await one(`select moved_from from map_place_posts where post_id=$1`, [qp])).moved_from === q.id
+      && (await rev(op, q.id, 'unmerge')).ok);
+    r = await rev(op, q.id, 'edit', { name: '改过的名字', kind: 'spot' });
+    T('改信息：名字、类型直接改，状态不动', r.ok && r.r.status === 'verified' && (await one(`select name, kind from map_places where id=$1`, [q.id])).name === '改过的名字'
+      && (await one(`select kind from map_places where id=$1`, [q.id])).kind === 'spot', r);
+    T('改信息：名字最多 60 字、类型必须是本层的、取值不对的客观信息被挡', err(await rev(op, q.id, 'edit', { name: '墙'.repeat(61) }), 'invalid')
+      && err(await rev(op, q.id, 'edit', { kind: 'court' }), 'invalid') && err(await rev(op, q.id, 'edit', { attrs: { fee: 'free' } }), 'invalid'));
+    T('改信息：名字清空 = 按区和类型显示', (await rev(op, q.id, 'edit', { name: '' })).ok && (await one(`select name from map_places where id=$1`, [q.id])).name === null);
+    T('改信息：只对已上线 / 已下线的点（已合并、待审核的不行）', err(await rev(op, old.id, 'edit', { name: 'x' }), 'state_changed'));
+    T('改信息：已下线的点也能改，仍是已下线', (await rev(op, q.id, 'hide')).ok && (await rev(op, q.id, 'edit', { name: '下线时改' })).ok
+      && (await one(`select status, name from map_places where id=$1`, [q.id])).status === 'hidden');
+    T('改信息：没有地图权限的后台账号不能改', !(await vwAsAdmin(`select admin_map_review('${q.id}', 'edit', '{"name":"y"}')`)).ok && (await one(`select name from map_places where id=$1`, [q.id])).name === '下线时改');
+    await pool.query(`update map_places set cover_post_id = null where id = any($1)`, [[p1.id, q.id]]);
+    await pool.query(`delete from map_place_posts where post_id = $1`, [qp]); await pool.query(`delete from sb_posts where id = $1`, [qp]);
+  }
 
   // ---- 隐私导出 / 权限 ----
   r = await a(`select api_export_me() as r`);

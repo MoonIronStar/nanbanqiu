@@ -803,7 +803,8 @@ svg.i{width:18px;height:18px;flex:none}
 .fq{font-size:12.5px;color:var(--ink2);padding:0 20px 10px;margin-top:-4px;flex:none}
 .fmap{display:flex;align-items:center;gap:10px;margin:0 20px 10px;padding:10px 12px;border-radius:12px;background:var(--sf);border:.5px solid var(--hair);text-align:left;flex:none}
 .fmap .i{color:var(--acc)}.fmap span{flex:1;min-width:0;display:flex;flex-direction:column}.fmap b{font-size:13.5px}.fmap small{font-size:11.5px;color:var(--mut)}
-.fmap0{width:calc(100% - 40px);margin-top:10px}.fmap svg.mpi{width:32px;height:32px}.rail .fmap0{width:100%;margin:0 0 12px}
+.fmap0{width:calc(100% - 40px);margin-top:10px}.fmap svg.mpi{width:32px;height:32px;flex:none}.rail .fmap0{width:100%;margin:0 0 12px}
+.fmap2{display:flex;gap:10px;margin:10px 20px 10px}.fmap2 .fmap0{flex:1;width:auto;min-width:0;margin:0;padding:10px;gap:8px}.fmap2 svg.mpi{width:28px;height:28px}.fmap2 b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 两格并排：390 宽手机上「墨尔本公共网球场」8 个字放得下（CI 截图里原尺寸会被截成省略号） */.rail .fmap2{flex-direction:column;gap:8px;margin:0 0 12px}.rail .fmap2 .fmap0{margin:0}
 .vw{margin-left:auto;display:inline-flex;gap:2px;background:rgba(20,21,22,.05);border-radius:10px;padding:2px}
 .vw button{width:30px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--mut);transition:all .25s}
 .vw button svg{width:15px;height:15px}.vw .on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.07)}
@@ -978,12 +979,13 @@ svg.i{width:18px;height:18px;flex:none}
 @media (max-width:1100px){.tev8{grid-template-columns:repeat(2,1fr)}}
 /* ===== 嵌入正式 App（第八批）===== */
 .dev.embed{--st:calc(var(--sb,0px) + var(--wx,0px) + 3px);width:100%;height:100%;border-radius:0;box-shadow:none}
+.dev.embed .home{--st:calc(var(--sb,0px) + var(--wx,0px) + var(--wxt,0px) + 3px)}   /* 微信里顶部有「收不到通知」提示条时，场边主页整体让位（提示条在外层） */
 .dev.embed .tabsp{height:calc(var(--tabh,58px) + var(--hb,0px));flex:none;transition:height .2s}
 .dev.embed .hd{padding-right:54px}
 /* 右上角消息：和 App 其他页同一个位置（离顶 状态栏 + 7px，离右 8px）、同样大小，红点同一套样式 */
 .hd .bell{position:absolute;top:calc(var(--st) + 4px);right:8px;width:38px;height:38px;display:grid;place-items:center;color:var(--nbq-ink,var(--ink));z-index:2}
 .hd .bell svg{width:23px;height:23px}
-.hd .bell b{position:absolute;top:3px;right:1px;box-sizing:border-box;min-width:16px;height:16px;padding:0 3px;border-radius:9px;border:1.5px solid #fff;background:#E5484D;color:#fff;font:700 10px/13px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.2px;text-align:center}
+.hd .bell b{position:absolute;top:var(--bdg-t);right:var(--bdg-r);box-sizing:border-box;min-width:16px;height:16px;padding:0 3px;border-radius:9px;border:1.5px solid #fff;background:#E5484D;color:#fff;font:700 10px/var(--bdg-lh) -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.2px;text-align:center}
 .hd .bell b[hidden]{display:none}
 
 .hd h3[data-gohome]{cursor:pointer;outline:none}

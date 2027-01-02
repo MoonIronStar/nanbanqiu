@@ -125,7 +125,9 @@ export function check(sql) {
   for (const m of code.matchAll(/\\/g)) issues.push({ line: lineOf(code, m.index), rule: '元命令', why: 'psql 元命令（\\! \\i \\o \\gexec…）会在 runner 上执行' });
   for (const [i, rule, why] of statementIssues(code)) issues.push({ line: lineOf(code, i), rule, why });
   // 黑名单扫描「去掉注释、保留字符串和 $$ 体」的全文：危险调用常藏在 do / 函数体里；字符串里的危险词宁可误拦（手动执行即可）
-  const t = lex(sql).toLowerCase();
+  // 12-23 例外：参数全是字面量的 select map_import(…) 一句，字符串是交给 jsonb 的数据、不会被执行（球场名「J.K Grant Reserve」+ 网址「Things-to-do」被当成 grant … to 拦下）→ 这一句的字符串内容不扫。
+  //   这一句本身能不能自动执行仍由下面 irreversibleIssues 判（本批改了 map_import 就不认）；别处的字符串照旧扫
+  const t = importDataBlank(lex(sql).toLowerCase(), lex(sql, { strings: true }).toLowerCase(), code);
   for (const [rule, re, why] of RULES) for (const m of t.matchAll(new RegExp(re.source, 'g'))) issues.push({ line: lineOf(t, m.index), rule, why });
   const q = lex(sql, { strings: true }).toLowerCase();
   for (const [rule, re, why] of QUOTE_RULES) { const m = q.match(re); if (m) issues.push({ line: lineOf(q, m.index), rule, why }) }   // 每条只报一次
@@ -179,16 +181,66 @@ export function additiveIssues(sql, prior = '') {
   return issues;
 }
 
-// —— 正式库手动运行要不要所有者批准（12-19，所有者原话「撤不回的留人工批」）：只拦真正撤不回的，其余照常自动执行。
+// —— 撤不回 / 改写数据判定（执行前要备份什么就靠它；ADR 0012 补充 15：不人工批）：
 //   撤不回 = 丢数据或改坏数据：删表 / 删列 / 删 schema、类型、序列、物化视图，改列类型，update / delete、insert … do update，
-//   以及执行时能藏任何东西的 do 块、顶层 select / with（可能调用删数据的函数）。check() 拦下的一律算要批。
-//   能撤回的不拦：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
-const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
+//   以及执行时能藏任何东西的 do 块、顶层 select / with（可能调用删数据的函数）。
+//   能撤回的不算：新建或替换函数 / 视图 / 策略 / 触发器、删函数 / 策略 / 索引 / 触发器 / 视图、grant / revoke、加列、建表、insert（旧定义都在 git 里，重跑即可恢复）。
+//   「改写数据」（update、insert … do update、do 块里只改写不删）issue 带 auto:true，只在运行页醒目列出；事件字典 event_definitions 的幂等 upsert 不算。
+const DO_RISK = /\b(update|delete|truncate|drop|execute|perform|call|merge)\b|\bon conflict\b.*\bdo update\b|\btype\b/;
 const DROP_KEEP = /^drop (constraint|default|not null|identity|expression)\b/;   // alter table … drop 这几种不丢数据
-export function irreversibleIssues(sql) {
+//   例外（12-22 所有者「这一类迁移一定要改成自动」）：数据导入 select map_import(…)，四个参数全是字面量。它只新增 / 更新没人动过的待审核点、不删数据，有 map_import_undo。
+//   本批迁移里有人重定义 map_import（函数内容就不是审过的那个了）→ 不认这个例外。
+const IMPORT_CALL = /^select (public\.)?map_import ?\( ?' *' ?, ?' *' ?, ?' *' ?, ?' *' ?:: ?jsonb ?\)$/;
+const REDEFINES_IMPORT = /\bfunction\s+(if\s+exists\s+)?("?public"?\s*\.\s*)?"?map_import\b/;
+// t（留字符串）里，凡是顶层整句是参数全字面量 map_import 调用的，换成 q（字符串内容已抹）那一段；三份等长、位置对得上
+function importDataBlank(t, q, code) {
+  let out = t, off = 0;
+  for (const raw of code.split(';')) { const at = off; off += raw.length + 1;
+    if (IMPORT_CALL.test(raw.trim().replace(/\s+/g, ' '))) out = out.slice(0, at) + q.slice(at, at + raw.length) + out.slice(at + raw.length) }
+  return out;
+}
+export const redefinesImport = sql => REDEFINES_IMPORT.test(lex(sql, { strings: true }).toLowerCase());
+// 12-22（所有者「不需要人工 approve，一定要做到自动化流程」）：撤不回 / 改写数据不再等人批，执行前先把涉及的表整表备份到正式库 nbq_backup（tools/lib/migrate_backup.mjs）。
+//   这里给每条 issue 标出要备份哪些表：语句里点名的表（update / delete / truncate / insert / alter table / drop table，含 do 块里的）；
+//   点不出名字（顶层 select / with 调函数、do 块里 perform / execute、删 schema / 类型 / 序列 / 扩展）= '*' 整个 public 都备份。
+const TBL = /(?<!\bdo\s+)\b(?:update|delete\s+from|truncate(?:\s+table)?|insert\s+into|alter\s+table|drop\s+(?:table|materialized\s+view))(?:\s+if\s+exists)?(?:\s+only)?\s+((?:"?public"?\s*\.\s*)?"?[a-z_][a-z0-9_]*"?(?:\s*,\s*(?:"?public"?\s*\.\s*)?"?[a-z_][a-z0-9_]*"?)*)/g;
+export function touchedTables(stmt) {
+  const s = stmt.toLowerCase();
+  if (/^(select|with)\b/.test(s) && !/^with\b[\s\S]*\b(update|delete|insert)\b/.test(s)) return ['*'];
+  if (/^drop (schema|type|domain|sequence|extension)\b/.test(s) || (/^do\b/.test(s) && /\b(perform|execute|call|type|merge)\b/.test(s))) return ['*'];
+  const out = new Set();
+  for (const m of s.matchAll(TBL)) for (const x of m[1].split(',')) out.add(x.replace(/"/g, '').replace(/^\s*public\s*\.\s*/, '').trim());
+  return out.size ? [...out].sort() : ['*'];
+}
+export function backupPlan(issues) {
+  const t = new Set(issues.flatMap(x => x.tables || ['*']));
+  return t.has('*') ? { all: true, tables: [] } : { all: false, tables: [...t].sort() };
+}
+// 一批迁移的备份计划（执行前算一次）。calls = 动数据的语句里出现的「名字(」，库里核对是不是会改数据的 public 函数。
+//   库里现在还没有的东西（本批新建的级联外键、触发器、函数）库端查不到：本批既有要备份的语句、又建这些东西 → 整库。
+const DATA_STMT = /^(select|with|insert|update|delete|do|alter table|create (unique )?index|create (?:(?:global |local )?(?:temp |temporary |unlogged ))?table [^(]* as)\b/;
+// create table … as 查询：表名后可以带 (列名)、with (…)，查询也可以套括号
+const CTAS = /^create\b[^(]*\btable\b(?:[^(]*\bas\b|[\s\S]*\bas[\s(]+(?:with|select|table|values|execute)\b)/;
+const NEW_EFFECT = /\bon\s+(delete|update)\s+(cascade|set)\b|\bcreate\s+(or\s+replace\s+)?(constraint\s+)?trigger\b/;
+export function batchPlan(sqls, issues) {
+  const code = sqls.map(q => lex(q, { strings: true }).toLowerCase()), tops = sqls.map(q => lex(q, { strings: true, bodies: true }).toLowerCase());
+  const calls = new Set(), importChanged = sqls.some(redefinesImport);
+  tops.forEach((top, k) => { let off = 0; for (const raw of top.split(';')) { const at = off; off += raw.length + 1;
+    const head = raw.trim().replace(/\s+/g, ' '); if (!DATA_STMT.test(head) && !CTAS.test(head)) continue;
+    // 12-24（所有者选 1）：参数全字面量的 map_import 一句，和 irreversibleIssues 同一个例外（只新增 / 更新没人审过的待审核点、不删数据、有 map_import_undo），
+    //   不记进 calls。记了库端判成「调了改数据的函数」→ 整库备份（12-23 那次 205MB，正式库 + 备份超 450MB 就停，二期 5 处改免费卡在这）。
+    //   只备份球场表做不到：map_places 上有 attrs 校验触发器，备份规则见到触发器一律整库。本批重定义 map_import 就不认这个例外。
+    if (!importChanged && IMPORT_CALL.test(head)) continue;
+    for (const m of code[k].slice(at, at + raw.length).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) calls.add(m[1]) } });
+  let plan = issues.length ? backupPlan(issues) : { all: false, tables: [] };
+  const made = new Set(sqls.flatMap(definedFunctions));
+  if ([...calls].some(f => made.has(f)) || (issues.length && code.some(c => NEW_EFFECT.test(c)))) plan = { all: true, tables: [] };
+  return plan.all || !calls.size ? plan : { ...plan, calls: [...calls].sort() };
+}
+export function irreversibleIssues(sql, { importChanged = redefinesImport(sql) } = {}) {
   const issues = check(sql); if (issues.length) return issues;
   const code = lex(sql, { strings: true, bodies: true }).toLowerCase(), full = lex(sql, { strings: true }).toLowerCase();   // 两份等长，位置对得上
-  const bad = (why, s) => issues.push({ line: 1, rule: '撤不回', why: `${why}：${s.slice(0, 60)}` });
+  const bad = (why, s, auto = false) => issues.push({ line: 1, rule: auto ? '改写数据（自动执行）' : '撤不回', why: `${why}：${s.slice(0, 60)}`, auto, tables: touchedTables(s) });
   let off = 0;
   for (const raw of code.split(';')) {
     const at = off; off += raw.length + 1;
@@ -201,12 +253,18 @@ export function irreversibleIssues(sql) {
         else if (/^alter (column |attribute )?[^ ]+ (set data )?type\b/.test(c)) bad('改列类型', s);
       }
       continue }
-    if (/^(update|delete)\b/.test(s)) { bad('改写或删除数据', s); continue }
-    if (/^insert\b/.test(s) && /\bon conflict\b.*\bdo update\b/.test(s)) { bad('insert 覆盖已有数据', s); continue }
+    // create table … as with d as (delete …) / 语句中间的删改：顶层第一个词看不出，一律按删数据、整库备份
+    if (CTAS.test(s) && /\b(delete\s+from|update|merge)\b/.test(s)) { bad('建表语句里删改数据', s); issues.at(-1).tables = ['*']; continue }
+    if (/^delete\b/.test(s) || /^truncate\b/.test(s)) { bad('删除数据', s); continue }
+    if (/^update\b/.test(s)) { bad('改写数据', s, true); continue }
+    if (/^insert into (public\.)?event_definitions\b/.test(s)) continue;   // 事件字典：幂等 upsert，重跑即恢复
+    if (/^insert\b/.test(s) && /\bon conflict\b.*\bdo update\b/.test(s)) { bad('insert 覆盖已有数据', s, true); continue }
     if (/^do\b/.test(s)) {   // do 块执行时就跑：看块内容，有改写 / 删除 / 调用 / 动态 SQL 就算要批（块内的 ; 已被 $$ 抹掉，这里取到的是整块）
       const body = full.slice(at, at + raw.length).replace(/\s+/g, ' ');
-      if (DO_RISK.test(body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' '))) bad('do 块里改写或删除数据', body.trim());
+      const b2 = body.replace(/\bdrop (policy|trigger|index|function|view|constraint) /g, ' ');
+      if (DO_RISK.test(b2)) bad('do 块里改写或删除数据', body.trim(), !/\b(delete|truncate|drop|execute|perform|call|type|merge)\b/.test(b2));
       continue }
+    if (!importChanged && IMPORT_CALL.test(s)) continue;
     if (/^(select|with)\b/.test(s)) { bad('执行时可能改数据，判断不了', s); continue }
   }
   return issues;
@@ -270,18 +328,61 @@ function ranSameCli({ base, head }) {
   return bad.length ? 1 : 0;
 }
 
+// —— 编号旧的迁移晚执行，会把编号新的迁移改过的函数盖回旧版（12-21：20261226_pref_v2 在 20261228_map_api 之后才进正式库，
+//   api_export_me 退回没有地图的版本，正式站导出少了网球墙）。只认 create [or replace] function / procedure 的名字（不看参数，宁可多拦）；
+//   todo = 这次要执行的文件（都还没记录，按编号顺序执行，彼此之间不会盖错）；applied = 目标库已记录的版本；fileOf(版本) 取得到文件内容才核对，取不到的列为「无法核对」。
+export function definedFunctions(sql) {
+  const t = lex(sql, { strings: true, bodies: true }).toLowerCase();
+  return [...new Set([...t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_$]*)"?\s*\(/g)].map(m => m[1]))];
+}
+export function overwriteIssues({ todo, applied, fileOf }) {
+  const issues = [], unknown = new Set(), v = f => path.basename(f).replace(/\.sql$/, '');
+  for (const f of todo) {
+    const fns = definedFunctions(fileOf(v(f)) ?? ''), later = [...applied].filter(x => x > v(f)).sort();
+    for (const x of later) {
+      const sql = fileOf(x); if (sql === null || sql === undefined) { unknown.add(x); continue }
+      const both = definedFunctions(sql).filter(n => fns.includes(n));
+      if (both.length) issues.push({ file: path.basename(f), by: x, fns: both });
+    }
+  }
+  return { issues, unknown: [...unknown].sort() };
+}
+const OVERWRITE_HOW = '按编号顺序它应该先于后面那个迁移执行；现在补跑会把函数换回旧版本。请新增一个编号更新的迁移，把两边对这个函数的改动合成一版（例：20270105_pref_export_merge），或由所有者确认后手动执行';
+function overwriteCli({ applied, dir, files }) {
+  const set = new Set(fs.readFileSync(applied, 'utf8').split('\n').map(x => x.trim()).filter(Boolean));
+  const fileOf = ver => { const p = path.join(dir, ver + '.sql'); try { return fs.readFileSync(p, 'utf8') } catch { return null } };
+  const { issues, unknown } = overwriteIssues({ todo: files, applied: set, fileOf });
+  for (const x of issues) console.log(`::error::${x.file} 会盖掉 ${x.by} 改过的函数 ${x.fns.join('、')}：${OVERWRITE_HOW}`);
+  if (unknown.length) console.log(`ℹ️ 目标库记过、这里没有文件、无法核对的版本：${unknown.join(' ')}`);
+  console.log(issues.length ? `staging_migrate_check --overwrite: ${issues.length} 处会盖掉更新的函数，没有执行` : `staging_migrate_check --overwrite: ${files.length} 个文件，不会盖掉更新迁移的函数`);
+  if (process.env.GITHUB_STEP_SUMMARY && issues.length) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['### 旧编号迁移会盖掉新函数，没有执行', ...issues.map(x => `- ${x.file} ↔ ${x.by}：${x.fns.join('、')}`), '', OVERWRITE_HOW].join('\n') + '\n');
+  return issues.length ? 1 : 0;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), val = k => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3), files = args.filter(a => !a.startsWith('--')); let bad = 0;
   if (args.includes('--ran-same')) {
     try { process.exit(ranSameCli({ base: val('base'), head: val('head') })) } catch { process.exit(2) }
+  }
+  if (args.includes('--overwrite')) {
+    try { process.exit(overwriteCli({ applied: val('applied'), dir: val('dir') || 'server/migrations', files })) }
+    catch (e) { console.log('::error::判断不了旧编号迁移会不会盖掉新函数：' + String(e.message).split('\n')[0]); process.exit(2) }
   }
   if (args.includes('--auto-prod')) {
     try { process.exit(autoProdCli({ before: val('before'), prod: val('prod'), out: val('out'), final: args.includes('--final') })) }
     catch (e) { console.log('::error::判断不了正式库要不要动：' + String(e.message).split('\n')[0]); process.exit(2) }
   }
   if (!files.length) { console.error('用法：node tools/staging_migrate_check.mjs <迁移文件…>'); process.exit(2) }
-  const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8')) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
-  for (const f of files) for (const x of run(f)) { bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
-  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回，要所有者批准' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有问题`);
+  const importChanged = files.some(f => fs.existsSync(f) && redefinesImport(fs.readFileSync(f, 'utf8')));
+  if (args.includes('--backup-plan')) {   // 执行前要备份哪些表：输出一行 JSON {all, tables}；没有撤不回 / 改写数据的语句 = 不用备份
+    const iss = files.flatMap(f => { const x = checkFile(f); return x.length ? x.map(i => ({ ...i, tables: ['*'] })) : irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) });
+    const sqls = files.filter(f => !checkFile(f).length).map(f => fs.readFileSync(f, 'utf8'));
+    console.log(JSON.stringify(batchPlan(sqls, iss))); process.exit(0)
+  }
+  const pf = val('additive'), irr = args.includes('--irreversible'), run = f => { const x = checkFile(f); return x.length ? x : irr ? irreversibleIssues(fs.readFileSync(f, 'utf8'), { importChanged }) : pf ? additiveIssues(fs.readFileSync(f, 'utf8'), fs.readFileSync(pf, 'utf8')) : x };
+  let auto = 0;
+  for (const f of files) for (const x of run(f)) { if (x.auto) auto++; else bad++; console.log(`${path.basename(f)}:${x.line}  ${x.rule} —— ${x.why}`) }
+  if (auto) console.log(`staging_migrate_check: ${auto} 处改写数据，自动执行（所有者 12-22 授权），请在运行页 / PR 评论里核对`);
+  console.log(bad ? `staging_migrate_check: ${files.length} 个文件，${bad} 处${irr ? '撤不回（正式库执行前自动备份涉及的表，12-22 起不用人批）' : '需要所有者手动执行'}` : `staging_migrate_check: ${files.length} 个文件，没有${irr ? '撤不回的' : ''}问题`);
   process.exit(bad ? 1 : 0);
 }

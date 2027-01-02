@@ -57,6 +57,12 @@ const PID = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;   // 
   await pull([row('sb_reply_to', 4, { actor: '99999999-9999-4999-8999-999999999999', rb: '注销的人' }), { ...row('sb_reply', 4), sb_post_id: null }]); L = await SB();
   T('触发的人没有名片（注销）→「一位球友」；没有发布 id 的行不显示', L.length === 1 && L[0].an === '一位球友', L);
 
+  // 看球帖的通知（ADR 0035）：点开回看球页的帖子详情，不进场边
+  await pull([{ ...row('sb_reply', 21, { rid: 2102, rb: '看台见' }), sb_scene: 'ao27' }]);
+  const hash = await E(async () => { nrOpen(NOTIFS.find(n => n.sc === 'ao27')); await new Promise(r => setTimeout(r, 100)); const h = location.hash; location.hash = '#/'; return h });
+  T('看球帖的回复通知 → #/ao/t/<帖子>（场边帖不受影响）', hash === '#/ao/t/' + PID(21), hash);
+  await W(300);
+
   // ---- 前台不再自造（真实模式下通知只由服务器生成） ----
   T('真实模式：场边前台的本机合并不动作（不和服务器那条重复）', await E(id => { const k = NOTIFS.length; sbNtf({ kind: 'sb_reply', post: { id }, reply: { id: 1, x: '本机', t: Date.now() }, actor: { n: 'Z', c: '#000' } }); sbNtf({ kind: 'sb_ball', post: { id }, on: true, actor: { n: 'Z', c: '#000' } }); return NOTIFS.length === k }, PID(21)));
 

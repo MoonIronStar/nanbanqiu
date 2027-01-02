@@ -33,7 +33,9 @@ HTML_CHECK = '''() => { const W = 1080, H = 1440, M = 24, out = [], boxes = [], 
     if (cs.borderTopStyle !== 'none' && parseFloat(cs.borderTopWidth) > 0 && e.children.length && e.scrollHeight > e.clientHeight + 2) out.push(`内容溢出边框：「${e.textContent.trim().slice(0, 12)}」多出 ${e.scrollHeight - e.clientHeight}px`) }
   for (const e of document.querySelectorAll('body *')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis') out.push(`被截断：「${e.textContent.trim().slice(0, 14)}」`);
   return out }'''
-JOBS = sys.argv[1:] or ['timetable:dark', 'timetable:light', 'treasure', 'join']
+JOBS = sys.argv[1:] or ['timetable:dark', 'timetable:light', 'treasure']
+XHS = ('featured', 'timetable', 'treasure', 'treasure_map')   # 每天自动出、发小红书的版式
+BANNED = ('球局码', '二维码', '扫码', '微信', 'nanbanqiu', '搜索')   # 过不了小红书审核（所有者 12-28）
 ok = True; covers = []
 with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     b = p.chromium.launch(executable_path='/opt/pw-browsers/chromium' if os.path.exists('/opt/pw-browsers/chromium') else None)
@@ -65,6 +67,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
             g = g.point(lambda v: 255 if v > 150 else 0); cp = os.path.join(tmp, out + '_head.png'); g.save(cp)
             seen = subprocess.run(['tesseract', cp, '-', '--psm', '7', '-c', 'tessedit_char_whitelist=0123456789'], capture_output=True, text=True).stdout.strip()
             if seen.replace(' ', '') != num: miss.append(f'标题数字 OCR 读成「{seen}」，应为 {num}')
+        if name in XHS:
+            miss += [f'小红书版不许出现「{w}」' for w in BANNED if w in pg.evaluate('document.body.textContent')] + (['小红书版不许有二维码'] if qrs else [])
         bad = warn or miss or any(not q.startswith('https://nanbanqiu.app/') for q in qrs)
         ok &= not bad
         print(f'{"✗" if bad else "✓"} {out:16} 文字:{warn or "无问题"} | 二维码:{qrs or "无"} | 数字核对:{miss or "通过"}')
