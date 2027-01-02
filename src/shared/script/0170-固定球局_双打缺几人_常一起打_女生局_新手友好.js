@@ -50,10 +50,15 @@ function gxHTML(c){const rows=[];
 const ANON_SVG='<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4.5 21c1-4.2 4-6.3 7.5-6.3s6.5 2.1 7.5 6.3"/></svg>';
 function seatsHTML(c,st){
   const person=(u,p)=>`<button class="person" data-user="${u.id}" title="查看球员卡"><span class="av st">${avStamp(u,48)}${p.role==='host'?'<span class="host">发起</span>':''}</span><span class="nm">${ME&&u.id===ME.id?'我':esc(u.name.split(' ')[0])}</span><span class="lv">UTR ${f1(u.ntrp)}</span></button>`;
-  let h=c.appr.map(p=>person(U(p.user_id),p)).join('');
+  const kick=c.isHost&&!['cancelled','past'].includes(st)&&+c.start+LATE_JOIN>NOW;   // 移出（#2125）：和退出同一条时间线
+  let h=c.appr.map(p=>{const u=U(p.user_id),x=person(u,p);return kick&&p.role!=='host'?`<div>${x}<button class="btn btn-link red" data-gr="${u.id}" data-g="${c.id}">移出</button></div>`:x}).join('');
   h+=Array.from({length:c.filled||0},()=>`<div class="person anon"><span class="av ph anon">${ANON_SVG}</span><span class="nm">球友</span><span class="lv">已有</span></div>`).join('');
   if(!['cancelled','past'].includes(st))h+=Array.from({length:Math.max(0,c.spots)},()=>`<div class="person ph"><span class="av ph">+</span><span class="nm">待加入</span></div>`).join('');
   return h}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-gr]');if(!b)return;const id=b.dataset.g,uid=b.dataset.gr;
+  if(!await nbqConfirm({title:`把 ${U(uid).name} 移出这一场？`,body:'对方会收到通知，不能再加入这一场，名额重新开放。',ok:'移出',cancel:'先不移出',danger:true}))return;
+  if(NBQ_NET){if(!await nbqRemove(id,uid))return}else api.removePlayer(id,uid);
+  toast('已移出');render();if(typeof renderDetail==='function'&&UI.detail)renderDetail()});
 const stackAv=c=>c.appr.slice(0,4).map(p=>av(U(p.user_id),'sm')).join('')+Array.from({length:Math.min(c.filled||0,Math.max(0,4-c.appr.length))},()=>`<span class="av sm anonav">${ANON_SVG}</span>`).join('');
 
 /* 女生局：非女生通过链接打开时，只显示一张锁定卡，不露时间地点和球友 */

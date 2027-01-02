@@ -36,7 +36,7 @@ export function summarize(runs, jobsByRun = {}, { maxJobMin = MAX_JOB_MIN } = {}
 }
 
 // 预算判定：给定月预算和已用（外推）分钟，按已过去的天数线性外推整月；返回 { projected, level }。
-//   level: ok（预计 ≤ 预算 75%）/ warn（75%–100%）/ over（> 预算）；daysIn 为本月已过天数（含今天），daysInMonth 为本月天数。
+//   level: ok（预计 ≤ 预算 75%）/ warn（75%–100%）/ over（> 预算）；daysIn 为统计窗口的天数（since~until 含两端，不是结束日的日号：01-01 前按日号算，7 天窗口少算约 4 倍），daysInMonth 为结束日所在月的天数。
 export function budgetLevel(usedMin, budgetMin, daysIn, daysInMonth) {
   const projected = daysIn > 0 ? Math.round(usedMin * daysInMonth / daysIn) : usedMin;
   const level = projected > budgetMin ? 'over' : projected > budgetMin * 0.75 ? 'warn' : 'ok';
@@ -101,16 +101,43 @@ export async function fetchAll(items, one, { n = 6, retry, onProgress, maxMissin
 // filter=all 带回每一次重跑的 job（都计费）；「只重跑失败项」时沿用的成功 job 会以同样的起止时间再列一次，去掉
 export const dedupeJobs = jobs => [...new Map(jobs.map(j => [`${j.name}|${j.started_at}|${j.completed_at}`, j])).values()];
 export const MAX_GAP = 0.01;
+const LIST_CAP = 1000;   // 运行列表接口单次查询最多给这么多条
+
+// 按天取运行（超过上限的那天按小时重取，按 id 去重）。一次查整段日期会被悄悄截到前 1000 条：
+//   12-29 复盘实查，周报两周只数到 1321 分钟，账单是 94406 分钟——weekly_metrics 也走这里。
+//   pages(path) → 各页返回体的数组；返回 { runs: 接口原样对象, short: 仍取不全的时段说明 }
+export async function listRuns(pages, days, { base, onDay, n = 1 } = {}) {
+  const byId = new Map(), short = [];
+  const one = async created => {
+    const ps = await pages(`${base}?created=${created}&per_page=100`), list = ps.flatMap(p => p.workflow_runs || []);
+    for (const r of list) byId.set(r.id, r);
+    return { got: list.length, all: ps[0]?.total_count || 0 };
+  };
+  const queue = [...days], work = async () => { for (let d; (d = queue.shift());) {
+    const day = await one(d);
+    if (day.got < day.all) {
+      if (day.all <= LIST_CAP) short.push(`${d} 只取到 ${day.got}/${day.all}`);
+      else for (let h = 0; h < 24; h++) {
+        const hh = String(h).padStart(2, '0'), x = await one(`${d}T${hh}:00:00Z..${d}T${hh}:59:59Z`);
+        if (x.got < x.all) short.push(`${d} ${hh} 时只取到 ${x.got}/${x.all}`);
+      }
+    }
+    onDay?.(d, byId.size);
+  } };
+  await Promise.all(Array.from({ length: n }, work));
+  return { runs: [...byId.values()], short: short.sort() };
+}
+export const utcDays = (since, until) => { const a = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) a.push(new Date(t).toISOString().slice(0, 10)); return a };
 // empty = 一次明细都没取到的 workflow（该行会显示 0 分钟）；open = 还没结束、按 0 计的 job 数（只标不完整，不算失败）
 export const gapLevel = (missing, asked, short = [], empty = [], open = 0) => ({ incomplete: missing > 0 || short.length > 0 || open > 0, fail: short.length > 0 || empty.length > 0 || (asked > 0 && missing / asked > MAX_GAP) });
 export const validArgs = ({ since, until, sample, budget, reserve }) => [since, until].every(d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d)) && since <= until && [sample, budget, reserve].every(n => Number.isFinite(n) && n >= 0);
 
 // 命令行（只读）：node tools/lib/actions_usage.mjs --since=2026-11-22 [--until=2026-11-29] [--sample=250] [--budget=6000]
 //   --sample=N：除 tests / tests-fast 外，每个 workflow 最多取 N 次运行的 job 明细再外推（默认 250；0 = 全量，慢）
-//   --budget=M：月预算（分钟），按已过天数外推整月并给出 ok / warn / over（over 时退出码 2）
+//   --budget=M：月预算（分钟），按统计窗口天数外推整月并给出 ok / warn / over（over 时退出码 2）
 //   --breakdown=tests.yml：只拉这一个 workflow，按「重复类型」（PR 第一次 / 同提交号再跑 / main push 复用与否 / 取消 / 草稿…）汇总次数和分钟（全量取 job，天数多会慢，建议 ≤ 7 天）
-//   接口单次只给前 1000 条运行，所以按天取（created=YYYY-MM-DD）。需要 gh 已登录。放在 lib 里是因为 tools/ 脚本数有上限（doc_budget，只降不升）。
-//   日期按 UTC。退出码：0 正常；1 出错（含 401 / 404）；2 超预算；3 数据不完整（取不到 > 1%、某天运行超过接口上限、或额度不够没开跑），首行标「不完整」。
+//   接口单次只给前 1000 条运行，所以按天取（created=YYYY-MM-DD），超过的那天再按小时取。需要 gh 已登录。放在 lib 里是因为 tools/ 脚本数有上限（doc_budget，只降不升）。
+//   日期按 UTC。退出码：0 正常；1 出错（含 401 / 404）；2 超预算；3 数据不完整（取不到 > 1%、某小时运行超过接口上限、或额度不够没开跑），首行标「不完整」。
 //   取 job 前先查接口余额（和其他会话共用），要留 --reserve=300 次，不够就停。进度走 stderr。
 
 import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
@@ -125,16 +152,9 @@ async function cli() {
   const pages = p => withRetry(() => gh('--paginate', '--slurp', p), retry);
   const say = m => process.stderr.write(m + '\n');
 
-  const days = []; for (let t = Date.parse(since); t <= Date.parse(until); t += 864e5) days.push(new Date(t).toISOString().slice(0, 10));
-  const byId = new Map(), short = [];
-  for (const d of days) {
-    const ps = await pages(`repos/${REPO}/actions/${bd ? `workflows/${bd}/` : ''}runs?created=${d}&per_page=100`);
-    const list = ps.flatMap(p => p.workflow_runs || []), all = ps[0]?.total_count || 0;
-    if (list.length < all) short.push(`${d} 只取到 ${list.length}/${all}`);
-    for (const r of list) byId.set(r.id, { id: r.id, path: r.path, name: r.name, event: r.event, conclusion: r.conclusion, head_sha: r.head_sha, run_attempt: r.run_attempt, created_at: r.created_at, title: r.display_title || '' });
-    say(`列运行 ${d}：累计 ${byId.size}`);
-  }
-  const runs = [...byId.values()];
+  const days = utcDays(since, until);
+  const { runs: raw, short } = await listRuns(pages, days, { base: `repos/${REPO}/actions/${bd ? `workflows/${bd}/` : ''}runs`, onDay: (d, n) => say(`列运行 ${d}：累计 ${n}`) });
+  const runs = raw.map(r => ({ id: r.id, path: r.path, name: r.name, event: r.event, conclusion: r.conclusion, head_sha: r.head_sha, run_attempt: r.run_attempt, created_at: r.created_at, title: r.display_title || '' }));
 
   // 抽样：tests / tests-fast 全量（占大头），其余每个 workflow 取均匀间隔的 N 个；--breakdown 全量
   const full = new Set(['tests.yml', 'tests-fast.yml']), groups = new Map();
@@ -177,7 +197,7 @@ async function cli() {
   for (const r of rows) console.log(r.wf.padEnd(22) + String(r.runs).padStart(6) + String(r.estMinutes).padStart(9) + String(r.perRun).padStart(7) + String(r.cancelled).padStart(6) + `${r.rerunShas}/${r.shas}`.padStart(10) + '  ' + JSON.stringify(r.events));
   if (outliers.length) console.log(`不计入（>6 小时，多为等审批，不计费）：${outliers.map(o => `${o.wf}/${o.job}#${o.run} ${o.minutes}分钟`).join('；')}`);
   let rc = 0;
-  if (budget) { const d = new Date(until), { projected, level } = budgetLevel(total, budget, d.getUTCDate(), new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()); console.log(`预算 ${budget}：整月预计 ${projected}（${level}）`); if (level === 'over') rc = 2 }
+  if (budget) { const d = new Date(until), { projected, level } = budgetLevel(total, budget, days.length, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()); console.log(`预算 ${budget}：整月预计 ${projected}（${level}；按这 ${days.length} 天外推）`); if (level === 'over') rc = 2 }
   return warn() || rc;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

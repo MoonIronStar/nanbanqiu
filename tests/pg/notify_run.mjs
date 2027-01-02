@@ -34,6 +34,10 @@ r = await runNotify({ DB_URL: 'postgres://x' }, { connect: async () => { throw n
 
 const c = startCluster(); let admin;
 try {
+  { const { resend } = await import('../../server/notify/resend.mjs'); const real = globalThis.fetch, bodies = [];
+    globalThis.fetch = async (u, o) => { bodies.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ id: 'x' }) } };
+    try { const m = resend({ apiKey: 'k', from: 'f' }); await m.send({ to: 'a@x.com', subject: 's', text: 't' }); await m.send({ to: 'a@x.com', subject: 's', text: 't', unsubscribe: 'https://u' }) } finally { globalThis.fetch = real }
+    T('没有退订链接的邮件（如报警）不带退订头；有链接的照带', !bodies[0].headers && bodies[1].headers['List-Unsubscribe'] === '<https://u>', bodies); }
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 3 });

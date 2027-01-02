@@ -4,7 +4,7 @@
 const AOW={tab:null,filter:'',posts:[],next:null,state:'loading',pend:[],v:null,today:0,seq:0,timer:0,errs:0,imgAt:0,uid:undefined};
 /* 换账号 / 退出：墙上有按本人算的内容（自己待审的照片、不再碰面过滤），整份丢掉重拉；seq 加一让在路上的旧响应作废 */
 function aowOwner(){const u=aoUid()||null;if(AOW.uid===u)return;if(AOW.uid!==undefined)Object.assign(AOW,{state:'loading',posts:[],next:null,pend:[],v:null,today:0,seq:AOW.seq+1,errs:0,imgAt:0});AOW.uid=u}
-const aoWallTab=()=>AOW.tab||(aoEventDay(aoClock(Date.now()).day)?'live':'sched');
+const aoWallTab=()=>AOW.tab||(/^#\/ao\/(i\/|play|screen)/.test(location.hash)||aoEventDay(aoClock(Date.now()).day)?'live':'sched');
 const aoWallLive=()=>NBQ_AO_WALL_ON&&aoAt()&&aoWallTab()==='live';
 const aoWallSeg=()=>`<div class="aow-seg" role="tablist">${[['live','现场'],['sched','赛程']].map(([k,t])=>`<button role="tab" data-ao="aowtab" data-k="${k}" aria-selected="${aoWallTab()===k}" class="${aoWallTab()===k?'on':''}">${t}</button>`).join('')}</div>`;
 aoParts.unshift(()=>NBQ_AO_WALL_ON?aoWallSeg():'');   // 赛程页顶上的分段
@@ -45,7 +45,7 @@ function aowTake(r){Object.assign(AOF.profiles,r.data.profiles||{})}
 async function aowLoad(){const seq=++AOW.seq,r=await aoRead('/api/watch/wall',aowQuery());if(seq!==AOW.seq)return;
   if(r.ok&&r.data&&Array.isArray(r.data.posts)){aowTake(r);AOW.state='ok';AOW.posts=r.data.posts;AOW.next=r.data.next||null;AOW.pend=[];AOW.errs=0}
   else AOW.state=r.status===403?'off':'fail';
-  aowPaint()}
+  aowPaint();if(aowRouteOf()&&!AOV2.mode)aowRoute()}
 async function aowMore(){if(!AOW.next||AOW.busy)return;AOW.busy=true;const seq=AOW.seq,r=await aoRead('/api/watch/wall',aowQuery(true));AOW.busy=false;
   if(seq!==AOW.seq)return;if(!r.ok){toast('没连上，再试一次',{kind:'err'});return}
   aowTake(r);const have=new Set(AOW.posts.map(p=>p.id));AOW.posts.push(...r.data.posts.filter(p=>!have.has(p.id)));AOW.next=r.data.next||null;aowPaint()}
@@ -56,12 +56,12 @@ function aowTick(ms){clearTimeout(AOW.timer);AOW.timer=setTimeout(async()=>{
   if(!document.hidden&&AOW.state!=='loading'){try{await aowPoll()}catch(e){console.error(e);AOW.errs++}}
   const c=aoClock(Date.now());aowTick(aoPollMs(!!aoSkyText(c.day,c.hm),AOW.errs,Math.random()))},ms||(AOW.v===null?1e3:2e4))}
 async function aowPoll(){const r=await aoRead('/api/watch/wall/head',{});
-  if(!r.ok||!r.data){if(r.status===403){AOW.state='off';AOW.posts=[];AOW.pend=[];aowPaint();}else AOW.errs++;return}
+  if(!r.ok||!r.data){if(r.status===403){AOW.state='off';AOW.posts=[];AOW.pend=[];aowPaint();aowShut()}else AOW.errs++;return}
   AOW.errs=0;const n=+r.data.today||0,fresh=n!==AOW.today;AOW.today=n;const changed=AOW.v!==null&&r.data.v!==AOW.v;AOW.v=r.data.v;
   if(!changed&&AOW.state==='ok'){if(fresh)aowPaint();return}   // 状态行的「今天 N 张」
   const seq=AOW.seq,l=await aoRead('/api/watch/wall',aowQuery());if(seq!==AOW.seq||!l.ok||!l.data)return;aowTake(l);
   if(!AOW.posts.length){AOW.posts=l.data.posts;AOW.next=l.data.next||null;AOW.state='ok';aowPaint();return}
-  const m=aoWallMerge(AOW.posts,l.data.posts,!!l.data.next);AOW.posts=m.keep;AOW.pend=m.added;aowPaint()}
+  const m=aoWallMerge(AOW.posts,l.data.posts,!!l.data.next);AOW.posts=m.keep;AOW.pend=m.added;aowPaint();aowGone()}
 aoClicks.aowtab=b=>{AOW.tab=b.dataset.k;aoDraw()};
 aoClicks.aowfilter=b=>{if(AOW.filter===b.dataset.k)return;AOW.filter=b.dataset.k;AOW.state='loading';AOW.posts=[];AOW.next=null;aowPaint();aowLoad()};
 aoClicks.aowreload=()=>{AOW.state='loading';aowPaint();aowLoad()};

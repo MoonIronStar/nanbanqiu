@@ -13,10 +13,10 @@ const rcQuiet=t=>nrQuiet(t);   // 夜间（城市当地时间，默认 22:00–0
 const opinOf=(a,b)=>(OPIN[a+'>'+b]||{}).v||'ok';
 const lessHas=(a,b)=>opinOf(a,b)==='less';
 const followHas=(a,b)=>opinOf(a,b)==='more';
-function setOpin(a,b,v,gid){const was=opinOf(a,b),now=Date.now(),iv=LESS_IV[a+'>'+b]=LESS_IV[a+'>'+b]||[];
-  if(v==='ok')delete OPIN[a+'>'+b];else OPIN[a+'>'+b]={v,at:now,gid:gid||null};
-  // 记下「少遇到」生效的时间段：只有这段时间里收到的私信不提醒；改回之后，之前静音的消息也不会突然冒出未读
-  if(was!=='less'&&v==='less')iv.push([now,Infinity]);if(was==='less'&&v!=='less'&&iv.length)iv[iv.length-1][1]=now}
+function setOpin(a,b,v,gid,opt){const c=OPIN[a+'>'+b],was=!!c&&c.v==='less'&&c.mute!==false,mute=v==='less'&&(!opt||!!opt.mute),now=Date.now(),iv=LESS_IV[a+'>'+b]=LESS_IV[a+'>'+b]||[];
+  if(v==='ok')delete OPIN[a+'>'+b];else OPIN[a+'>'+b]={v,at:now,gid:gid||null,reason:(v==='less'&&opt&&opt.reason)||null,mute};
+  // 记下私信静音生效的时间段：只有这段时间里收到的私信不提醒；改回之后，之前静音的消息也不会突然冒出未读
+  if(!was&&mute)iv.push([now,Infinity]);if(was&&!mute&&iv.length)iv[iv.length-1][1]=now}
 function rcOthers(g,uid){return PARTS.filter(p=>p.game_id===g.id&&p.status==='approved'&&p.user_id!==uid&&U(p.user_id)&&!blockedPair(uid,p.user_id)).map(p=>p.user_id)}
 function rcEligible(g,uid,now=Date.now()){if(!g||!uid||g.status==='cancelled')return false;const e=rcEnd(g);if(e>now||now-e>RC_WINDOW)return false;
   return PARTS.some(p=>p.game_id===g.id&&p.user_id===uid&&p.status==='approved')&&rcOthers(g,uid).length>0}
@@ -56,7 +56,7 @@ function rcHTML(gid){const g=GAMES.find(x=>x.id===gid),c=V(g),me=ME.id,a=AFTER[g
   return `<div class="uf rc" data-g="${gid}"><div class="rc-hero"><small>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</small><div class="rc-num">第 <b>${h.n}</b> 场</div><p>${h.hl}</p>${bdgRecapHTML()}</div>
     <div class="rc-q">以后想多遇到吗？</div><div class="rc-l">${os.map(u=>rcRow(gid,u)).join('')}</div>
     <div class="rc-q">这局对你来说</div><div class="rc-seg rc-feel">${[['hard','偏难'],['ok','刚好'],['easy','偏轻松']].map(([k,l])=>`<button data-rc="feel" data-g="${gid}" data-v="${k}" class="${a.feel===k?'on':''}">${l}</button>`).join('')}</div>
-    <p class="rc-priv">多遇到 / 少遇到和难易只影响你自己看到的推荐，对方不会知道</p>
+    <p class="rc-priv">${typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON?'多遇到 / 少遇到和难易只影响你自己看到的推荐，对方不会知道。好印象会送给 TA，不显示名字':'多遇到 / 少遇到和难易只影响你自己看到的推荐，对方不会知道'}</p>
     <button class="btn btn-p w100" data-rc="done" data-g="${gid}">好了</button></div>`}
 function rcOpen(gid){if(!ME)return;const g=GAMES.find(x=>x.id===gid);if(!rcEligible(g,ME.id)){const inWin=g&&rcEnd(g)<=Date.now()&&Date.now()-rcEnd(g)<=RC_WINDOW;toast(inWin?'这场没有需要你填写的了':'这局已经过了可以填写的时间');return}
   const k=gid+'|'+ME.id;(AFTER[k]=AFTER[k]||{}).seen=true;AFTER[k].notified=true;UF_OPEN(rcHTML(gid))}

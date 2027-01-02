@@ -91,6 +91,7 @@ const noOk = v => Number.isInteger(v) && v > 0 && v < 1e9;                      
 const codeOk = v => typeof v === 'string' && /^[A-Za-z0-9]{3,20}$/.test(v);
 const reasonOk = v => typeof v === 'string' && v.length <= 200;                               // 理由：长度上限在这里，「至少 4 个字」由数据库按权限判断（不需要理由的动作可以空）
 const cityOk = v => typeof v === 'string' && /^[a-z]{2,12}$/.test(v);
+const REMOTE_ON = ['on_social'];   // 允许远程开放的功能（ADR 0017 修订 1）：= release_contract.json 的 remote_on，加一个要所有者决定
 const notFound = () => Object.assign(new Error('not_found'), { code: 'not_found' });
 // 会员编号 → id：在后台数据库角色下查（行级安全：限城市的管理员查不到别的城市的人 → 404）
 const sbTarget = b => (b.kind === 'post' && UUID.test(b.id || '')) || (b.kind === 'reply' && /^\d{1,18}$/.test(String(b.id ?? '')));
@@ -143,6 +144,7 @@ const STATS = {
   xhs_funnel: { sql: 'select * from xhs_funnel($1, $2)', args: R2 },   // 小红书扫码 → 注册 / 申请 / 成局（ADR 0018 §4）
   prompt_opens: { sql: 'select * from prompt_opens($1, $2)', args: R2 },   // 提示看板（T8 #1432）：一次打开出了几个提示
   prompt_by_id: { sql: 'select * from prompt_by_id($1, $2)', args: R2 },   // 每个提示出现 / 被挡次数和原因
+  avail_stats: { sql: 'select * from avail_stats($1, $2)', args: R2 },   // 「留个时间」的几个数（#1676）：只有次数和比例
   badge_rarity: { sql: 'select * from v_badge_rarity', args: () => [], max: 100 },
   level_stuck: { sql: 'select * from v_level_stuck', args: () => [], max: 100 },
   invite_outcomes: { sql: `select status, count(*)::bigint as n, count(*) filter (where played_before)::bigint as played_before, round(avg(reply_minutes)::numeric, 1) as reply_minutes from v_invite_outcomes where created_at >= $1 and created_at < $2 group by 1 order by 2 desc`, args: R2 },
@@ -182,7 +184,7 @@ export async function authed(req, d, route, fn, body) {
         if (!p || !p.roles.includes(a.role)) throw Object.assign(new Error('admin_forbidden'), { code: 'admin_forbidden' });
       }
       return fn(db, a, body);
-    }, { ip: ipOf(req) });
+    }, { ip: ipOf(req), route: route.name, perm: route.perm || null });
     return send(200, out);
   } catch (e) { return fail(e, route.name) }
 }
@@ -470,6 +472,11 @@ export const ROUTES = {
     if (b.changes !== undefined) { if (!b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_review'); x.changes = b.changes }
     return authed(req, d, route, async db => (await db.query('select admin_social_review($1::uuid, $2, $3::jsonb) as r', [b.id, b.action, JSON.stringify(x)])).rows[0].r, b);
   } },
+  // 一次抓取提的提醒整批驳回（那次解析坏了 / 网站改版时用），运行号在 evidence.run
+  'POST /admin/api/social/reject_run': { name: 'social_reject_run', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (typeof b.run !== 'string' || !/^[0-9A-Za-z:._-]{1,40}$/.test(b.run)) return fail(bad(), 'social_reject_run');
+    return authed(req, d, route, async db => (await db.query('select admin_social_reject_run($1) as r', [b.run])).rows[0].r, b);
+  } },
   // 活动按状态列（草稿待核对）、核对一场活动（上线 / 暂停 / 季节停 / 结束）：上线要知道怎么参加、有时间规则（库里查），下次核对默认 90 天后
   'GET /admin/api/social/sessions': { name: 'social_sessions', perm: 'venue.review', run: (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, status = sp.get('status') || 'draft', lim = sp.get('limit') || '50';
@@ -477,8 +484,19 @@ export const ROUTES = {
     return authed(req, d, route, async db => (await db.query('select admin_social_sessions($1, $2) as r', [status, +lim])).rows[0].r);
   } },
   'POST /admin/api/social/verify': { name: 'social_verify', perm: 'venue.review', body: true, run: (req, d, b, route) => {
-    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next))) return fail(bad(), 'social_verify');
-    return authed(req, d, route, async db => (await db.query('select admin_social_verify($1::bigint, $2, $3::date) as r', [b.no, b.status, b.next ?? null])).rows[0].r, b);
+    if (!Number.isInteger(b.no) || b.no < 1 || !['draft', 'active', 'paused', 'seasonal_off', 'ended'].includes(b.status) || (b.next != null && !/^\d{4}-\d{2}-\d{2}$/.test(b.next)) || (b.rev != null && !baseOk(b.rev))) return fail(bad(), 'social_verify');
+    // seen = 核对人声明打开过原页（20270217：TA / ClubSpark 来源只在这时能上线）；不带时仍调五参
+    // read = 程序读过原页（20270218，记成 social_read_source，不算人工核对）；和 seen 同时给时按 seen
+    const fn = b.seen !== true && b.read === true ? 'admin_social_verify_read' : 'admin_social_verify';
+    const args = [b.no, b.status, b.next ?? null, b.rev ?? null, b.force === true, ...(b.seen === true ? [true] : [])];
+    return authed(req, d, route, async db => (await db.query(`select ${fn}($1::bigint, $2, $3::date, $4::int, $5${b.seen === true ? ', $6' : ''}) as r`, args)).rows[0].r, b);
+  } },
+  // 程序读到一致（20270225）：14 天内程序读原页、星期和开始时间都吻合的草稿；整批通过时服务端逐条再核证据（ADR 0036：人点通过）
+  'GET /admin/api/social/read_matches': { name: 'social_read_matches', perm: 'venue.review', run: (req, d, b, route) =>
+    authed(req, d, route, async db => (await db.query('select admin_social_read_matches() as r')).rows[0].r) },
+  'POST /admin/api/social/verify_batch': { name: 'social_verify_batch', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!Array.isArray(b.nos) || !b.nos.length || b.nos.length > 100 || !b.nos.every(n => Number.isInteger(n) && n > 0)) return fail(bad(), 'social_verify_batch');
+    return authed(req, d, route, async db => (await db.query('select admin_social_verify_batch($1::bigint[]) as r', [b.nos])).rows[0].r, b);
   } },
   'POST /admin/api/social/source': { name: 'social_source', perm: 'venue.review', body: true, run: (req, d, b, route) => {
     if (!Number.isInteger(b.no) || b.no < 1 || typeof b.kind !== 'string' || (b.url != null && typeof b.url !== 'string')) return fail(bad(), 'social_source');
@@ -494,8 +512,16 @@ export const ROUTES = {
     if (!UUID.test(b.venue_id || '') || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_venue_set');
     return authed(req, d, route, async db => (await db.query('select admin_social_venue_set($1::uuid, $2::jsonb) as r', [b.venue_id, JSON.stringify(b.changes)])).rows[0].r, b);
   } },
+  'POST /admin/api/social/session': { name: 'social_session_set', perm: 'venue.review', body: true, run: (req, d, b, route) => {   // 直接改场次（草稿 / 上线），20270190
+    if (!Number.isInteger(b.no) || b.no < 1 || !Number.isInteger(b.rev) || b.rev < 1 || !b.changes || typeof b.changes !== 'object' || Array.isArray(b.changes)) return fail(bad(), 'social_session_set');
+    return authed(req, d, route, async db => (await db.query('select admin_social_session_set($1::bigint, $2, $3::jsonb, $4) as r', [b.no, b.rev, JSON.stringify(b.changes), b.verified === true])).rows[0].r, b);
+  } },
   'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
-    authed(req, d, route, async db => (await db.query('select admin_social_health() as r')).rows[0].r) },
+    authed(req, d, route, async db => (await db.query("select admin_social_health() || jsonb_build_object('channels', admin_social_channels(), 'info_due', admin_social_info_due()) as r")).rows[0].r) },
+  'POST /admin/api/social/info_check': { name: 'social_info_check', perm: 'venue.review', body: true, run: (req, d, b, route) => {
+    if (!UUID.test(b.venue_id || '') || !['website', 'phone', 'email', 'social'].includes(b.grp)) return fail(bad(), 'social_info_check');
+    return authed(req, d, route, async db => (await db.query('select admin_social_info_check($1::uuid, $2) as r', [b.venue_id, b.grp])).rows[0].r, b);
+  } },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档
   'GET /admin/api/map/photo': { name: 'map_photo', perm: 'map.review', run: async (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, post = sp.get('post') || '', idx = /^[0-2]$/.test(sp.get('idx') || '') ? +sp.get('idx') : -1;
@@ -530,6 +556,11 @@ export const ROUTES = {
     return authed(req, d, route, async db => { await db.query('select admin_set_cities($1::uuid, $2::text[], $3)', [b.id, b.cities, b.reason]); return { ok: true } }, b);
   } },
   // 操作日志（audit.view：owner / 运营）。按时间倒序每页 100；before = 上一页最后一条的 id；action 按前缀筛（user. / report. …）。日志只追加，后台不能改
+  // ---------- 系统状态（#2043）：当前各项检查 + 最近的报警；只读，不写报警表（开 / 恢复由 pg_cron 的 job_monitor 做） ----------
+  'GET /admin/api/monitor': { name: 'monitor', perm: 'audit.view', run: (req, d, b, route) => authed(req, d, route, async db => ({
+    checks: (await db.query(`select code, area, label, level, value::float8 as value, warn::float8 as warn, crit::float8 as crit, note, city_name from monitor_checks()`)).rows,
+    alerts: (await db.query(`select a.code, t.label, c.name_zh as city_name, a.level, a.value::float8 as value, a.opened_at, a.resolved_at from monitor_alerts a join monitor_thresholds t on t.code = a.code left join cities c on c.key = a.city order by a.opened_at desc limit 20`)).rows,
+  })) },
   'GET /admin/api/audit': { name: 'audit', perm: 'audit.view', run: (req, d, b, route) => {
     const sp = new URL(req.url).searchParams, before = sp.get('before') || '', act = sp.get('action') || '';
     if ((before && !/^\d{1,18}$/.test(before)) || (act && !/^[a-z_]{2,20}\.?[a-z_]{0,20}$/.test(act))) return fail(bad(), 'audit');
@@ -537,7 +568,7 @@ export const ROUTES = {
     return authed(req, d, route, async db => {
       const rows = (await db.query(`select l.id::text as id, l.at, l.action, l.target, l.detail, a.name as admin_name, a.role as admin_role
           from admin_audit_log l left join admin_users a on a.id = l.admin_id
-         where ($1 = '' or l.id < $1::bigint) and ($2 = '' or l.action = $2) and ($3 = '' or l.action like $3 || '%')
+         where ($1 = '' or l.id < $1::bigint) and ($2 = '' or l.action = $2) and ($3 = '' or l.action like $3 || '%' or l.action || '.' = $3)
          order by l.id desc limit 101`, [before, exact ? act : '', exact || !act ? '' : act.replace(/\.$/, '').replace(/_/g, '\\_') + '.'])).rows;
       return { rows: rows.slice(0, 100), more: rows.length > 100 };
     });
@@ -653,7 +684,7 @@ export const ROUTES = {
     switches: (await db.query('select key, is_on, updated_at from app_switches order by key')).rows,
   })) },
   'POST /admin/api/switches/set': { name: 'switches_set', perm: 'switch.set', body: true, run: (req, d, b, route) => {
-    if (!(['register_paused', 'maintenance', 'sms_paused', 'photos_paused'].includes(b.key) || (typeof b.key === 'string' && /^off_[a-z0-9_]{1,40}$/.test(b.key))) || typeof b.on !== 'boolean' || !reasonOk(b.reason)) return fail(bad(), 'switches_set');
+    if (!(['register_paused', 'maintenance', 'sms_paused', 'photos_paused'].includes(b.key) || (typeof b.key === 'string' && /^off_[a-z0-9_]{1,40}$/.test(b.key)) || REMOTE_ON.includes(b.key)) || typeof b.on !== 'boolean' || !reasonOk(b.reason)) return fail(bad(), 'switches_set');
     return authed(req, d, route, async db => { await db.query('select admin_set_switch($1, $2, $3)', [b.key, b.on, b.reason]); return { ok: true } }, b);
   } },
   // 内部账号（#717 P2 步 2-2，方案 #732）：只有 owner（internal.mark）；列表只给昵称 / 编号 / 标记时间，不含手机号；标记 / 取消必须填理由，留痕
@@ -715,8 +746,9 @@ export const ROUTES = {
     if (!['pending', 'done'].includes(view)) return fail(bad(), 'appeals');
     return authed(req, d, route, async db => ({ appeals: (await db.query(`
       select g.share_code, g.starts_at, g.game_type::text as game_type, g.capacity, coalesce(v.name, g.venue_name) as venue, h.nickname as host,
-             u.member_no::int as member_no, u.nickname, a.reason, a.status, a.created_at, a.decided_at, a.admin_note, ad.name as decided_by_name,
+             u.member_no::int as member_no, u.nickname, a.reason, a.note, a.status, a.created_at, a.decided_at, a.admin_note, ad.name as decided_by_name,
              exists (select 1 from game_participants p where p.game_id = a.game_id and p.user_id = a.user_id and p.attendance = 'no_show') as host_marked,
+             (g.capacity = 2 and exists (select 1 from noshow_reports m where m.game_id = a.game_id and m.reporter_id = a.user_id)) as mutual,
              coalesce((select jsonb_agg(jsonb_build_object('name', ru.nickname, 'is_host', n.reporter_id = g.host_id) order by n.created_at) from noshow_reports n join users ru on ru.id = n.reporter_id
                         where n.game_id = a.game_id and n.target_id = a.user_id), '[]'::jsonb) as reporters,
              (select count(*)::int from v_confirmed_noshow c where c.user_id = a.user_id and c.game_id <> a.game_id and c.starts_at > now() - interval '90 days') as other_noshows_90d

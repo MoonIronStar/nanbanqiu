@@ -103,6 +103,12 @@ const LOST = '登录已失效，请重新登录';
     await login(); await expire(); S.refresh = 400; await pg.reload(); await ready(); await toMe(); await pg.settle(400); s = await st();
     T(tag('启动时撤销：页面是未登录，快照删掉，有提示'), loggedOut(s) && !s.snap && s.toast.includes(LOST), brief(s));
     T(tag('启动时撤销：公开球局只有一份'), s.games === 1, s.games);
+    // ⑤b 同上但没有快照可画（隔了很久才开，#1563）：启动时还没有「我」，本机位置也要清掉
+    S.refresh = 'ok'; await login(); await expire(); await pg.evaluate(() => { nbqSnapClear(); setLoc(-37.878, 145.165, 'Glen Waverley', 'gps', 20) }); S.refresh = 400;
+    await pg.addInitScript(() => { try { if (sessionStorage.getItem('nbq_t_nosnap')) localStorage.removeItem('nbq_snap') } catch (_) { } }); await pg.evaluate(() => sessionStorage.setItem('nbq_t_nosnap', '1'));
+    await pg.reload(); await ready(); await pg.settle(400); await pg.evaluate(() => sessionStorage.removeItem('nbq_t_nosnap'));
+    const l = await pg.evaluate(() => ({ me: !!ME, sb: localStorage.getItem('nbq_sb'), loc: localStorage.getItem('nbq_loc'), src: LOC.source }));
+    T(tag('启动时撤销、没有快照：本机定位清掉'), !l.me && l.sb === null && !/Glen Waverley/.test(l.loc || '') && l.src === 'default', l);
 
     // ⑦ 令牌还没过期、接口先回 401（服务端撤销了登录交接出来的登录等），当时开着球局详情
     S.refresh = 'ok'; await login(); await clearToast();

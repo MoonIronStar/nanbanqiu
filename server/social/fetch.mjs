@@ -4,9 +4,10 @@ import net from 'node:net';
 export const UA = 'NanbanqiuBot/1.0 (club session checker)';
 const MAX = 1_500_000, HOPS = 3;
 
-// Tennis Australia 平台拒绝自动访问、条款限制复制建库：不抓、不绕（跳转过去的也不抓）。拿到书面许可才从这里移除
-export const DENY_HOSTS = ['tennis.com.au', 'clubspark.net', 'clubspark.co.uk', 'clubspark.lta.org.uk'];
-export const denied = u => { try { const h = new URL(u).hostname.toLowerCase().replace(/\.$/, ''); return DENY_HOSTS.some(d => h === d || h.endsWith('.' + d)) } catch { return false } };
+// 不抓的站：默认没有。Tennis Australia / ClubSpark 页面 12-31 起也读（所有者「可以」；12-29 程序读过原页可放行，#2123），仍守 robots、不换 UA、被拦不绕。
+// 停读：仓库变量 NBQ_SOCIAL_DENY_HOSTS 写站名（逗号分隔，如 tennis.com.au,clubspark.net），从下一次作业起不请求（跳转过去的也不抓），不用改代码
+export const denyHosts = () => (process.env.NBQ_SOCIAL_DENY_HOSTS || '').split(',').map(s => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
+export const denied = u => { try { const h = new URL(u).hostname.toLowerCase().replace(/\.$/, ''); return denyHosts().some(d => h === d || h.endsWith('.' + d)) } catch { return false } };
 
 export function privateIp(ip) {
   if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) }
@@ -45,15 +46,17 @@ export function allowed(robots, path) {
   return best ? best[0] : true;
 }
 
-async function readText(r) {
+async function readBytes(r, max = MAX) {
   const chunks = []; let n = 0;
-  for await (const c of r.body) { n += c.length; chunks.push(c); if (n >= MAX) break }
-  return Buffer.concat(chunks).subarray(0, MAX).toString('utf8');
+  for await (const c of r.body) { n += c.length; chunks.push(c); if (n >= max) break }
+  return Buffer.concat(chunks).subarray(0, max);
 }
+const readText = async r => (await readBytes(r)).toString('utf8');
 
-export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 15000 } = {}) {
+// types = 允许的内容类型（discover.mjs 放开 xml / pdf）；非文字内容另给原始字节 buf
+export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 15000, types = /text\/(html|plain)/i, max = MAX } = {}) {
   const robots = new Map();
-  const get = u => fetchImpl(u, { redirect: 'manual', signal: AbortSignal.timeout(timeout), headers: { 'user-agent': UA, accept: 'text/html,text/plain' } });
+  const get = u => fetchImpl(u, { redirect: 'manual', signal: AbortSignal.timeout(timeout), headers: { 'user-agent': UA, accept: 'text/html,text/plain,*/*;q=0.1' } });
   async function rules(x) {
     if (!robots.has(x.origin)) {
       let t = '';
@@ -84,8 +87,10 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
         if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { x = await safeUrl(new URL(r.headers.get('location'), x).href, resolve); continue }
         if (r.status === 404 || r.status === 410) return { status: 'gone' };
         if ([401, 403, 429, 451].includes(r.status)) return { status: 'blocked' };
-        if (!r.ok || !/text\/(html|plain)/i.test(r.headers.get('content-type') || '')) return { status: 'error' };
-        return { status: 'ok', html: await readText(r) };
+        const type = r.headers.get('content-type') || '';
+        if (!r.ok || !types.test(type)) return { status: 'error' };
+        const buf = await readBytes(r, max);
+        return { status: 'ok', html: buf.toString('utf8'), buf, type, url: x.href };
       }
       return { status: 'error' };
     } catch (e) { return { status: e?.cause?.code === 'ENOTFOUND' ? 'gone' : 'error' } }   // 域名没了算打不开，会提醒后台

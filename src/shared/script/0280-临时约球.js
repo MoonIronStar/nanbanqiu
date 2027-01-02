@@ -61,21 +61,21 @@ const _ugHost=ufHostCard;ufHostCard=function(c){if(!c.isHost)return'';const now=
 
 // ---------- 申请人：申请弹窗、等待中的提示 ----------
 const ugApplyNote=c=>{const now=ugNow();if(c.start-now>UG_SOON)return'';const dl=ugDeadline({created_at:now},c);
-  return dl>=+c.start?`<div class="ugn">离开打不到 15 分钟，${esc(c.host.name.split(' ')[0])} 可能来不及确认</div>`:`<div class="ugn">${esc(c.host.name.split(' ')[0])} ${ugClock(dl)} 前没确认，申请会自动失效，你可以再找别的局</div>`};
+  return dl>=+c.start?`<div class="ugn">距开打不足 15 分钟，发起人可能无法确认</div>`:`<div class="ugn">${esc(c.host.name.split(' ')[0])} ${ugClock(dl)} 前没确认，申请会自动失效，你可以再找别的局</div>`};
 const _ugApply=openApply;openApply=function(id){ugExpire();const c=api.get(id);if(!c)return;
   if(ugInstant(c)&&ugFits(c,ME)){ugOpenJoin(id);return}
   _ugApply(id);const b=document.querySelector('[data-a="doApply"]');if(!b)return;
   const note=ugApplyNote(c)+(c.join_mode==='instant'&&ugInstant(c)&&!ugLvFit(c,ME)?`<div class="ugn">你的水平不在 ${lvl(c)} 内，需要 ${esc(c.host.name.split(' ')[0])} 确认</div>`:'');
   if(note)b.insertAdjacentHTML('beforebegin',note)};
 function ugOpenJoin(id){const c=api.get(id),h=c.host;
-  UF_OPEN(`<div class="uf ugj"><div class="uf-h">加入这局</div><p class="uf-s">${esc(h.name.split(' ')[0])} 设置了不用确认，加入后就定了</p>
+  UF_OPEN(`<div class="uf ugj"><div class="uf-h">加入这局</div><p class="uf-s">加入后即确认，无需发起人审核</p>
     <div class="mini">${av(h)}<div style="flex:1;min-width:0"><b>${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)}</b><span class="s">${TYPE[c.game_type]} · UTR ${lvl(c)} · 发起人 ${esc(h.name)}</span></div></div>
     <p class="ugf">加入后 10 分钟内可以退出，不算临时退出</p>
     <button class="btn btn-p w100" data-ug="join" data-g="${id}">确认加入</button></div>`)}
 function ugJoined(id){const c=api.get(id),nav=venMapURL(c.v,'dir');
   UF_OPEN(`<div class="uf center ugj"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="uf-h">你已加入</div>
     <p class="uf-s">${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)} · ${esc(c.host.name.split(' ')[0])} 会收到通知</p>
-    <div class="ugb"><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener">导航到球场</a><button class="btn btn-s" data-ug="done">好的</button></div></div>`)}
+    <div class="ugb"><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener">导航到球场</a>${typeof bdTellHTML==='function'?bdTellHTML(id):''}<button class="btn btn-s" data-ug="done">好的</button></div></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ug]');if(!b)return;e.stopPropagation();const k=b.dataset.ug,id=b.dataset.g;
   if(k==='done'){UF_CLOSE();UF_RENDER();return}
   if(k==='join'){if(!ME)return;ugExpire();const c=api.get(id);
@@ -96,7 +96,7 @@ const _ugPass=passHTML0;passHTML0=function(c){let h=_ugPass(c);const p=c.mineP;i
 function ugDecorate(){document.querySelectorAll('[data-a="apply"]:not([data-ugd])').forEach(b=>{b.dataset.ugd='1';
   let id=b.dataset.g||(typeof UI!=='undefined'&&(UI.detail||UI.sel));if(!id&&typeof UI!=='undefined'&&UI.landing&&api.byCode){const x=api.byCode(UI.landing);id=x&&x.id}
   const g=id&&GAMES.find(x=>x.id===id);if(!g)return;const c=V(g);if(!ugInstant(c))return;
-  if(!ME||ugFits(c,ME)){b.textContent='直接加入';return}
+  if(!ME||ugFits(c,ME)){b.textContent=typeof nbqBoardOf==='function'&&nbqBoardOf(c.id)?'加入':'直接加入';return}
   if(!ugLvFit(c,ME)){let cap=b.nextElementSibling&&b.nextElementSibling.classList.contains('cap')?b.nextElementSibling:null;if(!cap){cap=document.createElement('div');cap.className='cap';b.after(cap)}cap.textContent=`你的水平不在 ${lvl(c)} 内，需要 ${c.host.name.split(' ')[0]} 确认`}})}
 new MutationObserver(()=>ugDecorate()).observe(document.documentElement,{childList:true,subtree:true});
 

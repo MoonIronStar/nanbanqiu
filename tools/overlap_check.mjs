@@ -17,6 +17,12 @@ export const pairwise = prFiles => { const ks = Object.keys(prFiles), out = [];
   for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { const s = new Set(prFiles[ks[j]]), files = prFiles[ks[i]].filter(f => s.has(f)); if (files.length) out.push({ a: ks[i], b: ks[j], files }) }
   return out };
 export const touches = (files, targets) => files.filter(f => targets.some(t => f === t || (t.endsWith('/') && f.startsWith(t))));
+// 按文件汇总（派单前看哪个文件最挤）：targets 可带目录前缀（以 / 结尾），返回一行一个文件，最挤的在前
+export const byFile = (targets, prs, hs, self) => { const m = new Map(), add = f => { if (!m.has(f)) m.set(f, []); return m.get(f) };
+  for (const t of targets) if (!t.endsWith('/')) add(t);
+  for (const [n, p] of Object.entries(prs)) if (p.head !== self) for (const f of touches(p.files, targets)) add(f).push({ n, draft: p.draft });
+  return [...m].filter(([f, l]) => !SKIP.test(f) && !AUTO.test(f) && (l.length || hs.has(f))).sort((a, b) => b[1].length - a[1].length || (hs.get(b[0]) || 0) - (hs.get(a[0]) || 0)).map(([f, l]) => { const open = l.filter(x => !x.draft).map(x => '#' + x.n);
+    return `📌 ${f}：` + [hs.has(f) && `热点（近 14 天 ${hs.get(f)} 次）`, l.length && `开着的 PR 在改 ${l.length} 个${open.length ? `（非草稿 ${open.join(' ')}）` : '（都是草稿）'}`].filter(Boolean).join(' · ') }) };
 // 关键词（≥ 2 个字符，任一命中即算；不分大小写）→ 标题 / 分支名里命中的条目。items: [{ tag, text }]
 // 12-24（复盘 L7，R039）：分支名前缀这类人人都有的词不算关键词（claude/xxx 会命中几十个开着的 PR，把真重复淹掉）
 export const DUP_STOP = new Set(['claude', 'feat', 'docs', 'chore', 'test', 'tests', 'main', 'retro', 'draft', 'feature', 'polish']);
@@ -45,6 +51,7 @@ function main() {
   if (!A.length) { try { self = sh('git', 'rev-parse', '--abbrev-ref', 'HEAD').trim(); mine = sh('git', '-c', 'core.quotepath=false', 'diff', '--name-only', 'origin/main...HEAD').split('\n').filter(Boolean) } catch { mine = [] } }
   if (!mine.length) { console.log('没有可查的文件（分支相对 origin/main 没有改动；或传文件 / 目录前缀）'); return }
   const hs = new Map(hot(14, 15)); let bad = 0;
+  if (A.length) byFile(mine, prs || {}, hs, self).forEach(l => console.log(l));   // 派单前（给了文件参数）先看按文件的汇总
   for (const f of mine.filter(f => !SKIP.test(f) && !AUTO.test(f))) if (hs.has(f)) { bad++; console.log(`🔥 热点 ${f}（近 14 天 ${hs.get(f)} 次）：改动保持小而快，单独成 PR，先合`) }
   if (prs) for (const [n, p] of Object.entries(prs)) { if (p.head === self) continue; const hit = [...new Set(touches(p.files, mine))].filter(f => !AUTO.test(f)); if (hit.length) { bad++; console.log(`⚠️ #${n}（${p.head}${p.draft ? '，草稿' : ''}）也在改：${hit.slice(0, 6).join('、')}${hit.length > 6 ? ` 等 ${hit.length} 个` : ''} → 串行，或先在那个 Issue 里说一声`) } }
   else console.log('（gh 读不到开着的 PR，只查了热点）');
