@@ -102,7 +102,7 @@ async function open(day, dpr) {
     let rw = await row();
     t('配上：那一格写「有人也空着」、亮两盏灯、第二盏亮起', /\bmatch\b/.test(rw.cls) && /met-now/.test(rw.cls) && rw.t.includes('有人也空着') && rw.dots === 2 && rw.a2 === 'av-wake', rw);
     t('配上：记下是哪一格', await pg.evaluate(k => avMem().met && avMem().met.k === k, km));
-    await load(); rw = await row(); t('再看到：不再演第二盏灯亮起', !/met-now/.test(rw.cls) && rw.dots === 2, rw);
+    await pg.evaluate(() => { AV.metAt = null }); await load(); rw = await row(); t('再看到：不再演第二盏灯亮起', !/met-now/.test(rw.cls) && rw.dots === 2, rw);
     await pg.evaluate(k => document.querySelector(`.av-row[data-k="${k}"]`).click(), km); await pg.settle(600);
     t('点那一格：先揭晓时间', /有人也空着/.test(await txt('#sheet.show .av-sheet') || '') && /看看是谁/.test(await txt('#sheet.show .av-sheet') || ''), await txt('#sheet.show'));
     await pg.evaluate(() => avOpenSheet('intro')); await pg.settle(300);
@@ -115,12 +115,12 @@ async function open(day, dpr) {
     t('回了想打：写「等回应 · 12:00 前」，对方那盏浅浅呼吸', /\bwait\b/.test(rw.cls) && rw.t.includes('等回应 · 12:00 前') && rw.a2 === 'av-far', rw);
     await pg.evaluate(() => { FAKE.state.intro = null }); await load(); rw = await row();
     t('没成：第二盏灯慢慢熄掉，不配文字', /met-gone/.test(rw.cls) && rw.a2 === 'av-out' && rw.t.includes('已留') && !/没约上|对方/.test(rw.t), rw);
-    await load(); rw = await row(); t('熄过一次：之后只有一盏灯', rw.dots === 1 && !/met-gone/.test(rw.cls), rw);
+    await pg.evaluate(() => { AV.goneAt = null }); await load(); rw = await row(); t('熄过一次：之后只有一盏灯', rw.dots === 1 && !/met-gone/.test(rw.cls), rw);
     await pg.evaluate(() => { FAKE.state.paused = true }); await load();
     t('暂停：卡里轻轻说明，给「继续」', /最近两次引荐没回应，匹配先停一下继续/.test(await txt('.av-day') || ''), await txt('.av-day'));
     await pg.evaluate(() => { FAKE.log.length = 0; document.querySelector('.av-day [data-av="resume"]').click() }); await pg.settle(600);
     t('继续：重新保存一次时间', await pg.evaluate(() => FAKE.log.length === 1 && FAKE.log[0].length === 1));
-    await pg.evaluate(() => { FAKE.state.paused = false }); await mk({ mine: 'yes', game_id: GAMES[0].id }); await load();
+    await pg.evaluate(() => { FAKE.state.paused = false }); await mk({ mine: 'yes', game_id: 'g-f2' }); await load();
     await pg.evaluate(() => avOpenSheet('done')); await pg.settle(300);
     t('约好：两盏灯合成网球', await pg.evaluate(() => !!document.querySelector('#sheet.show .av-merge .av-ball') && getComputedStyle(document.querySelector('.av-merge .av-ball')).animationName === 'av-pop' && /已约好/.test(document.querySelector('#sheet.show .av-sheet').textContent)));
     await pg.emulateMedia({ reducedMotion: 'reduce' });

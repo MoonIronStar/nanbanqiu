@@ -54,8 +54,8 @@ function avPaintEmpty(){
   if(NBQ_AVAIL_DAY_ON&&!over&&avDayParts(o).length&&(!AV.st||avReady())){clearTimeout(AV_LIT.timer);AV_LIT.day='';   // 「还没有」比「暂无」更贴切：这天还可能有人发起
     none.insertAdjacentHTML('afterend',`<div class="av-host">${avDayHTML(title.replace('暂无','还没有'),o,!AV.woke)}</div>`);AV.woke=1;
     {const m=avMem(),r=box.querySelector('.av-row.match,.av-row.wait');   // 配上的那一格：记下看过（第二盏灯只亮起一次）、记下是哪一格（没成时好让它熄掉）
-     if(r){if(!m.done.includes('met:'+r.dataset.i))m.done.push('met:'+r.dataset.i);m.met={id:r.dataset.i,k:r.dataset.k};avMemSave(m)}
-     else if(m.met&&box.querySelector('.av-row.met-gone')){delete m.met;avMemSave(m)}}
+     if(r){if(!m.done.includes('met:'+r.dataset.i)){m.done.push('met:'+r.dataset.i);AV.metAt={v:r.dataset.i,t:Date.now()}}m.met={id:r.dataset.i,k:r.dataset.k};avMemSave(m)}
+     else if(m.met&&box.querySelector('.av-row.met-gone')){AV.goneAt={v:m.met.k,t:Date.now()};delete m.met;avMemSave(m)}}
     return}
   none.insertAdjacentHTML('afterend',`<div class="av-host">${avEmptyHTML(title,o,AV_LIT.on&&ok)}</div>`);
   if(AV_LIT.on||!ok||AV_LIT.day===day)return;

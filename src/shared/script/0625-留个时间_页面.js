@@ -23,8 +23,9 @@ const avDayParts=o=>[1,2,3,4].filter(r=>avSlotOpen(o,r)&&!avBusyAt(nbqAvailKey(a
 // 上周同一天同一段留过（AV.st.last 是过去 7 天留过的时段）：只轻轻写「上周也留过」
 const avPrev=k=>{const s=nbqAvailUnkey(k),[y,m,d]=s.day.split('-').map(Number),w=new Date(Date.UTC(y,m-1,d-7)).toISOString().slice(0,10);return !!(AV.st&&(AV.st.last||[]).some(x=>x.day===w&&x.part===s.part))};
 /* 配上以后（F2，方案 v2 §3）：那一格同一行亮起第二盏灯——配上了「有人也空着」，回了想打「等回应 · 几点前」；没成就在下次看到时第二盏灯慢慢熄掉，不配文字 */
-const avMet=(k,lit)=>{const i=avIntro();if(i&&!i.game_id&&nbqAvailKey(i.day,i.part)===k)return{i,st:i.mine==='yes'?'wait':'match',now:!avMem().done.includes('met:'+i.id)};
-  const m=avMem().met;return lit&&m&&m.k===k&&!(i&&i.id===m.id)?{st:'gone'}:null};
+const avMet=(k,lit)=>{const i=avIntro();if(i&&!i.game_id&&nbqAvailKey(i.day,i.part)===k)return{i,st:i.mine==='yes'?'wait':'match',now:!avMem().done.includes('met:'+i.id)||avJust(AV.metAt,i.id)};   // 刚亮起的 1.5 秒里重画也接着演完
+  const m=avMem().met;return lit&&(m&&m.k===k&&!(i&&i.id===m.id)||avJust(AV.goneAt,k))?{st:'gone'}:null};
+const avJust=(x,v)=>!!(x&&x.v===v&&Date.now()-x.t<1500);
 const avRowHTML=(k,r,n,lit)=>{const met=avMet(k,lit);
   if(met&&met.st!=='gone'){const d=new Date(+new Date(met.i.starts_at)-72e5);
     return `<button type="button" class="av-row on ${met.st}${met.now?' met-now':''}" data-av="open" data-k="${k}" data-i="${esc(met.i.id)}" style="--n:${n}"><b>${NBQ_AVAIL_PARTS[r][0]}</b><small>${NBQ_AVAIL_PARTS[r][1]}</small><em>${met.st==='wait'?`等回应 · ${hm(d)} 前`:'有人也空着'}</em><i class="av-dot av-dot2" aria-hidden="true"></i><i class="av-dot" aria-hidden="true"></i></button>`}
