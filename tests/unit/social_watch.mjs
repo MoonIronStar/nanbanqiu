@@ -69,6 +69,8 @@ o = { due: 2, ok: 1, gone: 1, blocked: 0, error: 0, empty: 0, changed: ['Alpha']
 const H = { sessions: { active: 3, draft: 5, paused: 0, seasonal_off: 0, ended: 0 }, fresh: { fresh: 3, aging: 0, stale: 0 }, due: 1, overdue: 0, pending: 2, pending_oldest_days: 1, venues_without_phone: 3, problems: { active_without_times: 0, active_on_closed_venue: 0 } };
 T('摘要：一切正常没有告警', summary(o, H, false).alerts.length === 0);
 T('摘要：过期、积压、数据问题各算一条', summary(o, { ...H, overdue: 2, pending_oldest_days: 9, problems: { active_without_times: 1, active_on_closed_venue: 0 } }, false).alerts.length === 3);
+T('积压告警：有 20270307 只看要先处理的，导入积压不报', !summary(o, { ...H, pending_oldest_days: 30, queue: { n: 0, oldest_days: 0 } }, false).alerts.length
+  && (s => s.alerts.length === 1 && /要先处理的待审 2 条/.test(s.alerts[0]))(summary(o, { ...H, queue: { n: 2, oldest_days: 8 } }, false)) && !summary(o, { ...H, queue: { n: 2, oldest_days: 7 } }, false).alerts.length);
 T('过半出错才算坏（4 个以上）', broken({ due: 4, error: 3, gone: 0 }) && !broken({ due: 3, error: 3, gone: 0 }) && !broken({ due: 10, error: 5, gone: 0 }) && broken({ due: 10, error: 2, gone: 4 }));
 // 独立复核（#1827）找到的三处
 T('手机号各种分隔写法都抹掉', ['0412.345.678', '04 1234 5678', '(0412) 345 678', '+61 (0) 412 345 678', '+61412345678'].every(m => !/\d{3}/.test(facts(`<p>social Monday call ${m}</p>`)[0].replace('social Monday call', ''))), ['0412.345.678', '04 1234 5678', '(0412) 345 678', '+61 (0) 412 345 678'].map(m => facts(`<p>social Monday call ${m}</p>`)[0]));
@@ -187,6 +189,8 @@ T('一个都没读到不算心跳；没有到期的算正常', beat({ due: 3, ok
 const { judge, probe } = await mod('check.mjs');
 T('每日检查：正常 / 有问题 / 心跳超期 / 从没跑过', !judge({ live: 1, problems: {}, watch_age_days: 8 }).bad.length && judge({ live: 1, problems: { no_start: [3] }, watch_age_days: 0 }).bad[0].includes('编号 3')
   && judge({ live: 0, problems: {}, watch_age_days: 9 }).bad.length === 1 && judge({ live: 0, problems: {}, watch_age_days: null }).bad.length === 1);
+T('每日检查：俱乐部资料检查超期才报；关着或没有网页可查不报（20270307）', (f => f({ sources: 3, age_days: 11 }).length === 1 && f({ sources: 3, age_days: null }).length === 1
+  && !f({ sources: 3, age_days: 10 }).length && !f({ sources: 3, age_days: 30, off: true }).length && !f({ sources: 0, age_days: null }).length)(club => judge({ live: 1, problems: {}, watch_age_days: 0, club }).bad));
 T('每日检查：自动暂停了的场次要人去看（20270185）', (j => j.bad.length === 1 && j.bad[0].includes('编号 7、9') && j.text.includes('没开'))(judge({ live: 1, problems: {}, watch_age_days: 0, autopaused: [7, 9] })) && !judge({ live: 1, problems: {}, watch_age_days: 0, autopaused: [] }).bad.length);
 const ok0 = { live: 2, problems: {}, watch_age_days: 0 };
 T('上线后探测：库里该有、接口读不到才报（20270186）', judge({ ...ok0, probe: { want: 2, status: 200, got: 0 } }).bad.length === 1
@@ -210,13 +214,14 @@ const dr = await drillRun({ page: async () => ({ status: 'gone' }), wait: async 
 T('告警演练：4 个假来源都没读到 → 按失败退出，网址是 .invalid', dr.due === 4 && dr.failed.length === 4 && broken(dr), dr);
 
 // 写库的某一步整个失败 = 这次运行失败（以前只在「没抓到」里列一行，作业照样显示成功）
-{ const CLUB = '<p>Social tennis Monday 7pm</p><a href="mailto:info@club.org.au">mail</a>', two = ['a', 'b'].map(x => ({ id: x, url: `https://${x}.example.org/s`, kind: 'club_site', venue: x.toUpperCase(), hash: null }));
+{ const { clubBeat } = await mod('watch.mjs'), CLUB = '<p>Social tennis Monday 7pm</p><a href="mailto:info@club.org.au">mail</a>', two = ['a', 'b'].map(x => ({ id: x, url: `https://${x}.example.org/s`, kind: 'club_site', venue: x.toUpperCase(), hash: null }));
   const go = (bad, opt = {}) => run({ query: async (sql, p) => { if (bad(sql, p)) throw new Error('permission denied'); return { rows: [{ r: sql.includes('watch_due') ? two : sql.includes('session_times') ? [] : sql.includes('candidates') ? 0 : { changed: false, proposed: 1 } }] } } },
     { page: async () => ({ status: 'ok', html: CLUB }), wait: async () => {}, club: true, reads: true, web: true, ...opt });
   let x = await go(() => false); T('三步都写进去：运行成功', !x.steps?.length && !broken(x) && beat(x) === 'ok' && !summary(x, H, false).text.includes('没写进库'), x);
   for (const [fn, name] of [['session_times', '逐场比对'], ['website_candidates', '官网建议'], ['club_report', '俱乐部资料上报']]) {
     x = await go(s => s.includes(fn)); T(`${name}整步失败：运行算失败、心跳不算、摘要点名`, x.steps?.join() === name && broken(x) && beat(x) === 'failed' && summary(x, H, false).text.includes(`没写进库：${name}`), x) }
   x = await go((s, p) => s.includes('club_report') && p[0].includes('"id":"a"')); T('只有一家资料上报出错：照常算成功', x.failed.length === 1 && !x.steps?.length && !broken(x), x);
+  T('俱乐部资料心跳：读到网页且上报没坏才算成功', clubBeat(await go(() => false)) === 'ok' && (await go(() => false)).clubPages === 2 && clubBeat(await go(s => s.includes('club_report'))) === 'failed');
   x = await go(s => s.includes('club_report') || s.includes('candidates'), { dry: true }); T('试跑不写库，不受影响', !broken(x), x); }
 
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

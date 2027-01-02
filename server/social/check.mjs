@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const MAX_AGE_DAYS = 8;   // 每周跑一次，留一天余量
+export const CLUB_MAX_AGE = 10;   // 俱乐部网页约每周读一次，失败次日重试（§12.3：连续失败 ≤ 10 天要有人看到）
 export const NAMES = { no_source: '上线但没有来源', no_start: '上线但没写几点开始', stale: '上线但超过 120 天没核对', outside_city: '上线但坐标不在墨尔本范围', duplicate: '同一球场同一时段同一人群有两场（多半重复录入）' };
 // 探测结果 → 一行报告 + 是不是问题。p = {want, status, got, err}；接口回 403 social_off = 后台熄灭了，不算问题
 export function probe(p) {
@@ -19,6 +20,8 @@ export function judge(x) {
   const bad = Object.entries(x.problems || {}).map(([k, nos]) => `${NAMES[k] || k}：编号 ${nos.slice(0, 20).join('、')}${nos.length > 20 ? ` 等 ${nos.length} 场` : ''}`);
   if (x.autopaused?.length) bad.push(`两位球友都说「没开」，已自动暂停（去后台核对后改回上线）：编号 ${x.autopaused.join('、')}`);
   if (x.watch_age_days == null || x.watch_age_days > MAX_AGE_DAYS) bad.push(`来源抓取已经 ${x.watch_age_days ?? '很多'} 天没有成功跑过（应每周一次）`);
+  const c = x.club;   // 20270307：俱乐部资料检查自己的心跳；关着、或没有俱乐部网页可查时不报
+  if (c && !c.off && c.sources > 0 && (c.age_days == null || c.age_days > CLUB_MAX_AGE)) bad.push(`俱乐部资料检查已经 ${c.age_days ?? '很多'} 天没有成功跑过（${c.sources} 个俱乐部网页在查）`);
   const pr = probe(x.probe);
   if (pr?.bad) bad.push(pr.line);
   return { bad, text: [`## Club Social 每日检查`, `- 上线 ${x.live} 场`, ...(pr && !pr.bad ? [`- ${pr.line}`] : []), ...(bad.length ? bad.map(b => `- ❌ ${b}`) : ['- 正常'])].join('\n') };
@@ -58,7 +61,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           pb = { want: t.n, status: r.status, code: b.error, got: Array.isArray(b.items) ? b.items.length : 0 };
         } catch (e) { pb = { want: t.n, err: e.name === 'TimeoutError' ? '超时' : e.message } }
       }
-      const j = judge({ ...(await db.query('select svc_social_invariants() as r')).rows[0].r, probe: pb, autopaused: ap?.paused || [] });
+      const dog = (await db.query("select to_regprocedure('svc_social_watchdog()') is not null as x")).rows[0].x ? (await db.query('select svc_social_watchdog() as r')).rows[0].r : null;
+      const j = judge({ club: dog?.club, ...(await db.query('select svc_social_invariants() as r')).rows[0].r, probe: pb, autopaused: ap?.paused || [] });
       const au = (await db.query("select to_regprocedure('svc_club_audit()') is not null as x")).rows[0].x ? audit((await db.query('select svc_club_audit() as r')).rows[0].r) : '';
       await db.end();
       out(j.bad.length ? 1 : 0, j.text + au);
