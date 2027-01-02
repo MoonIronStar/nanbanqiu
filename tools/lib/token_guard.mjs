@@ -63,6 +63,20 @@ export function ghDirectNote(cmd) {
   }
   return null;
 }
+// ①g2 对非 main 分支手动触发整套 tests → 拦下（01-01 分钟核对：12-21~27 手动 full 71 次、6123 分钟、每次约 86；几乎都是草稿 / 集成分支拿它当本机测试，冒烟代跑约十几分钟就够）
+//   放行：main、visual-baseline（重拍截图）、命令里写了 NBQ_FULL="原因"。只认命令位置上的 gh，grep / echo 里提到不算
+export function fullTestsBlock(cmd) {
+  if (typeof cmd !== 'string') return null;
+  for (const seg of cmd.replace(/\\\n/g, ' ').split(/\n|;|&&|\|\|/)) {
+    const m = /^\s*(?:(?:do|then|else)\s+)?((?:\w+=(?:"[^"]*"|'[^']*'|\S*)\s+)*)gh\s+(api|workflow\s+run)\s+(.*)$/.exec(seg); if (!m) continue;
+    const api = m[2] === 'api', a = m[3];
+    if (!(api ? /\/workflows\/tests\.yml\/dispatches/ : /(^|\s)['"]?tests(\.yml)?['"]?(\s|$)/).test(a)) continue;
+    const ref = /(?:\bref=|--ref[\s=]+|-r\s+)['"]?([^\s'"]+)/.exec(a)?.[1] ?? (api ? '' : 'main');
+    if (ref === 'main' || /mode\]?=['"]?visual-baseline/.test(a) || /\bNBQ_FULL=(?:"[^"]+"|'[^']+'|[^\s"']+)/.test(m[1])) continue;
+    return '对分支手动触发整套 tests 每次约 86 分钟机器时间。要测草稿 / 集成分支用 `bash tools/ci_wait.sh --local <PR号|提交号>`（按改动选测，公共层自动只跑冒烟集；绿了转 Ready 也认）；只查一两项加 `--grep=<名字>`。完整浏览器测试转 Ready 后自动跑。确实要整套（如一年数据量性能）：命令前加 NBQ_FULL="原因"。';
+  }
+  return null;
+}
 // ①d 对「没有 --help 的脚本」传 --help / -h = 脚本会被真跑（11-29：actions_usage.mjs --help 真跑了 5 分钟全量报表）→ 先拒绝，叫去读文件头注释；脚本自己处理 --help 的放行
 export function noHelpBlock(cmd, root = process.cwd()) {
   if (typeof cmd !== 'string') return null;
@@ -127,7 +141,7 @@ const once = (input, kind) => {   // 已提示过 → true；否则记下并返�
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
   if (tool === 'Bash') {
-    const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), nh = noHelpBlock(inp.command, root); if (nh) return deny('nohelp', nh); const pb = prBodyBlock(inp.command, root); if (pb) return deny('prbody', pb);   // 12-29：原来三类都记 poll，台账数不出哪类在拦（拦的范围没变）
+    const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), nh = noHelpBlock(inp.command, root); if (nh) return deny('nohelp', nh); const pb = prBodyBlock(inp.command, root); if (pb) return deny('prbody', pb); const ft = fullTestsBlock(inp.command); if (ft) return deny('fulltests', ft);   // 12-29：原来三类都记 poll，台账数不出哪类在拦（拦的范围没变）
     const q = prBodyBlock(inp.command, root, null, { loose: true }); if (q) return hint('prgap', q + '（影子：这次只提示不拦）');   // 12-09 #1103 4e 三处漏口
     const n = landNote(inp.command, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (n && !once(input, 'land')) return hint('landctx', n);
     const lt = longTurnNote(input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (lt && !once(input, 'longturn')) return hint('longturn', lt);   // R051：长自主回合碰不到回合末硬线
@@ -185,11 +199,11 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 }
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
-export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghdirect', 'nohelp', 'prbody', 'longturn'];
+export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghdirect', 'nohelp', 'prbody', 'longturn', 'fulltests'];
 // 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
 //   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
 //   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
-const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread|ghdirect|nohelp|prbody)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
+const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread|ghdirect|nohelp|prbody|fulltests)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
 const PRINTED = [/^\s*(?:推送被拦下|提交被拦下|提醒|❌ |⚠️ )\[nbq:(?:block|warn):([\w-]+)\]/, /^\s*(?:如果这个 PR 就是你这个会话开的|→ 有没满足的项，没有合并|doc_budget: \d+ 份文档).*\[nbq:block:([\w-]+)\]\s*$/];
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => typeof x === 'string' ? x : x?.text || '').join('\n') : '';
 export function gateHitsOf(jsonl) {

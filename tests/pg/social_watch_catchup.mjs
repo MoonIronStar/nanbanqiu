@@ -8,7 +8,7 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270226_social_watch_catchup.sql')));
+  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270230_social_read_strict.sql')));
   T('迁移可重复运行', !again.length, again);
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
@@ -28,7 +28,9 @@ try {
   const due = async () => (await one(`select svc_social_watch_due(200) as r`)).r.map(x => x.id);
   const A = await src('https://play.tennis.com.au/cu/a'), a = await mk(A);
   T('草稿没有证据 → 刚读过也到期', (await due()).includes(A), await due());
-  await q(`insert into venue_session_reads(session_id, source_id, rev, level, line) values ($1, $2, $3, 'none', '')`, [a.id, A, a.rev]);
+  await q(`insert into venue_session_reads(session_id, source_id, rev, level, line) values ($1, $2, $3, 'match', '')`, [a.id, A, a.rev]);
+  T('只有旧规则的证据（20270230 之前写的）→ 补读', (await due()).includes(A));
+  await q(`update venue_session_reads set rule = social_read_rule(), level = 'none'`);
   T('有了当前版本的证据（哪怕没对上）→ 不再补读', !(await due()).includes(A));
   await q(`update venue_sessions set rev = rev + 1 where id = $1`, [a.id]);
   T('后台改了草稿（版本变了）→ 又到期', (await due()).includes(A));
