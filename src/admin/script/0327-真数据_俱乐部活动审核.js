@@ -76,11 +76,11 @@ const scrOrder=xs=>{const key=x=>x.session?'s'+x.session.no:'v'+(x.venue&&x.venu
   xs.slice().sort((a,b)=>(a.origin!=='user')-(b.origin!=='user')||String(a.created_at).localeCompare(String(b.created_at))).forEach(x=>{if(!first.has(key(x)))first.set(key(x),first.size)});
   return xs.slice().sort((a,b)=>first.get(key(a))-first.get(key(b))||String(a.created_at).localeCompare(String(b.created_at)))};
 function scrRow(x,i,can){const b=SCR.busy.has(x.id)||SCR.bulk?' disabled':'',a=`data-i="${i}"${b}${can?'':' disabled title="需要'+esc(admNeed('venue.review'))+'"'}`;
-  const ch=Object.entries(x.changes||{}).map(([k,v])=>`<tr><td><small>${esc(SCR_FIELD[k]||k)}</small></td><td>${scrVal(k,v&&v.old)}</td><td>→ ${scrVal(k,v&&v.new)}</td></tr>`).join('');
+  const ch=Object.entries(x.changes||{}).filter(([k])=>k!=='source_id').map(([k,v])=>`<tr><td><small>${esc(SCR_FIELD[k]||k)}</small></td><td>${scrVal(k,v&&v.old)}</td><td>→ ${scrVal(k,v&&v.new)}</td></tr>`).join('');
   const ev=x.evidence||{},cur=x.session&&x.session.current,src=cur&&cur.source&&cur.source.url,old7=Date.now()-Date.parse(x.created_at)>7*864e5;
   const evs=[ev.url?scrVal('url',ev.url):'',src&&src!==ev.url?'原网页 '+scrVal('url',src):'',ev.note?`<b style="color:var(--ink)">${esc(ev.note)}</b>`:'',ev.address?esc(ev.address):'',ev.batch?'批次 '+esc(ev.batch):'',ev.run?'抓取批次 '+esc(ev.run):''].filter(Boolean).join(' · ');
   const who=x.user?`${esc(x.user.nickname||'已注销')} · 提过 ${+x.user.suggested} 条，通过 ${+x.user.applied} 条`:esc(SCR_ORIGIN[x.origin]||x.origin);
-  const what=x.session?`活动 #${+x.session.no}「${esc(x.session.title)}」`:'球场档案';
+  const what=x.session?`活动 #${+x.session.no}「${esc(x.session.title)}」`:x.op==='create'?'新活动（通过后是草稿）':'球场档案';
   return `<tr><td><b>${esc(x.venue&&x.venue.name||'')}</b><br><small style="color:var(--mut)">${esc(x.venue&&x.venue.suburb||'')} · ${what} · ${esc(x.origin==='machine'&&x.op==='flag'?(ev.kind==='feedback'?'球友说没开，已自动暂停':ev.read?'已上线，和原页对不上':'页面有变化 / 打不开'):SCR_OP[x.op]||x.op)}</small>
       ${x.stale?'<br><small style="color:var(--warn)">提交以后活动又被改过</small>':''}${ev.kind==='club_confirmed'?'<br><small style="color:var(--g)">称已向俱乐部确认</small>':''}${old7?'<br><small style="color:var(--crit)">超过 7 天没处理</small>':''}<br><small style="color:var(--mut)">${who}</small></td>
     <td>${ch?`<table style="font-size:12px;margin:0 0 4px">${ch}</table>`:'<small style="color:var(--mut)">没有字段改动</small>'}${evs?`<small style="color:var(--mut)">依据：${evs}</small>`:''}</td>
