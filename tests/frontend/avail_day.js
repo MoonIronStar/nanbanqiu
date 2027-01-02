@@ -16,7 +16,7 @@ async function open(day, dpr) {
     window.FAKE = { state: { off: false, slots: [], last: [], intro: null, gone: null }, log: [], fail: false, match: null };
     AV.net = {
       get: async () => ({ ok: true, status: 200, data: JSON.parse(JSON.stringify(FAKE.state)) }),
-      post: async p => p === '/api/avail/peers' ? { ok: true, data: { peers: FAKE.peers || [] } } : { ok: true, data: {} },
+      post: async (p, body) => { if (p === '/api/avail/peers') return { ok: true, data: { peers: FAKE.peers || [] } }; (FAKE.posts = FAKE.posts || []).push([p, body]); if (body && body.answer && body.answer !== 'yes') FAKE.state.intro = null; return { ok: true, data: {} } },
       put: async (p, body) => { FAKE.log.push(body.slots); if (FAKE.fail) return { ok: false, status: 500, code: 'server' }; FAKE.state.slots = body.slots; if (FAKE.match) { FAKE.state.intro = FAKE.match; return { ok: true, data: { matched: 1 } } } return { ok: true, data: { matched: 0 } } },
     };
     window.TOASTS = []; const t0 = toast; toast = (...a) => { TOASTS.push(a[0]); return t0(...a) };
@@ -94,6 +94,39 @@ async function open(day, dpr) {
     await pg.evaluate(() => { const [y, m, d] = avDay(1).split('-').map(Number); FAKE.state.slots = []; FAKE.state.last = [{ day: new Date(Date.UTC(y, m - 1, d - 7)).toISOString().slice(0, 10), part: 1 }]; UI.day = 1 }); await load();
     t('上周留过上午：那一行写「上周也留过」', await pg.evaluate(() => { const r = document.querySelector(`.av-row[data-k="${nbqAvailKey(avDay(1), 1)}"]`); return r.classList.contains('prev') && r.textContent.includes('上周也留过') && document.querySelectorAll('.av-row.prev').length === 1 }));
     await pg.evaluate(() => { FAKE.state.last = [] });
+
+    // —— 配上以后（F2）：同一行亮起第二盏灯 ——
+    const mk = async (o) => pg.evaluate(o => { const other = Object.keys(USERS).find(x => x !== ME.id); FAKE.state.slots = [{ day: avDay(1), part: 2 }]; FAKE.state.intro = { id: 'i-f2', day: avDay(1), part: 2, starts_at: new Date(+dayAt(1, '14:00')).toISOString(), game_id: null, mine: null, area: 'Glen Iris', courts: [], other: { id: other, nickname: '阿明', utr: 5.5 }, ...o }; UI.day = 1 }, o);
+    const km = await pg.evaluate(() => nbqAvailKey(avDay(1), 2)), row = () => pg.evaluate(k => { const r = document.querySelector(`.av-row[data-k="${k}"]`); return r && { cls: r.className, t: r.textContent, dots: r.querySelectorAll('.av-dot').length, a2: r.querySelector('.av-dot2') && getComputedStyle(r.querySelector('.av-dot2')).animationName } }, km);
+    await pg.evaluate(() => { localStorage.removeItem('nbq_avail') }); await mk({}); await load();
+    let rw = await row();
+    t('配上：那一格写「有人也空着」、亮两盏灯、第二盏亮起', /\bmatch\b/.test(rw.cls) && /met-now/.test(rw.cls) && rw.t.includes('有人也空着') && rw.dots === 2 && rw.a2 === 'av-wake', rw);
+    t('配上：记下是哪一格', await pg.evaluate(k => avMem().met && avMem().met.k === k, km));
+    await pg.evaluate(() => { AV.metAt = null }); await load(); rw = await row(); t('再看到：不再演第二盏灯亮起', !/met-now/.test(rw.cls) && rw.dots === 2, rw);
+    await pg.evaluate(k => document.querySelector(`.av-row[data-k="${k}"]`).click(), km); await pg.settle(600);
+    t('点那一格：先揭晓时间', /有人也空着/.test(await txt('#sheet.show .av-sheet') || '') && /看看是谁/.test(await txt('#sheet.show .av-sheet') || ''), await txt('#sheet.show'));
+    await pg.evaluate(() => avOpenSheet('intro')); await pg.settle(300);
+    await pg.evaluate(() => document.querySelector('.av-sheet [data-av="decline"]').click()); await pg.settle(400);
+    const dec = await txt('#sheet.show .av-sheet') || '';
+    t('这次先不了：分「时间不巧」「不太合适」，写明对方不会知道', /对方不会知道/.test(dec) && /时间不巧/.test(dec) && /不太合适.*以后不再为你们配对/.test(dec), dec);
+    await pg.evaluate(() => document.querySelector('.av-sheet [data-av="noTime"]').click()); await pg.settle(600);
+    t('时间不巧：发的是 time', JSON.stringify(await pg.evaluate(() => FAKE.posts.at(-1))) === JSON.stringify(['/api/avail/intros/i-f2', { answer: 'time' }]), await pg.evaluate(() => FAKE.posts));
+    await pg.evaluate(() => { avClose() }); await mk({ mine: 'yes' }); await load(); rw = await row();
+    t('回了想打：写「等回应 · 12:00 前」，对方那盏浅浅呼吸', /\bwait\b/.test(rw.cls) && rw.t.includes('等回应 · 12:00 前') && rw.a2 === 'av-far', rw);
+    await pg.evaluate(() => { FAKE.state.intro = null }); await load(); rw = await row();
+    t('没成：第二盏灯慢慢熄掉，不配文字', /met-gone/.test(rw.cls) && rw.a2 === 'av-out' && rw.t.includes('已留') && !/没约上|对方/.test(rw.t), rw);
+    await pg.evaluate(() => { AV.goneAt = null }); await load(); rw = await row(); t('熄过一次：之后只有一盏灯', rw.dots === 1 && !/met-gone/.test(rw.cls), rw);
+    await pg.evaluate(() => { FAKE.state.paused = true }); await load();
+    t('暂停：卡里轻轻说明，给「继续」', /最近两次引荐没回应，匹配先停一下继续/.test(await txt('.av-day') || ''), await txt('.av-day'));
+    await pg.evaluate(() => { FAKE.log.length = 0; document.querySelector('.av-day [data-av="resume"]').click() }); await pg.settle(600);
+    t('继续：重新保存一次时间', await pg.evaluate(() => FAKE.log.length === 1 && FAKE.log[0].length === 1));
+    await pg.evaluate(() => { FAKE.state.paused = false }); await mk({ mine: 'yes', game_id: 'g-f2' }); await load();
+    await pg.evaluate(() => avOpenSheet('done')); await pg.settle(300);
+    t('约好：两盏灯合成网球', await pg.evaluate(() => !!document.querySelector('#sheet.show .av-merge .av-ball') && getComputedStyle(document.querySelector('.av-merge .av-ball')).animationName === 'av-pop' && /已约好/.test(document.querySelector('#sheet.show .av-sheet').textContent)));
+    await pg.emulateMedia({ reducedMotion: 'reduce' });
+    t('减少动态效果：直接是最后一帧（缝线画好、没有两盏灯）', await pg.evaluate(() => getComputedStyle(document.querySelector('.av-ball path')).strokeDashoffset === '0px' && getComputedStyle(document.querySelector('.av-merge .l')).display === 'none'));
+    await pg.emulateMedia({ reducedMotion: 'no-preference' });
+    await pg.evaluate(() => { avClose(); FAKE.state.intro = null; FAKE.state.slots = []; localStorage.removeItem('nbq_avail') }); await pg.settle(300);
 
     // —— 当场配上：灯亮稳了再揭晓 ——
     await pg.evaluate(() => { const other = Object.keys(USERS).find(x => x !== ME.id); FAKE.state.slots = []; FAKE.match = { id: 'i-day', day: avDay(2), part: 2, starts_at: new Date(+dayAt(2, '14:00')).toISOString(), game_id: null, mine: null, area: 'Glen Iris', courts: [], other: { id: other, nickname: '阿明', utr: 5.5 } }; UI.day = 2; localStorage.removeItem('nbq_avail') });
