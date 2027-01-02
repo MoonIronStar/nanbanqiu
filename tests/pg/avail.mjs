@@ -8,6 +8,9 @@ const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const { handleApi } = await import(path.join(DIR, 'server/api/handler.mjs')), { makeVerifier } = await import(path.join(DIR, 'server/api/jwt.mjs')), { makeDb } = await import(path.join(DIR, 'server/api/db.mjs'));
 const { dispatch } = await import(path.join(DIR, 'server/notify/sender.mjs'));
+// 结果跟「当地几点」有关（nbq_avail_wake：22 点后提醒顺延到次日 8 点）。复查别的钟点不用等：
+//   NBQ_AVAIL_TZ=Etc/GMT-14 node tests/pg/avail.mjs —— 把墨尔本换成这个时区跑（Etc/GMT+12 … GMT-14 覆盖 24 个钟点，符号与常识相反）
+const TZ = process.env.NBQ_AVAIL_TZ || 'Australia/Melbourne';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 
 const c = startCluster(); let admin;
@@ -23,6 +26,8 @@ try {
   }
   // 统计按入口分行（I5）单独一行跑，排在上面那串之后（上面重跑 20270213 会把 avail_stats 换回旧的）
   { let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, 'server/migrations/20270302_avail_stats_trig.sql'), 'utf8')) } catch (e) { ok = e.message } T('迁移 20270302_avail_stats_trig 再跑一遍不报错', ok === true, ok) }
+
+  await q(`update cities set tz = $1 where key = 'melb'`, [TZ]);
 
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), alg: 'ES256', kid: 'k1' }, U = 'https://t.supabase.co', ISS = U + '/auth/v1';
@@ -43,7 +48,7 @@ try {
   const V1 = (await q(`insert into venues(name, short_name, suburb, location) values ('Near Courts','Near','Glen Iris', st_makepoint(145.05,-37.86)::geography) returning id`))[0].id;
   await q(`insert into venues(name, short_name, suburb, location) values ('Next Courts','Next','Camberwell', st_makepoint(145.07,-37.84)::geography), ('Far Courts','Far','Werribee', st_makepoint(144.66,-37.90)::geography)`);
   const day = async i => (await q(`select (city_today('melb') + $1::int)::text d`, [i]))[0].d;
-  const d1 = await day(1), d2 = await day(2), d3 = await day(3), d4 = await day(4), d5 = await day(5), past = await day(-1);
+  const d2 = await day(2), d3 = await day(3), d4 = await day(4), d5 = await day(5), past = await day(-1);
   const near = { lat: -37.86, lng: 145.05 }, far = { lat: -33.87, lng: 151.21 };
   const S = (d, p) => ({ day: d, part: p });
   const set = (k, slots, loc = near) => call('PUT', '/api/avail', tk[k], { city: 'melb', slots, ...loc });
@@ -54,37 +59,38 @@ try {
   const kinds = async k => (await q(`select kind::text from notifications where user_id = $1 order by id`, [who[k]])).map(r => r.kind);
 
   // —— 登录、格式、时段 ——
+  // 撮合用例一律从后天起：当地 22 点后提醒顺延到次日 8 点，明早 9 点那格留不出回应时间，按规则本来就不配
   let r = await call('GET', '/api/avail?city=melb', null); T('没登录读不到', r.s === 401, r);
   r = await call('PUT', '/api/avail', null, { city: 'melb', slots: [] }); T('没登录不能存', r.s === 401, r);
   r = await call('PUT', '/api/avail', 'bad.token.x', { city: 'melb', slots: [] }); T('令牌坏了不能存', r.s === 401, r);
-  r = await set('A', [S(d1, 7)]); T('段写错 → invalid', r.s === 422 && r.j.error === 'invalid', r);
+  r = await set('A', [S(d2, 7)]); T('段写错 → invalid', r.s === 422 && r.j.error === 'invalid', r);
   r = await set('A', 'x'); T('slots 不是数组 → invalid', r.j.error === 'invalid', r);
-  r = await set('A', Array.from({ length: 36 }, () => S(d1, 1))); T('超过 35 个 → invalid', r.j.error === 'invalid', r);
-  r = await set('A', [S(d1, 1)], { lat: 200, lng: 0 }); T('经纬度离谱 → invalid', r.j.error === 'invalid', r);
-  r = await set('A', [S(d1, 1), S(past, 1), S(await day(7), 1)]); T('能存', r.s === 200 && r.j.matched === 0, r);
+  r = await set('A', Array.from({ length: 36 }, () => S(d2, 1))); T('超过 35 个 → invalid', r.j.error === 'invalid', r);
+  r = await set('A', [S(d2, 1)], { lat: 200, lng: 0 }); T('经纬度离谱 → invalid', r.j.error === 'invalid', r);
+  r = await set('A', [S(d2, 1), S(past, 1), S(await day(7), 1)]); T('能存', r.s === 200 && r.j.matched === 0, r);
   T('过去的、超出 7 天的丢掉', (await q(`select count(*)::int n from avail_slots`))[0].n === 1);
   T('位置只存两位小数', (await q(`select lat::text, lng::text from avail_slots limit 1`))[0].lng === '145.05');
-  let s = await state('A'); T('读回自己的时间', s.slots.length === 1 && s.slots[0].day === d1 && s.slots[0].part === 1 && !s.intro && !s.off, s);
-  await add('P', 5.0, { pact: false }); r = await set('P', [S(d1, 1)]); T('没同意球友约定 → pact_required', r.j.error === 'pact_required', r);
+  let s = await state('A'); T('读回自己的时间', s.slots.length === 1 && s.slots[0].day === d2 && s.slots[0].part === 1 && !s.intro && !s.off, s);
+  await add('P', 5.0, { pact: false }); r = await set('P', [S(d2, 1)]); T('没同意球友约定 → pact_required', r.j.error === 'pact_required', r);
 
   // —— 有人也想打 ——
-  let pr = await peers('B'); T('水平距离过关：看得到时段', pr.peers.length === 1 && pr.peers[0].day === d1 && pr.peers[0].part === 1, pr);
+  let pr = await peers('B'); T('水平距离过关：看得到时段', pr.peers.length === 1 && pr.peers[0].day === d2 && pr.peers[0].part === 1, pr);
   T('只给时段，不给人数和是谁', Object.keys(pr.peers[0]).join() === 'day,part', pr.peers[0]);
   T('离得远看不到', (await peers('B', far)).peers.length === 0);
   await add('X', 9.0); T('水平差太多看不到', (await peers('X')).peers.length === 0);
   T('自己的时间不算', (await peers('A')).peers.length === 0);
 
   // —— 撮合 ——
-  r = await set('B', [S(d1, 1)]); T('B 保存就配上', r.j.matched === 1, r);
+  r = await set('B', [S(d2, 1)]); T('B 保存就配上', r.j.matched === 1, r);
   let a = await state('A'), b = await state('B');
   T('两人各看到一条引荐', a.intro && b.intro && a.intro.id === b.intro.id && a.intro.other.id === who.B && b.intro.other.id === who.A, a);
   T('对方只给卡片字段', !('phone_e164' in a.intro.other) && !('wechat_id' in a.intro.other) && a.intro.other.utr !== undefined, a.intro.other);
   T('返回里没有经纬度和对方回答', !/lat|lng|a_answer|b_answer|user_a/.test(JSON.stringify(a)), a);
-  T('开打时间 9:00', (await q(`select (starts_at at time zone 'Australia/Melbourne')::time::text t from avail_intros`))[0].t === '09:00:00');
+  T('开打时间 9:00', (await q(`select (starts_at at time zone '${TZ}')::time::text t from avail_intros`))[0].t === '09:00:00');
   T('成局前不给球场', Array.isArray(a.intro.courts) && !a.intro.courts.length && a.intro.area === 'Glen Iris', a.intro);
   T('两人各收到一条引荐提醒', (await kinds('A')).join() === 'avail_intro' && (await kinds('B')).join() === 'avail_intro', [await kinds('A'), await kinds('B')]);
   const id = a.intro.id;
-  r = await set('A', [S(d1, 1), S(d2, 1)]); T('已有待回应的引荐时不再配第二条', r.j.matched === 0, r);
+  r = await set('A', [S(d2, 1), S(d3, 1)]); T('已有待回应的引荐时不再配第二条', r.j.matched === 0, r);
   await add('O', 5.0); r = await answer('O', id, 'yes'); T('别人的引荐 → 404', r.s === 404, r);
   r = await answer('A', id, 'maybe'); T('回答写错 → invalid', r.j.error === 'invalid', r);
   const before = JSON.stringify((await state('B')).intro);
@@ -124,7 +130,7 @@ try {
   await pairCase('对方不接受邀约不配', () => q(`update users set invite_from='none' where id=$1`, [who.A])); await q(`update users set invite_from='all'`);
   await pairCase('对方只接受打过的不配', () => q(`update users set invite_from='played' where id=$1`, [who.A])); await q(`update users set invite_from='all'`);
   await pairCase('账号暂停不配', () => q(`update users set status='suspended', status_since=now(), status_until=now()+interval '7 days' where id=$1`, [who.A])); await q(`update users set status='active', status_since=null, status_until=null`);
-  await pairCase('对方那个时段已经有局不配', async () => { await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('bsy001',$1,$2,($3::date + time '13:00') at time zone 'Australia/Melbourne',90,'singles',2,1,16.5,'private')`, [who.A, V1, d2]) });
+  await pairCase('对方那个时段已经有局不配', async () => { await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('bsy001',$1,$2,($3::date + time '13:00') at time zone '${TZ}',90,'singles',2,1,16.5,'private')`, [who.A, V1, d2]) });
   await q(`delete from game_participants; delete from games`);
   await wipe(); await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)], {}); T('一方没给位置、也没主 Club：判不了距离，不配', r.j.matched === 0, r);
   await wipe(); await add('C', 5.4); await set('C', [S(d2, 2)]); await set('A', [S(d2, 2)]);   // C 先留、A 后留会先配上 C–A
@@ -166,7 +172,7 @@ try {
 
   // —— 有现成的局 ——
   await wipe(); await set('A', [S(d5, 2)]); await add('H', 5.0);
-  const newGame = async (code, over = {}) => (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility, tags) values ($1,$2,$3,($4::date + time '14:00') at time zone 'Australia/Melbourne',90,$5,$6,$7,$8,$9,$10) returning id`,
+  const newGame = async (code, over = {}) => (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility, tags) values ($1,$2,$3,($4::date + time '14:00') at time zone '${TZ}',90,$5,$6,$7,$8,$9,$10) returning id`,
     [code, who.H, V1, over.day || d5, over.type || 'singles', over.cap || 2, over.min ?? 4, over.max ?? 6, over.vis || 'public', over.tags || []]))[0].id;
   await newGame('hit001', { vis: 'private' }); T('私人局不提醒', !(await kinds('A')).length);
   await newGame('hit002', { min: 6, max: 8 }); T('水平不在范围不提醒', !(await kinds('A')).length);
@@ -210,7 +216,7 @@ try {
   await q('delete from games');
 
   // —— 时段被别的局占用 → 引荐结束 ——
-  const at = async (d, t) => (await q(`select (($1::date + $2::time) at time zone 'Australia/Melbourne') x`, [d, t]))[0].x;
+  const at = async (d, t) => (await q(`select (($1::date + $2::time) at time zone '${TZ}') x`, [d, t]))[0].x;
   const busyGame = async (host, d, t, code) => (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,$4,90,'singles',2,1,16.5,'private') returning id`, [code, host, V1, await at(d, t)]))[0].id;
   await wipe(); await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); i = (await state('A')).intro; await answer('A', i.id, 'yes');
   await busyGame(who.B, d3, '13:00', 'tkn000'); T('别的天发局：引荐还在', !!(await state('A')).intro);
@@ -281,7 +287,7 @@ try {
   const makeIntro = async () => { await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); return (await state('A')).intro };
   const games = async () => (await q(`select count(*)::int n from games where note = '场地两人商量着定'`))[0].n;
   const hitFor = async (host, extra) => { await wipe(); await q('delete from notifications'); await set('A', [S(d5, 2)]);
-    const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility, status) values ($1,$2,$3,($4::date + time '14:00') at time zone 'Australia/Melbourne',90,'doubles',4,4,6,'private','full') returning id`, [Math.random().toString(36).slice(2, 8), host, V1, d5]))[0].id;
+    const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility, status) values ($1,$2,$3,($4::date + time '14:00') at time zone '${TZ}',90,'doubles',4,4,6,'private','full') returning id`, [Math.random().toString(36).slice(2, 8), host, V1, d5]))[0].id;
     if (extra) await q(`insert into game_participants(game_id, user_id, role, status, via) values ($1,$2,'player',$3,'request')`, [gm, extra[0], extra[1]]);
     await q(`update games set visibility='public', status='full' where id=$1`, [gm]); await q(`update games set status='open' where id=$1`, [gm]); return (await kinds('A')).includes('avail_hit') };
   for (const [name, rule] of Object.entries(pairRules)) for (const [dir, x, y] of [['A→B', 'A', 'B'], ['B→A', 'B', 'A']]) {
@@ -306,7 +312,7 @@ try {
     await q(`insert into user_devices(user_id, platform, push_endpoint, push_p256dh, push_auth) values ($1,'mobile','https://push.test/h','k','a')`, [who.A]);
     await hitFor(who.B); if (rule) await rule();
     const out = [], pool = { connect: async () => { const cl = new pg.Client({ host: c.host, port: c.port, user: 'nbq_api', database: 'nbq' }); await cl.connect(); cl.release = () => cl.end(); return cl } };
-    const at = (await q(`select (extract(epoch from (city_today('melb') + time '12:00') at time zone 'Australia/Melbourne') * 1000)::float8 t`))[0].t;
+    const at = (await q(`select (extract(epoch from (city_today('melb') + time '12:00') at time zone '${TZ}') * 1000)::float8 t`))[0].t;
     await q(`update notifications set created_at = to_timestamp($1::float8 / 1000), send_after = null`, [at]);
     await dispatch(pool, { push: { send: async (sub, p) => { out.push(p); return { status: 201 } } }, now: at, maxAgeMs: 1e12 });
     return out.length };
@@ -422,7 +428,7 @@ try {
   await again('每周：7 天内遇到过两次，不再配', false);
   await q('delete from avail_slots'); await set('B', [S(d2, 2)]); r = await set('A', [S(d2, 2)]); T('每周：自己这周遇到过两次，再保存也不配', r.j.matched === 0, r);
   await q(`update avail_intros set created_at = now() - interval '8 days'`); await again('每周：过了 7 天恢复', true);
-  T('白天打扰的起点在当地 8–22 点之间、不早于现在', (await q(`select nbq_avail_wake('melb') >= now() - interval '1 second' and extract(hour from nbq_avail_wake('melb') at time zone 'Australia/Melbourne') between 8 and 21 ok`))[0].ok === true);
+  T('白天打扰的起点在当地 8–22 点之间、不早于现在', (await q(`select nbq_avail_wake('melb') >= now() - interval '1 second' and extract(hour from nbq_avail_wake('melb') at time zone '${TZ}') between 8 and 21 ok`))[0].ok === true);
   for (const [h, g] of [['A', 'B'], ['B', 'A']]) for (const [why, days, want] of [['level', 89, false], ['pass', 1, false], ['pass', 91, true], ['known', 1, true]]) {
     await clean(); const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('p7p001',$1,$2,now() - interval '3 days',60,'singles',2,1,16.5,'private') returning id`, [who[h], V1]))[0].id;
     await q(`insert into game_participants(game_id, user_id, role, status, via, decline_reason, decided_at) values ($1,$2,'player','rejected','request',$3,now() - make_interval(days => $4))`, [gm, who[g], why, days]);
@@ -434,7 +440,7 @@ try {
     T('前提：取消球局把待确认写成 rejected/pass', (await q('select status, decline_reason from game_participants where game_id=$1 and user_id=$2', [gm, who.B]))[0].status === 'rejected');
     await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]); T('P7 取消球局不算婉拒', r.j.matched === 1, r); }
   for (const [why, want] of [['pass', false], ['week', true]]) {
-    await clean(); await q(`insert into invites(from_user, to_user, starts_at, ends_at, venue_id, game_type, status, decline_reason, responded_at) values ($1,$2,(city_today('melb') + time '10:00') at time zone 'Australia/Melbourne' + interval '2 days',(city_today('melb') + time '11:00') at time zone 'Australia/Melbourne' + interval '2 days',$3,'singles','declined',$4,now())`, [who.A, who.B, V1, why]);
+    await clean(); await q(`insert into invites(from_user, to_user, starts_at, ends_at, venue_id, game_type, status, decline_reason, responded_at) values ($1,$2,(city_today('melb') + time '10:00') at time zone '${TZ}' + interval '2 days',(city_today('melb') + time '11:00') at time zone '${TZ}' + interval '2 days',$3,'singles','declined',$4,now())`, [who.A, who.B, V1, why]);
     await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]); T(`P7 邀约回 ${why} ${want ? '可配' : '不配'}`, r.j.matched === (want ? 1 : 0), r);
   }
   // 距离：没给位置用主 Club；两样都没有不配
@@ -445,7 +451,7 @@ try {
   await q('update users set main_club_id=$2 where id=$1', [who.A, V2far]); await set('A', [S(d2, 2)], {}); T('主 Club 在远处 → 不配', !(await state('A')).intro);
   await q('update users set main_club_id=$2 where id=$1', [who.A, V1]); await set('A', [S(d2, 2)], {}); T('主 Club 在附近 → 配上', (await state('A')).intro?.other.id === who.B);
   await clean(); await q('update users set main_club_id=null'); await q(`insert into avail_slots(user_id, city, day, part) values ($1,'melb',$2,2)`, [who.A, d5]);
-  await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('nop001',$1,$2,($3::date + time '14:00') at time zone 'Australia/Melbourne',90,'singles',2,4,6,'public')`, [who.H, V1, d5]);
+  await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('nop001',$1,$2,($3::date + time '14:00') at time zone '${TZ}',90,'singles',2,4,6,'public')`, [who.H, V1, d5]);
   T('没位置没主 Club：不推现成局', !(await kinds('A')).includes('avail_hit'));
   // 只和女生匹配
   const gender = (k, g, rv = false) => q('update users set gender=$2, gender_review=$3 where id=$1', [who[k], g, rv]);
@@ -468,7 +474,7 @@ try {
   await q(`insert into user_devices(user_id, platform, push_endpoint, push_p256dh, push_auth) values ($1,'mobile','https://push.test/a','k','a'), ($2,'mobile','https://push.test/b','k','b')`, [who.A, who.B]);
   i = (await state('B')).intro; await answer('B', i.id, 'yes');
   const sent = [], pool = { connect: async () => { const cl = new pg.Client({ host: c.host, port: c.port, user: 'nbq_api', database: 'nbq' }); await cl.connect(); cl.release = () => cl.end(); return cl } };
-  const noon = (await q(`select (extract(epoch from (city_today('melb') + time '12:00') at time zone 'Australia/Melbourne') * 1000)::float8 t`))[0].t;
+  const noon = (await q(`select (extract(epoch from (city_today('melb') + time '12:00') at time zone '${TZ}') * 1000)::float8 t`))[0].t;
   await q(`update notifications set created_at = to_timestamp($1::float8 / 1000), send_after = null`, [noon]);
   await dispatch(pool, { push: { send: async (sub, p) => { sent.push([sub.endpoint, p]); return { status: 201 } } }, now: noon, maxAgeMs: 1e12 });
   T('没答的人收到推送', sent.length === 1 && sent[0][0].endsWith('/a') && sent[0][1].title === '有个小惊喜' && sent[0][1].body === '点击查看' && !JSON.stringify(sent[0][1]).includes('球友B'), sent);
@@ -490,7 +496,7 @@ try {
   // 远处的局不提醒
   await wipe(); await q('delete from games'); await set('A', [S(d5, 2)]);
   const V3 = (await q(`select id from venues where name = 'Far Courts'`))[0].id;
-  await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('far001',$1,$2,($3::date + time '14:00') at time zone 'Australia/Melbourne',90,'singles',2,4,6,'public')`, [who.H, V3, d5]);
+  await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('far001',$1,$2,($3::date + time '14:00') at time zone '${TZ}',90,'singles',2,4,6,'public')`, [who.H, V3, d5]);
   T('超过 15 公里的局不提醒', !(await kinds('A')).length, await kinds('A'));
   await newGame('near01'); T('附近的局照提醒', (await kinds('A')).join() === 'avail_hit', await kinds('A'));
   // 熄灭后：清空放行；排着队的提醒作废
@@ -520,7 +526,7 @@ try {
   await wipe(); await set('A', [S(d5, 2)]);
   const conn = async () => { const cl = new pg.Client({ host: c.host, port: c.port, user: 'postgres', database: 'nbq' }); await cl.connect(); return cl };
   const c1 = await conn(), c2 = await conn();
-  const ins = (cl, code) => cl.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,($4::date + time '14:00') at time zone 'Australia/Melbourne',90,'singles',2,4,6,'public')`, [code, who.H, V1, d5]);
+  const ins = (cl, code) => cl.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ($1,$2,$3,($4::date + time '14:00') at time zone '${TZ}',90,'singles',2,4,6,'public')`, [code, who.H, V1, d5]);
   await c1.query('begin'); await ins(c1, 'par001'); await c2.query('begin');
   const second = ins(c2, 'par002');
   await new Promise(res => setTimeout(res, 300)); await c1.query('commit'); await second; await c2.query('commit');
@@ -543,8 +549,10 @@ try {
   const jf = await deps.db.asUser(who.A, async qq => qq(`select nbq_avail_purge()`)).then(() => 'ok', e => e.code);
   T('清理函数前台调不了', jf === '42501', jf);
   // 夏令时：时段按城市墙上时间
+  await q(`update cities set tz = 'Australia/Melbourne' where key = 'melb'`);
   const wall = async d => (await q(`select (nbq_avail_time('melb', $1::date, 1) at time zone 'UTC')::text t`, [d]))[0].t;
   T('夏令时前后都是当地 9:00', (await wall('2027-04-03')) === '2027-04-02 22:00:00' && (await wall('2027-04-05')) === '2027-04-04 23:00:00', [await wall('2027-04-03'), await wall('2027-04-05')]);
+  await q(`update cities set tz = $1 where key = 'melb'`, [TZ]);
   await wipe(); await q('delete from games'); await set('A', [S(d2, 1)]); await set('B', [S(d2, 1)]); i = (await state('B')).intro; await answer('B', i.id, 'yes');
 
   // —— 导出与注销 ——
