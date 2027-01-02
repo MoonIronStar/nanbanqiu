@@ -519,7 +519,7 @@ export const ROUTES = {
   'GET /admin/api/social/health': { name: 'social_health', perm: 'venue.review', run: (req, d, b, route) =>
     authed(req, d, route, async db => (await db.query("select admin_social_health() || jsonb_build_object('channels', admin_social_channels(), 'info_due', admin_social_info_due()) as r")).rows[0].r) },
   'POST /admin/api/social/info_check': { name: 'social_info_check', perm: 'venue.review', body: true, run: (req, d, b, route) => {
-    if (!UUID.test(b.venue_id || '') || !['website', 'phone', 'email', 'social'].includes(b.grp)) return fail(bad(), 'social_info_check');
+    if (!UUID.test(b.venue_id || '') || !['website', 'phone', 'email', 'social', 'geo', 'courts'].includes(b.grp)) return fail(bad(), 'social_info_check');
     return authed(req, d, route, async db => (await db.query('select admin_social_info_check($1::uuid, $2) as r', [b.venue_id, b.grp])).rows[0].r, b);
   } },
   // 审核时看图：只给挂在地图点上的感受、没被拿掉的图，缩略档

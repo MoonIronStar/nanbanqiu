@@ -70,4 +70,12 @@ T('纠错：复杂时间、地点、停这一次、补充文字 = flag，拼成�
 T('纠错：改字段又写了字 = update，字进备注；以后都不办 = close 只带补充', B({ fee_visitor: '12', note: '门口贴的' }).evidence.note === '补充：门口贴的' && B({ stop: 'forever', note: '关门了', fee_visitor: '12' }).op === 'close' && !B({ stop: 'forever', fee_visitor: '12' }).changes && B({ stop: 'forever', note: '关门了' }).evidence.note === '关门了');
 T('纠错：网址、手机号、邮箱当场提醒', R.snBadText('看 www.a.com') !== '' && R.snBadText('打 0412 345 678') !== '' && R.snBadText('a@b.io') !== '' && R.snBadText('138-0013-8000') !== '' && R.snBadText('周三 19:00–21:00，2026-12-30') === '' && R.snBadText('座机 03 9123 4567') === '');
 T('日期条浅点：公共假期当天没确认的场次不点亮，确认改时间 / 加场才算', R.snDotDay([{ x: it(1) }]) && !R.snDotDay([{ x: it(1, { date: '2026-12-25' }) }]) && R.snDotDay([{ x: it(1, { date: '2026-12-25', change: 'extra' }) }]) && !R.snDotDay([]));
+// 后台「俱乐部资料该复核」：接口给的每个字段组都有中文名；位置给地图链接（20270309）
+{ const rd = f => fs.readFileSync(path.join(DIR, f), 'utf8');
+  const js = rd('src/admin/script/0328-真数据_俱乐部活动核对.js'), part = js.slice(js.indexOf('const SVR_GRP='), js.indexOf('async function svrInfoCheck'));
+  const grps = JSON.parse(/!(\['website'[^\]]*\])\.includes\(b\.grp\)/.exec(rd('server/admin/api.mjs'))[1].replace(/'/g, '"'));
+  const fields = grps.map(grp => ({ grp, value: grp === 'geo' ? '-37.810000,145.010000' : grp === 'website' ? 'https://a.example/' : '6', checked_at: null }));
+  const html = new Function('SVR', 'esc', part + ';return svrInfo(true)')({ health: { info_due: { total: 1, items: [{ venue_id: 'v', name: 'A', fields }] } } }, x => String(x).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`));
+  T('资料复核：六个字段组都有名字，位置是地图链接', grps.length === 6 && !html.includes('undefined') && html.includes('位置：<a href="https://www.google.com/maps?q=-37.810000%2C145.010000"') && html.includes('场地数：6'), html); }
+
 console.log(`\nsocial_rules: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

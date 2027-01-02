@@ -160,6 +160,22 @@ try {
   T('点「核对过」就不列了；只读管理员不能点', (await op(`select admin_social_info_check($1, 'email')`, [V1])).ok && (await due()).join() === 'website' && !(await vwA(`select admin_social_info_check($1, 'website')`, [V1])).ok);
   await q(`update venue_info_checks set checked_at = mel_today() - 181`);
   T('超过 180 天又进清单', (await due()).join() === 'email,website');
+  // 20270309：坐标、场地数也有核对日；区中心估值不算有值
+  const again9 = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270309_social_info_geo_courts.sql')));
+  T('20270309 可重复运行', !again9.length, again9.slice(0, 3));
+  const keep0 = await one(`select location::text l, geo_source g, courts c from venues where id=$1`, [V1]), chk = g => one(`select checked_at = mel_today() t, source_url u from venue_info_checks where venue_id=$1 and grp=$2`, [V1, g]);
+  await q(`update venues set geo_source = 'suburb_centroid', courts = null where id=$1`, [V1]);
+  T('区中心估值、没写场地数：不进复核，也不能点核对过', (await due()).join() === 'email,website' && err(await op(`select admin_social_info_check($1, 'geo')`, [V1]), 'invalid') && err(await op(`select admin_social_info_check($1, 'courts')`, [V1]), 'invalid'), await due());
+  await q(`update venues set location = 'SRID=4326;POINT(145.01 -37.81)', geo_source = 'admin', courts = 6 where id=$1`, [V1]);
+  T('导入时标成已核对的坐标和场地数：没经人手，要复核', (await due()).join() === 'courts,email,geo,website' && (await vw(`select admin_social_info_due()`)).r.items.find(x => x.venue_id === V1).fields.find(f => f.grp === 'geo').value === '-37.810000,145.010000', await due());
+  const cand = (ch, url) => one(`insert into venue_suggestions(venue_id, payload, origin, target, target_id, op, changes, evidence) values ($1, '{"v":2}', 'machine', 'venue', $1, 'update', $2, $3) returning id`, [V1, ch, { url }]);
+  const cg = await cand({ geo: { old: { lat: -37.81, lng: 145.01, source: 'admin' }, new: { lat: -37.82, lng: 145.02 } } }, 'https://www.openstreetmap.org/way/9'), cc = await cand({ courts: { old: 6, new: 8 } }, 'https://club.example.org/courts');
+  for (const x of [cg, cc]) { const z = await op(`select admin_social_review($1, 'apply')`, [x.id]); T('候选通过', z.ok, z) }
+  T('通过候选 = 记今天核对，来源是候选的依据网址', (x => x?.t && x.u === 'https://www.openstreetmap.org/way/9')(await chk('geo')) && (x => x?.t && x.u === 'https://club.example.org/courts')(await chk('courts')) && (await due()).join() === 'email,website', [await chk('geo'), await chk('courts'), await due()]);
+  await q(`update venue_info_checks set checked_at = mel_today() - 181 where grp in ('geo', 'courts')`);
+  T('到期再进清单；点「核对过」后不列、来源网址留着', (await due()).join() === 'courts,email,geo,website' && (await op(`select admin_social_info_check($1, 'geo')`, [V1])).ok && !(await due()).includes('geo') && (await chk('geo')).u === 'https://www.openstreetmap.org/way/9');
+  await q(`update venues set location = $2::geography, geo_source = $3, courts = $4 where id=$1`, [V1, keep0.l, keep0.g, keep0.c]);
+  await q(`delete from venue_suggestions where id = any($1)`, [[cg.id, cc.id]]); await q(`delete from venue_info_checks where grp in ('geo', 'courts')`);
   T('没有值的字段不能记', err(await op(`select admin_social_info_check($1, 'phone')`, [V1]), 'invalid'));
   r = await as('nbq_admin', null, OP)(`select admin_social_venue_set($1, '{"contact_phone":"(03) 9111 2222"}'::jsonb)`, [V1]);
   T('后台直接改字段 = 记今天核对', r.ok && !(await due()).includes('phone') && !!(await one(`select 1 x from venue_info_checks where grp='phone' and checked_at = mel_today()`)), r);
