@@ -186,4 +186,17 @@ T('没写值、或模板说明没删 → 照旧要求两项', ['', '（全栈测
   T('空着 → 不过', hit(SM + '旧前端兼容：\n真机怎么测：无\n', ['schema.sql']));
   T('没改库 / 在途 PR → 不要求', !hit(SM, SRC) && !hit(SM, ['schema.sql'], { created: '2026-12-25T23:00:00Z' }));
 }
+{ // 复盘 P0-2：feat + 迁移要引用现行决定编号
+  const at = { created: '2027-01-03T01:00:00Z', title: 'feat(x): 加表' }, MIG = ['server/migrations/20270104_x.sql'];
+  const LEDGER = '| 01-02 | A | D:new-flow 定了 | | | 生效 |\n| 01-01 | A | D:old-flow 旧的 | | | 被 D:new-flow 取代 |\n';
+  const hit = (b, o = {}, f = MIG) => checkBody(b, f, { ...at, ...o }).some(x => /决定编号/.test(x));
+  T('feat + 迁移没写编号 → 不过', hit(SM) && hit(SM, { title: 'feat: 加表' }));
+  T('引用现行编号 → 过', !hit(SM + '决定：D:new-flow\n', { ledger: LEDGER }));
+  T('编号台账里没有 / 已被取代 → 不过', hit(SM + '决定：D:nope\n', { ledger: LEDGER }) && hit(SM + '决定：D:old-flow\n', { ledger: LEDGER }));
+  T('拿不到台账：有编号就过', !hit(SM + '决定：D:nope\n'));
+  T('「决定：无（理由）」→ 过；没理由不过', !hit(SM + '决定：无（只加索引，不改用户流程）\n') && hit(SM + '决定：无\n'));
+  T('非 feat / 没有迁移 / 在途 PR → 不要求', !hit(SM, { title: 'fix(x): 改表' }) && !hit(SM, {}, SRC) && !hit(SM, { created: '2027-01-02T23:00:00Z' }));
+  const tpl = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8');
+  T('模板占位原样留着 → 不过', hit(SM + (tpl.split('\n').find(l => l.startsWith('决定：')) || '') + '\n') && /^决定：/m.test(tpl));
+}
 console.log(`\npr_body_check: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
