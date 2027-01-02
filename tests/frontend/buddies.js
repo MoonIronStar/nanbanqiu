@@ -8,6 +8,7 @@ const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const SB = 'https://xosrdkrkfxkdrwldfhac.supabase.co', ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', V1 = '11111111-1111-4111-8111-111111111111', G1 = '99999999-9999-4999-8999-999999999999';
 const X = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', Y = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', Z = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', P = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', L = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const Q1 = '20000000-0000-4000-8000-000000000001', Q2 = '20000000-0000-4000-8000-000000000002', Q3 = '20000000-0000-4000-8000-000000000003';   // 没一起打过、也不是球友的三个人
 const RX = '10000000-0000-4000-8000-000000000001', RY = '10000000-0000-4000-8000-000000000002';
 const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', suburb: 'Malvern', surfaces: ['hard'], courts: 4, lights: true, indoor: false, booking_url: null, lat: -37.86, lng: 145.03 }];
 const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initial: 'K', utr: 5, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', seal_roll: 0, card_theme: 'court', card_venue_id: null, played: 3, hosted: 1, kudos: 0, level: 1, gone: false });
@@ -22,7 +23,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     if (me2) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '1') } catch (_) { } });
     const S = { now: 0, log: [], posts: [], bdGets: 0, failNext: null, slowMe: 0, notifs: [],
       me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: '2026-01-01T00:00:00Z', gender: null, club_ids: [], pact_accepted_at: '2026-01-01T00:00:00Z' },
-      buddies: [{ user_id: Z, since: null }], incoming: [], cards: { [X]: card(X, '<img src=x onerror=window.__xss=1>Xin', 2001), [Y]: card(Y, 'Yan', 2002), [Z]: card(Z, 'Zoe', 2003), [P]: card(P, 'Pat', 2004), [L]: card(L, 'Lou', 2005) } };
+      buddies: [{ user_id: Z, since: null }], incoming: [], invites: [], ivPosts: [], cards: { [Q1]: card(Q1, 'Qa', 2011), [Q2]: card(Q2, 'Qb', 2012), [Q3]: card(Q3, 'Qc', 2013), [X]: card(X, '<img src=x onerror=window.__xss=1>Xin', 2001), [Y]: card(Y, 'Yan', 2002), [Z]: card(Z, 'Zoe', 2003), [P]: card(P, 'Pat', 2004), [L]: card(L, 'Lou', 2005) } };
     const iso = h => new Date(S.now + h * 3600e3).toISOString();
     await pg.route('https://nanbanqiu.app/**', async r => { const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(DIR, f)) });
       const m = r.request().method(), p = u.pathname, pd = r.request().postData(); const J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
@@ -34,6 +35,8 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
       if (mt && m === 'POST') { S.posts.push(mt[2] + ':' + mt[1]); if (S.failNext) { const e = S.failNext; S.failNext = null; S.incoming = S.incoming.filter(x => x.id !== mt[1]); return J(409, { error: e }) }
         const q = S.incoming.find(x => x.id === mt[1]); if (!q) return J(404, { error: 'not_found' }); S.incoming = S.incoming.filter(x => x !== q);
         if (mt[2] === 'accept') { S.buddies.unshift({ user_id: q.from, since: iso(0) }); return J(200, { status: 'buddies' }) } return J(200, { status: 'ignored' }) }
+      if (p === '/api/invites' && m === 'POST') { const b = JSON.parse(pd), x = { id: '30000000-0000-4000-8000-000000000009', from_user: ME, to_user: b.to_user, starts_at: b.starts_at, ends_at: b.ends_at, venue_id: b.venue_id, game_type: b.game_type, note: '', status: 'pending', created_at: iso(0), expires_at: iso(48) };
+        S.ivPosts.push(b.to_user); S.invites.unshift(x); return J(200, { id: x.id }) }
       if (p === '/api/notifications' && m === 'GET') return J(200, { notifications: S.notifs });
       if (m === 'GET') {
         if (p === '/api/me' && S.slowMe) await new Promise(x => setTimeout(x, S.slowMe));
@@ -45,7 +48,7 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
             note: '', status: 'completed', tags: [], visibility: 'public', filled: 3, join_mode: 'approve', city: 'melb', approved_count: 3, pending_count: 0, spots_left: 1 };
           const pp = (uid, role) => ({ game_id: G1, user_id: uid, role, status: 'approved', created_at: iso(-100), approved_at: iso(-99), message: '' });
           return J(200, { games: [g], participants: [pp(ME, 'host'), pp(P, 'player'), pp(L, 'player')], profiles: { [ME]: S.me, [P]: S.cards[P], [L]: S.cards[L] } }) }
-        if (p === '/api/invites') return J(200, { invites: [], profiles: {} });
+        if (p === '/api/invites') return J(200, { invites: S.invites, profiles: Object.fromEntries([Z, Q1, Q2, Q3].map(id => [id, S.cards[id]])) });
         if (p === '/api/me/after') return J(200, { prefs: [{ target_id: L, pref: 'less', updated_at: iso(-10), game_id: G1 }], impressions: [], noshows: [], appeals: [], feels: [] });
         return J(404, { error: 'not_found' }) }
       return J(404, { error: 'not_found' }) });
@@ -86,10 +89,26 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
       await noFx(); await pg.click(row); await pg.settle(300); await act(RY, 'bdIgnore');
       T(tag('从「我的」页忽略：发 POST ignore，红点没了'), S.posts[1] === 'ignore:' + RY && await until(async () => !(await pg.$(row + ' .me2-dot'))), S.posts);
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
+    // —— PR-A2：球友之间可以互相约球。今天已约过 2 位新球友（都撤回了，照样算名额）：点「约 TA 打球」，球友不占名额、没打过的人被拦；开关关着时球友也按没打过算
+    const iv = k => `${W ? '#modal' : '#sheet'} [data-iv="${k}"]`;
+    const tapInvite = async uid => { await pg.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.textContent = '' }); await pg.evaluate(u => openCard(u), uid); await until(async () => !!(await pg.$(iv('new')))); await noFx(); await pg.click(iv('new')); await pg.settle(300) };
+    const inviteCase = async () => { const old = (n, to) => ({ id: '30000000-0000-4000-8000-00000000000' + n, from_user: ME, to_user: to, starts_at: iso(30), ends_at: iso(31.5), venue_id: V1, game_type: 'singles', note: '', status: 'withdrawn', created_at: iso(-1), expires_at: iso(47) });
+      S.invites = [old(1, Q1), old(2, Q2)]; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
+      await tapInvite(Q3); T(tag('约球：第 3 位新球友被拦，提示「今天已经约了 2 位新球友」'), /今天已经约了 2 位新球友/.test(await toastTxt()) && !(await pg.$(iv('send'))), await toastTxt());
+      await tapInvite(Z);
+      if (on) { T(tag('约球：扫码球友不占名额，表单能打开'), await until(async () => !!(await pg.$(iv('send')))), await toastTxt());
+        if (await pg.$(iv('send'))) { await pg.click(iv('send')); await until(async () => S.ivPosts.length > 0) }
+        T(tag('约球：发 POST /api/invites，对象是球友 Zoe'), S.ivPosts.join() === Z, S.ivPosts);
+        await pg.evaluate(async () => { INVITES = []; await nbqRefresh() }); await pg.settle(300); await pg.evaluate(u => openCard(u), Z);
+        T(tag('约球：清空内存 → 重读 → 球员卡上是「已约 · 等 TA 回复」'), await until(async () => /已约 · 等 TA 回复/.test(await pg.textContent(W ? '#modal' : '#sheet'))));
+      } else T(tag('约球：开关关着时，扫过码的人也按没打过算（行为不变）'), /今天已经约了 2 位新球友/.test(await toastTxt()) && !(await pg.$(iv('send'))) && S.ivPosts.length === 0, await toastTxt());
+      T(tag('「谁可以约我」的说明：开关开时写明包括球友，关着不变'), await pg.evaluate(() => IVSET.find(x => x[0] === 'played')[2]) === (on ? '和你同场打过球、或当面扫码加过球友的人能约你' : '只有和你同场打过球的人能约你'));
+      S.invites = []; await pg.evaluate(() => nbqRefresh()); await toMe(); await pg.settle(200) };
     if (!on) {
       T(tag('不读 /api/buddies'), S.bdGets === 0, S.log);
       T(tag('个人页没有「我的球友」，还是原来的「常一起打」（只打过 1 场的不显示）'), (await sec()) === null && await pg.evaluate(() => !/我的球友/.test(document.body.innerText)));
       T(tag('球友通知不显示'), await pg.evaluate(() => !NOTIFS.some(n => /^buddy_/.test(n.kind))));
+      await inviteCase();
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
 
     // —— 读入：登录后读一次；页面 = 两条待确认 + 扫码球友 Zoe + 只打过 1 场的 Pat（Lou 设了少遇到，不显示）
@@ -98,6 +117,8 @@ const card = (id, nick, no) => ({ id, member_no: no, nickname: nick, last_initia
     T(tag('我的球友：待确认在最上面 + 扫码球友 + 只打过 1 场的人；少遇到的不显示'), await until(async () => await sec() === want0), await sec());
     T(tag('昵称转义（没有注入元素、没有执行）'), await pg.evaluate(() => !document.querySelector('.bd img') && typeof window.__xss === 'undefined'));
     T(tag('待确认行：标题只放名字（名字长也不会把「想加你为球友」挤掉），副标题「想加你为球友 · 刚刚扫了你的码」'), await pg.evaluate(() => document.querySelector('.bd-req small').textContent === '想加你为球友 · 刚刚扫了你的码'));
+
+    await inviteCase();
 
     // —— 通知：文案、待处理时保持未读、点开 = 确认页
     const nt = await pg.evaluate(() => NOTIFS.filter(n => /^buddy_/.test(n.kind)).map(n => n.kind + ':' + nrText(n)[0] + '|' + nrText(n)[1]));

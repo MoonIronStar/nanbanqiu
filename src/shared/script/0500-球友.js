@@ -22,6 +22,10 @@ function nbqBuddiesIn(b){if(b)BUDDY=b;   // 扫码落地的那张卡（B2）：�
 // 存进快照（nbq_snap）：连同我设了「少遇到」的人一起存 —— 刷新时偏好还没读回来，靠它不让这些人闪出来
 function bdSnap(){if(!BUDDY.ok||!ME)return null;const p=ME.id+'>';return{...BUDDY,less:Object.keys(OPIN).filter(k=>k.startsWith(p)&&OPIN[k]&&OPIN[k].v==='less').map(k=>k.slice(p.length))}}
 const bdHidden=uid=>lessHas(ME.id,uid)||(typeof NBQ_STALE!=='undefined'&&NBQ_STALE&&(BUDDY.less||[]).includes(uid));
+// 球友之间可以互相约球、不能私信（PR-A2，服务器 nbq_invite_known 同一口径）：开关开时，扫码球友在约球判断里按「一起打过」对待
+const bdIs=uid=>BUDDY.list.some(x=>x.uid===uid);
+if(NBQ_BUDDIES_ON){const _k=invKnown;invKnown=(a,b)=>_k(a,b)||!!ME&&(a===ME.id?bdIs(b):b===ME.id&&bdIs(a));
+  const s=IVSET.find(x=>x[0]==='played');s[1]='打过球的和球友';s[2]='和你同场打过球、或当面扫码加过球友的人能约你'}
 // 还没失效、对方还在的待确认申请
 const bdIn=()=>!ME?[]:BUDDY.incoming.filter(r=>r.exp>Date.now()&&U(r.from)&&!blockedPair(ME.id,r.from));
 // 我的球友：扫码球友 ∪ 半年内一起打过的人；多遇到在前，其次最近一次（一起打 / 成为球友）更近的在前

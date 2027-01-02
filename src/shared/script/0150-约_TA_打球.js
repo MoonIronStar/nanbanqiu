@@ -13,11 +13,12 @@ const invHome=u=>(u&&u.home_club_ids||[])[0]||null;
 const gamesTogether=(a,b)=>GAMES.filter(g=>g.status!=='cancelled'&&[a,b].every(x=>PARTS.some(p=>p.game_id===g.id&&p.user_id===x&&p.status==='approved')));
 const playedCount=(a,b)=>gamesTogether(a,b).filter(g=>new Date(+new Date(g.starts_at)+g.duration_min*6e4)<NOW).length;
 const playedTogether=(a,b)=>playedCount(a,b)>0;
+var invKnown=playedTogether;   // 约球时算不算「熟人」；0500-球友 开关开时把扫码球友也算上（#110 PR-A2）。私信不用它
 function canInvite(to){if(!ME)return'请先登录';const u=U(to);if(!u||to===ME.id)return'不能约自己';
   if(blockedPair(ME.id,to))return'暂时无法约这位球友';
-  const pt=playedTogether(ME.id,to),lim=u.invite_from||'all';
+  const pt=invKnown(ME.id,to),lim=u.invite_from||'all';
   if(lim==='none')return'TA 暂时不接受邀约';if(lim==='played'&&!pt)return'TA 只接受一起打过球的球友邀约';
-  if(!pt){const nNew=new Set(INVITES.filter(i=>i.from===ME.id&&Date.now()-i.at<864e5&&!playedTogether(ME.id,i.to)).map(i=>i.to)).size;if(nNew>=2)return'今天已经约了 2 位新球友，明天再约吧'}
+  if(!pt){const nNew=new Set(INVITES.filter(i=>i.from===ME.id&&Date.now()-i.at<864e5&&!invKnown(ME.id,i.to)).map(i=>i.to)).size;if(nNew>=2)return'今天已经约了 2 位新球友，明天再约吧'}
   const today=new Set(INVITES.filter(i=>i.from===ME.id&&Date.now()-i.at<864e5).map(i=>i.id)).size;if(today>=3)return'今天已经发出 3 个邀约了，明天再约吧';
   const dec=INVITES.filter(i=>i.from===ME.id&&i.to===to&&i.status==='declined'&&Date.now()-i.at<30*864e5).length;if(dec>=2)return'对方暂不接受邀约';
   if(INVITES.some(i=>i.from===ME.id&&i.to===to&&['pending','counter'].includes(i.status)&&!invExpired(i)))return'已发出邀约，等待对方回复';return null}
@@ -47,7 +48,7 @@ function notifyInv(uid,kind,inv,from){const n={id:++NID,user_id:uid,kind,invite_
 /* ---------- 球员卡上的按钮：按关系显示不同状态 ---------- */
 function invBtnHTML(uid){if(ME&&(uid===ME.id||ME.blocked.has(uid)||blockedPair(ME.id,uid)))return'';
   if(!ME)return `<button class="invbtn" data-iv="new" data-u="${uid}">约 TA 打球</button>`;
-  const lim=(U(uid)||{}).invite_from||'all';if(lim==='none'||(lim==='played'&&!playedTogether(ME.id,uid)))return `<div class="invbtn off">${lim==='none'?'TA 暂时不接受邀约':'TA 只接受打过球的球友邀约'}</div>`;
+  const lim=(U(uid)||{}).invite_from||'all';if(lim==='none'||(lim==='played'&&!invKnown(ME.id,uid)))return `<div class="invbtn off">${lim==='none'?'TA 暂时不接受邀约':'TA 只接受打过球的球友邀约'}</div>`;
   const open=INVITES.find(i=>[i.from,i.to].includes(uid)&&[i.from,i.to].includes(ME.id)&&['pending','counter'].includes(i.status)&&!invExpired(i));
   if(open){const mine=open.status==='pending'?open.from===ME.id:open.to===ME.id;
     return `<button class="invbtn ${mine?'wait':''}" data-iv="view" data-i="${open.id}">${mine?'已约 · 等 TA 回复':open.status==='counter'?'TA 提议了新时间 · 去确认':'TA 约了你 · 去回复'}<small>${esc(invWhen(open))} · ${esc(invWhere(open))}</small></button>`}

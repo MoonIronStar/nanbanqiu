@@ -96,8 +96,9 @@ try {
   const before = await Promise.all(fns.map(src));
   const MIG = fs.readFileSync(path.join(DIR, 'server/migrations/20270117_no_meet_dm.sql'), 'utf8');
   const MIG2 = fs.readFileSync(path.join(DIR, 'server/migrations/20270118_no_meet_dm_fix.sql'), 'utf8');
-  // 测试库的实际顺序：20270117 → 20270118；修订版再跑一次也不报错
-  r = await q(MIG).then(() => q(MIG2)).then(() => q(MIG2)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移依次跑、修订版再跑一次不报错', r.ok, r);
+  const MIG3 = fs.readFileSync(path.join(DIR, 'server/migrations/20270306_buddies_invite.sql'), 'utf8');   // #110 PR-A2：api_invite 又改了一次，按顺序补跑
+  // 测试库的实际顺序：20270117 → 20270118 → 20270306；修订版再跑一次也不报错
+  r = await q(MIG).then(() => q(MIG2)).then(() => q(MIG2)).then(() => q(MIG3)).then(() => ({ ok: true }), e => ({ ok: false, err: e.message })); T('迁移依次跑、修订版再跑一次不报错', r.ok, r);
   T('迁移里的函数与 schema.sql 一致', JSON.stringify(before) === JSON.stringify(await Promise.all(fns.map(src))));
   T('nbq_user 不能直接调 nbq_i_blocked', (await one(`select has_function_privilege('nbq_user', 'nbq_i_blocked(uuid,uuid)', 'execute') as v`)).v === false);
 } catch (e) { fail++; console.log('FAIL 异常 ' + e.stack) } finally { await pool?.end(); c.stop() }
