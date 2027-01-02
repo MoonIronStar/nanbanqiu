@@ -80,6 +80,7 @@ function plan(spec, f, size) {
 }
 const planLines = (spec, f, size) => { const { need, pick } = plan(spec, f, size); return [`${f}：${size} 字节，超软线 ${need} 字节` + (pick.length ? '，建议搬：' : '（没有 ≥300 字节的可搬节，才考虑精简措辞）'), ...pick.map(c => `  - 「${c.title}」${c.bytes} 字节${c.refs ? `，别处有 ${c.refs} 个文件提到它（搬完 git grep 看一眼）` : ''}：node tools/doc_budget.mjs --spill "${f}" "${c.title}"`)] };
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  { const bad = process.argv.slice(2).find(a => !/^([^-].*|--(list|m1|counts|brief|weekly|spill-plan|spill|base=.+))$/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（旗标只有 --list --m1 --counts --base= --brief --weekly --spill-plan --spill）。没有写任何东西。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
   const A = process.argv.slice(2), has = x => A.includes(x), spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/spec/doc_budget.json'), 'utf8'));
   const files = [...Object.keys(spec.hot || {}), ...Object.keys(spec.warm || {}), ...(spec.cold || [])], sizes = {};
   for (const f of files) { const s = fsize(f); if (s !== undefined) sizes[f] = s }

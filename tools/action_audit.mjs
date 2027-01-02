@@ -7,6 +7,7 @@
 // 用法：node tools/action_audit.mjs [--list] [--seed]（--seed 把当前未登记的全部记成 baseline，只在首次建清单时用）
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+{ const bad = process.argv.slice(2).find(a => !/^--(list|seed)$/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只有 --list / --seed）。没有写文件。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const ATTRS = ['a', 'sx', 'rcx', 'rc', 'act', 'pact'];
 const found = new Map();

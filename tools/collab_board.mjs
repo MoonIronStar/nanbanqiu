@@ -231,6 +231,7 @@ export async function gather(R, now = Date.now()) {
   });
 }
 async function main() {
+  { const bad = process.argv.slice(2).find(a => !/^--dry$/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只有 --dry：只打印）。没有写任何东西。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
   const dry = process.argv.includes('--dry'), R = REPO, now = Date.now();
   const post = (n, body) => dry ? console.log(`[评论 #${n}] ${body.split('\n').slice(1, 3).join(' ')}`) : gh('-X', 'POST', `repos/${R}/issues/${n}/comments`, '-f', `body=${body}`);
   const rows = await gather(R, now);
