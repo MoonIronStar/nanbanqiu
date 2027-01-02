@@ -26,7 +26,7 @@ on:
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
-      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；social-verify = 独立来源比对（只读）；social-drill = 抓取失败告警演练（不连库，开一个演练 Issue）；social-change = 改页演练（只写测试库，再跑一次改回）；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-drill, social-change, social-check, social-verify], default: off }
+      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；social-verify = 独立来源比对 + 来源深读（场次候选进待审核）；social-drill = 抓取失败告警演练（不连库，开一个演练 Issue）；social-change = 改页演练（只写测试库，再跑一次改回）；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-drill, social-change, social-check, social-verify], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       courts: { description: '改为只跑「免费公共网球场收集」（handoff/public-courts-collector/方案.md）：new = 重拉 OSM；courts-raw/<日期>-<运行号> = 沿用那次原始结果（调规则用）；留空 = 不跑', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
@@ -350,6 +350,7 @@ jobs:
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
     timeout-minutes: 60   # 深读一轮约 20 分钟
+    outputs: { candidates: '${{ steps.deep.outputs.candidates }}' }
     env: { NBQ_SOCIAL_DENY_HOSTS: '${{ vars.NBQ_SOCIAL_DENY_HOSTS }}', GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -365,6 +366,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/1988/comments" -F "body=@$NBQ_SOCIAL_REPORT" >/dev/null
           exit $rc
       - name: 来源深读（每周日 / 手动）
+        id: deep
         if: ${{ !cancelled() && github.event.schedule != '17 20 1 * *' }}
         env: { NBQ_SOCIAL_REPORT: '${{ runner.temp }}/discover.md', NBQ_SOCIAL_HISTORY: '${{ runner.temp }}/discover-history.txt' }
         run: |
@@ -377,6 +379,31 @@ jobs:
           printf '\n\n运行：%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$NBQ_SOCIAL_REPORT"
           gh api "repos/$GITHUB_REPOSITORY/issues/1988/comments" -F "body=@$NBQ_SOCIAL_REPORT" >/dev/null
           exit $rc
+
+  # 深读出的场次候选 → 后台待审核（迁移 20270303；人通过也只是草稿）。和深读分两个作业：读外部网页、解析 PDF 的那个拿不到连接串
+  social-candidates:
+    needs: social-verify
+    if: ${{ !cancelled() && needs.social-verify.outputs.candidates && needs.social-verify.outputs.candidates != '[]' }}
+    concurrency: { group: social-candidates, cancel-in-progress: false }
+    environment: staging
+    permissions: { contents: read }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: { NBQ_SOCIAL_CANDIDATES: '${{ needs.social-verify.outputs.candidates }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: 测试库
+        env: { NBQ_DB_URL: '${{ secrets.NBQ_DB_URL_STAGING }}' }
+        run: |
+          [ -n "$NBQ_DB_URL" ] || { echo "::error::读不到 NBQ_DB_URL_STAGING（staging 环境）"; exit 1; }
+          set -o pipefail; node server/social/discover.mjs --submit | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 正式库（设了变量和 Secret 才跑）
+        if: ${{ !cancelled() && vars.NBQ_SOCIAL_WATCH_PROD == '1' }}
+        env: { NBQ_DB_URL: '${{ secrets.NBQ_SOCIAL_DB_URL_PROD }}' }
+        run: |
+          [ -n "$NBQ_DB_URL" ] || { echo "::error::设了 NBQ_SOCIAL_WATCH_PROD 但没有 NBQ_SOCIAL_DB_URL_PROD"; exit 1; }
+          set -o pipefail; node server/social/discover.mjs --submit | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Club Social 每日检查（server/social/check.mjs）：数据不变量 + 抓取心跳 + 公开接口探测（库里今天该有、接口读不到就报），和抓取作业分开；正式库同样要设了 NBQ_SOCIAL_WATCH_PROD=1 才查
   social-check:

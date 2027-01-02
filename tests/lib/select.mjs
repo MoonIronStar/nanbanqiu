@@ -61,6 +61,7 @@ export const RULES = [
   [/^server\/migrations\/20270228_on_switches\.sql$/, ['pg/admin_switches', 'pg/switches', 'pg/sb_photo', 'unit/release_safety']],   // 远程开放键 on_*（ADR 0017 修订 1）
   [/^server\/migrations\/20270227_social_website_candidates\.sql$|^server\/social\/watch\.mjs$/, ['pg/social_website_candidates', 'unit/social_watch']],   // 俱乐部官网候选（A2）
   [/^server\/migrations\/20270226_social_watch_catchup\.sql$/, ['pg/social_watch_catchup', 'pg/social_session_reads', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline']],   // 草稿缺逐场证据 → 来源次日补读
+  [/^server\/migrations\/20270303_social_discover_candidates\.sql$|^server\/social\/discover\.mjs$/, ['pg/social_discover_candidates', 'unit/social_discover', 'unit/social_watch']],   // 深读候选进待审核
   [/^server\/migrations\/20270302_social_live_reads\.sql$/, ['pg/social_session_reads', 'pg/social_watch_catchup', 'pg/venue_social_autopause', 'pg/admin_social', 'unit/social_watch']],   // 已上线场次也逐场比对，对不上放提醒
   [/^server\/migrations\/20270230_social_read_strict\.sql$/, ['pg/social_session_reads', 'pg/social_watch_catchup', 'pg/admin_social', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline', 'unit/social_watch', 'unit/social_verify']],   // 程序读到一致：标准补严
   [/^server\/migrations\/20270225_social_session_reads\.sql$|^server\/social\/watch\.mjs$/, ['pg/social_session_reads', 'pg/venue_social', 'unit/social_watch']],   // 程序读原页的逐场证据 + 整批通过
