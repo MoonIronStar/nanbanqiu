@@ -119,7 +119,7 @@ async function open(on) {
     // —— 打完一场：赛后卡找不到想再约的人时，同一张卡问「下次什么时候想打？」——
     const after = () => pg.evaluate(() => { const e = document.querySelector('#sheet.show .avi-after'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null });
     // 弹层的 .show 在下一帧才加（openSheet 用 requestAnimationFrame）：「打开了」要等到它真的显示出来再读，不然机器忙时读到空
-    const shown = async () => { await pg.waitForFunction(() => !!document.querySelector('#sheet.show .avi-after'), null, { timeout: 3000 }).catch(() => {}); return after() };
+    const shown = () => pg.evaluate(() => new Promise(res => { const t0 = Date.now(); (function f() { const e = document.querySelector('#sheet.show .avi-after'); if (e || Date.now() - t0 > 3000) res(e ? e.textContent.replace(/\s+/g, ' ').trim() : null); else setTimeout(f, 30) })() }));
     const gid = await pg.evaluate(() => GAMES[0].id);
     await reset(); await pg.evaluate(() => { r1Pick = () => null; agBad = () => false });
     t('找不到人：接上「下次什么时候想打？」', await pg.evaluate(g => r1Next(g), gid) === true && /^(记下了|好印象送出去了)下次什么时候想打？/.test((await shown()) || ''), await after());
