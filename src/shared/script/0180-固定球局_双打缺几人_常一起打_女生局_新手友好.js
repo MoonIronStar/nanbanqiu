@@ -108,14 +108,14 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(
   const P=PERIODS[f.per],slots=[];for(let m=P[1];m<=P[2];m+=30)slots.push(fromMin(m));
   const lvTxt=f.lv==='any'?'不限':`UTR ${f1(f.mn)} – ${f1(f.mx)}`;
   return `<div class="iv ngf${f.compact?' compact':''}"><div class="kbhide">
-    <div class="iv-l">哪天</div>
-    <div class="iv-days">${days.map(o=>{const d=cwOf(dayAt(o));return `<button data-ng="day" data-v="${o}" class="${f.o===o?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
+    <div class="iv-l">哪天${ngMulti(f)?' <span>可多选</span>':''}</div>
+    <div class="iv-days">${days.map(o=>{const d=cwOf(dayAt(o));return `<button data-ng="day" data-v="${o}" class="${ngDays(f).includes(o)?'on':''}"><small>${o===0?'今天':o===1?'明天':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`}).join('')}</div>
     <div class="iv-l">几点开始</div>
     <div class="iv-tp"><div class="iv-per">${PERIODS.map((p,k)=>`<button data-ng="per" data-v="${k}" class="${f.per===k?'on':''}">${p[0]}${perOf(f.t)===k?'<i></i>':''}</button>`).join('')}</div>
       <div class="iv-slots">${slots.map(t=>`<button data-ng="tm" data-v="${t}" class="${f.t===t?'on':''}" ${dayAt(f.o,t)<=NOW?'disabled':''}>${t}</button>`).join('')}</div></div>
     <div class="iv-l">打多久</div>
     <div class="iv-seg">${DURS.map(m=>`<button data-ng="dur" data-v="${m}" class="${f.dur===m?'on':''}">${durLbl(m)}</button>`).join('')}</div>
-    <div class="iv-sum"><b>${esc(dayTxt(f.o))}</b><span>${f.t} – ${fromMin(toMin(f.t)+f.dur)}</span></div>
+    <div class="iv-sum"><b>${esc(ngSumTxt(f))}</b><span>${f.t} – ${fromMin(toMin(f.t)+f.dur)}</span></div>
     <div class="iv-l">在哪打</div>
     <div class="iv-chips">${ngVenues().map(v=>`<button data-ng="ven" data-v="${v}" class="${f.venue_id===v&&!f.search?'on':''}"${vpRv(f,v)}>${esc(venLabel(VEN[v]))}<small>${VEN[v].pending?'待核实':surfTxt(VEN[v])}</small></button>`).join('')}${ngVenues().length?`<button data-ng="more" class="${f.search?'on2':''}">其他场地</button>`:''}</div>
     ${f.search||f.adding?vpHTML('ng',f):''}
@@ -139,14 +139,15 @@ function ngFormHTML(){const f=NG,mine=ME.home_club_ids||[],w=ME.gender==='f';if(
     <input id="ngNote" class="iv-in" maxlength="${NOTE_MAX}" enterkeyhint="done" autocomplete="off" placeholder="补充一句" value="${esc(f.note)}">
     <div class="ntq">${NOTE_Q.map(q=>`<button data-ng="noteQ" data-v="${q}" class="${noteHas(f.note,q)?'on':''}">${noteHas(f.note,q)?'✓ ':'+ '}${q}</button>`).join('')}</div>
     <div class="kbhide">${ugToggleHTML(f)}<div class="tgl ngrep" data-ng="hide"><span>约满后不再公开</span><span class="sw${f.hide?' on':''}"></span></div>
-    <div class="tgl ngrep" data-ng="rep"${f.edit?' style="display:none"':''}><span>每周重复<small>每周这个时间自动发布</small></span><span class="sw${f.rep?' on':''}"></span></div>
+    <div class="tgl ngrep" data-ng="rep"${f.edit||ngDays(f).length>1?' style="display:none"':''}><span>每周重复<small>每周这个时间自动发布</small></span><span class="sw${f.rep?' on':''}"></span></div>
     </div>
-    <button class="iv-go" data-ng="publish">${f.edit?'保存修改':'发布'}</button>
+    <button class="iv-go" data-ng="publish">${ngGoTxt(f)}</button>
     </div>`}
 function ngPreview(){const v=NG.search?null:VEN[NG.venue_id];if(!v)return'';return ogAHTML({v,start:dayAt(NG.o,NG.t),game_type:NG.type,ntrp_min:NG.mn,ntrp_max:NG.mx,spots:NG.type==='doubles'?NG.miss:1,host:ME})}
 function ngKeep(){const n=document.getElementById('ngNote');if(n)NG.note=n.value;const q=document.getElementById('ngQ');if(q)NG.q=q.value;vpKeep('ng',NG)}
 function drawCreate(){CREATE_OPEN(ngFormHTML(),ngPreview())}
 function ngPublish(){if(NG.edit){geSave();return}ngKeep();const f=NG;if(!f.venue_id||f.search){toast('选一个场地吧');return}if(dayAt(f.o,f.t)<=NOW){toast('这个时间已经过了');return}
+  if(NBQ_NET&&ngDays(f).length>1){ngPublishDays(f);return}
   if(NBQ_NET){const b=document.querySelector('[data-ng="publish"]');if(b){if(b.disabled)return;b.disabled=true}   // 发布要等服务器回来：按钮只防重复点，进行中的字在保存反馈胶囊里（nbqSay，不写在按钮上）
     nbqCreate(f).then(id=>{if(id)CREATE_DONE(id,f.o);else if(b&&b.isConnected)b.disabled=false});return}   // 真实模式：先调接口，读入后再显示结果页
   const id=api.create({venue_id:f.venue_id,starts_at:dayAt(f.o,f.t).toISOString(),duration_min:f.dur,game_type:f.type,ntrp_min:f.mn,ntrp_max:f.mx,note:f.note.trim().slice(0,60)});
@@ -154,7 +155,7 @@ function ngPublish(){if(NG.edit){geSave();return}ngKeep();const f=NG;if(!f.venue
 document.addEventListener('click',e=>{const el=e.target.closest('[data-ng]');if(!el||!NG||NG.o==null)return;e.stopPropagation();const a=el.dataset.ng,v=el.dataset.v,f=NG;ngKeep();
   if(vpAct(f,a,el)){drawCreate();if(a==='addVen')setTimeout(()=>{const i=document.getElementById('ngAN');i&&i.focus()},60);return}
   switch(a){
-    case'day':f.o=+v;if(dayAt(f.o,f.t)<=NOW){const t=firstFree(f.o);if(t){f.t=t;f.per=perOf(t)}}break;
+    case'day':if(ngMulti(f)&&NBQ_NET)ngDayToggle(f,+v);else f.o=+v;if(dayAt(f.o,f.t)<=NOW){const t=firstFree(f.o);if(t){f.t=t;f.per=perOf(t)}}break;
     case'per':f.per=+v;break;case'tm':f.t=v;break;case'dur':f.dur=+v;break;
     case'ven':f.venue_id=v;f.search=false;f.adding=null;f.q='';break;case'more':f.search=!f.search;f.adding=null;f.q='';break;
     case'pickVen':f.venue_id=v;f.q='';f.search=false;break;

@@ -4,6 +4,7 @@
 
 | 日期（墨尔本） | 做哪页 | 待办 id |
 |---|---|---|
+| **12-29**（测试库）、**01-04**（正式库） | `A2_设自动发布变量.md` | `watch-sync-admin`、`watch-sync-secret` |
 | 12-29 至 01-09 任一天 | `A5_大卡发布.md`（测试站、正式站各一次） | `ao-cards-publish` |
 | 01-06 前 | `C3_三端真机回归.md`（约看 Go / No-Go） | `ao-regression-device` |
 | 01-08 至 01-10 | `F2_演练脚本.md`（第 2 天顺带做 `C2_外部探测.md`） | `ao-rehearsal`、`ao-uptime-probes` |

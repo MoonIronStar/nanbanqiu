@@ -1,6 +1,6 @@
 const blockedPair=(a,b)=>!!(a&&b&&((USERS[a]&&USERS[a].blocked.has(b))||(USERS[b]&&USERS[b].blocked.has(a))));
 /* 开打后 30 分钟内仍可申请 / 加入（11-04）：和数据库 nbq_join_checks、发送程序 LATE_JOIN_MS 一致 */
-const LATE_JOIN=30*6e4,LATE_KINDS=['request','joined','approved','rejected','expired','full','player_left'];
+const LATE_JOIN=30*6e4,LATE_KINDS=['request','joined','approved','rejected','expired','full','player_left','removed'];
 /* 开打后才申请：多问一句「我大概多久能到」（发起人据此决定接不接受，11-04） */
 let APPLY_ETA=0;
 const etaChips=c=>c.start<=NOW?`<div class="lab">我大概多久能到 <span>必选</span></div><div class="qchips etas">${[10,20,30].map(m=>`<button data-eta="${m}">${m} 分钟</button>`).join('')}</div>`:'';

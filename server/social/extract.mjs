@@ -23,14 +23,38 @@ const NOISE = /©|copyright|all rights reserved|cookie|privacy policy|last (upda
 const MOBILE = /(?:\+?61[\s.()-]*(?:0[\s.()-]*)?|(?<!\d)0[\s.()-]*)4(?:[\s.()-]*\d){8}(?!\d)/g;
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
 
+const nearTopic = ls => { const near = new Set(); ls.forEach((l, i) => { if (TOPIC.test(l)) for (let j = Math.max(0, i - 2); j <= Math.min(ls.length - 1, i + 3); j++) near.add(j) }); return near };
+const scrub = (l, n) => [...l.replace(MOBILE, '…').replace(EMAIL, '…')].slice(0, n).join('');
+
+// 逐场比对用的「反面提示」：停办、仅限会员。不进 facts（facts 算指纹，改口径会让所有来源同时「变了」触发熔断）
+export const HALT = /\b(cancell?ed|no (social|sessions?|play)|no tennis (on|during|from|until|over|this)|not (running|held)|will not (be|run)|suspended|on hold|in recess|on a break|resum(es?|ing)|recommenc\w*|re-?open(s|ing)?|clos(ed|ure)(?! (toe|shoe))|shut ?down|finish(ed|es) for|(except|excluding|outside)( \w+)? school holidays|term[- ]time|terms? only|during( the)?( school)? terms?)\b/i;
+export const SEASON = /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t|tember)?|oct(ober)?|nov(ember)?|dec(ember)?|holidays?|christmas|xmas|new year|term|summer|winter|until further notice)\b/i;
+export const MEMBERS = /(?<!non[- ]?)\bmembers?[\s-]+only\b|\bonly (for |open to |available to )?(\w+ )?members\b|\b(exclusive(ly)?|restricted) (for|to) (\w+ )?members\b|\bmust be (a )?(\w+ )?members?\b/i;
+// 贴到公开地方（运行日志、Issue）的原文短行：只留时间、价格和下面这些词，其余一律变「…」——人名、号码、网址、符号都带不出去。
+//   April / May / June / Jan / Summer 也是人名，不收。完整原文只在库里（venue_session_reads.line）
+const PLAIN = new Set(`mon monday mondays tue tues tuesday tuesdays wed wednesday wednesdays thu thur thurs thursday thursdays fri friday fridays sat saturday saturdays sun sunday sundays
+ january february march july august september october november december week weeks weekly day days night nights morning mornings afternoon evening evenings noon from to until till on in at and or the of for per is are not no only all except during
+ social tennis competition comp cardio round robin drop casual matchplay play session sessions court courts term terms school holiday holidays christmas public winter
+ member members non nonmember visitor visitors guest guests adult adults junior juniors senior seniors ladies mens mixed concession student students free fee cost price person
+ cancelled canceled closed closure suspended resume resumes resuming reopen reopens running hold break recess finish finished must be`.split(/\s+/));
+export function publicLine(l, n = 120) {
+  const T = '\\d{1,2}(?:[:.]\\d{2})?', time = `(?<![\\d.:])(?:${T}\\s?(?:am|pm)?\\s?[-–—]\\s?)?(?:${T}\\s?(?:am|pm)\\b|\\d{1,2}[:.]\\d{2})(?![\\d])`;
+  const keep = [...String(l).matchAll(new RegExp(`\\$\\s?\\d{1,3}(?:\\.\\d{1,2})?(?!\\d)|${time}|[\\p{L}\\p{N}]+`, 'giu'))].map(m => /^\$|[:.]|\d\s?[ap]m$/i.test(m[0]) || PLAIN.has(m[0].toLowerCase()) ? m[0] : '…');
+  return keep.filter((x, i) => x !== '…' || keep[i - 1] !== '…').join(' ').slice(0, n);
+}
+// 话题附近的两种都要；离得远的（常见于页头公告）只要带日期 / 假期的停办
+export function notices(html) {
+  const ls = textLines(html), near = nearTopic(ls);
+  return [...new Set(ls.filter((l, i) => !NOISE.test(l) && (HALT.test(l) ? near.has(i) || SEASON.test(l) : near.has(i) && MEMBERS.test(l))).map(l => scrub(l, 200)))].slice(0, 40);
+}
+
 // 话题词前后 2 行内、带星期 / 时间 / 价格 / 停办字样的行（手机号、邮箱抹掉再存）
 export function facts(html) {
-  const ls = textLines(html), near = new Set(), out = [], seen = new Set();
-  ls.forEach((l, i) => { if (TOPIC.test(l)) for (let j = Math.max(0, i - 2); j <= Math.min(ls.length - 1, i + 3); j++) near.add(j) });
+  const ls = textLines(html), near = nearTopic(ls), out = [], seen = new Set();
   for (const i of [...near].sort((a, b) => a - b)) {
     const l = ls[i];
     if (NOISE.test(l) || !(DAY.test(l) || TIME.test(l) || PRICE.test(l) || STOP.test(l))) continue;
-    const t = [...l.replace(MOBILE, '…').replace(EMAIL, '…')].slice(0, 120).join(''), k = t.toLowerCase();
+    const t = scrub(l, 120), k = t.toLowerCase();
     if (!seen.has(k)) { seen.add(k); out.push(t) }
     if (out.length === 40) break;
   }

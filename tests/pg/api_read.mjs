@@ -69,6 +69,13 @@ try {
     T('已确认的 Q：看不到别人的留言和婉拒原因', !/我是P的留言|我是R的留言|decline_note.*下次吧|"level"/.test(JSON.stringify(r.j.participants.filter(x => x.user_id !== Q))), r.j.participants); }
   r = await call('GET', '/api/games/mine', tR); T('被婉拒的 R：看得到自己的状态和婉拒原因，以及自己发起的局', r.j.participants.some(x => x.game_id === G1 && x.user_id === R_ && x.status === 'rejected' && x.decline_reason === 'level') && codes(r).includes('Oth3'), codes(r));
 
+  // 游戏化 P0a：/api/me 带全部历史的场次 / 组局 / 好评人数（70 天前那局不在 /api/games/mine，但要算数）
+  { await admin.query(`insert into game_participants(game_id, user_id, role, status) values ($1,$2,'player','approved') on conflict (game_id, user_id) do update set status = 'approved'`, [GO, Q]);
+    await admin.query(`insert into impressions(game_id, from_id, to_id, kinds) values ($1,$2,$3, array[enum_first(null::impression_kind)])`, [GO, Q, H]);
+    const m = (await call('GET', '/api/me', tH)).j.user, c = (await call('GET', `/api/profiles?ids=${H}`, tQ)).j.profiles[H];
+    T('我的资料：带全部历史的场次 / 组局 / 好评人数', m.played === 1 && m.hosted === 1 && m.kudos === 1, m);
+    T('球友卡片和自己的资料同一口径', ['played', 'hosted', 'kudos'].every(k => c[k] === m[k]), [c, m]); }
+
   // 邀约
   const IV = (await admin.query(`insert into invites(from_user, to_user, starts_at, ends_at, venue_id, game_type, note) values ($1,$2, now() + interval '30 hours', now() + interval '31 hours 30 minutes', $3, 'singles', '约一场') returning id`, [P, H, V])).rows[0].id;
   r = await call('GET', '/api/invites', tH); T('邀约：收到的邀约出现在列表里，带对方卡片', r.s === 200 && r.j.invites.length === 1 && r.j.invites[0].id === IV && r.j.invites[0].status === 'pending' && r.j.profiles[P].nickname === '球友P', r.j);

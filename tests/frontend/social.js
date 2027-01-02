@@ -20,7 +20,7 @@ const H = 3600e3;
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const errs = [];
   // at = 把页面时钟拨到当天几点（相对测试时钟 15:10）；host = 换域名（预览站）
-  const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null, items = ITEMS } = {}) => {
+  const open = async ({ web = false, flag = '1', at = '18:00', url = '/#/', host = 'nanbanqiu.app', api = {}, loc = null, items = ITEMS, sw = null } = {}) => {
     const ctx = await b.newContext(web ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(() => localStorage.setItem('nbq_ff_avail', '0'));   // 假账号没有登录凭证，「留个时间」的读取会把它登出；空日卡片另有 avail.js
     if (flag !== null) await ctx.addInitScript(v => localStorage.setItem('nbq_ff_social', v), flag);
@@ -29,7 +29,7 @@ const H = 3600e3;
     await ctx.addInitScript(o => { const D = Date, n = D.now.bind(D); class FD extends D { constructor(...a) { a.length ? super(...a) : super(n() + o) } static now() { return n() + o } } window.Date = FD }, off);
     const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push((web ? 'Web ' : 'PWA ') + e.message + ' ' + String(e.stack).split('\n').slice(1, 4).join(' ')));
     await M.install(pg, { DIR, html: web ? '南伴球_Web.html' : '南伴球_PWA.html' });
-    const S = { log: [], fail: api.fail || 0, off: !!api.off, delay: api.delay || 0 };
+    const S = { log: [], fail: api.fail || 0, off: !!api.off, delay: api.delay || 0, sw };
     const social = async r => {
       const q = r.request(), u = new URL(q.url()), p = u.pathname, J = (s, d) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) });
       S.log.push({ p, q: Object.fromEntries(u.searchParams) });
@@ -42,6 +42,7 @@ const H = 3600e3;
       return J(404, { error: 'not_found' }) };
     for (const f of ['leaflet.css', 'leaflet.js']) await pg.route('https://nanbanqiu.app/vendor/leaflet/' + f, r => r.fulfill({ status: 200, contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(path.join(DIR, 'vendor/leaflet', f)) }));   // 同 map.js：M.install 给 /vendor 空文件
     await pg.route('https://nanbanqiu.app/api/social**', social);
+    if (sw) await pg.route('https://nanbanqiu.app/api/switches', r => S.sw === 500 ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"db_unavailable"}' }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ switches: S.sw }) }));
     if (host !== 'nanbanqiu.app') await pg.route('https://' + host + '/**', r => { const p = new URL(r.request().url()).pathname; if (p.startsWith('/api/social')) return social(r);
       if (p.startsWith('/vendor/')) { const f = path.join(DIR, p); return r.fulfill({ status: 200, contentType: p.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }) }
       if (p.startsWith('/api/')) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' });
@@ -174,6 +175,15 @@ const H = 3600e3;
     await wait(pg, () => /No Time TC/.test((document.getElementById('snDet') || {}).textContent || ''));
     T(F + ' 直接打开没写开始时间的那场：写「时间待定」', await E(pg, () => /时间待定/.test((document.querySelector('#snDet .csn-when') || {}).textContent || '')));
     T(F + ' 场地信息查不到：不显示「场地」，不写没灯', !/场地|没灯|无灯/.test(await det(pg)), await det(pg)); await ctx.close();
+    // 更正被采纳的通知（social_fixed，迁移 20270216）：开关开 = 收、文案、点开去那一场；开关关 = 不收
+    const fx = [{ id: 91, kind: 'social_fixed', social_no: 1, game_id: null, actor_id: null, read_at: null, created_at: new Date().toISOString() }];
+    ({ pg, ctx } = await open({ web }));
+    const nf = await E(pg, r => { const l = nbqNtfList(r, 'me', new Set(), new Set(), {}); return { n: l.length, no: l[0] && l[0].social_no, t: l[0] ? ntfText(l[0]) : null } }, fx);
+    T(F + ' 更正被采纳的通知：收进消息列表，带活动编号，文案写「已经改好了」', nf.n === 1 && nf.no === 1 && /已经改好了/.test(nf.t[0]), nf);
+    await E(pg, r => nrOpen(nbqNtfList(r, 'me', new Set(), new Set(), {})[0]), fx);
+    T(F + ' 点开这条通知 = 去那一场的详情', await wait(pg, () => location.hash === '#/social/1'), await E(pg, () => location.hash)); await ctx.close();
+    ({ pg, ctx } = await open({ web, flag: '0' }));
+    T(F + ' 开关关着：不收这种通知', await E(pg, r => nbqNtfList(r, 'me', new Set(), new Set(), {}).length === 0, fx)); await ctx.close();
     // 截图回归看到的两处（#1981）：今天停办已有红框，停办列表不再说一遍；「不在了」卡片和正文一样留边
     ({ pg, ctx } = await open({ web, url: '/#/social/1', items: [{ ...ITEMS[0], cx: [{ date: TODAY, note: '场地维修' }, { date: '2026-10-21', note: null }] }] }));
     await wait(pg, () => /这天停办/.test((document.getElementById('snDet') || {}).textContent || ''));
@@ -221,9 +231,9 @@ const H = 3600e3;
     const hol = await E(pg, web => { const off = 20, box = document.createElement('div'); box.innerHTML = web ? snBands([off, off + 1]) : snBands(off).box();
       const n = s => box.querySelectorAll(s).length, t = s => [...box.querySelectorAll(s)].map(e => e.textContent).join('|');
       return { line: t('.csn-holline'), lines: n('.csn-holline'), inCard: n('.csn-box .csn-holline') + n('.ag .csn-hol'), rows: t('.row-csn'), pill: t('.csn-pub'), cols: n('.csn-col') } }, web);
-    T(F + ' 公共假期：提示一行、在卡片外，场次行不写；电脑只在有场次的那一列日期头标一次', hol.lines === 1 && hol.inCard === 0 && hol.line === '公共假期场次可能取消，去前先确认' && !/公共假期/.test(hol.rows) && hol.rows.length > 0 && (web ? hol.pill === '公共假期' && hol.cols === 2 : hol.pill === ''), hol);
+    T(F + ' 公共假期：提示一行、在卡片外，场次行不写；电脑只在有场次的那一列日期头标一次', hol.lines === 1 && hol.inCard === 0 && hol.line === '公共假期场次可能取消，前往前请到官网确认' && !/公共假期/.test(hol.rows) && hol.rows.length > 0 && (web ? hol.pill === '公共假期' && hol.cols === 2 : hol.pill === ''), hol);
     const sec = await E(pg, () => [snSecHTML('', false, '2027-01-27'), snSecHTML('', true, '2027-01-27'), snSecHTML('', false, '')].map(h => { const d = document.createElement('div'); d.innerHTML = h; return [...d.querySelectorAll('.csn-holline')].map(e => e.textContent) }));
-    T(F + ' 学校假期一句；和公共假期撞在一起并成一行；平常日子不写', JSON.stringify(sec) === JSON.stringify([['学校假期至 1 月 27 日，场次可能有变'], ['公共假期及学校假期（至 1/27），场次可能有变'], []]), sec);
+    T(F + ' 列表顶上一行「前往前到官网确认」，假期时并进同一行', JSON.stringify(sec) === JSON.stringify([['学校假期至 1 月 27 日，前往前请到官网确认'], ['公共假期及学校假期（至 1/27），前往前请到官网确认'], ['前往前请到官网确认']]), sec);
     if (!web) { const sch = await E(pg, () => { const c = snClock(), off = d => Math.round((Date.parse(d) - Date.parse(c.today)) / 864e5), x = snItems()[0];
         return ['2026-12-19', '2026-12-20'].map(d => { window.snOn = () => [{ x: { ...x, date: d }, c, dist: 1 }]; return /学校假期/.test(snBands(off(d)).box()) }) });
       T(F + ' 学校假期只在今天和假期头一天提，不每天重复', sch[0] === true && sch[1] === false, sch) }
@@ -322,7 +332,13 @@ const H = 3600e3;
     ({ pg, ctx } = await open({ web, api: { off: true } })); await disc(pg); await pg.settle(500);
     T(F + ' 服务器熄灭（403 social_off）：发现页只有球局', (await clubRows(pg)).length === 0 && (await rows(pg, web)).length === 2); await ctx.close();
     ({ pg, ctx } = await open({ web, api: { fail: 99 } })); await disc(pg); await pg.settle(500);
-    T(F + ' 接口失败：不挡首页', (await clubRows(pg)).length === 0 && (await rows(pg, web)).length === 2); await ctx.close();
+    T(F + ' 接口失败：不挡首页', (await clubRows(pg)).length === 0 && (await rows(pg, web)).length === 2);
+    T(F + ' 接口失败：说一声并给「重试」', /场次暂时没取到/.test(await txt(pg, view(web))) && !!(await pg.$(view(web) + ' [data-csn-retry]')), await txt(pg, view(web))); await ctx.close();
+    ({ pg, ctx, S } = await open({ web, api: { fail: 1 } })); await disc(pg); await pg.settle(500);
+    await pg.click(view(web) + ' [data-csn-retry]'); await wait(pg, v => !!document.querySelector(v + ' [data-csn-fold]'), view(web));
+    T(F + ' 点「重试」：场次回来，提示消失', !(await pg.$('[data-csn-retry]')) && !!(await pg.$(view(web) + ' [data-csn-fold]')), await txt(pg, view(web))); await ctx.close();
+    ({ pg, ctx } = await open({ web, items: [ITEMS[0]] })); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('.row-csn'));
+    T(F + ' 只有 1 场且已露出：不写「收起」', (await clubRows(pg)).length === 1 && !(await pg.$(view(web) + ' [data-csn-fold]')), await txt(pg, view(web))); await ctx.close();
     ({ pg, ctx, S } = await open({ web, loc: { lat: -37.98, lng: 145.06, label: 'Mentone', source: 'gps' } })); await disc(pg, { radius: 20 }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
     T(F + ' 有定位：请求带 lat / lng / km=30', S.log.some(x => x.p === '/api/social' && x.q.lat === '-37.98000' && x.q.lng === '145.06000' && x.q.km === '30'), S.log);
     await E(pg, () => { F.radius = 50; setLoc(-37.81, 144.96, 'Carlton', 'gps', 30) }); await pg.settle(600);
@@ -389,7 +405,8 @@ const H = 3600e3;
   const who = (cs, n) => cs.find(c => c.includes(n)) || '';
   // ⑥ 预览站 ?snnow= 调时间（给真机看晚上的样子）；正式站不认
   let { pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?snnow=19:45#/', flag: null }); await disc(pg, { games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
-  T('预览站：开关默认开，?snnow=19:45 → 已开始', await E(pg, () => NBQ_ENV === 'staging' && NBQ_SOCIAL_ON) && (await clubs(pg)).some(c => c.includes('已开始')), await clubs(pg)); await ctx.close();
+  T('预览站：开关默认开，?snnow=19:45 → 已开始', await E(pg, () => NBQ_ENV === 'staging' && NBQ_SOCIAL_ON) && (await clubs(pg)).some(c => c.includes('已开始')), await clubs(pg));
+  T('预览站：「问清再去」也默认关，只有核对过的场次（#2094）', await E(pg, () => !NBQ_SOCIAL_ASK_ON && !document.querySelector('.csn-tier')) && !/问清再去/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); await ctx.close();
   ({ pg, ctx } = await open({ host: 'snight.nanbanqiu-preview.pages.dev', url: '/?sndemo=1#/', flag: null, api: { off: true } })); await disc(pg, { radius: 20, games: false }); await wait(pg, () => !!document.querySelector('[data-csn-fold]'));
   T('预览站 ?sndemo=1：用演示数据（默认 20 km 里也有），不发 social 请求', /演示数据/.test(await txt(pg, '#calView')) && /Club Social\d 场/.test(await txt(pg, '#calView')), await txt(pg, '#calView')); 
   await E(pg, () => snOpen(1)); await wait(pg, () => !!document.querySelector('#snDet .csn-club'));
@@ -399,6 +416,25 @@ const H = 3600e3;
   T('正式站：不认 ?snnow= 和 ?sndemo=（还是傍晚 6 点、真实数据）', !who(await clubs(pg), 'Patterson').includes('已开始') , await clubs(pg)); await ctx.close();
   ({ pg, ctx } = await open({ flag: null, url: '/#/social' }));
   T('正式站默认：开关关', await E(pg, () => !NBQ_SOCIAL_ON && !document.getElementById('snPage'))); await ctx.close();
+
+  // ⑦ 后台远程开放（ADR 0017 修订 1）：读到后下一次打开才生效；off_social 压过；读不到不动
+  const FIX = { register_paused: false, maintenance: false, sms_paused: false, photos_paused: false };
+  for (const web of [false, true]) { const F = web ? '网页' : '手机';
+    const h = await open({ web, flag: null, sw: { ...FIX } }), on = () => E(h.pg, () => NBQ_SOCIAL_ON);
+    const re = async sw => { if (sw) h.S.sw = sw; const got = h.pg.waitForResponse('**/api/switches'); await h.pg.reload(); await got; await h.pg.settle(500) };
+    T(F + ' 远程开放：没开时关着，不发 social 请求', !(await on()) && !h.S.log.length, h.S.log);
+    await re({ ...FIX, on_social: true }); T(F + ' 刚读到开放：这一次仍关，不中途冒出来', !(await on()) && !h.S.log.length);
+    await re(); await disc(h.pg, { games: false });
+    T(F + ' 下一次打开：发现页出现俱乐部场次', await on() && await wait(h.pg, () => !!document.querySelector('[data-csn-fold]')) && h.S.log.length > 0);
+    T(F + ' 「问清再去」不跟着开', await E(h.pg, () => !NBQ_SOCIAL_ASK_ON));
+    await re(500); await re(); T(F + ' 开关接口 500：保持开放', await on());
+    await re({}); await re(); T(F + ' 库读不到（200 空 switches）：保持开放', await on());
+    await re({ ...FIX, on_social: true, off_social: true }); await re(); h.S.log.length = 0; await re(); T(F + ' off_social 压过 on_social：关，不发请求', !(await on()) && !h.S.log.length, h.S.log);
+    await re({}); await re(); T(F + ' 熄灭后库读不到：仍是熄灭，不误恢复', !(await on()));
+    await re({ ...FIX, on_social: true }); await re(); T(F + ' 撤掉 off_social：恢复开放', await on());
+    await re({ ...FIX }); await re(); T(F + ' 收回：入口消失', !(await on()) && await E(h.pg, () => !document.getElementById('snPage')));
+    await h.pg.evaluate(() => localStorage.setItem('nbq_ff_social', '0')); await re({ ...FIX, on_social: true }); await re(); T(F + ' 本机 nbq_ff_social=0 压过远程开放', !(await on()));
+    await h.ctx.close(); }
 
   T('没有脚本错误', errs.length === 0, errs);
   await b.close();

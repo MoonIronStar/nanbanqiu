@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // 每周研发指标（11-07）：DORA 四项 + CI 分钟 + 不稳定信号 + 并行 PR，用数字盯效率和质量，不靠感觉。
 //   node tools/weekly_metrics.mjs [--days=7]        要 GH_TOKEN（或 GITHUB_TOKEN）、GITHUB_REPOSITORY（默认取 tools/lib/repo.mjs）
+//   node tools/weekly_metrics.mjs --shadow [--days=14]   只出「选测影子对照」一节（#2210）
 //   node tools/weekly_metrics.mjs --from=<json>     离线：{ runs, pulls, now } （测试用）
 // 输出 Markdown；在 Actions 里同时写进 $GITHUB_STEP_SUMMARY。时长按运行的开始→结束算（≈计费分钟，多任务并行时偏小）。
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
-import { REPO } from './lib/repo.mjs'; import { stackDepths } from './lib/wip_stale.mjs'; import { parseNotice } from './lib/fail_class.mjs';
+import { REPO } from './lib/repo.mjs'; import { stackDepths } from './lib/wip_stale.mjs'; import { parseNotice } from './lib/fail_class.mjs'; import { listRuns, utcDays } from './lib/actions_usage.mjs'; import { shadow, renderShadow, fetchShadow } from './lib/select_shadow.mjs';
 
 const H = 3600e3, mins = r => Math.max(0, (Date.parse(r.updated_at) - Date.parse(r.run_started_at || r.created_at)) / 60e3);
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 };
@@ -98,7 +99,7 @@ export function ledgerStats(comments) {
   return { sessions: rows.length, ctx0: median(rows.map(r => r.ctx0).filter(x => x != null)), notifShare: read ? rows.reduce((a, r) => a + r.read * r.share, 0) / read : null };
 }
 
-export function compute({ runs, pulls, now, days = 7, commits, drillText, annots, annotRuns, flagMeta, flagErr, openPulls, comments }) {
+export function compute({ runs, short, pulls, now, days = 7, commits, drillText, annots, annotRuns, flagMeta, flagErr, openPulls, comments, shadow: sh }) {
   const t1 = Date.parse(now), t0 = t1 - days * 24 * H, inWin = t => { const x = Date.parse(t); return x >= t0 && x <= t1 };
   runs = runs.filter(r => inWin(r.created_at));
   // 部署频率：推到 main 的不同提交数
@@ -131,13 +132,14 @@ export function compute({ runs, pulls, now, days = 7, commits, drillText, annots
   const wipPulls = pulls.filter(p => p.state === 'open' && !p.draft && !/\[bot\]$/.test(p.user?.login ?? '')), wip = wipPulls.map(p => p.number), wipBy = {};
   for (const p of wipPulls) { const a = p.user?.login ?? '?'; wipBy[a] = (wipBy[a] || 0) + 1 }
   const inC = Array.isArray(comments) ? comments.filter(c => inWin(c.created_at)) : null;
-  return { pf: portfolio(openPulls), boardPerDay: inC ? boardMainPerDay(inC, days) : null, tok: inC ? ledgerStats(inC.filter(c => /\/issues\/349$/.test(c.issue_url || ''))) : null, days, cycle: cycle(runs, merged), deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null, fc: failClasses(annots), flags: flagMeta ? flagDue(flagMeta, now) : [], flagErr: flagErr || null };
+  return { shadow: sh || null, pf: portfolio(openPulls), boardPerDay: inC ? boardMainPerDay(inC, days) : null, tok: inC ? ledgerStats(inC.filter(c => /\/issues\/349$/.test(c.issue_url || ''))) : null, days, cycle: cycle(runs, merged), deploys, merged: merged.length, lead, leadBy, mergeMain, cfr, smokeN: smokePush.length, mttr: median(mttr), total, cancelled, byWf, heavyPr, flaky, wip, wipBy, drill: drillText == null ? null : drillDays(drillText, now), ledger: annots ? ledger(annots, annotRuns) : null, fc: failClasses(annots), flags: flagMeta ? flagDue(flagMeta, now) : [], flagErr: flagErr || null, short: short || [] };
 }
 
 const f1 = x => x == null ? '—' : (Math.round(x * 10) / 10).toString();
 export function render(m) {
   const warn = [];
-  if (m.total / m.days > MIN_PER_DAY_BUDGET) warn.push(`CI 平均每天 ${Math.round(m.total / m.days)} 分钟，超过私有仓库额度折算的 ${MIN_PER_DAY_BUDGET} 分钟/天`);
+  if (m.short?.length) warn.push(`运行记录没取全（下面的次数和分钟偏少）：${m.short.slice(0, 3).join('；')}${m.short.length > 3 ? ` 等 ${m.short.length} 段` : ''}`);
+  if (m.total / m.days > MIN_PER_DAY_BUDGET) warn.push(`CI 墙钟平均每天 ${Math.round(m.total / m.days)} 分钟，超过私有仓库额度折算的 ${MIN_PER_DAY_BUDGET} 分钟/天（墙钟只是下限，实际计费约为数倍）`);
   if (m.cancelled > m.total * 0.1) warn.push(`被取消的运行花了 ${Math.round(m.cancelled)} 分钟（${Math.round(m.cancelled / m.total * 100)}%）：改动攒成一次推送`);
   for (const [a, n] of Object.entries(m.wipBy ?? {})) if (n > WIP_LIMIT) warn.push(`${a} 同时开着 ${n} 个非草稿 PR（每人上限 ${WIP_LIMIT}）：先合并或转草稿`);
   if (m.heavyPr.length) warn.push(`浏览器测试跑了 5 次以上的 PR：${m.heavyPr.map(([n, c]) => `${/^\d+$/.test(n) ? '#' : ''}${n}×${c}`).join('、')}（拆小 / 先草稿）`);
@@ -167,7 +169,7 @@ export function render(m) {
 | 恢复时间 | ${f1(m.mttr)} 小时 | smoke 从失败到再次通过的中位数 |
 | 前置时间按作者 | ${m.leadBy.map(x => `${x.u} ${f1(x.med)}h（p90 ${f1(x.p90)}h，${x.n} 个）`).join('；') || '—'} | 阶段 0 目标：中位 ≤ ${LEAD_MED_H}h、p90 ≤ ${LEAD_P90_H}h |
 | 「合并 main」占比 | ${m.mergeMain ? Math.round(m.mergeMain.n / Math.max(1, m.mergeMain.all) * 100) + '%（' + m.mergeMain.n + '/' + m.mergeMain.all + '）' : '—'} | main 上的提交；目标 ≤ ${Math.round(MERGE_MAIN_MAX * 100)}% |
-| CI 分钟 | ${Math.round(m.total)}（被取消 ${Math.round(m.cancelled)}） | 每天 ${Math.round(m.total / m.days)} |
+| CI 墙钟分钟 | ${Math.round(m.total)}（被取消 ${Math.round(m.cancelled)}） | 每天 ${Math.round(m.total / m.days)}；并行分片只算一次，**不是计费分钟**（计费看 tools/lib/actions_usage.mjs） |
 | 距上次演练 | ${m.drill == null ? '—' : m.drill + ' 天'} | docs/演练记录.md 最新一行；超 ${DRILL_MAX_DAYS} 天变红 |
 | 并行 PR | ${m.wip.length} 个 | 非草稿，每人上限 ${WIP_LIMIT}（${Object.entries(m.wipBy ?? {}).map(([a, n]) => `${a} ${n}`).join('、') || '—'}） |
 | 开着的 PR（含草稿） | ${m.pf ? `${m.pf.open} 个（草稿 ${m.pf.drafts}）` : '—'} | ${m.pf ? Object.entries(m.pf.by).map(([a, x]) => `${a} ${x.n}（草稿 ${x.draft}）`).join('、') : '—'}；目标 ≤ ${OPEN_MAX} / ${DRAFT_MAX} |
@@ -178,13 +180,13 @@ export function render(m) {
 
 ${warn.length ? '### 要处理\n' + warn.map(w => '- ' + w).join('\n') : '### 要处理\n- 无'}
 
-<details><summary>CI 分钟按工作流</summary>
+<details><summary>CI 墙钟分钟按工作流</summary>
 
 | 工作流 | 次数 | 分钟 |
 |---|---|---|
 ${rows}
 </details>
-${renderLedger(m.ledger)}`;
+${renderShadow(m.shadow)}${renderLedger(m.ledger)}`;
 }
 
 // 账本：先列红过的，再列「慢但从没红」的前几项（零捕获慢项 = 候选降到定时跑；现在只记账）
@@ -211,23 +213,40 @@ async function gh(url, token) {
   const r = await fetch('https://api.github.com/' + url, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'User-Agent': 'nbq-weekly-metrics' } });
   if (!r.ok) throw new Error(`${url} → ${r.status}`); return r.json();
 }
+// 翻页取全；翻到上限最后一页还是满的 = 没取全，记进 short（12-29：commits 正好停在 1000、评论停在 3000，都没人知道）
+export async function paged(get, url, { max, stop, short }) {
+  const a = [], sep = url.includes('?') ? '&' : '?';
+  for (let p = 1; p <= max; p++) { const j = await get(`${url}${sep}per_page=100&page=${p}`); a.push(...j); if (j.length < 100 || stop?.(j)) return a }
+  short?.push(`${url.split('?')[0].split('/').slice(3).join('/')} 翻到第 ${max} 页仍有更多`); return a;
+}
+export async function fetchRuns(repo, token, since, now, get = gh, base = `repos/${repo}/actions/runs`) {
+  const pages = async url => { const a = []; for (let p = 1; p <= 10; p++) { const j = await get(`${url}&page=${p}`, token); a.push(j); if (j.workflow_runs.length < 100 || (j.total_count > 1000 && !/created=[^&]*T/.test(url))) break } return a };
+  return listRuns(pages, utcDays(since, now.slice(0, 10)), { base, n: 6 });   // 超过 1000 的那天只看第一页就改按小时取；6 天并行（metrics 任务限时 5 分钟）
+}
 async function fetchAll(repo, token, days, now) {
-  const since = new Date(Date.parse(now) - days * 24 * H).toISOString().slice(0, 10), runs = [], pulls = [];
-  for (let p = 1; p <= 20; p++) { const j = await gh(`repos/${repo}/actions/runs?created=>=${since}&per_page=100&page=${p}`, token); runs.push(...j.workflow_runs); if (j.workflow_runs.length < 100) break }
-  for (let p = 1; p <= 5; p++) { const j = await gh(`repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=100&page=${p}`, token); pulls.push(...j); if (j.length < 100 || Date.parse(j.at(-1).updated_at) < Date.parse(since)) break }
-  const commits = []; for (let p = 1; p <= 10; p++) { const j = await gh(`repos/${repo}/commits?sha=main&since=${since}T00:00:00Z&per_page=100&page=${p}`, token); commits.push(...j); if (j.length < 100) break }
+  const since = new Date(Date.parse(now) - days * 24 * H).toISOString().slice(0, 10), pulls = [];
+  const { runs, short } = await fetchRuns(repo, token, since, now);
+  const list = (url, max, stop) => paged(u => gh(u, token), url, { max, stop, short });
+  pulls.push(...await list(`repos/${repo}/pulls?state=all&sort=updated&direction=desc`, 30, j => Date.parse(j.at(-1).updated_at) < Date.parse(since)));
+  const commits = await list(`repos/${repo}/commits?sha=main&since=${since}T00:00:00Z`, 50);
   await fetchFirstCommits(repo, token, pulls, now, days);
-  const openPulls = []; for (let p = 1; p <= 5; p++) { const j = await gh(`repos/${repo}/pulls?state=open&per_page=100&page=${p}`, token); openPulls.push(...j); if (j.length < 100) break }
-  let comments = null; try { comments = []; for (let p = 1; p <= 30; p++) { const j = await gh(`repos/${repo}/issues/comments?since=${since}T00:00:00Z&per_page=100&page=${p}`, token); comments.push(...j); if (j.length < 100) break } } catch { comments = null }   // 读不到 → 那几行写「—」，不挡周报
-  return { runs, pulls, commits, openPulls, comments };
+  const openPulls = await list(`repos/${repo}/pulls?state=open`, 10);
+  let comments = null; try { comments = await list(`repos/${repo}/issues/comments?since=${since}T00:00:00Z`, 200) } catch { comments = null }   // 读不到 → 那几行写「—」，不挡周报
+  return { runs, short, pulls, commits, openPulls, comments };
 }
 
 // 窗口内合并的 PR 各取第一个提交的时间（接口按时间正序，取第一条即可；上限 150 个，读不到的跳过不挡周报）
 export async function fetchFirstCommits(repo, token, pulls, now, days, get = gh) {
   const t0 = Date.parse(now) - days * 24 * H;
-  for (const p of pulls.filter(p => p.merged_at && Date.parse(p.merged_at) >= t0).slice(0, 150)) {
+  await pool(pulls.filter(p => p.merged_at && Date.parse(p.merged_at) >= t0).slice(0, 150), async p => {
     try { const c = (await get(`repos/${repo}/pulls/${p.number}/commits?per_page=1`, token))[0]; if (c) p.first_commit_at = c.commit.author.date } catch { /* 跳过 */ }
-  }
+  });
+}
+// 逐个请求要 6 分钟，超过 metrics 任务的 5 分钟限时（12-29 实测）→ 8 个一组并行；结果按原顺序
+export async function pool(items, one, n = 8) {
+  const out = [], q = items.map((x, i) => [x, i]);
+  await Promise.all(Array.from({ length: n }, async () => { for (let e; (e = q.shift());) out[e[1]] = await one(e[0]) }));
+  return out;
 }
 
 // 取测试运行的注解（上限 60 次运行、最新优先，避免 API 调用过多）；取不到的运行跳过，不挡周报
@@ -235,14 +254,22 @@ export async function fetchAnnots(repo, token, runs, now, days, get = gh) {
   const t0 = Date.parse(now) - days * 24 * H, ok2 = r => ['success', 'failure'].includes(r.conclusion) && Date.parse(r.created_at) >= t0, newest = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
     // 12-25（T7）：tests 照旧最多 60 次；另取 tests-fast / 本机测试代跑最多 60 次，只为「失败分类」注解
     picks = [...runs.filter(r => wf(r) === 'tests' && ok2(r)).sort(newest).slice(0, 60), ...runs.filter(r => ['tests-fast', 'local-tests'].includes(wf(r)) && ok2(r)).sort(newest).slice(0, 60)], annots = []; let ok = 0;
-  for (const r of picks) {
+  const got = await pool(picks, async r => {
+    const mine = [];
     try {
       const jobs = (await get(`repos/${repo}/actions/runs/${r.id}/jobs?per_page=100`, token)).jobs.filter(j => /^test \(|^fast$|^本机测试/.test(j.name));
-      for (const j of jobs) for (const a of await get(`repos/${repo}/check-runs/${j.id}/annotations?per_page=100`, token)) annots.push({ run_id: r.id, wf: wf(r), level: a.annotation_level, title: a.title, message: a.message });
+      for (const j of jobs) for (const a of await get(`repos/${repo}/check-runs/${j.id}/annotations?per_page=100`, token)) mine.push({ run_id: r.id, wf: wf(r), level: a.annotation_level, title: a.title, message: a.message });
       if (wf(r) === 'tests') ok++;   // 影子捕获账的「统计了几次」只算 tests
     } catch { /* 过期 / 无权限：跳过这次运行 */ }
-  }
+    return mine;
+  });
+  annots.push(...got.flat());
   return { annots, annotRuns: ok };
+}
+
+// 选测影子对照：算不出来只写原因，不挡周报
+async function shadowOf(repo, token, runs) {
+  try { return shadow(await fetchShadow(repo, runs, u => gh(u, token), pool)) } catch (e) { return { err: String(e?.message || e).split('\n')[0].slice(0, 200) } }
 }
 
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
@@ -255,8 +282,14 @@ if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.rea
     const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
     if (!token) { console.error('要 GH_TOKEN / GITHUB_TOKEN（或用 --from=<json> 离线跑）'); process.exit(2) }
     const now = new Date().toISOString();
+    if (process.argv.includes('--shadow')) {
+      const t0 = Date.parse(now) - days * 24 * H, got = await fetchRuns(REPO, token, new Date(t0).toISOString().slice(0, 10), now, gh, `repos/${REPO}/actions/workflows/tests.yml/runs`);
+      const s = await shadowOf(REPO, token, got.runs.filter(r => Date.parse(r.created_at) >= t0));
+      console.log(renderShadow(s) + (got.short.length ? `- 运行记录没取全：${got.short.join('；')}\n` : '')); process.exit(s.err ? 1 : 0);
+    }
     data = { ...(await fetchAll(REPO, token, days, now)), now };
-    Object.assign(data, await fetchAnnots(REPO, token, data.runs, now, days));
+    const [an, sh] = await Promise.all([fetchAnnots(REPO, token, data.runs, now, days), shadowOf(REPO, token, data.runs.filter(r => Date.parse(r.created_at) >= Date.parse(now) - days * 24 * H))]);
+    Object.assign(data, an, { shadow: sh });
   }
   let drillText = null; try { drillText = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', '演练记录.md'), 'utf8') } catch {}
   const { meta: flagMeta, err: flagErr } = await loadFlagMeta();   // 12-25（T4）：含 release_contract.d/；读不到写原因（#1885 复核 ②）

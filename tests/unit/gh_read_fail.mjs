@@ -54,6 +54,7 @@ try {
   r = sh(['tools/pr_state.sh', '9', 'status'], { FAIL: 'pulls/9 ' }); T('pr_state：读 PR 403 → 结果未知', unknown(r), r);
   r = sh(['tools/pr_say.sh', '9', '交接', '-', '正文'], { FAIL: 'comments' }); T('pr_say：读已有评论 403 → 不发（否则可能重复 @ 人）', unknown(r) && r.log === '', r);
   put('tools/pr_body_check.mjs', fs.readFileSync(path.join(ROOT, 'tools/pr_body_check.mjs'), 'utf8'));
+  if (fs.existsSync(path.join(ROOT, 'tools/lib/admin_lite.mjs'))) put('tools/lib/admin_lite.mjs', fs.readFileSync(path.join(ROOT, 'tools/lib/admin_lite.mjs'), 'utf8'));   // 12-31：pr_body_check 引用 L 档判定
   const b = spawnSync('node', ['tools/pr_body_check.mjs', '9'], { cwd: w, encoding: 'utf8', env: { ...env, PATH: bin + path.delimiter + env.PATH, NBQ_REPO: 'o/r', FAIL: 'pulls/9' } });
   T('pr_body_check：403 → 退出码 3 + 结果未知，不是「描述没过」', b.status === 3 && /结果未知/.test(b.stdout) && !/❌/.test(b.stdout), [b.status, b.stdout, b.stderr]);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
