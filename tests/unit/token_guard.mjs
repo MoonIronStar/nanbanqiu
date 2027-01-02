@@ -9,6 +9,18 @@ T('手写 until 轮询拦', !!G.pollingBlock('until gh api repos/a/b/pulls/1 --j
 T('while sleep gh run 拦', !!G.pollingBlock('while true; do gh run list; sleep 30; done'));
 T('ci_wait.sh / pr_state.sh / pr_merge.sh 放行', !G.pollingBlock('bash tools/ci_wait.sh 314') && !G.pollingBlock('bash tools/pr_state.sh 314 status') && !G.pollingBlock('bash tools/pr_merge.sh --check 314'));
 T('普通 gh api / git 命令放行', !G.pollingBlock('gh api repos/acme/widgets/pulls/314') && !G.pollingBlock('git status && git log -3'));
+// 01-02 误拦：只是提到、或逐条处理的读循环放行；藏在 -c / $( ) / heredoc 喂 shell 里的照拦
+const PB = G.pollingBlock;
+T('heredoc 正文提到 gh pr view 放行', !PB("cat > /tmp/a.md <<'EOF'\n别用 gh pr view，也别 while true; do sleep 1; done\nEOF\ngit status"));
+T('引号里 / 注释里提到放行', !PB('grep -n "gh pr view" tools/x.mjs') && !PB("git commit -m '不再用 gh issue list'") && !PB('echo ok # gh pr view 1'));
+T('while read 逐条读取（无 sleep）放行', !PB('git branch | while read n; do gh api "repos/a/b/pulls?head=$n"; done'));
+T('while read 带 sleep 仍拦', !!PB('cat l | while read n; do gh api repos/a/b/pulls/$n; sleep 5; done'));
+T('无 sleep 的忙等仍拦', !!PB('until gh api repos/a/b/pulls/1 --jq .merged; do :; done'));
+T('bash -c / sh -lc 里照拦', !!PB('bash -c "gh pr view 1"') && !!PB("sh -lc 'while true; do sleep 9; done'"));
+T('$( ) / heredoc 喂 shell 照拦', !!PB('echo "状态 $(gh pr view 1 --json state)"') && !!PB("bash <<'EOF'\ngh pr view 1\nEOF"));
+T('do / 环境变量 / xargs 后面照拦', !!PB('for n in 1 2; do gh pr view $n; done') && !!PB('cd x && GH_PAGER= gh pr list') && !!PB('echo 1 | xargs -I {} gh pr view {}'));
+T('ghDirectNote：heredoc 里提到放行', !G.ghDirectNote('cat > n.md <<EOF\ngh run list\nEOF'));
+T('ghDirectNote：--paginate 统计读取放行，单次读仍提示', !G.ghDirectNote('gh api --paginate "repos/a/b/actions/runs?per_page=100" --jq .total_count') && !!G.ghDirectNote('gh api repos/a/b/actions/runs'));
 // 11-29：没有 --help 的脚本被传 --help = 真跑
 const NH = (c) => G.noHelpBlock(c, DIR);
 T('没有 --help 的脚本传 --help 拦（actions_usage.mjs 11-29 真跑了 5 分钟）', !!NH('node tools/lib/actions_usage.mjs --help') && !!NH('node tools/lib/actions_usage.mjs --since=2026-11-01 --help') && /head -20 tools\/lib\/actions_usage\.mjs/.test(NH('node tools/lib/actions_usage.mjs -h')));
