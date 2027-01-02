@@ -104,7 +104,14 @@ T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) &&
   { const cdb = mkDb([{ session: 's3', source: 'm1', no: 9, rev: 1, when: '每周三 19:00', visitors: 'yes' }]), far = '<p>Closed from 20 December</p>' + '<p>x</p>'.repeat(9);
     const co = await run(cdb, { page: async u => { const r = await mp(u); return r.html ? { ...r, html: far + r.html } : r }, wait: async () => {}, reads: true });
     const cr = cdb.sent.find(x => x[0] === 'reads')[1], f = cdb.sent.find(x => x[0] === 'report')[1].facts;
-    T('页头写着停办：不算吻合，摘要点名；指纹用的事实行不变（不会触发熔断）', co.matched === 0 && cr[2].level === 'conflict' && /Closed from 20/.test(cr[2].line) && summary(co, H, false).text.includes('#9（停办）') && !f.some(x => /Closed from 20/.test(x)), [cr, f]); }
+    T('页头写着停办：不算吻合，摘要点名；指纹用的事实行不变（不会触发熔断）', co.matched === 0 && cr[2].level === 'conflict' && /Closed from 20/.test(cr[2].line) && summary(co, H, false).text.includes('#9（停办；页面 `Closed from … December`）') && !f.some(x => /Closed from 20/.test(x)), [cr, f]); }
+  { // 已上线的也比对（20270302）：分开计数；对不上的带原因和批次上报，摘要点名
+    const on = (session, no, when, x = {}) => ({ session, source: 'm1', rev: 1, no, when, status: 'active', ...x });
+    const ldb = mkDb([on('s4', 11, '每周三 19:00'), on('s5', 12, '每周三 20:30'), on('s6', 13, '每周三 19:00', { fee_visitor: 99 }), on('s7', 14, '每周日 06:00')]);
+    const lo = await run(ldb, { page: mp, wait: async () => {}, reads: true, runId: '2027-01-03T00:00:00Z' }), lr = ldb.sent.find(x => x[0] === 'reads')[1], lt = summary(lo, H, false).text;
+    T('已上线比对：和草稿分开计数', lo.compared === 2 && lo.matched === 1 && lo.live.n === 4 && lo.live.matched === 1 && !lo.conflict.length, lo);
+    T('已上线比对：对不上的带原因、批次上报；吻合和没提的不带原因', lr[3].why === '时间不同' && lr[4].why === '价格不同' && !lr[2].why && !lr[5].why && lr.every(x => x.run === '2027-01-03T00:00:00Z'), lr);
+    T('已上线比对：摘要单独一行，点名对不上的', lt.includes('逐场比对：草稿 2 场，和原页吻合 1 场') && /已上线逐场比对：4 场，和原页吻合 1 场；对不上 2 场[^\n]*#12（时间不同；[^\n]*#13（价格不同；上线 会员 没写 \/ 外人 99/.test(lt), lt); }
   mdb = mkDb(); mo = await run(mdb, { page: mp, wait: async () => {}, reads: true, dry: true });
   T('试跑：比对照算，不上报', !mdb.sent.length && mo.matched === 1);
   mdb = mkDb(); await run(mdb, { page: mp, wait: async () => {} });
@@ -122,6 +129,26 @@ T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) &&
   d = wdb(); await run(d, { page: wp, wait: async () => {} });
   T('官网候选：库里没有 20270227（web 关）不调', !d.calls.some(x => x.includes('website_candidates'))); }
 T('TA 页面默认照常抓', (await st({ 'https://play.tennis.com.au/x': res(200, HTML) }, 'https://play.tennis.com.au/x')) === 'ok');
+{ // 被拒原因分清 + 同一主机连续拒绝就停 + 矛盾原文只带白名单里的词（#1988）
+  const { publicLine } = await mod('extract.mjs'), A = 'https://a.example.org/s', full = async map => createFetcher({ fetchImpl: net_(map), resolve: pub })(A);
+  const why = async map => (await full(map)).why;
+  T('被拒原因：robots / 返回码分得清', await why({ 'https://a.example.org/robots.txt': res(200, 'User-agent: *\nDisallow: /s', { 'content-type': 'text/plain' }) }) === 'robots 不允许'
+    && await why({ [A]: res(403) }) === 'HTTP 403' && await why({ [A]: res(429) }) === 'HTTP 429' && await why({ [A]: res(500) }) === 'HTTP 500' && await why({ 'https://a.example.org/robots.txt': res(503) }) === 'robots.txt 读不到');
+  const many = (host, n, x = {}) => Array.from({ length: n }, (_, i) => ({ id: host + i, url: `https://${host}/p${i}`, venue: host + i, hash: null, ...x }));
+  const go = async (due, fn, opt = {}) => { const asked = [], d = fakeDb(due); return { asked, d, o: await run(d, { page: async u => { asked.push(u); return fn(u) }, wait: async () => {}, ...opt }) } };
+  const no = code => ({ status: 'blocked', why: `HTTP ${code}`, code }), ok = { status: 'ok', html: HTML };
+  let g = await go([...many('ta.example.org', 10), ...many('b.example.org', 2)], u => u.includes('ta.') ? no(403) : ok);
+  T('同一主机连续 3 次拒绝：这次不再请求它，没请求的不上报；别的主机照读', g.asked.filter(u => u.includes('ta.')).length === 3 && g.d.sent.length === 5 && g.o.blocked === 3 && g.o.skipped === 7 && g.o.ok === 2, g.o);
+  T('没请求的也算没读到：大面积被拒照样告警', broken(g.o));
+  T('摘要按站点和原因计数', summary(g.o, H, false).text.includes('ta.example.org：HTTP 403 3 个、没再请求 7 个'), summary(g.o, H, false).text);
+  g = await go(many('ta.example.org', 5), () => no(429)); T('429（请求太多）：一次就停', g.asked.length === 1 && g.o.skipped === 4, g.o);
+  let i = 0; g = await go(many('ta.example.org', 6), () => i++ % 3 === 2 ? ok : no(403)); T('中间读到过就重新数，不误停', g.asked.length === 6 && !g.o.skipped, g.o);
+  g = await go(many('ta.example.org', 5), () => ({ status: 'blocked', why: 'robots 不允许' })); T('robots 不允许不触发停（本来就没请求页面）', g.asked.length === 5 && !g.o.skipped, g.o);
+  const pl = publicLine('Members only Friday 5:30-8pm $8.50, contact John Smith 0412 345 678 / 9555 1234 @all `x`');
+  T('公开日志里的原文：留时间价格和常用词，人名、号码、符号一律去掉', /members only friday 5:30-8pm \$8\.50/i.test(pl) && !/john|smith|0412|345|9555|@|`/i.test(pl), pl);
+  const cdb = { query: async sql => ({ rows: [{ r: sql.includes('watch_due') ? many('b.example.org', 1) : sql.includes('session_times') ? [{ session: 's', source: 'b.example.org0', no: 71, rev: 1, when: '每周五 17:30–20:00', visitors: 'no', fee_member: 10, fee_visitor: null }] : 1 }] }) };
+  const co = await run(cdb, { page: async () => ({ status: 'ok', html: '<p>Social with Mary Jones ($8.50): Friday 5:30-8pm</p>' }), wait: async () => {}, reads: true, dry: true }), ct = summary(co, H, true).text;
+  T('矛盾场次带草稿价和页面原文短行，不带人名', /#71（价格不同；草稿 会员 10 \/ 外人 没写；页面 `[^`]*\$8\.50[^`]*`）/.test(ct) && !/Mary|Jones/i.test(ct), ct); }
 // 停读名单（仓库变量 NBQ_SOCIAL_DENY_HOSTS）：下面几条在名单写了 TA 站名时跑，止血机制照旧
 process.env.NBQ_SOCIAL_DENY_HOSTS = 'tennis.com.au, clubspark.net';
 const TA = ['https://play.tennis.com.au/x', 'https://www.tennis.com.au/y', 'https://TENNIS.com.au./z', 'https://clubspark.net/a'];
