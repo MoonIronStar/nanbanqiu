@@ -914,6 +914,7 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/social/:no`（没登录也能看）→ `api_social_get`；草稿 / 已结束 / 不存在 404。
 - `GET /api/venues/:id/social`（没登录也能看）→ `api_venue_social`；球场不存在 404。
 - `POST /api/venues/suggest {venue_id, target?, op?, session_no?, changes?, evidence?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, status:'pending'}`；别的字段不传给数据库。
+- 球场档案的修改多认两项（迁移 `20270304_club_profile_candidates`）：`changes.courts`（整数 1–40）、`changes.geo` `{lat, lng, source?}`（澳大利亚境内；`source` ∈ admin / google / suburb_centroid，不写 = admin，即已核对）。通过写进球场，撤回写回旧坐标和旧来源；不合法 422 `invalid`。只有机器候选和后台能带，球友提交（`/api/venues/suggest`）不收这两项。
 - 后台（权限 `venue.review`，待审核页「俱乐部活动信息待审核」）：`GET /admin/api/social/queue?status=&venue=&limit=1–200` → `{items}`（`admin_social_queue`；先列球友 / 机器 / 后台的，再列批量导入的，各按提交先后，迁移 `20270219_social_queue_order`）；`POST /admin/api/social/review {id, action: apply|reject|duplicate|revert, reason?, force?, changes?, verified?}` → `admin_social_review` 的结果；版本冲突 409 `venue_stale`（页面确认后带 `force` 再提交）。导入的球场档案可在页面上「这一页导入的全部通过」（逐条调同一接口）。
 - `POST /admin/api/social/reject_run {run}` → `{rejected}`（`admin_social_reject_run`，权限 `venue.review`，迁移 `20270192_venue_social_stop`）：把某次抓取运行（待审提醒的 `evidence.run`）的待审机器提醒整批驳回；`run` 格式不对 422。开关 `off_social_watch` 打开时抓取排期为空（停抓，不影响前台接口）。
 - `GET /admin/api/social/health` 另带 `channels {auto, club, manual, none, none_nos}`（`admin_social_channels`，迁移 `20270193_venue_social_channels`）：上线场次各靠什么保鲜。有未结束活动的球场，改官网 / social 页会自动登记为来源。
