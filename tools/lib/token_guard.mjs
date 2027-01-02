@@ -41,23 +41,56 @@ export function openNote(prompt, look = ghLook) {
 const answered = f => { try { const fd = fs.openSync(f, 'r'), b = Buffer.alloc(1 << 20); try { return b.toString('utf8', 0, fs.readSync(fd, b, 0, b.length, 0)).includes('"type":"assistant"') } finally { fs.closeSync(fd) } } catch { return false } };   // 记录里已有回复 = 续接的会话，不是第一条
 export const firstNote = input => once(input, 'open') || answered(input.transcript_path) ? null : openNote(input.prompt);
 
+// 只留「会被执行的文字」再匹配（01-02 两次误拦）：heredoc 正文与引号里的话去掉；bash/sh/zsh 的 -c、eval、喂给 shell 的 heredoc、双引号里的 $( ) 照样认，防绕过
+export function stripHeredoc(cmd) {
+  const out = [], want = [];
+  for (const line of String(cmd).split('\n')) {
+    const h = want[0];
+    if (h) { if (line.replace(/^\t+/, '') === h.end) want.shift(); else if (h.run) out.push(line); else if (!h.quoted) out.push(...(line.match(/\$\([^()]*\)/g) || [])); continue }
+    out.push(line);
+    for (const m of line.matchAll(/(?<!<)<<-?\s*(['"]?)([A-Za-z_]\w*)\1/g)) want.push({ end: m[2], quoted: !!m[1], run: /(^|[;&|(]\s*)(bash|sh|zsh)\b[^;&|]*$/.test(line.slice(0, m.index)) });
+  }
+  return out.join('\n');
+}
+const subs = s => { const out = []; for (let i = 0; i < s.length; i++) { if (s[i] === '`') { const j = s.indexOf('`', i + 1); if (j > 0) { out.push(s.slice(i, j + 1)); i = j } } else if (s.startsWith('$(', i)) { let d = 1, j = i + 2; for (; j < s.length && d; j++) d += s[j] === '(' ? 1 : s[j] === ')' ? -1 : 0; out.push(s.slice(i, j)); i = j - 1 } } return out };
+function unquote(s) {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\') { out += c + (s[++i] ?? ''); continue }
+    if (c === '#' && (!i || /[\s;&|(]/.test(s[i - 1]))) { const j = s.indexOf('\n', i); i = (j < 0 ? s.length : j) - 1; continue }
+    if (c !== '"' && c !== "'") { out += c; continue }
+    let j = i + 1; while (j < s.length && s[j] !== c) j += c === '"' && s[j] === '\\' ? 2 : 1;
+    const q = s.slice(i + 1, j); i = j;
+    if (/(\b(bash|sh|zsh)\s+(-\w+\s+)*-\w*c|\beval)\s*$/.test(out)) out += '\n' + unquote(q) + '\n';
+    else if (!/[\s;&|]/.test(q)) out += q;   // 单个词（网址、秒数、子命令）保留
+    else out += c === '"' ? `"${subs(q).map(unquote).join(' ')}"` : "''";
+  }
+  return out;
+}
+export const codeOnly = cmd => unquote(stripHeredoc(cmd));
+// 命令位置：行首 / ; & | ( { ` 之后，或 do then timeout xargs 这类前缀词之后
+const GH_Q = /(?:^|[\n;&|({`]|\b(?:do|then|else|elif|if|while|until|time|exec|command|nohup|env)\s|\bxargs\b[^|;&\n]*\s|\btimeout\s+\S+\s)[ \t]*(?:!\s*)?(?:\w+=\S*\s+)*gh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/;
+
 // ① 手写轮询 / 会 403 重试的命令 → 直接拒绝并给替代品（PreToolUse）
 export function pollingBlock(cmd) {
   if (typeof cmd !== 'string' || /tools\/(ci_wait|pr_state|pr_merge|gate)\.sh/.test(cmd.split(/[;&|\n]/)[0])) return null;
-  if (/\bgh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/.test(cmd)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/' + REPO + '/pulls?state=open"`、`gh api repos/' + REPO + '/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
-  if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
+  const code = codeOnly(cmd);
+  if (GH_Q.test(code)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/' + REPO + '/pulls?state=open"`、`gh api repos/' + REPO + '/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
+  // 读输入的 while read 循环（没有 sleep）是逐条处理，不算轮询
+  if (/\b(while|until)\b[\s\S]*\bsleep\b[\s\S]*\bdone\b/.test(code) || /\b(while|until)\b(?!\s+(?:\w+=\S*\s+)*read\b)[\s\S]*\b(gh|curl)\b[\s\S]*\bdone\b/.test(code) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(code) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(code)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
 // ①f gh 直调有现成脚本的高频项 → 拦一次（12-09 影子提示，#1103 第 2 项实测没降，12-27 升级；本机 7 天 Bash 7024 次里一段命令以 gh 开头的 1821 次，读 PR 详情 312 次、其中不带 --jq 整份 JSON 110 次，读 CI 运行约 170 次）
 //   写操作（-X / -f / -F / --input）、取 PR 文件列表 / 评论 / 正文、看失败日志（--log）放行；同一会话同一种只提示一次（见 preDecision）
 export function ghDirectNote(cmd) {
   if (typeof cmd !== 'string' || process.env.NBQ_GHDIRECT === '0') return null;
-  for (const seg of cmd.split(/\n|;|&&|\|\|/)) {
+  for (const seg of stripHeredoc(cmd).split(/\n|;|&&|\|\|/)) {
     const m = /^\s*(?:\w+=\S*\s+)*gh\s+(api|run)\s+(.*)$/.exec(seg); if (!m) continue;
     const a = m[2], q = /(?:--jq|-q)[\s=]+(?:(['"])(.*?)\1|(\S+))/.exec(a), jq = q ? q[2] ?? q[3] : undefined;
     if (/(^|\s)(-X|--method|-f|-F|--field|--raw-field|--input)(\s|=|$)/.test(a)) continue;
     if (m[1] === 'run') { if (/^(list|view|watch)\b/.test(a) && !/--log/.test(a)) return { k: 'ci', r: '`gh run list/view/watch` 查 CI → 用 `bash tools/ci_wait.sh [提交号|PR号]`（一次等到出结果，只打印结论和失败项）；看失败日志 `gh run view <id> --log-failed` 不提示。' }; continue }
-    if (/\/actions\/(runs|workflows\/[^/\s'"]+\/runs)\b(?!\/\S*\/(logs|jobs\/\S*\/logs))/.test(a) && !/\/(jobs|timing|artifacts)\b/.test(a)) return { k: 'ci', r: '直接读 `actions/runs` 查 CI 状态 → 用 `bash tools/ci_wait.sh [提交号|PR号]`；核上线用 `bash tools/gate.sh <提交号>`。做 CI 统计 / 复盘（jobs、耗时）不用管这条。' };
+    if (/\/actions\/(runs|workflows\/[^/\s'"]+\/runs)\b(?!\/\S*\/(logs|jobs\/\S*\/logs))/.test(a) && !/\/(jobs|timing|artifacts)\b/.test(a) && !/(^|\s)--paginate\b/.test(a)) return { k: 'ci', r: '直接读 `actions/runs` 查 CI 状态 → 用 `bash tools/ci_wait.sh [提交号|PR号]`；核上线用 `bash tools/gate.sh <提交号>`。做 CI 统计 / 复盘（jobs、耗时）不用管这条。' };
     if (/\/pulls\/(\d+|\$\{?\w+\}?)(['"\s?]|$)/.test(a) && (jq === undefined || /^[\s\[\]().,"|@\w\\=:${}-]*$/.test(jq) && !/\b(body|title|labels|user|requested_reviewers|base)\b/.test(jq) && /\b(state|merged|draft|head|mergeable\w*|merge_commit_sha)\b/.test(jq)))
       return { k: 'pr', r: jq === undefined ? '`gh api …/pulls/<号>` 不带 --jq 会整份 PR JSON（约 20KB）进上下文，之后每轮重读。查状态用 `bash tools/pr_state.sh <PR号> status`（分支 / 头提交 / 草稿 / 是否合并 / 落后 main）；要别的字段加 `--jq`。' : '查 PR 状态 / 是否合并 / 头提交 → `bash tools/pr_state.sh <PR号> status` 一行全给；合不合得了用 `bash tools/pr_merge.sh <PR号> --check`。' };
   }
