@@ -83,6 +83,16 @@ const line = job.split('\n').find(l => l.trim().startsWith('body="$(for f in stg
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')); fs.writeFileSync(path.join(tmp, 'stg.md'), '测试库摘要');
 let out = ''; try { out = execFileSync('bash', ['-e', '-c', line + '; printf %s "$body"'], { env: { ...process.env, RUNNER_TEMP: tmp, GITHUB_SERVER_URL: 'u', GITHUB_REPOSITORY: 'r', GITHUB_RUN_ID: '1' } }).toString() } catch (e) { out = 'EXIT ' + e.status }
 T('告警正文：只有一份摘要时不中途退出', out.includes('测试库摘要'), out);
+// 每周深读 / 每月比对没跑成也要有人知道：照抄工作流那段脚本，用假 gh 跑一遍
+{ const al = (yml.split(/\n(?=  [\w-]+:\n)/).find(j => j.startsWith('  social-verify-alert:')) || ''), sh = (al.split('run: |\n')[1] || 'exit 9').split('\n').filter(l => l.startsWith('          ')).map(l => l.slice(10)).join('\n');
+  T('深读告警：只在定时那次、上游失败或被取消时开；盯着比对和候选两个作业', /needs: \[social-verify, social-candidates\]/.test(al) && /if: \$\{\{ always\(\) && github\.event_name == 'schedule' && \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\) \}\}/.test(al) && /permissions: \{ issues: write \}/.test(al));
+  const go = (found, labelFails) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-')), log = path.join(d, 'log'); fs.writeFileSync(log, '');
+    fs.writeFileSync(path.join(d, 'gh'), `#!/bin/bash\nif [[ "$*" == *search/issues* ]]; then echo ${found}; exit 0; fi\nprintf '%s\\n<END>\\n' "$*" >> "${log}"\n${labelFails ? '[[ "$*" == *labels* ]] && exit 1' : ''}\nexit 0\n`, { mode: 0o755 });
+    let code = 0; try { execFileSync('bash', ['-e', '-c', sh], { stdio: 'pipe', env: { ...process.env, PATH: d + ':' + process.env.PATH, VERIFY: 'failure', CANDIDATES: 'skipped', GITHUB_SERVER_URL: 'https://g', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '77' } }) } catch (e) { code = e.status }
+    return { code, calls: fs.readFileSync(log, 'utf8').split('<END>\n').filter(Boolean) } };
+  const a = go(0), b = go(1), c = go(0, true);
+  T('深读告警：开一个带运行链接和两个作业结果的 Issue', a.code === 0 && a.calls.length === 1 && a.calls[0].includes('没跑成') && a.calls[0].includes('深读：failure') && a.calls[0].includes('待审核：skipped') && a.calls[0].includes('https://g/o/r/actions/runs/77'), a);
+  T('深读告警：本周开过就不重开；标签不存在时照样开出来', b.code === 0 && !b.calls.length && c.code === 0 && c.calls.length === 2 && !c.calls[1].includes('labels'), { b, c }); }
 T('改页演练不碰正式库', /if: vars\.NBQ_SOCIAL_WATCH_PROD == '1' && [^\n]*inputs\.watch != 'social-change'\n/.test(job));
 T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) && (job.match(/watch\.mjs \|\| rc=\$\?/g) || []).length === 2);
 // 12-31 起 TA / ClubSpark 页面默认照常抓（#2123 程序读过原页可放行；守 robots）

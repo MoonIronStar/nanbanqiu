@@ -442,6 +442,23 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
           exit 1
 
+  # 定时的独立来源比对 / 来源深读 / 候选上报没跑成 → 开 Issue（同一周不重复）。以前只在 Actions 页变红，没人会去看；手动跑的人就在看，不开
+  social-verify-alert:
+    needs: [social-verify, social-candidates]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    permissions: { issues: write }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env: { GH_TOKEN: '${{ github.token }}', VERIFY: '${{ needs.social-verify.result }}', CANDIDATES: '${{ needs.social-candidates.result }}' }
+    steps:
+      - name: 开 Issue
+        run: |
+          t="Club Social 来源深读没跑成 $(TZ=Australia/Melbourne date +%G-W%V)"
+          n=$(gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue in:title \"$t\"" --jq .total_count)
+          [ "$n" = 0 ] || { echo "本周已开过（关掉的也算，不重开）"; exit 0; }
+          body="- 比对 / 深读：$VERIFY"$'\n'"- 候选进待审核：$CANDIDATES"$'\n\n'"不影响已上线的场次；新场次这周不会自动进待审核。先看运行日志，修好后手动跑 metrics → watch 选 social-verify。"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n@SMG562'
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
+
   # 12-21 免费公共网球场收集（所有者 12-21「按你认为的最佳方案来做」；方案 handoff/public-courts-collector/方案.md）：手动跑 + 12-23 起每月 1 号定时（方案_二期.md §8）、只在 main 上。
   #   拉 OpenStreetMap（本仓库会话的网络连不上 Overpass，所以在这里跑）→ server/seed/courts/candidates.json + report.md；不碰数据库。
   #   有变化：先过单测 → 推到 courts-data/<日期>-<运行号> 并开草稿 PR（入库另由生成器出迁移、后台审核）；原始 OSM 结果推到 courts-raw/… 分支给调规则用（7 天后被 prune 收走）。
