@@ -14,7 +14,7 @@
 | 环节 | 做法 | 在哪 |
 |---|---|---|
 | 来源登记 | `venue_sources`（导入时已登记网址） | 库 |
-| 定期抓取 | 每天跑一次、只抓到期的（读到的约每周一次，失败的次日重试；重试不计入心跳和过半告警），只抓「有未结束活动的球场」的官网 / 市政府页（Tennis Australia 平台 tennis.com.au、clubspark 不抓）；robots.txt 超时或 5xx 不抓；缺连接串算失败；被拒或过半没读到开 Issue。遵守 robots.txt、同一主机间隔 3 秒、单页 ≤ 1.5 MB、不跟到内网地址 | `metrics.yml` 的 `social-watch` 作业 → `server/social/` |
+| 定期抓取 | 每天跑一次、只抓到期的（读到的约每周一次，失败的次日重试；重试不计入心跳和过半告警），只抓「有未结束活动的球场」的官网 / 市政府页（12-31 起 Tennis Australia / ClubSpark 平台页也读，一家一页、排队慢读；要停写仓库变量 `NBQ_SOCIAL_DENY_HOSTS`）；robots.txt 超时或 5xx 不抓；缺连接串算失败；被拒或过半没读到开 Issue。遵守 robots.txt、同一主机间隔 3 秒、单页 ≤ 1.5 MB、不跟到内网地址 | `metrics.yml` 的 `social-watch` 作业 → `server/social/` |
 | 解析 | 只抽事实：带星期 / 时间 / 价格 / 取消字样的行；不存网页正文 | `server/social/extract.mjs` |
 | 变化检测 | 对「事实清单」做指纹（整页指纹会被广告、日期、页脚天天改动，噪声太大）；第一次只记基线。原来读得出、现在读不到也进队列；连续 3 次失败（含超时 / 5xx）进队列 | `svc_social_watch_report` |
 | 有变化 | 进审核队列（机器 · 页面有变化，附读到的几行事实），该球场活动的下次核对日提到今天 | 同上 |
@@ -47,7 +47,7 @@
 | 正式库开启抓取 | 仓库变量 `NBQ_SOCIAL_WATCH_PROD=1`（另需已有的 `NBQ_SOCIAL_DB_URL_PROD`）。没设 = 只跑测试库 |
 | 改页演练 | `watch: social-change`：只写测试库，给一个来源多加一行假场次再上报；再跑一次改回。用法见下面「三项演练」 |
 | 独立来源比对（不改数据） | Actions → metrics → `watch: social-verify`；每月 1 号自动跑；报告贴到 #1988。来源清单 `server/social/independent.json`（`ClubSocial_收尾方案.md` §3） |
-| 来源深读（不改数据） | 每周日那次定时跑，手动同 `watch: social-verify`；报告贴到 #1988，含读到页数和周波动（过关：连续 2 周 < 20%）（`ClubSocial_数据自动化方案.md` §6） |
+| 来源深读（不改数据） | 只读俱乐部自己的站，平台页不深读；对方连续拒绝 3 次就停。每周日那次定时跑，手动同 `watch: social-verify`；报告贴到 #1988，含读到页数和周波动（过关：连续 2 周 < 20%）（`ClubSocial_数据自动化方案.md` §6） |
 | 整个停抓 / 恢复 | 后台开关页「Club Social 停抓取」（`off_social_watch`，按库分开拨；迁移 20270192）。打开期间作业照跑、只报「没抓」 |
 | 某一次抓取结果明显是错的 | 待审核页任一条该批提醒点「整批驳回」：撤掉这次运行的全部待审提醒。来源指纹和提早的复核日不回退；已通过的座机单条「撤回」 |
 | 某来源不想再抓 | `update venue_sources set next_fetch_at='9999-01-01' where id=…` |
