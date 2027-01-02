@@ -3,6 +3,7 @@
 // ② Issue #65「本周」块标题里的「MM-DD 起」超过 7 天没换就提示（排期只认那里，过期 = 开工的人照着旧排期做）。
 // 用法：gh api "repos/<仓库>/pulls?state=open&per_page=100" | node tools/lib/wip_stale.mjs --wip
 //       gh api "repos/<仓库>/issues/65" --jq .body | node tools/lib/wip_stale.mjs --week
+//       gh api --paginate "repos/<仓库>/issues?state=open&per_page=100" --jq '.[]' | node tools/lib/wip_stale.mjs --weekdraft   （#65 顶部块草稿，只打印不改 #65；Issue 超过一页必须 --paginate）
 // 没事 / 读不到 → 不出声、退出 0（不打断交接检查）；测试用 NBQ_NOW=<ISO 时间> 固定「现在」。
 import { pathToFileURL } from 'node:url';
 export const STALE_DAYS = 7;
@@ -65,9 +66,24 @@ export function weekLine(body, now = Date.now()) {
   return `⚠ #65「本周」块是 ${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')} 起的，已 ${n} 天没换：每周一更新事项并把标题改成新的「MM-DD 起」`;
 }
 
+// #65「本周」块草稿：带「本周」标签的开着 Issue 进表（≤3 件），挂里程碑的只列候选。负责人 / 完成标准取不到就留「（填）」
+export function weekDraft(issues, now = Date.now()) {
+  if (!Array.isArray(issues)) return '';
+  const open = issues.filter(i => i && !i.pull_request && i.state !== 'closed' && i.number !== 65), tagged = i => (i.labels || []).some(l => (l.name || l) === '本周');
+  const week = open.filter(tagged).sort((a, b) => a.number - b.number), cell = t => String(t || '（填）').replace(/\|/g, '｜').trim().slice(0, 80);
+  const done = i => /^[\s>*#-]*(?:验收(?:标准)?|完成标准|做到什么算完)[：:]\s*(\S.*)$/m.exec(i.body || '')?.[1];
+  const d = new Date(melDate(now)).toISOString().slice(5, 10);
+  const out = [`## 本周（${d} 起），最多 3 件；做完摘「本周」标签`, '', '| 事项 | 负责人 | 这周做到什么算完 | Issue |', '|---|---|---|---|',
+    ...week.slice(0, 3).map(i => `| ${cell(i.title)} | ${cell((i.assignees || []).map(a => a.login).join('、'))} | ${cell(done(i))} | #${i.number} |`)];
+  if (week.length > 3) out.push('', `⚠ 「本周」标签有 ${week.length} 个（上限 3），没进表：${week.slice(3).map(i => '#' + i.number).join(' ')}`);
+  const cand = open.filter(i => !tagged(i) && i.milestone).sort((a, b) => a.milestone.number - b.milestone.number || a.number - b.number);
+  if (week.length < 3 && cand.length) out.push('', '候选（挂着里程碑、没打「本周」）：', ...cand.slice(0, 5).map(i => `- #${i.number} ${cell(i.title)}（${i.milestone.title}）`));
+  return out.join('\n');
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {   // 路径带中文（如「文稿/南伴球」）时 import.meta.url 是转义过的，不能手拼 file://
   const arg = process.argv[2];
-  if (arg !== '--wip' && arg !== '--week' && arg !== '--gate' && arg !== '--chain') { console.log('用法：… | node tools/lib/wip_stale.mjs --wip|--week|--gate <账号>|--chain <底层 PR 号>'); process.exit(2); }
+  if (arg !== '--wip' && arg !== '--week' && arg !== '--gate' && arg !== '--chain' && arg !== '--weekdraft') { console.log('用法：… | node tools/lib/wip_stale.mjs --wip|--week|--weekdraft|--gate <账号>|--chain <底层 PR 号>'); process.exit(2); }
   let input = ''; for await (const c of process.stdin) input += c;
   const now = process.env.NBQ_NOW ? Date.parse(process.env.NBQ_NOW) : Date.now();
   let out = '';
@@ -82,6 +98,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(g.over && process.env.NBQ_WIP_MODE === 'block' && !process.env.NBQ_WIP_OVER ? 3 : 0);
   }
   if (arg === '--week') out = weekLine(input, now);
+  else if (arg === '--weekdraft') { try { out = weekDraft(input.trimStart().startsWith('[') ? JSON.parse(input) : input.split('\n').filter(Boolean).map(l => JSON.parse(l)), now); } catch { out = ''; } }
   else { try { out = wipLine(JSON.parse(input), now); } catch { out = ''; } }
   if (out) console.log(out);
 }

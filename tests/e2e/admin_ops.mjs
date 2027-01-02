@@ -142,11 +142,12 @@ try {
     await p.fill('#mpmQ', '下线'); await p.click('[data-mpm="find"]');
     T('3b.4 筛选：只剩名字里有「下线」的', await until(async () => { const t = await txt(p, '#page'); return /要下线的球场/.test(t) && !/球友标的 Carlson/.test(t) }));
     i = await row('要下线的球场'); await p.click(`[data-mpm="hide"][data-i="${i}"]`);
-    T('3b.5 下线：库里是已下线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'hidden'));
+    // 操作后除了查库还要等页面读回列表（#2122）：晚到的重画会把下面清掉的筛选词写回输入框，改名后的行被筛掉；或清掉刚填的表单
+    T('3b.5 下线：库里是已下线，列表里不再有它', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'hidden') && await until(async () => /没有符合的地点/.test(await txt(p, '#page'))));
     await p.fill('#mpmQ', ''); await p.click('[data-mpm="find"]'); await p.click('[data-mpm="status"][data-v="hidden"]');
     T('3b.6 「已下线」里能看到它，有「重新上线」', await until(() => p.evaluate(() => /要下线的球场/.test(document.getElementById('page').innerText) && !!document.querySelector('[data-mpm="verify"]'))));
     await p.click('[data-mpm="verify"]');
-    T('3b.7 重新上线：库里回到已上线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'verified'));
+    T('3b.7 重新上线：库里回到已上线，「已下线」里没有了', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'verified') && await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
     // 12-23（20270130）：改信息、撤销合并，点了直接生效
     await p.route(/admin\/api\/map\/review\?.*status=verified/, async r => { await sleep(1500); await r.continue() });
     await p.click('[data-mpm="status"][data-v="verified"]');
