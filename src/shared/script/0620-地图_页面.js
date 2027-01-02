@@ -160,4 +160,4 @@ function mpStart(host,icon){if(!NBQ_MAP_ON)return;
     addEventListener('hashchange',mpSync);mpSync()}catch(e){console.error(e)}}
 // 审核结果通知（map_ok / map_no，ADR 0033）：文案 + 点开去那个点（驳回的点只有自己看得到，详情里写原因）
 if(typeof nrOpen==='function'){const _mpNo=nrOpen;nrOpen=function(n){if(n&&(n.kind==='map_ok'||n.kind==='map_no')){n.read=true;nrBadge();if(NBQ_MAP_ON&&n.map_no)mpOpen(n.map_no,MP_LAYERS[n.map_layer]?n.map_layer:'wall');return}return _mpNo.apply(this,arguments)};if(NR_PLAT==='mobile')ntfOpen=nrOpen}
-if(typeof ntfText==='function'){const _mpNt=ntfText;ntfText=function(n){const nn=n&&(MP_LAYERS[n.map_layer]||MP_LAYERS.wall).noun;return n&&n.kind==='map_ok'?['你标的'+nn+'通过审核了','已经在地图上，点开看看 ›']:n&&n.kind==='map_no'?['你标的'+nn+'这次没通过','点开看原因 ›']:_mpNt.apply(this,arguments)}}
+if(typeof ntfText==='function'){const _mpNt=ntfText;ntfText=function(n){const nn=n&&(MP_LAYERS[n.map_layer]||MP_LAYERS.wall).noun;return n&&n.kind==='map_ok'?['你标的'+nn+'通过审核了','已显示在地图上 ›']:n&&n.kind==='map_no'?['你标的'+nn+'未通过审核','点开看原因 ›']:_mpNt.apply(this,arguments)}}
