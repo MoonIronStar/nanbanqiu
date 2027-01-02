@@ -46,7 +46,7 @@ function common(c) {
   if (p === '/api/events') return J(200, { ok: true });
   if (m === 'GET') {
     if (p === '/api/venues') return J(200, { venues: S.venues });
-    if (p === '/api/switches') return J(200, { switches: { photos_paused: !!S.paused } });
+    if (p === '/api/switches') return J(200, { switches: { maintenance: false, photos_paused: !!S.paused } });
     if (p === '/api/me') return J(200, { registered: true, user: S.me });
     if (p === '/api/notifications') { S.ntfGets = (S.ntfGets || 0) + 1; return J(200, { notifications: S.notifs || [], profiles }) }   // 通知列表（场边三种由测试往 S.notifs 放服务器合并好的行，名片同 feed 的 profiles）
     if (p === '/api/games') return J(200, { games: [] });

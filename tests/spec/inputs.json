@@ -19,6 +19,7 @@
 "otp":{"enter":"none","覆盖":"page","键盘":"A","备注":"默认走 .sheet.top 登录弹层（#1320）；登录整页流程默认开后改回 C","open":"setWho(null,true);openAuth(null);await new Promise(r=>setTimeout(r,300));openOtp()"},
 "ph":{"enter":"none","覆盖":"page","键盘":"A","备注":"默认走 .sheet.top 登录弹层（#1320）；登录整页流程默认开后改回 C","open":"setWho(null,true);openAuth(null)"},
 "repNote":{"enter":"none","覆盖":"input_visible","键盘":"D","备注":"普通底部弹层（不是 .sheet.top），按 #1320 口径登记 D；可见性仍由 input_visible 生成用例测","open":"repOpen('user','han','card')"},
+"aplNote":{"enter":"none","覆盖":"input_visible","键盘":"D","备注":"爽约申诉页的一句话说明；普通底部弹层，同 repNote","open":"setWho('han',true);aplOpen(GAMES[0].id);document.querySelector('[data-apl=why]').click()"},
 "sbQ":{"enter":"done","覆盖":"page","键盘":"D","备注":"普通底部弹层（不是 .sheet.top），按 #1320 口径登记 D；可见性仍由 input_visible 生成用例测","open":"openSuburbPicker()"},
 "snNote":{"enter":"done","覆盖":"input_visible","键盘":"D","备注":"普通底部弹层（不是 .sheet.top），按 #1320 口径登记 D；可见性仍由 input_visible 生成用例测","open":"SOFT_OPEN(softNoHTML(GAMES.find(g=>g.host_id===ME.id)?GAMES.find(g=>g.host_id===ME.id).id:GAMES[0].id,'han'))"},
 "wxId":{"enter":"done","覆盖":"input_visible","键盘":"E","open":"免：约 TA 详情里对方给过微信才出现的页内输入（E 类）"},

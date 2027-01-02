@@ -1,0 +1,1 @@
+{"id":"gamify-p2-migration","title":"正式库执行 20270124_moments_kind.sql（游戏化 P2 善意送达，只加；顺序在 20270123 之后）","verify":{"kind":"migration","file":"20270124_moments_kind.sql"},"needs":["gamify-p1b-migration"]}

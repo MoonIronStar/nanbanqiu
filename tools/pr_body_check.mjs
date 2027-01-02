@@ -2,7 +2,7 @@
 //   否则 CI 变红；较大风险的 PR 还要有真机两项「刷新后还在」「换设备登录还在」这两行，合并时（--merge）要求已勾。
 // 用法：node tools/pr_body_check.mjs <PR号> [--merge]　　或被测试 import：checkBody(body, files, {merge, created, md, src})
 import { execFileSync, spawnSync } from 'child_process'; import { fileURLToPath } from 'url'; import { realpathSync } from 'fs';
-import { REPO } from './lib/repo.mjs';
+import { REPO } from './lib/repo.mjs'; import { adminLite, shotLine } from './lib/admin_lite.mjs';
 const CODE = /^(src\/|server\/|schema\.sql|schema\.d\/|sw\.js|worker\/)/;
 const POSTER_MD = /^\.claude\/skills\/nanbanqiu-(map-)?poster\/.*\.md$/;
 const ticked = (b, re) => new RegExp(`- \\[[xX]\\][^\\n]*${re}`).test(b);
@@ -11,6 +11,7 @@ const has = (b, re) => new RegExp(`- \\[[ xX]\\][^\\n]*${re}`).test(b);
 //   规则类文档（ADR / 技能 / CLAUDE.md / 历史 / 台账）本来就要讨论这个词，整份豁免；单行含 owner-todo / owner_todos 的也放行
 const OT = /待\s*@?SMG562|待所有者(?![：:]\s*无)|需要所有者(做|操作|手动)/;
 const OT_EXEMPT = /^(docs\/adr\/|\.claude\/|docs\/历史\/|CLAUDE\.md|AGENTS\.md|逃逸缺陷\.md|docs\/escapes\/|进度记录_历史\.md|docs\/决定台账\.md|docs\/变更记录\.md)/;
+export const DECIDED = /\d{1,2}-\d{1,2}[^\n。]{0,20}(共同)?所有者[^\n。]{0,8}(决定|拍板|定了)|(共同)?所有者[^\n。]{0,6}\d{1,2}-\d{1,2}[^\n。]{0,8}(决定|拍板|定了)/;
 export const addedLines = patch => String(patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1));
 export const mdOwnerList = (md = {}) => Object.entries(md).filter(([f]) => /\.md$/.test(f) && !OT_EXEMPT.test(f))
   .filter(([, t]) => (Array.isArray(t) ? t : String(t).split('\n')).some(l => OT.test(l) && !/owner[-_]todo/.test(l))).map(([f]) => f);
@@ -61,7 +62,7 @@ export function assertDelta(fl) {
 }
 export const assertNote = d => !d.touched ? '' : d.net >= 0 ? `ℹ️ 测试断言数未减（改到 ${d.touched} 个测试文件，净 +${d.net}）`
   : `⚠️ 测试断言数减少 ${-d.net}，需要复核说明原因：${d.less.map(x => `${x.f}（+${x.add} −${x.del}）`).join('、')}`;
-export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null, scenarios = null, flags = null } = {}) {
+export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null, scenarios = null, flags = null, lite = false } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -75,6 +76,10 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   if ((files || []).some(f => !POSTER_MD.test(f) && /^(\.claude\/|逃逸缺陷\.md|docs\/adr\/|tools\/lib\/(token_guard|token_report|lessons_digest))/.test(f)) && !/@(SMG562|MDD1102)\b/.test(b)) bad.push('改了经验 / 技能 / 钩子 / ADR：描述里要写 @SMG562 或 @MDD1102 其一（一句话说改了什么、为什么），GitHub 会自动通知，不用人转告');
   // 11-19（#397 E）：改了业务规则 / ADR / 路线图（= 规则或范围变了）的 PR，必须同时在 docs/决定台账.md 或 docs/变更记录.md 追加一行，或描述里写「台账：无（理由）」；缺了 CI 变红
   if ((files || []).some(f => /^(业务规则\.md|docs\/adr\/|docs\/roadmap\.md)/.test(f)) && !(files || []).some(f => /^docs\/(决定台账|变更记录)\.md$/.test(f)) && !/台账\s*[:：]\s*无[（(][^）)]{4,}[）)]/.test(b)) bad.push('改了业务规则 / ADR / 路线图：要在 docs/决定台账.md 或 docs/变更记录.md 追加一行（谁定的、不做什么、来源链接）；确实不用就在描述写「台账：无（理由）」');
+  // 12-31（逃逸缺陷「照旧决定建议删数据」：12-29 共同所有者的决定只写在 PR 描述里，没进台账，后来的会话照旧前提下结论）：
+  //   描述里写了「<日期> 所有者 / 共同所有者 决定 / 拍板」，就要同时追加台账一行，或写「台账：已有（日期）」/「台账：无（理由）」
+  if (DECIDED.test(b) && !(files || []).includes('docs/决定台账.md') && !/台账\s*[:：]\s*(已有[（(][^）)]{2,}[）)]|无[（(][^）)]{4,}[）)])/.test(b))
+    bad.push('描述写了所有者 / 共同所有者的决定，决定台账没有对应行：在 docs/决定台账.md 追加一行（决定格开头带 D:编号），或写「台账：已有（日期）」/「台账：无（理由）」');
   // 11-05（逃逸：用户照「你来做」去电脑上找迁移文件，没有）：「你来做」里提到的、本 PR 才有的文件，main 的同步不会带到用户电脑 →
   //   必须先 sync_files.sh --branch=<分支> <文件…> 写过去并回读核对，再在描述里写一行「已同步到电脑：…」
   const todo = /##+[^\n]*你来做[^\n]*\n([\s\S]*?)(?=\n##+ |$)/.exec(b);
@@ -124,7 +129,8 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   if (merge) {
     if (persist && has(b, '刷新后还在') && !ticked(b, '刷新后还在')) bad.push('真机项「刷新后还在」没勾');
     if (persist && has(b, '换设备') && !ticked(b, '换设备')) bad.push('真机项「换设备 / 换浏览器登录同一账号还在」没勾');
-    if (!later && front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机')) bad.push('「前台改动：真机在预览站看过画面」没勾');
+    // 12-31（L 档，提案 #2161）：后台小改（tools/lib/admin_lite.mjs 判定）可用「截图：」+ 图片代替这一勾
+    if (!later && front && has(b, '前台改动：真机') && !ticked(b, '前台改动：真机') && !(lite && shotLine(b))) bad.push('「前台改动：真机在预览站看过画面」没勾' + (lite ? '（后台小改可改写一行「截图：」附改动处截图）' : ''));
   }
   return bad;
 }
@@ -148,7 +154,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     let small = []; try { small = gh([`repos/${R}/contents/tests/spec/release_contract.d?ref=${pr.head.sha}`]).filter(f => f.name.endsWith('.json')) } catch { /* 404 = 没有这个目录 */ }
     flags = mergeFlags([readJson('tests/spec/release_contract.json'), ...small.map(f => readJson(f.path))]);
   }
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios, flags });
+  const L = adminLite(fl); if (L.ok) console.log(`ℹ️ 按 L 档（后台小改轻流程，#2161）：${L.why}；浏览器测试只跑后台相关，真机项可用「截图：」代替`);
+  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios, flags, lite: L.ok });
   const note = assertNote(assertDelta(fl)); if (note) console.log(note);
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);

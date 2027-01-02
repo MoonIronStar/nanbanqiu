@@ -5348,5 +5348,24 @@
   "concept": "楼里下班了，场上的灯亮着",
   "use": "Club Social 正式站有场次后发；草稿，待继续优化",
   "size": "3:4"
+ },
+ {
+  "id": 323,
+  "slug": "cs-solo",
+  "title": "Club Social",
+  "lines": [
+   "一个人出门，一群人打球。",
+   "不用凑人，不用组局。",
+   "挑一场附近俱乐部的社交球。"
+  ],
+  "style": [
+   "Club Social",
+   "插画"
+  ],
+  "tone": "深色",
+  "demo": false,
+  "concept": "一个人背着拍走向亮着灯的俱乐部球场",
+  "use": "Club Social 定稿（01-01）；正式站开关打开后发",
+  "size": "3:4"
  }
 ]

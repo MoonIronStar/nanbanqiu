@@ -2,7 +2,7 @@
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const mod = f => import(pathToFileURL(path.join(DIR, f)).href);
-const { isClubPage, scope, hrefs, locs, pdfText, crawl, judge, endDiffers, sessionsFrom, summary } = await mod('server/social/discover.mjs'), { ask, fresh, parseReply } = await mod('server/social/confirm.mjs'), { createFetcher } = await mod('server/social/fetch.mjs');
+const { isClubPage, scope, hrefs, locs, pdfText, crawl, judge, endDiffers, sessionsFrom, summary, marker, history, trend, report } = await mod('server/social/discover.mjs'), { ask, fresh, parseReply } = await mod('server/social/confirm.mjs'), { createFetcher } = await mod('server/social/fetch.mjs');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 
 // 身份：实测按名字猜域名命中过珀斯、伦敦、美国的同名俱乐部
@@ -22,7 +22,7 @@ const site = { 'https://c.org.au/': ['text/html', '<a href="/news.pdf">Social ne
 const asked = [], page = async u => { asked.push(u); const s = site[u]; return s ? { status: 'ok', type: s[0], html: s[1], buf: Buffer.from(s[1]), url: u } : { status: 'gone' } };
 const g = await crawl('https://c.org.au/', { page, wait: async () => {}, pdf: () => 'Social hit\nSunday 3pm' });
 T('深读：子页面、sitemap、PDF 都读到', g.pages === 3 && g.pdfs === 1 && g.lines.some(l => l.l === 'Friday 6pm - 8pm') && g.lines.some(l => l.l === 'Sunday 3pm'), g);
-T('深读：禁抓站一次都不请求', !asked.some(u => u.includes('tennis.com.au')), asked);
+T('深读：外站网页链接不跟（只跟同站和外站 PDF）', !asked.some(u => u.includes('tennis.com.au')), asked);
 T('深读：页数有上限', (await crawl('https://c.org.au/', { page, wait: async () => {}, limit: 1, pdf: () => '' })).pages === 1);
 
 T('结束时间对不上', endDiffers('每周日 15:00–18:00', 'Sundays – 3.00pm to 5.00pm') && !endDiffers('每周五 18:00–20:00', 'Fridays – 6.00pm to 8.00pm') && !endDiffers('每周日 08:30–?', 'Sunday from 8.30am') && !endDiffers('每周一 08:30–10:00', 'between 8.30 and 10am'));
@@ -34,6 +34,20 @@ const F = sessionsFrom([at('Social tennis Sundays 6-8pm'), at('Social tennis Sun
   at('Monday Mens Social Doubles Comp 7:30pm'), at('Fri 6 Nov social from 5.30pm'), at('Saturday competition 1pm'), at('Social every day 9am Monday to Sunday'), at('Thursday 9am'), at('Social every 3rd Sunday 2-4pm')]);
 T('场次候选：星期 + 时间 + social；比赛、带日期、整周营业时间、无关行不算；两页同一场合并', F.map(x => `${x.day}@${x.start}`).join() === '7@18:00,3@09:00,5@09:00' && F[0].urls.length === 2, F);
 T('场次候选：原文里的联系人名字不带出来', sessionsFrom([at('Social Monday 9am contact Sam')])[0].quote === 'Social Monday 9am contact …');
+
+// 周报与过关指标：连续 2 周「读到页数」波动 < 20%
+const past = history(['闲话', marker('2027-01-03', 700), marker('2027-01-10', 760), marker('2027-01-11', 771)].join('\n'));
+T('历史只认标记行', past.length === 3 && past[2].pages === 771, past);
+const t2 = trend(past, '2027-01-17', 800);
+T('连续两周达标；同一周重跑只认最后一次', t2.pass && t2.streak === 2 && t2.prev.pages === 771, t2);
+T('波动超过 20% 就不算', !trend(past, '2027-01-17', 600).pass && trend(past, '2027-01-17', 600).streak === 0);
+T('只有一周可比还不达标；没有历史就没有波动数', trend([past[0]], '2027-01-10', 700).streak === 1 && !trend([past[0]], '2027-01-10', 700).pass && trend([], '2027-01-10', 700).swing === null);
+T('断档超过 10 天不算连续', trend(past, '2027-02-07', 771).streak === 0);
+const md = report([{ club: 'C', starts: ['u'], pages: 800, pdfs: 1, facts: 3, rows: [], found: [{ day: 7, start: '18:00', quote: 'Social Sam 0400', urls: ['https://c.org.au/a|b'] }] }], '2027-01-17', t2);
+T('报告带页数、波动、达标和下次要读的标记', md.includes('读到页数 800') && md.includes('+3.8%') && md.includes('✅') && history(md)[0].pages === 800, md);
+T('报告不带页面原文；网址不破表格', !md.includes('Sam') && md.includes('| C | 周日 | 18:00 | https://c.org.au/a%7Cb |'), md);
+const yml = (await import('fs')).readFileSync(path.join(DIR, '.github/workflows/metrics.yml'), 'utf8'), job = yml.slice(yml.indexOf('\n  social-verify:'), yml.indexOf('\n  social-check:'));
+T('工作流：周日深读、装 poppler、不给库连接串', job.includes("'23 21 * * 0'") && job.includes('poppler-utils') && job.includes('discover.mjs') && !/secrets\.|NBQ_DB_URL/.test(job));
 
 const bin = createFetcher({ types: /pdf/, resolve: async () => [{ address: '1.1.1.1' }], fetchImpl: async u => new Response(u.endsWith('robots.txt') ? '' : 'abcdef', { headers: { 'content-type': u.endsWith('robots.txt') ? 'text/plain' : 'application/pdf' } }), max: 3 });
 const b = await bin('https://c.org.au/a.pdf');

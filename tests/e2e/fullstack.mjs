@@ -63,7 +63,8 @@ try {
     sessions: [{ title: 'E2E Social', kind: 'social', access: 'drop_in', visitors: 'yes', fee_visitor: 10, source_url: 'https://e2e.example.org/social', times: [{ repeat: 'weekly', dow: [3], start: '19:00', end: '21:00' }] }] })]);
   const SN = +(await admin.query(`select no from venue_sessions where title = 'E2E Social'`)).rows[0].no;
   const adminLogin = async () => { aClock += 30e3; const lg = await aCall('POST', '/admin/api/login', { email: 'ops@e2e.test', password: APW, code: AU.totp(ASEC, aClock) }); return 'nbq_admin=' + ((lg.ck || '').match(/nbq_admin=([^;]+)/) || [])[1] };
-  const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, fee_note = null, verified_at = null where no = $1`, [SN]);
+  const socialReset = async () => { await admin.query(`delete from venue_suggestions`); await admin.query(`delete from notifications where kind = 'social_fixed'`); await admin.query(`update venue_sessions set status = 'draft', fee_visitor = 10, fee_note = null, verified_at = null where no = $1`, [SN]);
+    await admin.query(`update venue_sources set url = 'https://e2e.example.org/social' where id = (select source_id from venue_sessions where no = $1)`, [SN]);
     const r = await aCall('POST', '/admin/api/social/verify', { no: SN, status: 'active' }, await adminLogin()); T('后台把活动上线', r.s === 200, r.j) };
   const ctx0 = { H, P, V, V2, G, GF, SN, adminHandleReport, adminLogin, aCall };
   // ---- 一起看澳网（C1，#216）：一份已发布的看球内容（场次在 2099 年 = 永远没过去）；约看由第三个人 Quinn 走真实接口发起（每个页面文件重发一次）----
@@ -95,6 +96,7 @@ try {
     { name: '球员卡 · 给 TA 留个印象（友善）', act: (pg, x) => clickAttrs(pg, { 'data-sx': 'impPick', 'data-u': x.P, 'data-g': x.GF, 'data-v': 'kind' }), check: (pg, x) => pg.evaluate(([me, p, g]) => { const k = KUDOS.get(me + '|' + p + '|' + g) || []; return k.includes('kind') && k.includes('ontime') }, [x.H, x.P, x.GF]) },
     { name: '赛后卡片 · 确认没来', act: (pg, x) => clickAttrs(pg, { 'data-rcx': 'nsok', 'data-g': x.GF, 'data-u': x.P }), check: (pg, x) => pg.evaluate(([me, p, g]) => !!(NS[g + '|' + p] && NS[g + '|' + p].has(me)), [x.H, x.P, x.GF]) },
     { name: '爽约申诉的补充说明存进库', pre: () => admin.query('delete from noshow_appeals where game_id = $1', [ctx0.GF]), act: async (pg, x) => { await admin.query(`insert into noshow_reports(game_id, reporter_id, target_id) values ($1,$2,$3) on conflict do nothing`, [x.GF, x.P, x.H]); await pg.evaluate(g => NBQ_NET.call('POST', '/api/games/' + g + '/appeal', { body: { reason: 'came', note: 'e2e 说明' } }), x.GF) }, check: async (pg, x) => ((await admin.query('select note from noshow_appeals where game_id = $1 and user_id = $2', [x.GF, x.H])).rows[0] || {}).note === 'e2e 说明' },
+    { name: '爽约申诉（被反馈后提交）', act: async (pg, x) => { const id = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2e004',$1,$2, now()-interval '8 hours', 90,'singles',2,3,8,'approve','public') returning id`, [x.P, x.V])).rows[0].id; await admin.query(`insert into game_participants(game_id, user_id, status, approved_at, created_at) values ($1,$2,'approved', now()-interval '1 day', now()-interval '2 days')`, [id, x.H]); await admin.query(`insert into noshow_reports(game_id, reporter_id, target_id) values ($1,$2,$3)`, [id, x.P, x.H]); await pg.evaluate(g => nbqNoshowAppeal(g, 'told', 'e2e 说明'), id) }, check: async (pg, x) => { const r = (await admin.query(`select id from games where share_code = 'e2e004'`)).rows[0]; return !!r && pg.evaluate(([me, g]) => !!NS_APPEAL[nsKey(g, me)], [x.H, r.id]) } },
     { name: '退出已通过的球局', act: async (pg, x) => { const id = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2e003',$1,$2, now()+interval '3 days', 90,'singles',2,3,8,'approve','public') returning id`, [x.P, x.V])).rows[0].id; await admin.query(`insert into game_participants(game_id, user_id, status, approved_at) values ($1,$2,'approved', now())`, [id, x.H]); await pg.evaluate(g => nbqLeave(g), id) }, check: async (pg, x) => { const r = (await admin.query(`select p.status from game_participants p join games g on g.id = p.game_id where g.share_code = 'e2e003' and p.user_id = $1`, [x.H])).rows[0]; return !!r && r.status !== 'approved' } },
     { name: '徽章 · 已庆祝（百场）', act: pg => pg.evaluate(() => { bdgSync(['hundred'], ['hundred']) }), check: pg => pg.evaluate(async () => { const r = await NBQ_NET.get('/api/me/badges'); return !!(r.ok && (r.data.badges || []).some(b => b.code === 'hundred' && b.seen_at)) }) },
     { name: '赛后卡片 · 感受（偏难）', act: (pg, x) => clickAttrs(pg, { 'data-rc': 'feel', 'data-g': x.GF, 'data-v': 'hard' }), check: (pg, x) => pg.evaluate(([me, g]) => (AFTER[g + '|' + me] || {}).feel === 'hard', [x.H, x.GF]) },
@@ -208,12 +210,34 @@ try {
     { name: '球场活动：提交一条更正', act: async (pg, x) => { await admin.query(`update users set created_at = now() - interval '3 days' where id = $1`, [x.H]);   // 注册 24 小时内不收更正
         const r = await pg.evaluate(([v, no]) => NBQ_NET.call('POST', '/api/venues/suggest', { body: { venue_id: v, target: 'session', op: 'flag', session_no: no, changes: {}, evidence: { kind: 'club_confirmed', note: 'e2e 非会员现在 12 元' } } }), [x.V, x.SN]); T('更正提交成功', r.ok, r) },
       check: async (pg, x) => { const l = await x.aCall('GET', '/admin/api/social/queue', null, await x.adminLogin()); return (l.j?.items || []).some(i => i.evidence?.note === 'e2e 非会员现在 12 元' && i.evidence?.kind === 'club_confirmed') }, undone: true },   // 下一个场景会处理掉它
-    { name: '球场活动：后台改过再通过后费用更新', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
+    { name: '球场活动：后台改过再通过后费用更新、提交人收到通知', act: async (pg, x) => { const id = (await admin.query(`select id from venue_suggestions where user_id = $1 and status = 'pending'`, [x.H])).rows[0]?.id;
         const r = await x.aCall('POST', '/admin/api/social/review', { id, action: 'apply', changes: { fee_visitor: 12 }, verified: true }, await x.adminLogin()); T('后台改后通过', r.s === 200, r.j) },
-      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && +r.data.session?.fee_visitor === 12) }, x.SN) },
+      // 通过后提交人还会收到「已经改好了」（social_fixed，迁移 20270216）
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no), m = await NBQ_NET.get('/api/notifications');
+        return !!(r.ok && +r.data.session?.fee_visitor === 12 && m.ok && (m.data.notifications || []).some(n => n.kind === 'social_fixed' && +n.social_no === no)) }, x.SN) },
+    { name: '时刻卡看过后记在账号上', pre: () => admin.query(`insert into user_moments(user_id, kind, key) values ($1,'first_game','e2e') on conflict do nothing`, [ctx0.H]).then(() => admin.query(`update user_moments set seen_at = null where user_id = $1 and key = 'e2e'`, [ctx0.H])),
+      act: async (pg, x) => { const id = +(await admin.query(`select id from user_moments where user_id = $1 and key = 'e2e'`, [x.H])).rows[0].id; await pg.evaluate(i => momSeen([i]), id) },
+      check: async (pg, x) => !!(await admin.query(`select 1 from user_moments where user_id = $1 and key = 'e2e' and seen_at is not null`, [x.H])).rows.length && pg.evaluate(async () => { const r = await NBQ_NET.get('/api/me/moments'); return !!r.ok && !(r.data.moments || []).some(m => m.key === 'e2e' && !m.seen_at) && momPending().length === 0 }) },
+    { name: '赛后「我没去」', act: async (pg, x) => { const id = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2e005',$1,$2, now()-interval '3 hours', 90,'singles',2,3,8,'approve','public') returning id`, [x.P, x.V])).rows[0].id;
+        await admin.query(`insert into game_participants(game_id, user_id, role, status) values ($1,$2,'host','approved'), ($1,$3,'player','approved') on conflict (game_id, user_id) do update set status = 'approved'`, [id, x.P, x.H]); x.OG = id;
+        await pg.reload(); await until(() => pg.evaluate(g => GAMES.some(z => z.id === g), id), 160); await pg.evaluate(g => coSave(g, 'me'), id) },
+      check: (pg, x) => pg.evaluate(([g, me]) => !!g && coOf(g, me) === 'me', [x.OG || null, x.H]) },
     { name: '球场活动：后台直接改费用说明', act: async (pg, x) => { const rev = (await admin.query(`select rev from venue_sessions where no = $1`, [x.SN])).rows[0].rev;
         const r = await x.aCall('POST', '/admin/api/social/session', { no: x.SN, rev, changes: { fee_note: 'e2e 含球和灯' } }, await x.adminLogin()); T('后台直接改场次成功', r.s === 200, r.j) },
       check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && r.data.session?.fee_note === 'e2e 含球和灯') }, x.SN) },
+    { name: '球场活动：TA 来源声明看过原页后上线', act: async (pg, x) => { await admin.query(`update venue_sessions set status = 'draft', verified_at = null where no = $1`, [x.SN]);
+        await admin.query(`update venue_sources set url = 'https://play.tennis.com.au/e2e/social' where id = (select source_id from venue_sessions where no = $1)`, [x.SN]);
+        const no = await x.aCall('POST', '/admin/api/social/verify', { no: x.SN, status: 'active' }, await x.adminLogin()); T('不声明看过原页不能上线', no.s !== 200, no.j);
+        const r = await x.aCall('POST', '/admin/api/social/verify', { no: x.SN, status: 'active', seen: true }, await x.adminLogin()); T('声明后上线', r.s === 200, r.j) },
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && /tennis\.com\.au/.test(r.data.session?.source_url || '')) }, x.SN) },
+    // 程序读到一致 → 整批上线（迁移 20270225，所有者 12-31「可以」）：抓取作业记下的逐场证据由核对人整批通过
+    { name: '球场活动：程序读到一致整批上线', act: async (pg, x) => { await admin.query(`update venue_sessions set status = 'draft', verified_at = null where no = $1`, [x.SN]);
+        await admin.query(`update venue_sources set url = 'https://play.tennis.com.au/e2e/batch' where id = (select source_id from venue_sessions where no = $1)`, [x.SN]);
+        await admin.query(`insert into venue_session_reads(session_id, source_id, rev, rule, level, line) select id, source_id, rev, social_read_rule(), 'match', 'e2e line' from venue_sessions where no = $1
+          on conflict (session_id) do update set rev = excluded.rev, rule = excluded.rule, level = 'match', read_at = now(), source_id = excluded.source_id`, [x.SN]);
+        const l = await x.aCall('GET', '/admin/api/social/read_matches', null, await x.adminLogin()); T('后台列出程序读到一致的草稿', l.s === 200 && l.j.some(i => i.no === x.SN), l.j);
+        const r = await x.aCall('POST', '/admin/api/social/verify_batch', { nos: [x.SN] }, await x.adminLogin()); T('整批上线', r.s === 200 && (r.j.applied || []).includes(x.SN), r.j) },
+      check: (pg, x) => pg.evaluate(async no => { const r = await NBQ_NET.get('/api/social/' + no); return !!(r.ok && /e2e\/batch/.test(r.data.session?.source_url || '')) }, x.SN) },
     // 金标准最后一步（ClubSocial_数据与运营方案 §9d）：去后一问两位球友都说「没开」→ 每日检查自动暂停 → 列表不再出（迁移 20270185，开关默认不生效，这里打开）
     //   一条经页面真实的 track → /api/events 写进 events（带登录身份），另一位直接写库
     { name: '球场活动：两位球友都说没开后自动暂停', act: async (pg, x) => {
@@ -244,9 +268,17 @@ try {
         await admin.query(`update users set gender = 'f', gender_review = false where id = $1`, [x.H])
         await pg.evaluate(() => AV.net.put('/api/avail/women', { on: true })) },
       check: pg => pg.evaluate(async () => { const r = await AV.net.get('/api/avail', { city: CITY.key }); return !!(r.ok && r.data.women_only) }) },
+    // 本周球局单（#2125）：Quinn 的清单码（Pat 在前面的场景里被我屏蔽了） → 我从清单直接加入（这局要申请才能进，走清单接口不用确认）
+    { name: '本周球局单：清单直接加入',
+      pre: async () => { const Q = (await admin.query('select id from users where auth_id=$1', [AQ])).rows[0].id; await admin.query(`delete from game_participants where game_id in (select id from games where share_code = 'e2ebd1')`); await admin.query(`delete from games where share_code = 'e2ebd1'`);
+        ctx0.BG = (await admin.query(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, join_mode, visibility) values ('e2ebd1',$1,$2, date_trunc('day', now()) + interval '5 days 3 hours', 90,'singles',2,3,8,'approve','public') returning id`, [Q, V])).rows[0].id;
+        await admin.query(`insert into game_participants(game_id, user_id, role, status, approved_at) values ($1,$2,'host','approved',now()) on conflict do nothing`, [ctx0.BG, Q]);
+        await admin.query(`insert into host_boards(host_id, code) values ($1,'e2eboard0001') on conflict (host_id) do nothing`, [Q]) },
+      act: (pg, x) => pg.evaluate(g => NBQ_NET.post('/api/board/e2eboard0001/join', { game_id: g }).then(() => nbqRefresh()), x.BG),
+      check: (pg, x) => pg.evaluate(([g, me]) => PARTS.some(p => p.game_id === g && p.user_id === me && p.status === 'approved'), [x.BG || '', x.H]) },
   ];
 
-  if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (/^(我的球拍|留个时间)/.test(SCENARIOS[i].name)) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
+  if (N1) for (let i = SCENARIOS.length - 1; i >= 0; i--) if (/^(我的球拍|时刻卡|赛后「我没去」|留个时间)/.test(SCENARIOS[i].name)) SCENARIOS.splice(i, 1);   // N-1 模式：旧版可能没有这个功能，不算不兼容
   const exe = [process.env.NBQ_CHROMIUM, '/opt/pw-browsers/chromium'].find(x => x && fs.existsSync(x));   // 本机有固定路径就用，CI 里用 playwright 自带的
   br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) {

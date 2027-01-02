@@ -1,13 +1,15 @@
-// 场次来源发现与深读（docs/design/ClubSocial_数据自动化方案.md）：原型，只读网页出报告，不连库、不写任何数据。
+// 场次来源发现与深读（docs/design/ClubSocial_数据自动化方案.md §6）：第 1 期：只读网页出报告，不连库、不写任何数据。
 // 比 verify.mjs 多做：读 sitemap 和两层子页面、读 PDF（要本机有 pdftotext）、结束时间也核对、来源先验身份。
 // 同样守 robots 和禁抓名单；搜索结果只能当线索，事实只认本脚本从原页读到的字。
+// 每周跑一次（metrics.yml social-verify 作业），报告贴到 #1988。
 //   node server/social/discover.mjs [--json=结果.json]
+//   环境变量：NBQ_SOCIAL_REPORT（报告写到这个文件）· NBQ_SOCIAL_HISTORY（以前报告里的标记行，用来算周波动）
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { facts, textLines } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
-import { compare, lineDays, lineStarts, usable } from './verify.mjs';
+import { compare, draftOf, lineDays, lineStarts, usable } from './verify.mjs';
 import { parseCsv } from '../seed/social_seed.mjs';
 
 export const TYPES = /text\/(html|plain|xml)|application\/(xml|pdf|xhtml)/i;
@@ -87,8 +89,8 @@ export function endDiffers(when, text) {
 // 同一俱乐部所有起点的事实行合起来，逐场比对
 export function judge(sessions, lines) {
   return sessions.map(x => {
-    let r = lines.length ? compare(x.现有时间, lines.map(y => y.l)) : { level: 'unread', text: '' };
-    if (r.level === 'match' && endDiffers(x.现有时间, r.text)) r = { level: 'differs', text: r.text };
+    let r = lines.length ? compare(x.现有时间, lines.map(y => y.l), draftOf(x)) : { level: 'unread', text: '' };
+    if (r.level === 'conflict' || (r.level === 'match' && endDiffers(x.现有时间, r.text))) r = { level: 'differs', text: r.text };
     return { no: x.编号, club: x.俱乐部, when: x.现有时间, level: r.level, text: r.text, url: lines.find(y => r.text.startsWith(y.l))?.url || '' };
   });
 }
@@ -133,6 +135,33 @@ export function summary(out) {
     newClubs: out.filter(c => c.found.length && !c.rows.length).length, sessions: rows.length, match: n('match'), differs: n('differs'), day: n('day'), none: n('none'), unread: n('unread') };
 }
 
+// 过关指标（方案 §6 第 1 期）：连续 2 周「读到页数」波动 < 20%。每份报告末尾带一行标记，下一次读回来比
+export const MAX_SWING = 0.2, NEED_WEEKS = 2;
+export const marker = (date, pages) => `<!-- nbq-discover date=${date} pages=${pages} -->`;
+export const history = text => [...String(text).matchAll(/<!-- nbq-discover date=(\d{4}-\d\d-\d\d) pages=(\d+) -->/g)].map(m => ({ date: m[1], pages: +m[2] }));
+// 从本次往回一周一周地比：同一周内重跑的只认最后一次（隔不到 5 天的跳过），断档超过 10 天就不算连续
+export function trend(past, date, pages) {
+  const day = d => Date.parse(d) / 864e5, weeks = [{ date, pages }];
+  for (const h of [...past].reverse().sort((a, b) => day(b.date) - day(a.date))) if (day(weeks.at(-1).date) - day(h.date) >= 5) weeks.push(h);
+  const swing = i => weeks[i + 1]?.pages ? (weeks[i].pages - weeks[i + 1].pages) / weeks[i + 1].pages : null;
+  let streak = 0;
+  while (swing(streak) !== null && Math.abs(swing(streak)) < MAX_SWING && day(weeks[streak].date) - day(weeks[streak + 1].date) <= 10) streak++;
+  return { prev: weeks[1] || null, swing: swing(0), streak, pass: streak >= NEED_WEEKS };
+}
+// 贴到公开的 Issue 上：只列俱乐部、星期、时间、网址，不带页面原文（原文里可能有人名、电话）
+export function report(out, date, t) {
+  const s = summary(out), pct = x => `${x > 0 ? '+' : ''}${(x * 100).toFixed(1)}%`, link = u => String(u).replace(/[|<>\s]/g, encodeURIComponent);
+  const found = out.flatMap(c => c.found.map(f => `| ${c.club} | 周${'一二三四五六日'[f.day - 1]} | ${f.start} | ${link(f.urls[0])} |`));
+  return ['## Club Social 来源深读（只读，不写库、不改任何数据）',
+    `- **读到页数 ${s.pages}**（PDF ${s.pdfs}）· ${t.swing === null ? '没有上次数据' : `上次 ${t.prev.pages}（${t.prev.date}），波动 ${pct(t.swing)}`}`,
+    `- 过关指标（连续 ${NEED_WEEKS} 周波动 < ${MAX_SWING * 100}%）：已连续 ${t.streak} 周，${t.pass ? '✅ 达标' : '未达标'}`,
+    `- 俱乐部 ${s.clubs} 家：有起点 ${s.withStart}、读到 ${s.readable}、有事实行 ${s.withFacts}`,
+    `- 场次候选 ${s.found} 场 / ${s.foundClubs} 家（其中清单里没有场次的 ${s.newClubs} 家）`,
+    `- 比对清单 ${s.sessions} 场：吻合 ${s.match} · 时间不同 ${s.differs} · 只对上星期 ${s.day} · 页面没提 ${s.none} · 读不到 ${s.unread}`,
+    '', '<details><summary>场次候选（按原页核对后才能用）</summary>', '', '| 俱乐部 | 星期 | 开始 | 页面 |', '|---|---|---|---|', ...found, '', '</details>', '',
+    marker(date, s.pages)].join('\n');
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const read = f => parseCsv(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
   const known = JSON.parse(fs.readFileSync(new URL('./independent.json', import.meta.url), 'utf8'));
@@ -141,5 +170,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     wait: () => new Promise(r => setTimeout(r, 1500)), log: console.error });
   const json = process.argv.find(a => a.startsWith('--json='))?.slice(7);
   if (json) fs.writeFileSync(json, JSON.stringify(out, null, 1));
-  console.log(JSON.stringify(summary(out)));
+  const date = new Date().toISOString().slice(0, 10), h = process.env.NBQ_SOCIAL_HISTORY, s = summary(out);
+  const text = report(out, date, trend(h && fs.existsSync(h) ? history(fs.readFileSync(h, 'utf8')) : [], date, s.pages));
+  console.log(text);
+  // 一页都没读到 = 网络或脚本坏了：不写报告（不留标记，下周不拿 0 当基数），按失败退出
+  if (!s.pages) process.exit(1);
+  if (process.env.NBQ_SOCIAL_REPORT) fs.writeFileSync(process.env.NBQ_SOCIAL_REPORT, text.slice(0, 60000) + '\n');
 }
