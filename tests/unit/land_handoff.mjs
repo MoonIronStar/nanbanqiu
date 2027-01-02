@@ -24,7 +24,7 @@ try {
   fs.mkdirSync(w); fs.mkdirSync(bin); git('init', '-q', '-b', 'main');
   for (const f of ['tools/lib/repo.mjs', 'tools/lib/gh_read.sh']) put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
   put('tools/pr_body_check.mjs', ''); put('tools/review_state.mjs', ''); put('tools/lib/owner_todo.mjs', ''); put('tools/ci_wait.sh', 'exit 0\n');
-  put('tools/decision_card.mjs', "console.log(process.env.LEVEL || 'self')\n");
+  put('tools/decision_card.mjs', "if (process.argv[2] === '--co-ok') process.exit(process.env.COOK ? 0 : 1); console.log(process.env.LEVEL || 'self')\n"); put('.github/CO_OWNERS', '# 名单\nme\n');
   put('tools/pr_state.sh', 'echo "pr_state $*" >>"$LOG"\n'); put('tools/pr_say.sh', 'echo "say $*" >>"$LOG"\n');
   put('tools/pr_merge.sh', 'echo "pr_merge $*" >>"$LOG"; echo "✅ ok"\n'); put('tools/merge_drift.sh', 'exit 0\n');
   put('tools/land_pr.sh', SRC.replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0'));
@@ -54,6 +54,8 @@ try {
   r = land({ LEVEL: 'owner' });
   T('红线：检查照走，不贴标签、不真合并', r.st === 0 && /^pr_merge 9 --check$/m.test(r.log) && !merged(r) && !/^LABEL/m.test(r.log), r);
   T('红线：回帖 @ 所有者请人合', /^say 9 交接 \w{7} @SMG562 .*机器人合不了/m.test(r.log), r);
+  r = land({ LEVEL: 'owner', COOK: '1' });
+  T('红线、作者是能合这些路径的共同所有者：@ 作者本人，不 @SMG562，仍不合（01-02：9 个全 @ 错人）', r.st === 0 && /^say 9 交接 \w{7} @me .*机器人合不了/m.test(r.log) && !/@SMG562/.test(r.log) && !merged(r), r);
   put('.git/info/exclude', 'tools/.land\n'); git('checkout', '-q', 'feat'); put('tools/land_pr.sh', SRC.replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0')); git('commit', '-qam', 'off');
   r = land(); T('开关关（过渡期）→ 照旧由脚本合并', merged(r), r);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }) }

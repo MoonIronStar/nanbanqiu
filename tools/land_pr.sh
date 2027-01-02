@@ -168,8 +168,11 @@ handoff_bot() {
   echo "✅ 已交给合并机器人，本会话到此结束（没有合并）"
 }
 handoff_person() {
-  bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "@SMG562 红线 PR，检查已绿，合并机器人合不了（也不由会话合）：请你在本机最新 main 上跑 bash tools/pr_merge.sh ${N}。" | tail -1
-  echo "→ 红线：已 @ 所有者请人合，本会话到此结束（没有合并）"
+  # 01-02：作者是共同所有者、且红线路径的 CODEOWNERS 都写了他 → 他自己就能合，@ 他；原来一律 @SMG562，近 3 天 9 个全 @ 错人。判法同 pr_merge.sh
+  local who me; who=SMG562; me=$(gh api user --jq .login 2>/dev/null || true)
+  if [ -n "$me" ] && git show origin/main:.github/CO_OWNERS 2>/dev/null | grep -v '^#' | grep -qxF "$me" && printf '%s\n' "$files" | node tools/decision_card.mjs --co-ok "$me" >/dev/null 2>&1; then who="$me"; fi
+  bash tools/pr_say.sh "$N" 交接 "${SHA:0:7}" "@$who 红线 PR，检查已绿，合并机器人合不了（也不由会话合）：请你在本机最新 main 上跑 bash tools/pr_merge.sh ${N}。" | tail -1
+  echo "→ 红线：已 @${who} 请人合，本会话到此结束（没有合并）"
 }
 MAX_WAITS=20   # 每次 120 秒；连同首次 420 秒共约 47 分钟，tests.yml 一轮 23–25 分钟（12-17：原 8 次约 23 分钟，CI 没跑完就退出）
 main() {
