@@ -17,10 +17,12 @@ try {
   admin = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = async (s, p) => (await admin.query(s, p)).rows;
   await q(`create role nbq_api login in role nbq_user, nbq_service`);
-  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270208_avail_save_from', '20270209_avail_review', '20270210_avail_review2', '20270211_avail_filter', '20270212_avail_held', '20270213_avail_pair']) {
+  for (const f of ['20270201_avail_kinds', '20270202_avail', '20270203_avail_export', '20270204_avail_events', '20270205_avail_followup', '20270206_avail_hardening', '20270207_avail_venue_tbd', '20270208_avail_save_from', '20270209_avail_review', '20270210_avail_review2', '20270211_avail_filter', '20270212_avail_held', '20270213_avail_pair', '20270301_avail_once']) {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
+  // 统计按入口分行（I5）单独一行跑，排在上面那串之后（上面重跑 20270213 会把 avail_stats 换回旧的）
+  { let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, 'server/migrations/20270302_avail_stats_trig.sql'), 'utf8')) } catch (e) { ok = e.message } T('迁移 20270302_avail_stats_trig 再跑一遍不报错', ok === true, ok) }
 
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), alg: 'ES256', kid: 'k1' }, U = 'https://t.supabase.co', ISS = U + '/auth/v1';
@@ -135,11 +137,11 @@ try {
   r = await answer('B', i.id, 'no'); T('算了', r.s === 200, r);
   a = await state('A'); T('对方只看到「这次没约上」，不带原因', !a.intro && a.gone && a.gone.id === i.id && !/why|answer|withdraw/.test(JSON.stringify(a.gone)), a);
   T('说「算了」的人不出现这条', !(await state('B')).gone);
-  T('30 天内同一对不再配（别的时段也不配）', !(await state('B')).intro && (await q('select count(*)::int n from avail_intros'))[0].n === 1);
+  T('同一对不再配（别的时段也不配）', !(await state('B')).intro && (await q('select count(*)::int n from avail_intros'))[0].n === 1);
   r = await answer('A', i.id, 'yes'); T('结束的引荐再点 → gone', r.j.gone === true, r);
-  // 上一条同时被「7 天 1 次」挡住；把建立时间挪到 8 天前，单独验「点过算了 30 天内不配」
+  // 旧版「这次算了」按「不太合适」算（方案 v2 §6）：挪到 8 天前照样不配
   await q(`update avail_intros set created_at = now() - interval '8 days'`); await set('A', [S(d2, 2), S(d3, 2)]);
-  T('过了 7 天、不到 30 天：点过「算了」仍不配', (await q('select count(*)::int n from avail_intros'))[0].n === 1);
+  T('过了 7 天：点过「算了」仍不配', (await q('select count(*)::int n from avail_intros'))[0].n === 1);
   await wipe(); await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); i = (await state('A')).intro; await answer('A', i.id, 'yes');
   r = await answer('A', i.id, 'withdraw'); T('撤回', r.s === 200 && !(await state('A')).intro && !(await state('B')).intro, r);
   await wipe(); await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); await set('A', []);
@@ -227,10 +229,17 @@ try {
   await wipe(); await q('delete from events');
   await q(`insert into events(event, occurred_at, anon_id, session_id, build, props) select e, now(), gen_random_uuid()::text, 's-1', 'pwa', p::jsonb from (values
     ('avail_nudge','{"act":"shown"}'),('avail_nudge','{"act":"shown"}'),('avail_nudge','{"act":"tap"}'),('avail_nudge','{"act":"dismiss"}'),
-    ('avail_open','{}'),('avail_open','{}'),('avail_save','{"n":2}'),('avail_save','{"n":0}'),('avail_found','{"act":"shown"}'),('avail_found','{"act":"view"}')) v(e,p)`);
+    ('avail_open','{}'),('avail_open','{}'),('avail_save','{"n":2}'),('avail_save','{"n":0}'),('avail_found','{"act":"shown"}'),('avail_found','{"act":"view"}'),
+    ('avail_nudge','{"act":"shown","trig":"browse","peer":1}'),('avail_nudge','{"act":"shown","trig":"browse","peer":0}'),('avail_nudge','{"act":"shown","trig":"browse","peer":0}'),('avail_nudge','{"act":"shown","trig":"browse","peer":0}'),
+    ('avail_nudge','{"act":"lit","trig":"browse"}'),('avail_nudge','{"act":"dismiss","trig":"browse"}'),('avail_nudge','{"act":"dismiss","trig":"browse"}'),('avail_nudge','{"act":"skip","trig":"browse","why":"gap_7d"}'),
+    ('avail_nudge','{"act":"shown","trig":"after"}'),('avail_nudge','{"act":"shown","trig":"after"}'),('avail_nudge','{"act":"lit","trig":"after"}'),
+    ('avail_nudge','{"act":"shown","trig":"miss"}'),('avail_nudge','{"act":"dismiss","trig":"miss"}')) v(e,p)`);
   await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); i = (await state('A')).intro; await answer('A', i.id, 'yes'); await answer('B', i.id, 'yes');
   const stats = Object.fromEntries((await q(`select * from avail_stats(now() - interval '1 day', now() + interval '1 day')`)).map(x => [x.step, [Number(x.n), x.rate === null ? null : Number(x.rate)]]));
   T('提示条与保存的比例', JSON.stringify([stats['提示条出现'], stats['提示条点开'], stats['提示条关掉'], stats['打开选时间的人'], stats['保存了时间的人']]) === JSON.stringify([[2, null], [1, 0.5], [1, 0.5], [2, null], [1, 0.5]]), stats);
+  // 主动邀请按入口分行（I5）：不混进原来的提示条，被规则挡住的（skip）不算
+  T('主动邀请按入口分行', JSON.stringify(['逛了一圈：邀请出现', '逛了一圈：其中有人同一天有空', '逛了一圈：点亮了', '逛了一圈：关掉', '没约上之后：邀请出现', '没约上之后：点亮了', '没约上之后：关掉', '打完一场：邀请出现', '打完一场：点亮了', '打完一场：关掉'].map(k => stats[k])) === JSON.stringify([[4, null], [1, 0.25], [1, 0.25], [2, 0.5], [1, null], [0, 0], [1, 1], [2, null], [1, 0.5], [0, 0]]), stats);
+  T('主动邀请的行排在提示条后面', await q(`select array_agg(step order by o) s from avail_stats(now() - interval '1 day', now() + interval '1 day') with ordinality t(step, n, rate, o)`).then(r => { const a = r[0].s; return a.indexOf('提示条关掉') + 1 === a.indexOf('逛了一圈：邀请出现') && a.indexOf('打完一场：关掉') + 1 === a.indexOf('打开选时间的人') }));
   T('现成局弹层', JSON.stringify([stats['现成局弹层出现'], stats['现成局点了看看']]) === JSON.stringify([[1, null], [1, 1]]), stats);
   T('引荐到两人同意（按引荐 / 按人）', JSON.stringify([stats['现在还留着时间的人'], stats['发出引荐'], stats['收到引荐的人'], stats['有人回应的引荐'], stats['两人都想打'], stats['有人点了这次算了'], stats['没人回应就过期']]) === JSON.stringify([[2, null], [1, null], [2, 2], [1, 1], [1, 1], [0, 0], [0, 0]]), stats);
   await q(`update games set starts_at = now() - interval '1 hour'`);
@@ -375,20 +384,45 @@ try {
   // —— 过滤 ③：冷却 P5–P7、距离、只和女生匹配 ——
   const age = async (days) => { await q(`update avail_intros set created_at = created_at - make_interval(days => $1), starts_at = starts_at - make_interval(days => $1), ended_at = ended_at - make_interval(days => $1)`, [days]) };
   const again = async (name, want) => { await q('delete from avail_slots'); await q('delete from notifications'); await q('delete from rate_hits'); await set('A', [S(d2, 2)]); const x = await set('B', [S(d2, 2)]); T(name, x.j.matched === (want ? 1 : 0), x) };
-  const sayNo = async (k) => { const it = await makeIntro(); await answer(k, it.id, 'no') };
+  const sayNo = async (k, a = 'no') => { const it = await makeIntro(); await answer(k, it.id, a); return it };
+  // 随缘只遇见一次（#2202 方案 v2 §6）：约成或「不太合适」永久不配；「时间不巧」、没回应最多两次、间隔 14 天
   for (const k of ['A', 'B']) {
-    await clean(); await sayNo(k); await age(179); await again(`P5 ${k} 算了一次：179 天内不配`, false);
-    await age(2); await again(`P5 ${k} 算了一次：过了 180 天可再配`, true);
-    await answer(k, (await state('A')).intro.id, 'no'); await age(400); await again(`P5 ${k} 算了两次：永久不配`, false);
+    await clean(); await sayNo(k, 'nofit'); await age(400); await again(`P5 ${k} 不太合适：一年后也不配`, false);
     T(`P5 ${k}：首页浅绿也看不到`, (await peers('B')).peers.length === 0);
+    await clean(); await sayNo(k, 'no'); await age(400); await again(`P5 ${k} 旧版「这次算了」：按不太合适算，永久不配`, false);
+    await clean(); const it5 = await sayNo(k, 'time');
+    T(`P5 ${k} 时间不巧：熄掉自己那一格，对方的时间还在`, (await q(`select count(*)::int n from avail_slots where user_id=$1 and day=$2 and part=2`, [who[k], d2]))[0].n === 0
+      && (await q(`select count(*)::int n from avail_slots where user_id=$1 and day=$2 and part=2`, [who[k === 'A' ? 'B' : 'A'], d2]))[0].n === 1);
+    T(`P5 ${k} 时间不巧：记下原因`, (await q(`select coalesce(a_why, b_why) w from avail_intros where id=$1`, [it5.id]))[0].w === 'time');
+    await age(13); await again(`P5 ${k} 时间不巧：14 天内不配`, false);
+    await age(2); await again(`P5 ${k} 时间不巧：14 天后可再遇一次`, true);
+    await answer(k, (await state('A')).intro.id, 'time'); await age(400); await again(`P5 ${k} 时间不巧两次：不再配`, false);
   }
-  await q('select nbq_avail_purge()'); T('P5 永久的两条记录过 12 个月也不清', (await q(`select count(*)::int n from avail_intros where ended_why='no'`))[0].n === 2);
-  const expire = async () => { await q(`update avail_intros set starts_at = now() - interval '8 days', created_at = now() - interval '8 days' where starts_at > now()`) };
-  await clean(); await makeIntro(); await expire(); await again('P6 一次没回：7 天后可再配', true);
-  await expire(); await again('P6 连续两次没回：不配', false);
-  await age(83); await again('P6 第 91 天恢复', true);
+  T('回答只收 yes / no / time / nofit / withdraw', (await (async () => { await clean(); const it = await makeIntro(); return answer('A', it.id, 'maybe') })()).s === 422);
+  await clean(); { const it = await makeIntro(); await answer('A', it.id, 'yes'); await answer('B', it.id, 'yes') }
+  await q(`update avail_intros set created_at = created_at - interval '400 days'`); await q(`update games set starts_at = now() - interval '400 days'`);   // 把局挪走：不是因为那个时段有局才不配
+  await again('P5 约成过：不再随缘配对', false);
+  await clean(); await sayNo('A', 'time'); await age(400); await q('select nbq_avail_purge()');
+  T('P5 「这次先不了」的记录不被清（按它算次数）', (await q(`select count(*)::int n from avail_intros where ended_why='no'`))[0].n === 1);
+  const expire = async (d = 15) => { await q(`update avail_intros set starts_at = now() - make_interval(days => $1), created_at = now() - make_interval(days => $1) where starts_at > now()`, [d]) };
+  await clean(); await makeIntro(); await expire(8); await again('P6 8 天前遇到过：14 天内不配', false);
+  await clean(); await makeIntro(); await expire(); await again('P6 一次没回：14 天后可再遇一次', true);
+  await expire(); await again('P6 两次没回：不再配', false);
+  await age(400); await again('P6 两次没回：一年后也不配', false);
   await clean(); let it6 = await makeIntro(); await answer('A', it6.id, 'yes'); await expire(); await again('P6 一方回过另一方没回也算（第 1 次）', true); await expire(); await again('P6 只有一方回：两次后不配', false);
-  await clean(); await makeIntro(); await expire(); await q(`update avail_intros set ended_why='changed', ended_at=now()`); await again('P6 改时间结束的不算没回', true); await expire(); await again('P6 前一次是改时间：不算连续两次', true);
+  await clean(); await makeIntro(); await expire(); await q(`update avail_intros set ended_why='changed', ended_at=now()`); await again('P6 改时间结束的不算次数', true); await expire(); await again('P6 前一次是改时间：只算一次', true);
+  // 本人：连续两次没回应先暂停，重新保存时间就恢复；每人每周最多两次
+  const ghost = async (created) => q(`insert into avail_intros(city, day, part, starts_at, user_a, user_b, venue_id, created_at) select 'melb', $4::date - 1, 2, now() - interval '1 day', $1, $2, $3, ${created} from generate_series(1, 2) x`, [who.A, who.C, V1, d2]);
+  await clean(); await set('A', [S(d2, 2)]); await ghost(`now() + x * interval '1 second'`);
+  r = await set('B', [S(d2, 2)]); T('暂停：连续两次没回应的人不配给别人', r.j.matched === 0, r);
+  T('暂停：本人看得到 paused', (await state('A')).paused === true && (await state('B')).paused === false);
+  await q(`update avail_intros set created_at = now() - interval '8 days'`); await set('A', [S(d2, 2)]);
+  T('暂停：重新保存时间就恢复', (await state('A')).paused === false);
+  await clean(); await ghost(`now() - interval '1 day'`); await q(`update avail_intros set ended_why = 'withdrawn', ended_at = now()`);
+  await again('每周：7 天内遇到过两次，不再配', false);
+  await q('delete from avail_slots'); await set('B', [S(d2, 2)]); r = await set('A', [S(d2, 2)]); T('每周：自己这周遇到过两次，再保存也不配', r.j.matched === 0, r);
+  await q(`update avail_intros set created_at = now() - interval '8 days'`); await again('每周：过了 7 天恢复', true);
+  T('白天打扰的起点在当地 8–22 点之间、不早于现在', (await q(`select nbq_avail_wake('melb') >= now() - interval '1 second' and extract(hour from nbq_avail_wake('melb') at time zone 'Australia/Melbourne') between 8 and 21 ok`))[0].ok === true);
   for (const [h, g] of [['A', 'B'], ['B', 'A']]) for (const [why, days, want] of [['level', 89, false], ['pass', 1, false], ['pass', 91, true], ['known', 1, true]]) {
     await clean(); const gm = (await q(`insert into games(share_code, host_id, venue_id, starts_at, duration_min, game_type, capacity, utr_min, utr_max, visibility) values ('p7p001',$1,$2,now() - interval '3 days',60,'singles',2,1,16.5,'private') returning id`, [who[h], V1]))[0].id;
     await q(`insert into game_participants(game_id, user_id, role, status, via, decline_reason, decided_at) values ($1,$2,'player','rejected','request',$3,now() - make_interval(days => $4))`, [gm, who[g], why, days]);
