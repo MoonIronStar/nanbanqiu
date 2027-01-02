@@ -118,9 +118,11 @@ async function open(on) {
 
     // —— 打完一场：赛后卡找不到想再约的人时，同一张卡问「下次什么时候想打？」——
     const after = () => pg.evaluate(() => { const e = document.querySelector('#sheet.show .avi-after'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null });
+    // 弹层的 .show 在下一帧才加（openSheet 用 requestAnimationFrame）：「打开了」要等到它真的显示出来再读，不然机器忙时读到空
+    const shown = async () => { await pg.waitForFunction(() => !!document.querySelector('#sheet.show .avi-after'), null, { timeout: 3000 }).catch(() => {}); return after() };
     const gid = await pg.evaluate(() => GAMES[0].id);
     await reset(); await pg.evaluate(() => { r1Pick = () => null; agBad = () => false });
-    t('找不到人：接上「下次什么时候想打？」', await pg.evaluate(g => r1Next(g), gid) === true && /^(记下了|好印象送出去了)下次什么时候想打？/.test((await after()) || ''), await after());
+    t('找不到人：接上「下次什么时候想打？」', await pg.evaluate(g => r1Next(g), gid) === true && /^(记下了|好印象送出去了)下次什么时候想打？/.test((await shown()) || ''), await after());
     t('打完一场：最近两天、最多 4 行、「这次不用」', await pg.evaluate(() => { const n = document.querySelectorAll('.avi-after .av-row').length; return n > 0 && n <= 4 && document.querySelectorAll('.avi-after .avi-dn').length <= 2 }) && /这次不用$/.test((await after()) || ''), await after());
     t('打完一场：记下问过的时间', !!(await rec()).afterAt, await rec());
     await pg.evaluate(() => { FAKE.fail = false; document.querySelector('.avi-after .av-row').click() }); await pg.settle(600);
@@ -130,7 +132,7 @@ async function open(on) {
     await reset(); await pg.evaluate(() => { const m = avMem(); m.inv = { [ME.id]: { afterAt: Date.now() - 864e5 } }; avMemSave(m) });
     t('14 天内问过：不再问，原来的结果照旧（返回 false）', await pg.evaluate(g => r1Next(g), gid) === false && (await after()) === null);
     await pg.evaluate(() => { const m = avMem(); m.inv = { [ME.id]: { afterAt: Date.now() - 15 * 864e5 } }; avMemSave(m) });
-    t('满 14 天：又可以问', await pg.evaluate(g => r1Next(g), gid) === true && (await after()) !== null);
+    t('满 14 天：又可以问', await pg.evaluate(g => r1Next(g), gid) === true && (await shown()) !== null);
     await pg.evaluate(() => document.querySelector('[data-av="aviAfterNo"]').click()); await pg.settle(300);
     t('点「这次不用」：记一次关掉', (await after()) === null && (await rec()).closes === 1, await rec());
     await reset(); await pg.evaluate(() => { agBad = () => true });
