@@ -16,6 +16,7 @@ const govHost = h => /(^|\.)gov\.au\.?(:\d+)?$/i.test(h)
 // 失败重试的来源不算（每天重试同一个坏网址，不该天天报「这次没跑成」）
 const fresh = out => { const r = out.retry || { n: 0, ok: 0, bad: 0, blocked: 0 }; return { n: out.due - (out.excluded || 0) - r.n, ok: out.ok - r.ok, bad: out.error + out.gone + (out.blocked || 0) + (out.skipped || 0) - r.bad, blocked: (out.blocked || 0) + (out.skipped || 0) - r.blocked } };
 export const beat = out => { const f = fresh(out); return broken(out) || (f.n > 0 && f.ok === 0) ? 'failed' : 'ok' };
+export const clubBeat = out => out.tripped || out.steps.includes('俱乐部资料上报') ? 'failed' : 'ok';
 // 对方拒绝（401 / 403 / 451）同一主机连续 3 次、或 429 一次：这次不再请求它。没请求的不上报（排期不动，下次作业先读它们），计入 skipped
 export const HOST_STOP = 3;
 // 熔断：比得出变化的来源里超过两成「变了」（至少 10 个）= 多半是改版或解析坏了，这一批的变化整批不入队
@@ -25,7 +26,7 @@ export const PLATFORM = /(^|\.)(tennis\.com\.au|clubspark\.[a-z.]+)$/i;
 export async function run(db, { page = createFetcher(), dry = false, accept = false, gap = 3000, limit = 200, wait = sleep, runId = '', club = false, reads = false, web = false } = {}) {
   const call = async (sql, p) => (await db.query(sql, p)).rows[0].r;
   const due = await call('select svc_social_watch_due($1) as r', [limit]);
-  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, skipped: 0, why: {}, club: 0, steps: [], changed: [], failed: [], conflict: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 }, ta: { due: 0, ok: 0, gone: 0, blocked: 0, error: 0, excluded: 0, skipped: 0 } }, hit = new Map(), refused = new Map();
+  const out = { due: due.length, ok: 0, gone: 0, blocked: 0, error: 0, empty: 0, excluded: 0, skipped: 0, why: {}, club: 0, clubPages: 0, steps: [], changed: [], failed: [], conflict: [], retry: { n: 0, ok: 0, bad: 0, blocked: 0 }, ta: { due: 0, ok: 0, gone: 0, blocked: 0, error: 0, excluded: 0, skipped: 0 } }, hit = new Map(), refused = new Map();
   const reps = [], info = new Map();   // info: 来源 id → 页面上的俱乐部资料（库里有 20270194 才交）
   for (const s of due) {
     let host = ''; try { host = new URL(s.url).host } catch { /* 抓取时记 error */ }
@@ -46,7 +47,7 @@ export async function run(db, { page = createFetcher(), dry = false, accept = fa
       notes = notices(r.html);
       if (!f.length) out.empty++;
       Object.assign(rep, { facts: f }, f.length ? { hash: factsHash(f) } : {}, ph ? { phone: ph } : {});
-      if (club && !gov && s.kind === 'club_site') { const c = contacts(r.html); if (c.email || c.social || ph) info.set(s.id, { id: s.id, ...c, ...(ph ? { phone: ph } : {}), ...(runId ? { run: runId } : {}) }) }
+      if (club && !gov && s.kind === 'club_site') { out.clubPages++; const c = contacts(r.html); if (c.email || c.social || ph) info.set(s.id, { id: s.id, ...c, ...(ph ? { phone: ph } : {}), ...(runId ? { run: runId } : {}) }) }
     } else out.failed.push(`${s.venue}（${r.status}）`);
     reps.push({ s, rep, notes });
   }
@@ -90,7 +91,9 @@ const sum = w => Object.values(w).reduce((a, n) => a + n, 0);
 export function summary(out, h, dry) {
   const alerts = [];
   if (h.overdue > 0) alerts.push(`${h.overdue} 场过期超过 14 天没复核`);
-  if (h.pending_oldest_days > 7) alerts.push(`待审队列最老的一条放了 ${h.pending_oldest_days} 天`);
+  // 库里有 20270307 就只看要先处理的（球友提交、和上线场次有关的）：导入积压不占掉每周那个「需要复核」
+  const q = h.queue;
+  if (q ? q.oldest_days > 7 : h.pending_oldest_days > 7) alerts.push(q ? `要先处理的待审 ${q.n} 条（球友提交、或和上线场次有关），最老的放了 ${q.oldest_days} 天` : `待审队列最老的一条放了 ${h.pending_oldest_days} 天`);
   if (h.problems.active_without_times || h.problems.active_on_closed_venue) alerts.push(`上线数据有问题：没有时间规则 ${h.problems.active_without_times} 场、挂在停用球场 ${h.problems.active_on_closed_venue} 场`);
   const s = h.sessions;
   const lines = [
@@ -108,7 +111,7 @@ export function summary(out, h, dry) {
     out.steps?.length ? `- ❌ 结果没写进库：${out.steps.join('、')}（页面读到了，写库出错；原因见下一行，多半是迁移没跑或采集角色没授权）` : '',
     out.failed.length ? `- 没抓到：${out.failed.slice(0, 20).join('、')}` : '',
     `- 活动：上线 ${s.active}（新鲜 ${h.fresh.fresh}、偏旧 ${h.fresh.aging}、过期不列 ${h.fresh.stale}）· 草稿 ${s.draft} · 暂停 ${s.paused} · 季节停 ${s.seasonal_off}`,
-    `- 待办：14 天内要复核 ${h.due} 场 · 待审 ${h.pending} 条 · 上线球场缺电话 ${h.venues_without_phone} 家`,
+    `- 待办：14 天内要复核 ${h.due} 场 · 待审 ${h.pending} 条${q ? `（要先处理 ${q.n} 条）` : ''} · 上线球场缺电话 ${h.venues_without_phone} 家`,
     alerts.length ? `\n**要人处理**：${alerts.join('；')}。后台「待审核」页。` : '',
   ].filter(Boolean);
   return { text: lines.join('\n'), alerts };
@@ -155,9 +158,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         out(ok ? 0 : 1, `## Club Social 改页演练（测试库）\n` + (!c ? '- ❌ 没有合适的来源（要有上线场次、上次读到过）' : `- 来源：${c.venue}（场次编号 ${c.no}）${c.url}\n- ${ok ? `✅ ${c.undo ? '去掉假场次一行，页面改回原样' : '多了一行假场次'}，已进待审核，抓取批次 ${runId}` : `❌ 没进待审核：${c.out.failed.join('、') || '和上次一样'}`}`));
       }
       const r = await run(db, { dry, runId, club: await has('svc_social_club_report(jsonb)'), reads: await has('svc_social_session_reads(jsonb)'), web: await has('svc_social_website_candidates(text)'), accept: !!process.env.NBQ_SOCIAL_ACCEPT });
-      const h = (await db.query('select svc_social_health() as r')).rows[0].r, s = summary(r, h, dry);
+      const h = (await db.query('select svc_social_health() as r')).rows[0].r;
+      if (await has('svc_social_watchdog()')) h.queue = (await db.query('select svc_social_watchdog() as r')).rows[0].r.queue;
+      const s = summary(r, h, dry);
       if (!dry && !(await db.query("select to_regprocedure('svc_collector_run(jsonb)') is null as x")).rows[0].x)   // 记账 = 心跳；迁移 20270172 没跑的库跳过
         await db.query('select svc_collector_run($1::jsonb)', [JSON.stringify({ collector: 'social_watch', status: beat(r), counts: { due: r.due, ok: r.ok, gone: r.gone, blocked: r.blocked, skipped: r.skipped, error: r.error, excluded: r.excluded, changed: r.changed.length, tripped: r.tripped } })]);
+      // 俱乐部资料检查自己的心跳：读到过俱乐部网页才记（没有到期的不算跑过），每日检查看它超没超期
+      if (!dry && r.clubPages && await has('svc_collector_run(jsonb)'))
+        await db.query('select svc_collector_run($1::jsonb)', [JSON.stringify({ collector: 'social_club', status: clubBeat(r), counts: { pages: r.clubPages, proposed: r.club } })]);
       if (s.alerts.length && !dry && process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'alert=1\n');
       await db.end();
       out(broken(r) ? 1 : 0, s.text + (broken({ ...r, steps: [] }) && !r.tripped ? '\n\n❌ 过半来源没读到或全部被拒，先看网络、网址和脚本' : ''));
