@@ -475,7 +475,7 @@
 ## 6. 邀约
 
 ### POST /api/invites `{to_user, starts_at, ends_at, venue_id | venue_name, game_type: singles|rally, note ≤ 30}` · `api_invite(…)`
-- 检查（顺序）：前置三关（action = invite，target = to_user）→ 不能约自己 422 `invite_self` → 屏蔽 403 `blocked` → 对方「谁可以约我」：none 403 `invite_closed` / played 且没一起打过 403 `invite_played_only` → 对方对我「少遇到」403 `invite_closed`（对方不知道，记 less_effect type=invite）→ 今天已约 2 位新球友 429 `invite_new_limit` → 今天已发 3 个 429 `invite_daily_limit` → 30 天内被同一人婉拒 2 次 403 `invite_declined_twice`（同时记风险信号 invite_declined）→ 已有进行中的邀约 409 `invite_pending` → 时间：接下来 7 天、6:00–21:30、时长 1 / 1.5 / 2 小时 422 `time_out_of_range`
+- 检查（顺序）：前置三关（action = invite，target = to_user）→ 不能约自己 422 `invite_self` → 屏蔽 403 `blocked` → 对方「谁可以约我」：none 403 `invite_closed` / played 且没一起打过、也不是扫码球友 403 `invite_played_only` → 对方对我「少遇到」403 `invite_closed`（对方不知道，记 less_effect type=invite）→ 今天已约 2 位新球友（没一起打过、也不是扫码球友）429 `invite_new_limit` → 今天已发 3 个 429 `invite_daily_limit` → 30 天内被同一人婉拒 2 次 403 `invite_declined_twice`（同时记风险信号 invite_declined）→ 已有进行中的邀约 409 `invite_pending` → 时间：接下来 7 天、6:00–21:30、时长 1 / 1.5 / 2 小时 422 `time_out_of_range`
 - 写入：invites（expires_at = 48 小时后）
 - 通知：对方 invite
 - 事件：invite_send（前端）

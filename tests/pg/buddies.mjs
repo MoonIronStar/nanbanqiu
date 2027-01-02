@@ -1,6 +1,6 @@
 // 球友（#110 PR-A）：当面扫码加球友 —— api_buddy_request / api_buddy_respond / api_buddy_remove / api_buddies 的规则、权限、不泄露「被忽略」。
 //   调用方式和 pg/rackets 一样：begin; set local role nbq_user; set_config('nbq.uid', …); select api_…; commit
-import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
+import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
@@ -118,9 +118,49 @@ try {
   T('删除不通知对方', +(await q(`select count(*) from notifications where user_id=$1`, [E])).rows[0].count === before);
   r = await as(D, 'select api_buddy_remove($1)', [E]); T('重复删除不报错', r.ok, r);
 
+  // —— PR-A2（#110，SMG562 11-10 拍板）：球友之间可以互相约球，不能私信 —— 约球按「一起打过」对待，屏蔽 / 关闭邀约 / 少遇到照样拦
+  { const [I, J, K, N1, N2, N3, LESS, BLK, BLK2, OFF] = [50, 51, 52, 53, 54, 55, 56, 57, 58, 59].map(id);
+    for (const u of [I, J, K, N1, N2, N3, LESS, BLK, BLK2, OFF]) await q(`insert into users(id,phone_e164,nickname,utr,pact_accepted_at) values ($1,$2,$3,5,now())`, [u, '+6140002' + u.slice(-4), 'I' + u.slice(-2)]);
+    const inv = async (from, to) => as(from, `select api_invite(jsonb_build_object('to_user',$1::text,'venue_name','Invite TC','game_type','singles','starts_at',t.s,'ends_at',t.s + interval '90 minutes')) from (select (((now() at time zone 'Australia/Melbourne')::date + 1) + time '18:00') at time zone 'Australia/Melbourne' as s) t`, [to]);
+    const link = (a, b) => q(`insert into buddies(user_a,user_b) values (least($1::uuid,$2::uuid),greatest($1::uuid,$2::uuid)) on conflict do nothing`, [a, b]);
+    const wipe = () => q(`delete from invites`);
+    const from = (u, v) => q(`update users set invite_from=$2 where id=$1`, [u, v]);
+    await from(J, 'played');
+    r = await inv(I, J); T('A2：不是球友、没打过，对方「一起打过的」→ invite_played_only', !r.ok && r.err === 'invite_played_only', r);
+    await ask(I, J).then(x => respond(J, x.v.id, 'ignore')); r = await inv(I, J); T('A2：申请被忽略不算球友 → 仍是 invite_played_only', !r.ok && r.err === 'invite_played_only', r);
+    await link(I, J);
+    r = await inv(I, J); T('A2：扫码球友，对方「一起打过的」→ 能约', r.ok, r); await wipe();
+    await from(I, 'played'); r = await inv(J, I); T('A2：反过来也能约（两个方向都算）', r.ok, r); await from(I, 'all'); await wipe();
+    // 名额：约球友不占「每天 2 位新球友」，名额用完也还能约球友；新球友自己的上限不变
+    r = [await inv(I, J), await inv(I, N1), await inv(I, N2)]; T('A2：约过球友后还能约 2 位新球友', r.every(x => x.ok), r); await wipe();
+    r = [await inv(I, N1), await inv(I, N2)]; T('A2：先约 2 位新球友', r.every(x => x.ok), r);
+    r = await inv(I, N3); T('A2：第 3 位新球友 → invite_new_limit', !r.ok && r.err === 'invite_new_limit', r);
+    r = await inv(I, J); T('A2：新球友名额用完，仍能约球友', r.ok, r);
+    r = await inv(I, K); T('A2：每天 3 个的总上限不变（第 4 个不行）', !r.ok, r); await wipe();
+    // 反例：是球友也照样拦
+    for (const u of [LESS, BLK, BLK2, OFF]) await link(I, u);
+    await q(`insert into player_prefs(user_id,target_id,pref) values ($1,$2,'less')`, [LESS, I]);
+    r = await inv(I, LESS); T('A2：球友对我设了少遇到 → invite_closed', !r.ok && r.err === 'invite_closed', r);
+    await q(`insert into blocks(blocker_id,blocked_id) values ($1,$2),($3,$1)`, [I, BLK, BLK2]);
+    r = await inv(I, BLK); T('A2：我设了不再碰面的球友 → blocked', !r.ok && r.err === 'blocked', r);
+    r = await inv(I, BLK2); T('A2：对方设了不再碰面的球友 → invite_closed（看不出来）', !r.ok && r.err === 'invite_closed', r);
+    await from(OFF, 'none'); r = await inv(I, OFF); T('A2：球友暂不接受邀约 → invite_closed', !r.ok && r.err === 'invite_closed', r);
+    T('A2：被拦的都没有写进邀约', +(await q('select count(*) from invites')).rows[0].count === 0);
+    // 私信不放宽：新账号主动找没一起打过的人，每天 3 位，球友也算在内
+    const dm = async to => { const t = await as(I, 'select api_thread_dm($1)', [to]); return t.ok ? as(I, `select api_message_send($1,'hi')`, [t.v]) : t };
+    r = [await dm(N1), await dm(N2), await dm(N3)]; T('A2：新账号先给 3 位没打过的人发私信', r.every(x => x.ok), r);
+    r = await dm(J); T('A2：第 4 位是扫码球友，私信照旧被限（私信规则没放宽）', !r.ok && !/permission/.test(r.err), r);
+    await q(`update users set status='limited', status_since=now() where id=$1`, [I]);
+    r = await inv(I, J); T('A2：受限账号约没打过的球友仍不行', !r.ok && r.err === 'account_limited', r);
+    r = await dm(J); T('A2：受限账号给没打过的球友发私信仍不行', !r.ok && r.err === 'account_limited', r);
+    await q(`update users set status='active' where id=$1`, [I]);
+    r = await as(I, 'select api_buddy_remove($1)', [J]); r = await inv(I, J); T('A2：删除球友后 → 又是 invite_played_only', !r.ok && r.err === 'invite_played_only', r);
+    for (const role of ['nbq_user', 'nbq_viewer', 'nbq_admin']) T(`A2：${role} 不能直接调 nbq_invite_known`, (await q(`select coalesce(has_function_privilege($1, to_regprocedure('nbq_invite_known(uuid,uuid)'), 'execute'), true) v`, [role])).rows[0].v === false);
+    await q(`delete from buddies where $1 in (user_a,user_b)`, [I]); }
+
   // —— 迁移可重复运行
   const src = async f => (await q(`select prosrc from pg_proc where proname=$1`, [f])).rows.map(r => r.prosrc).join('\n---\n');
-  const fnBefore = {}; for (const f of ['risk_values', 'job_anonymize_deleted', 'api_card_by_no', 'api_buddy_request', 'api_buddy_respond', 'api_buddies', 'buddy_stats']) fnBefore[f] = await src(f);
+  const fnBefore = {}; for (const f of ['risk_values', 'job_anonymize_deleted', 'api_card_by_no', 'api_buddy_request', 'api_buddy_respond', 'api_buddies', 'buddy_stats', 'api_invite', 'nbq_invite_known']) fnBefore[f] = await src(f);
   const errs2 = loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261108_buddies.sql'));
   // #377：job_anonymize_deleted 后来被 20261121_racket_series 重新定义；旧迁移重跑会退回旧版，所以按顺序再跑新迁移，才与 schema.sql 一致
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20261121_racket_series.sql'));
@@ -131,6 +171,7 @@ try {
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20270117_no_meet_dm.sql'));   // 不再碰面 N1b：api_buddy_request 对被设的人改成「已发出」
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20270118_no_meet_dm_fix.sql'));   // N1b 修订：api_buddies 只在设的人那边隐藏、被设路径加上限
   loadSchema(c, 'nbq', path.join(DIR, 'server', 'migrations', '20270161_venue_social_corrections.sql'));   // Club Social 纠错：job_anonymize_deleted 清更正备注
+  { const M = path.join(DIR, 'server', 'migrations', '20270306_buddies_invite.sql'), e = fs.existsSync(M) ? [...loadSchema(c, 'nbq', M), ...loadSchema(c, 'nbq', M)] : ['没有迁移文件']; T('A2：迁移连跑两遍无错误', !e.length, e) }   // #110 PR-A2：api_invite 把扫码球友按「一起打过」对待
   for (const f of Object.keys(fnBefore)) T(`迁移里的 ${f} 与 schema.sql 一字不差`, (await src(f)) === fnBefore[f]);
   T('迁移后 risk_events 仍接受 buddy_ignored', (await q(`insert into risk_events(user_id,kind,ref) values ($1,'buddy_ignored','x') returning id`, [A])).rowCount === 1); T('迁移在已有库上再跑一遍无错误', !errs2.length, errs2.slice(0, 3));
   T('再跑一遍后数据还在', ids((await list(A)).buddies, 'user_id') === B && +(await q('select count(*) from buddies')).rows[0].count === 1);
