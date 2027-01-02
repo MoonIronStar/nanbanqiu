@@ -11,6 +11,7 @@ T('没人看过的：进待办，写明没有显示', find(rep('2027-01-03', unr
 T('30 天内到期：第 89 天不提醒，第 90 天提醒', !find(rep('2027-04-01'), 'competitions/demo-weekend') && find(rep('2027-04-02'), 'competitions/demo-weekend')?.state === 'due');
 T('过了 14 天宽限：写成已经不显示', find(rep('2027-05-17'), 'competitions/demo-weekend')?.state === 'gone' && find(rep('2027-05-16'), 'competitions/demo-weekend')?.state === 'due' && /已经不显示/.test(rep('2027-05-17').text));
 T('临近开放 45 天起按 30 天算', !find(rep('2027-01-29'), 'seasons/demo-weekend-2027-winter') && find(rep('2027-01-30'), 'seasons/demo-weekend-2027-winter')?.state === 'due');
+T('开放后离截止还很远的长时间窗照样按 30 天算（和页面同判据，页面已经不显示的要提醒）', find(rep('2027-03-20', d => { const s = d.seasons[0]; s.facts.starts.value = '2027-06-10'; s.windows[0].facts.closes.value = '2027-05-30' }), 'seasons/demo-weekend-2027-winter')?.state === 'gone');
 T('每条四样：链接、看哪一行、我们写的、为什么', /- \[ \] \[演示周末赛\]\(https:\/\/a\.example\.org\/dates\) · 看「日期表第一行」\n  - 我们写的：.*费用 \$55\/team\n  - /.test(rep('2027-01-03', unread).text), rep('2027-01-03', unread).text);
 T('俱乐部的日子写明是俱乐部交队', /俱乐部交队截止 2027-03-25/.test(rep('2027-03-10').text));
 T('每个字段都有中文名', !/undefined/.test(rep('2027-03-10', unread).text));

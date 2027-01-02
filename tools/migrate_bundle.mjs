@@ -9,6 +9,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { readSchema, schemaParts, schemaDirIssues } from '../tests/lib/schema.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), D = path.join(ROOT, 'server', 'migrations');
+{ const bad = process.argv.slice(2).find(a => !/^--(all|fold-schema)$/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只有 --all / --fold-schema）。没有写文件。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
 // 折回（Issue #1865 第 2 步 ④）：写完回读一致才删小文件；有名字不合规的文件就整个不动（折进去会变成没有对应迁移的结构）
 if (process.argv.includes('--fold-schema')) {
   const bad = schemaDirIssues(ROOT), parts = schemaParts(ROOT);

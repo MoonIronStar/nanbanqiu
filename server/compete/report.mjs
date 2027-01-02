@@ -18,18 +18,21 @@ const show = v => Array.isArray(v) ? v.join('、') : v && typeof v === 'object' 
 export function groups(d, today) {
   const src = new Map(d.sources.map(s => [s.id, s])), out = [];
   for (const layer of Object.keys(LIFE)) for (const x of d[layer]) {
-    const boxes = [['', x.facts], ...(x.windows || []).map(w => [(w.audience === 'club' ? '俱乐部交队' : '报名') + (w.note ? `（${w.note}）` : ''), w.facts])], by = new Map();
-    for (const [pre, box] of boxes) for (const [k, f] of Object.entries(box || {})) {
+    // 时间窗开放前 45 天到截止当天按 30 天算：和页面（0660 cpWinLife）同一个判据，长时间窗开放后不能又按 120 天算
+    const hot = w => { const o = (w.facts?.opens || w.facts?.closes)?.value, c = (w.facts?.closes || w.facts?.opens)?.value; return !!o && diffDays(today, o) <= 45 && today <= c };
+    const boxes = [['', x.facts], ...(x.windows || []).map(w => [(w.audience === 'club' ? '俱乐部交队' : '报名') + (w.note ? `（${w.note}）` : ''), w.facts, hot(w)])], by = new Map();
+    for (const [pre, box, near] of boxes) for (const [k, f] of Object.entries(box || {})) {
       const e = x.evidence[f.ev]; if (!e || e.origin === 'common') continue;
       const g = by.get(f.ev) || { id: `${layer}/${x.id}`, name: layer === 'seasons' ? `${d.competitions.find(c => c.id === x.competition)?.name || ''} · ${x.name}` : x.name, src: src.get(e.source), link: x.link, where: e.where, on: e.checked_on, vals: [], need: 0, shown: 0, life: LIFE[layer], date: null };
       const pub = publishable(k, f, e, g.src), date = ['opens', 'closes', 'starts', 'ends'].includes(k) ? f.value : null;
       g.vals.push(`${pre}${WORD[k]} ${show(f.value)}${f.issue ? `（${f.issue}）` : ''}`);
       if (pub) g.shown++; else g.need++;
       if (date && date >= today && (!g.date || date < g.date)) g.date = date;
+      if (near) g.hot = true;
       by.set(f.ev, g);
     }
     for (const g of by.values()) {
-      if (x.windows?.length && g.date && diffDays(today, g.date) <= 45) g.life = NEAR;
+      if (g.hot || (x.windows?.length && g.date && diffDays(today, g.date) <= 45)) g.life = NEAR;
       g.left = g.life - diffDays(g.on, today);   // 还剩几天要复核；负的 = 已过
       g.state = g.need ? 'need' : g.left < -GRACE ? 'gone' : g.left <= 30 ? 'due' : 'ok';
       out.push(g);

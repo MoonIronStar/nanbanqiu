@@ -43,7 +43,8 @@ try {
   const V1 = (await q(`insert into venues(name, short_name, suburb, location) values ('Near Courts','Near','Glen Iris', st_makepoint(145.05,-37.86)::geography) returning id`))[0].id;
   await q(`insert into venues(name, short_name, suburb, location) values ('Next Courts','Next','Camberwell', st_makepoint(145.07,-37.84)::geography), ('Far Courts','Far','Werribee', st_makepoint(144.66,-37.90)::geography)`);
   const day = async i => (await q(`select (city_today('melb') + $1::int)::text d`, [i]))[0].d;
-  const d1 = await day(1), d2 = await day(2), d3 = await day(3), d4 = await day(4), d5 = await day(5), past = await day(-1);
+  // 配对用例一律用后天（d2）起的日子：22 点后库里有意不配明早的时段（20270301 的 nbq_avail_wake），用「明天」会让测试在当地 22–24 点必红。明天的规则在下面「夜里不配太早的时段」单独测
+  const d2 = await day(2), d3 = await day(3), d4 = await day(4), d5 = await day(5), past = await day(-1);
   const near = { lat: -37.86, lng: 145.05 }, far = { lat: -33.87, lng: 151.21 };
   const S = (d, p) => ({ day: d, part: p });
   const set = (k, slots, loc = near) => call('PUT', '/api/avail', tk[k], { city: 'melb', slots, ...loc });
@@ -57,25 +58,25 @@ try {
   let r = await call('GET', '/api/avail?city=melb', null); T('没登录读不到', r.s === 401, r);
   r = await call('PUT', '/api/avail', null, { city: 'melb', slots: [] }); T('没登录不能存', r.s === 401, r);
   r = await call('PUT', '/api/avail', 'bad.token.x', { city: 'melb', slots: [] }); T('令牌坏了不能存', r.s === 401, r);
-  r = await set('A', [S(d1, 7)]); T('段写错 → invalid', r.s === 422 && r.j.error === 'invalid', r);
+  r = await set('A', [S(d2, 7)]); T('段写错 → invalid', r.s === 422 && r.j.error === 'invalid', r);
   r = await set('A', 'x'); T('slots 不是数组 → invalid', r.j.error === 'invalid', r);
-  r = await set('A', Array.from({ length: 36 }, () => S(d1, 1))); T('超过 35 个 → invalid', r.j.error === 'invalid', r);
-  r = await set('A', [S(d1, 1)], { lat: 200, lng: 0 }); T('经纬度离谱 → invalid', r.j.error === 'invalid', r);
-  r = await set('A', [S(d1, 1), S(past, 1), S(await day(7), 1)]); T('能存', r.s === 200 && r.j.matched === 0, r);
+  r = await set('A', Array.from({ length: 36 }, () => S(d2, 1))); T('超过 35 个 → invalid', r.j.error === 'invalid', r);
+  r = await set('A', [S(d2, 1)], { lat: 200, lng: 0 }); T('经纬度离谱 → invalid', r.j.error === 'invalid', r);
+  r = await set('A', [S(d2, 1), S(past, 1), S(await day(7), 1)]); T('能存', r.s === 200 && r.j.matched === 0, r);
   T('过去的、超出 7 天的丢掉', (await q(`select count(*)::int n from avail_slots`))[0].n === 1);
   T('位置只存两位小数', (await q(`select lat::text, lng::text from avail_slots limit 1`))[0].lng === '145.05');
-  let s = await state('A'); T('读回自己的时间', s.slots.length === 1 && s.slots[0].day === d1 && s.slots[0].part === 1 && !s.intro && !s.off, s);
-  await add('P', 5.0, { pact: false }); r = await set('P', [S(d1, 1)]); T('没同意球友约定 → pact_required', r.j.error === 'pact_required', r);
+  let s = await state('A'); T('读回自己的时间', s.slots.length === 1 && s.slots[0].day === d2 && s.slots[0].part === 1 && !s.intro && !s.off, s);
+  await add('P', 5.0, { pact: false }); r = await set('P', [S(d2, 1)]); T('没同意球友约定 → pact_required', r.j.error === 'pact_required', r);
 
   // —— 有人也想打 ——
-  let pr = await peers('B'); T('水平距离过关：看得到时段', pr.peers.length === 1 && pr.peers[0].day === d1 && pr.peers[0].part === 1, pr);
+  let pr = await peers('B'); T('水平距离过关：看得到时段', pr.peers.length === 1 && pr.peers[0].day === d2 && pr.peers[0].part === 1, pr);
   T('只给时段，不给人数和是谁', Object.keys(pr.peers[0]).join() === 'day,part', pr.peers[0]);
   T('离得远看不到', (await peers('B', far)).peers.length === 0);
   await add('X', 9.0); T('水平差太多看不到', (await peers('X')).peers.length === 0);
   T('自己的时间不算', (await peers('A')).peers.length === 0);
 
   // —— 撮合 ——
-  r = await set('B', [S(d1, 1)]); T('B 保存就配上', r.j.matched === 1, r);
+  r = await set('B', [S(d2, 1)]); T('B 保存就配上', r.j.matched === 1, r);
   let a = await state('A'), b = await state('B');
   T('两人各看到一条引荐', a.intro && b.intro && a.intro.id === b.intro.id && a.intro.other.id === who.B && b.intro.other.id === who.A, a);
   T('对方只给卡片字段', !('phone_e164' in a.intro.other) && !('wechat_id' in a.intro.other) && a.intro.other.utr !== undefined, a.intro.other);
@@ -84,7 +85,7 @@ try {
   T('成局前不给球场', Array.isArray(a.intro.courts) && !a.intro.courts.length && a.intro.area === 'Glen Iris', a.intro);
   T('两人各收到一条引荐提醒', (await kinds('A')).join() === 'avail_intro' && (await kinds('B')).join() === 'avail_intro', [await kinds('A'), await kinds('B')]);
   const id = a.intro.id;
-  r = await set('A', [S(d1, 1), S(d2, 1)]); T('已有待回应的引荐时不再配第二条', r.j.matched === 0, r);
+  r = await set('A', [S(d2, 1), S(d3, 1)]); T('已有待回应的引荐时不再配第二条', r.j.matched === 0, r);
   await add('O', 5.0); r = await answer('O', id, 'yes'); T('别人的引荐 → 404', r.s === 404, r);
   r = await answer('A', id, 'maybe'); T('回答写错 → invalid', r.j.error === 'invalid', r);
   const before = JSON.stringify((await state('B')).intro);
@@ -437,6 +438,20 @@ try {
     await clean(); await q(`insert into invites(from_user, to_user, starts_at, ends_at, venue_id, game_type, status, decline_reason, responded_at) values ($1,$2,(city_today('melb') + time '10:00') at time zone 'Australia/Melbourne' + interval '2 days',(city_today('melb') + time '11:00') at time zone 'Australia/Melbourne' + interval '2 days',$3,'singles','declined',$4,now())`, [who.A, who.B, V1, why]);
     await set('A', [S(d2, 2)]); r = await set('B', [S(d2, 2)]); T(`P7 邀约回 ${why} ${want ? '可配' : '不配'}`, r.j.matched === (want ? 1 : 0), r);
   }
+  // 夜里不配太早的时段：回应截止（开打前 2 小时）前要留出至少 1 小时白天（8–22 点）。
+  //   钟点不能等真到 22 点：在一个事务里把两个函数源码里的 now() 换成指定钟点再调用，最后回滚，库里的函数不变；用的仍是迁移里的原文
+  const matchAt = async (clock, dayOff, part) => { await clean(); const cl = await admin.connect();
+    try { await cl.query('begin');
+      const at = (await cl.query(`select (city_today('melb') + $1::time) at time zone 'Australia/Melbourne' t`, [clock])).rows[0].t.toISOString();
+      for (const sig of ['nbq_avail_wake(text)', 'nbq_avail_match(uuid,text)']) { const src = (await cl.query('select pg_get_functiondef($1::regprocedure) d', [sig])).rows[0].d;
+        if (!src.includes('now()')) throw new Error(sig + ' 里没有 now()，换钟点的办法失效'); await cl.query(src.replaceAll('now()', `timestamptz '${at}'`)) }
+      for (const k of ['A', 'B']) await cl.query(`insert into avail_slots(user_id, city, day, part, lat, lng) values ($1,'melb',city_today('melb') + $2::int,$3,$4,$5)`, [who[k], dayOff, part, near.lat, near.lng]);
+      return (await cl.query(`select nbq_avail_match($1,'melb') n`, [who.B])).rows[0].n;
+    } finally { await cl.query('rollback'); cl.release() } };
+  for (const [clock, dayOff, part, want, name] of [['21:59', 1, 1, 1, '21:59 配明天 9:00'], ['22:00', 1, 1, 0, '22:00 起不配明天 9:00'], ['23:59', 1, 1, 0, '23:59 不配明天 9:00'],
+    ['22:30', 1, 0, 0, '22:30 不配明天 6:00'], ['22:30', 1, 2, 1, '22:30 照配明天 14:00'], ['22:30', 2, 1, 1, '22:30 照配后天 9:00'],
+    ['00:15', 0, 1, 0, '00:15 不配当天 9:00'], ['00:15', 0, 2, 1, '00:15 照配当天 14:00'], ['00:15', 1, 1, 1, '00:15 照配明天 9:00']]) {
+    const n = await matchAt(clock, dayOff, part); T(`夜里不配太早的时段：${name}`, n === want, n) }
   // 距离：没给位置用主 Club；两样都没有不配
   const V2far = (await q(`select id from venues where name = 'Far Courts'`))[0].id;
   await clean(); await set('A', [S(d2, 2)], {}); r = await set('B', [S(d2, 2)]); T('没位置也没主 Club → 不配', r.j.matched === 0, r);

@@ -4,8 +4,11 @@
 #   bash tools/integration_preview.sh --dry <PR 号> …          只演练：本地合并看有没有冲突，不推
 # 合不上的 PR（冲突）跳过并列出，不会卡住其余；临时分支从来不合进 main（合并仍走各自的 PR），不强推、不删分支。
 set -u
-R=$(node "$(dirname "$0")/lib/repo.mjs"); DRY=0; [ "${1:-}" = "--dry" ] && { DRY=1; shift; }
-[ $# -ge 1 ] || { echo "用法：bash tools/integration_preview.sh [--dry] <PR 号> …"; exit 2; }
+DRY=0; PRS=()
+# 01-02：参数认不出就退出 2，绝不当默认动作往下走（同 pr_merge.sh 误合 #2231；守卫 unit/tool_args）；--dry 写在哪都认
+for a in "$@"; do case "$a" in --dry|--check) DRY=1;; ''|*[!0-9]*) echo "❌ 不认识的参数：${a:-（空）}（只有 --dry 和 PR 号）。没有推送。"; exit 2;; *) PRS+=("$a");; esac; done
+[ ${#PRS[@]} -ge 1 ] || { echo "用法：bash tools/integration_preview.sh [--dry] <PR 号> …"; exit 2; }
+set -- "${PRS[@]}"; R=$(node "$(dirname "$0")/lib/repo.mjs")
 cd "$(dirname "$0")/.."
 [ -z "$(git status --porcelain)" ] || { echo "工作区不干净，先提交或放一边"; exit 1; }
 git fetch -q origin main; B="integration/$(TZ=Australia/Melbourne date +%m%d-%H%M)"
