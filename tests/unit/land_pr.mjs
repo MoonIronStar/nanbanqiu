@@ -90,6 +90,7 @@ for (const [name, red, code] of [['CI 红', '❌ tests：completed failure', 1],
   later(() => stopped(red), r => T(`停下（${name}）→ 打印相关待办，退出码 ${code}`, r.status === code && /相关的未完成待办[\s\S]*stub-todo/.test(r.out) && /--brief --grep/.test(r.out), r));
 // 台账 R047：失败留一行记录，成功不记
 later(() => stopped('❌ tests：completed failure'), r => T('停下 → 本机记一行 PR 号、退出码、阶段', /^\S+ pr=9 rc=1 阶段=合并检查\n$/.test(r.failLog), r));
+T('land_pr 不用 EXIT trap（bash 3.2 会吞掉 set -u 报错的退出码）', !/^\s*trap .*EXIT/m.test(fs.readFileSync(path.join(ROOT, 'tools/land_pr.sh'), 'utf8')));
 later(() => stopped('✅ ok'), r => T('正常合并 → 不记失败', r.failLog === '', r));
 later(() => stopped('✅ ok'), r => T('正常合并 → 不打印待办', r.status === 0 && !/stub-todo/.test(r.out), r));
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
