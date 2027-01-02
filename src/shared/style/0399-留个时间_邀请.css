@@ -1,0 +1,17 @@
+/* 「留个时间」主动邀请（逛了一圈，0628）：App 标准浮层里放一排日子和那一天的时段行；时段行沿用 0398 的 .av-row，不另画 */
+.avi-body>p{margin:6px 0 16px;font-size:14px;line-height:1.7;color:var(--mut,#667085)}   /* 和空日卡同一句，排在时段上面 */
+.avi-days{display:flex;justify-content:space-between;gap:4px;margin:0 -2px 14px}
+.avi-d{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:56px;padding:6px 0;border:0;border-radius:14px;background:none;font:inherit;color:var(--ink,#1B2620);cursor:pointer}
+.avi-d small{font-size:11px;font-weight:600;color:var(--mut,#667085)}
+.avi-d b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600;transition:background-color .2s,color .2s}
+.avi-d.on b{background:var(--g);color:#fff}
+.avi-d:disabled{opacity:.35;cursor:default}
+.avi-body{margin-bottom:6px}
+.avi-foot{min-height:58px;display:flex;flex-direction:column;justify-content:flex-end}
+.avi-foot .av-note{margin:4px 4px 10px;text-align:center;font-size:12px;color:var(--mut,#667085);animation:av-in .3s both}
+.avi-foot .btn-p{animation:av-in .2s both}
+@media(prefers-reduced-motion:reduce){.avi-d b,.avi-foot *{transition:none!important;animation:none!important}}
+.avi-after .avi-body{text-align:left;margin:4px 0 6px}
+.avi-after .avi-dn{margin:12px 4px 8px;font-size:12px;font-weight:600;color:var(--mut,#667085)}
+.avi-after .avi-dn:first-child{margin-top:0}
+.avi-after .avi-foot{min-height:0}
