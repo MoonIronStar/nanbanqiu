@@ -1,9 +1,9 @@
 /* ===== 比赛页：规则（纯函数，ADR 0041；测试 tests/unit/compete_rules.mjs）=====
  * 输入是 compete.json（server/compete/data.mjs publish 合成，只含可发布的值）和当前时刻，输出页面能画的东西。
  * 页面只画 cpView 的结果：过期的值在这里就没了，检查任务坏掉最多是少显示，不会显示错的。
- * 日期是墨尔本的 'YYYY-MM-DD'，不读手机时区；截止日当天整天有效。 */
+ * 日期是墨尔本的 'YYYY-MM-DD'，时区由页面传城市的（CITY.tz），不读手机时区；截止日当天整天有效。 */
 const CP_LIFE={type:180,comp:120,near:30},CP_GRACE=14,CP_NEAR=45,CP_SOON=7;
-function cpToday(now){const p=new Intl.DateTimeFormat('en-US',{timeZone:'Australia/Melbourne',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now)).reduce((o,x)=>(o[x.type]=x.value,o),{});return p.year+'-'+p.month+'-'+p.day}
+function cpToday(now,tz){const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now)).reduce((o,x)=>(o[x.type]=x.value,o),{});return p.year+'-'+p.month+'-'+p.day}
 const cpDiff=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);   // a 到 b 几天
 // 一个值现在能不能显示：ok / aging（过了复核日 14 天内，注「可能有变」）/ gone。核对日写到未来 = 数据错，不显示
 function cpFresh(f,life,today){if(!f||!f.on)return'gone';const n=cpDiff(f.on,today);return n<-1?'gone':n<=life?'ok':n<=life+CP_GRACE?'aging':'gone'}
@@ -17,7 +17,7 @@ const CP_WHO={player:'个人报名',pair:'搭档报名',club:'俱乐部交队'};
 const cpWinLabel=w=>w.kind==='grading'?'分级测试':CP_WHO[w.audience]||'';
 const cpMonths=ms=>{const s=new Set(ms),out=[];if(s.size===12)return'全年';for(const m of ms){if(s.has(m===1?12:m-1))continue;let e=m;while(s.has(e===12?1:e+1))e=e===12?1:e+1;out.push(m===e?m+' 月':m+'–'+e+' 月')}return out.join('、')};
 function cpKeep(facts,life,today){const out={};for(const k in facts||{}){const s=cpFresh(facts[k],life,today);if(s!=='gone')out[k]={v:facts[k].v,on:facts[k].on,by:facts[k].by,old:s==='aging'}}return out}
-function cpView(doc,now){const today=cpToday(now),F=(x,l)=>cpKeep(x.facts,l,today);
+function cpView(doc,now,tz){const today=cpToday(now,tz),F=(x,l)=>cpKeep(x.facts,l,today);
   const seasons=(doc.seasons||[]).map(x=>{const f=F(x,CP_LIFE.comp),v=k=>f[k]&&f[k].v;
     const windows=(x.windows||[]).map(w=>{const g=cpKeep(w.facts,cpWinLife(w,today),today),o=g.opens&&g.opens.v,c=g.closes&&g.closes.v;
       return o||c?{kind:w.kind,audience:w.audience,label:cpWinLabel(w),note:w.note||'',opens:o||null,closes:c||null,state:cpWinState(o,c,today),old:!!(g.opens&&g.opens.old||g.closes&&g.closes.old)}:null}).filter(Boolean);
