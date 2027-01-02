@@ -236,7 +236,7 @@ try {
     // 球友列表那张卡片（11-07 起页面顶上多了 UTR 卡片，「需要留意」里也会出现昵称，筛选 / 搜索只看列表）
     const list = () => pg.evaluate(() => { const c = [...document.querySelectorAll('#page .card')].find(x => (x.querySelector('.ch b') || {}).textContent === '球友'); return c ? c.innerText : '' });
     await pg.click('#nav [data-pg="users"]');
-    T('7d.1 球友页读到真数据：三个人都在，手机号只显示「•••」加后四位', await until(async () => /列表甲/.test(await page())) && /列表乙/.test(await page()) && /列表丙/.test(await page()) && /••• \d{4}/.test(await page()) && !/\+61499/.test(await page()), await page());
+    T('7d.1 球友页读到真数据：三个人都在，手机号只显示「•••」加后四位', await until(async () => { const l = await list(); return ['列表甲', '列表乙', '列表丙'].every(n => l.includes(n)) }) && /••• \d{4}/.test(await page()) && !/\+61499/.test(await page()), await page());
     T('7d.2 页面没有演示数据（演示球友名不出现）', !/Jason W|Mia L|Daniel/.test(await page()), (await page()).slice(0, 200));
     T('7d.2b UTR 卡片：概况 + 需要留意（甲近 7 天改了 3 次）', await until(async () => /近 7 天改了 3 次/.test(await page())) && /正式 \d+（\d+%）· 自评 \d+/.test(await page()), await page());
     T('7d.2c 列表 UTR 列：自评显示 ≈1.5、关联主页带 ✓，不露主页编号', /UTR ≈1\.5 ✓/.test(await page()) && !/1234567/.test(await page()), await page());
