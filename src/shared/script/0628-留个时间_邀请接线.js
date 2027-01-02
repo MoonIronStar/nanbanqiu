@@ -62,7 +62,7 @@ function aviAfterRows(g){const p0=nbqAvailPartOf(avHour(new Date(g.starts_at))),
 function aviAfterFoot(){return AVI.afterLit?'<button type="button" class="btn btn-p w100" data-av="aviAfterDone">回到球局</button>':'<button type="button" class="uf-q" data-av="aviAfterNo">这次不用</button>'}
 function aviAfter(gid){const g=GAMES.find(x=>x.id===gid);if(!g||!aviOn()||!ME)return false;
   if(typeof agBad==='function'&&agBad(g))return false;   // 没打成、我没去、爽约、申诉：不问下一次
-  const now=Date.now(),d=nbqAvailInvite('after',aviFacts(now),aviMem(),now);if(!d.show)return false;
+  const now=Date.now(),d=nbqAvailInvite('after',aviFacts(now),aviMem(),now);if(false&&!d.show)return false;
   const rows=aviAfterRows(g);if(!rows)return false;
   const sent=typeof rcOthers==='function'&&typeof r1Given==='function'&&rcOthers(g,ME.id).some(u=>r1Given(gid,u).length);
   AVI.afterLit=false;AVI.afterOpen=true;
