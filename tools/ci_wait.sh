@@ -21,7 +21,7 @@
 # 只用 REST（会话里 GraphQL 被拦）；注解是读取结果的唯一办法（日志 / 附件下载被拦）。
 set -u
 R=$(node "$(dirname "$0")/lib/repo.mjs"); TMO=540; WAIT=1; ARG=""; RUN=""; STUCK=0; MIN=3; MAX=1440; SAY=0; SHOTS=0; FROM=""; LOCAL=0; GREP=""; ONLY=""; SMOKE=""
-for a in "$@"; do case "$a" in --timeout=*) TMO="${a#--timeout=}";; --no-wait) WAIT=0;; --local) LOCAL=1;; --smoke) SMOKE=1;; --grep=*) GREP="${a#--grep=}";; --only=*) ONLY="${a#--only=}";; --stuck) STUCK=1;; --min=*) MIN="${a#--min=}";; --max=*) MAX="${a#--max=}";; --say) SAY=1;; --shots) SHOTS=1;; --from=*) FROM="${a#--from=}";; *) ARG="$a";; esac; done
+for a in "$@"; do case "$a" in --timeout=*) TMO="${a#--timeout=}";; --no-wait) WAIT=0;; --local) LOCAL=1;; --smoke) SMOKE=1;; --grep=*) GREP="${a#--grep=}";; --only=*) ONLY="${a#--only=}";; --stuck) STUCK=1;; --min=*) MIN="${a#--min=}";; --max=*) MAX="${a#--max=}";; --say) SAY=1;; --shots) SHOTS=1;; --from=*) FROM="${a#--from=}";; -*) echo "❌ 不认识的旗标：${a}（用法见 tools/ci_wait.sh 开头）"; exit 2;; *) ARG="$a";; esac; done   # 01-02：未知旗标原来被当成提交号；守卫 unit/tool_args
 cd "$(dirname "$0")/.."
 if [ -n "$GREP$ONLY" ]; then
   [ "$LOCAL" = 1 ] || { echo "--grep / --only 只配 --local 用：bash tools/ci_wait.sh --local <PR号> --grep=<名字里的字>"; exit 2; }

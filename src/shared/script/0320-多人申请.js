@@ -26,7 +26,7 @@ function requestsHTML_(c){if(!(c.isHost&&c.pend.length&&!['past','cancelled'].in
   const n=c.pend.length,k=RQ.sort[c.id]||'rec',L=rqSorted(c),open=RQ.open[c.id]||n<=RQ_FOLD+1,show=open?L:L.slice(0,RQ_FOLD);
   return `<div class="sec-t rq-h"><span>申请 · ${n}</span>${n>c.spots?`<span class="rq-sp">还差 ${c.spots} 位</span>`:''}</div>
   ${n>=4?`<div class="rq-sort">${[['rec','推荐'],['time','最早申请'],['lvl','水平接近']].map(([v,l])=>`<button data-rq="sort" data-g="${c.id}" data-v="${v}" class="${k===v?'on':''}">${l}</button>`).join('')}</div>`:''}
-  ${n>c.spots?`<p class="rq-n">人齐后，其余申请会自动结束，对方看到的是「这局已经满员」</p>`:''}
+  ${n>c.spots?`<p class="rq-n">人齐后，其余申请会自动结束，对方看到的是「球局已满员」</p>`:''}
   ${show.map(p=>rqRow(c,p,n>=4)).join('')}
   ${show.length<n?`<button class="rq-more" data-rq="more" data-g="${c.id}">展开其余 ${n-show.length} 位</button>`:''}`}
 if(RQ_WEB)requestsHTML=requestsHTML_;else window.requestsHTML=requestsHTML_;
@@ -60,7 +60,7 @@ const _rqNotify=notify;notify=function(uid,kind,gid,from){
   if(kind==='request'&&ME&&uid===ME.id){const now=Date.now(),b=RQ_BN[gid];
     if(b&&now-b.at<6e5){RQ_MUTE=true;try{return _rqNotify(uid,kind,gid,from)}finally{RQ_MUTE=false}}
     RQ_BN[gid]={at:now};const g=GAMES.find(x=>x.id===gid),c=g&&V(g),pend=c?c.pend.length:0;
-    if(pend>=2){const f=U(from);RQ_TITLE=[`${f.name.split(' ')[0]} 等 ${pend} 人在等你确认`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 还差 ${c.spots} 位`]}}
+    if(pend>=2){const f=U(from);RQ_TITLE=[`${f.name.split(' ')[0]} 等 ${pend} 人待你确认`,`${relDay(c.start)} ${hm(c.start)} · ${c.v.short} · 还差 ${c.spots} 位`]}}
   try{return _rqNotify(uid,kind,gid,from)}finally{RQ_TITLE=null}};
 if(typeof pushBanner==='function'){const _rqBan=pushBanner;pushBanner=function(t,b,f){if(RQ_MUTE)return;if(RQ_TITLE){[t,b]=RQ_TITLE}return _rqBan(t,b,f)}}
 if(typeof deskNotify==='function'){const _rqDesk=deskNotify;deskNotify=function(t,b,f){if(RQ_MUTE)return;if(RQ_TITLE){[t,b]=RQ_TITLE}return _rqDesk(t,b,f)}}
