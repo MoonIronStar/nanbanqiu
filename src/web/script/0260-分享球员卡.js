@@ -51,8 +51,8 @@ function nbqWebProfile(){
   NP.ntrp=NP_LV.some(x=>x[1]===NP.ntrp)?NP.ntrp:3;
   openModal(`<div class="m-b"><div class="m-t">欢迎来到南伴球 👋</div>
   ${npProfileFields()}
-  <div id="npErr" style="color:var(--red);font-size:13px;margin-top:6px"></div><div style="height:12px"></div><button class="btn btn-p w100" data-a="npDone" data-v3="1">开始约球</button>
-  <div class="fine">点「开始约球」，即表示你已年满 18 岁，并同意${legalLinks()}，以及<a href="#" role="button" data-nfpact>《球友约定》</a><div id="nfPact" hidden>${pactHTML(true)}</div></div></div>`,'sm');
+  <div id="npErr" style="color:var(--red);font-size:13px;margin-top:6px"></div><div style="height:12px"></div><button class="btn btn-p w100" data-a="npDone" data-v3="1">${qjCta()}</button>
+  <div class="fine">点「${qjCta()}」，即表示你已年满 18 岁，并同意${legalLinks()}，以及<a href="#" role="button" data-nfpact>《球友约定》</a><div id="nfPact" hidden>${pactHTML(true)}</div></div></div>`,'sm');
   const m=$('#modal'),a=m.querySelector('[data-nfpact]'),pc=m.querySelector('#nfPact');npProfileBind(m);
   a.addEventListener('click',e=>{e.preventDefault();pc.hidden=!pc.hidden});
   m.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.target.tagName!=='INPUT'||!m.querySelector('[data-v3]'))return;e.preventDefault();if(e.target.id==='npName')$('#npLast').focus();else m.querySelector('[data-v3]').click()})}   // 回车：昵称 → 姓 → 提交；输入法拼写中的回车（isComposing / 229）是确认候选词，不算

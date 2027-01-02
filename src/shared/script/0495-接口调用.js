@@ -430,6 +430,10 @@ const CLUB_MAX=3;
 const nbqSetClubs=async ids=>nbqNoCustom(ids)?null:nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
 const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}),nbqSay('apply'));
 const nbqJoin=id=>nbqWrite('join'+id,n=>{const b=typeof nbqBoardOf==='function'?nbqBoardOf(id):null;return b?n.post('/api/board/'+b+'/join',{game_id:id}):n.post('/api/games/'+id+'/join')},nbqSay('join'));
+// 一个「加入」（0653）：direct = 发起人开了「不用我确认」且水平合适，走 /join；别的都发申请等确认。刚好被关掉 / 改了水平 / 「少遇到」时服务器不让直接进，改发申请
+const nbqEnterGame=(id,direct,eta)=>nbqWrite('join'+id,async n=>{const u='/api/games/'+id;
+  if(direct){const r=await n.post(u+'/join');if(r.ok||!['join_not_allowed','level_mismatch'].includes(r.code))return r}
+  return n.post(u+'/requests',{message:'',...(eta?{eta}:{})})},nbqSay('apply'));
 const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'),nbqSay('leave'));
 const nbqRemove=(id,uid)=>nbqWrite('rm'+id+uid,n=>n.post('/api/games/'+id+'/players/'+uid+'/remove'),nbqSay('apply'));
 const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'),nbqSay('cancel'));

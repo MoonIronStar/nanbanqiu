@@ -24,7 +24,7 @@ function renderDetail(){
   $('#dBody').innerHTML=b;
   const nav=venMapURL(c.v,'dir'),safe=`<div class="safe"><svg width="14" height="14" style="color:var(--g)"><use href="#i-shield"/></svg>见面前，看看<b data-pact="1">球友约定</b>和<b data-a="safety">安全须知</b></div>`;
   $('#dAct').innerHTML={
-    open:`${lateNote(c)}<button class="btn btn-p" data-a="apply">申请加入</button>`,
+    open:`${lateNote(c)}<button class="btn btn-p" data-a="apply">${NBQ_QUICKJOIN_ON?'加入':'申请加入'}</button>`,
     pending:`<button class="btn btn-s" data-a="leave">撤回申请</button>${safe}`,
     approved:`<div class="row2"><button class="btn btn-s" data-a="ics"><svg><use href="#i-cal"/></svg>加入日历</button>${c.v.tbd?'':`<a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a>`}</div>${+c.start+LATE_JOIN>NOW?'<button class="btn btn-link red" data-a="leave">取消参加</button>':''}${safe}`,
     host:`<button class="btn btn-p" data-a="share"><svg><use href="#i-share"/></svg>分享球局</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame">取消球局</button></div>`,
