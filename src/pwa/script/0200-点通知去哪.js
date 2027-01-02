@@ -44,8 +44,7 @@ function renderCal(items){
   let h=`<div class="dayhead"><b>${UI.day===0?'今天':UI.day===1?'明天':WD[d.getDay()]} · ${d.getMonth()+1}月${d.getDate()}日</b>${LIST_HIDDEN[UI.day]?`<span>只显示最近的 ${DAY_CAP} 局</span>`:''}</div>`;
   const ex=DISC_EXTRA?DISC_EXTRA(UI.day):null;
   if(!items.length&&!ex){if(!(F.levels.size||F.types.size||(F.tags&&F.tags.size))){emptyDay(h);return}
-    const all=api.list(),cnt=o=>all.filter(c=>dOff(c.start)===o&&!c.past).length;let nx=null;for(let k=1;k<7&&nx==null;k++)for(const o of [UI.day+k,UI.day-k])if(o>=0&&o<7&&cnt(o)){nx=o;break}
-    const nd=nx!=null?cwOf(dayAt(nx)):null;$('#calView').innerHTML=h+`<div class="none"><p>当前条件下，这天没有球局</p><button class="none-go" data-a="create" data-ngday="${UI.day}">发起一局</button>${nx!=null?`<button class="none-alt" data-day="${nx}">${nx===0?'今天':nx===1?'明天':WD[nd.getDay()]} ${nd.getMonth()+1}/${nd.getDate()} 有 ${cnt(nx)} 局 ›</button>`:`<button class="none-alt" data-a="fReset">查看全部球局 ›</button>`}</div>`;return}
+    $('#calView').innerHTML=h+`<div class="none"><p>当前条件下，这天没有球局</p><button class="none-go" data-a="create" data-ngday="${UI.day}">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`;return}
   const ended=items.filter(c=>c.past).sort((x,y)=>x.start-y.start);   // 已结束的局默认折叠到当天底部一行（12-01 所有者同意）
   BANDS.forEach(b=>{const list=items.filter(c=>!c.past&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]);if(!list.length)return;
     const ranked=[...list].sort((x,y)=>rank(x)-rank(y)),show=ranked.slice(0,BAND_MAX).sort((x,y)=>x.start-y.start),rest=ranked.slice(BAND_MAX).sort((x,y)=>x.start-y.start),key=UI.day+'-'+b[0],open=UI.exp.has(key);

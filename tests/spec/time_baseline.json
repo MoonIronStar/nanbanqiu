@@ -14,7 +14,7 @@
   "src/admin/script/0240-场边_数据页.js": 3,
   "src/admin/script/0280-场边_待审核.js": 2,
   "src/pwa/script/0030-工具.js": 13,
-  "src/pwa/script/0200-点通知去哪.js": 16,
+  "src/pwa/script/0200-点通知去哪.js": 13,
   "src/pwa/script/0260-分享球员卡.js": 3,
   "src/pwa/script/0290-启动.js": 2,
   "src/shared/script/0030-城市.js": 4,
