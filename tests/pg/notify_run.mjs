@@ -76,7 +76,7 @@ try {
   T('数据库报错（如没权限）：日志带代码和原文，能看出是哪张表', /dispatch_error 42501 permission denied for table invites/.test(logged2), logged2);
   const waits = []; const out = []; const env = { ...VAPID, DB_URL: 'x' };
   T('定时 Worker 入口：有 scheduled 和 fetch，fetch 一律 404', typeof worker.scheduled === 'function' && (await worker.fetch()).status === 404);
-  await worker.scheduled({}, {}, { waitUntil: p => waits.push(p) }); await Promise.all(waits); T('定时 Worker：没配数据库时 scheduled 安静地结束（不抛出）', waits.length === 1);
+  await worker.scheduled({}, {}, { waitUntil: p => waits.push(p) }); await Promise.all(waits); T('定时 Worker：没配数据库时 scheduled 安静地结束（不抛出；通知和澳网闹钟各一个任务）', waits.length === 2);
 } catch (e) { fail++; console.log('FAIL 异常', e.stack || e.message) }
 finally { try { await admin?.end() } catch (_) { } c.stop() }
 console.log(`notify_run: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

@@ -1,0 +1,1 @@
+{"id":"ao-clock-token","title":"澳网数据准点同步：建一个只限本仓库、只有 Actions 读写的 GitHub 令牌，给正式发送程序设密钥 GH_DISPATCH_TOKEN 并部署一次；步骤见 docs/design/ao2027/赛期同步.md「什么时候跑」","blocks":"赛期 18:00 的出场顺序当晚上页面（现在晚 5～11 小时）","who":"owner","due":"2027-01-10"}
