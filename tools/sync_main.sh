@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # 「main 又前进了」的一条命令解法（11-11）：把最新 origin/main 并进当前分支并推上去，冲突时不留半成品。
 #   bash tools/sync_main.sh           合并 → 推分支 → 提示等 CI（bash tools/ci_wait.sh）
-#   bash tools/sync_main.sh --check   只看：main 多了什么、和本分支改的文件重不重叠、会不会冲突（不改任何东西）
+#   bash tools/sync_main.sh --check   只看（--dry 同义）：main 多了什么、和本分支改的文件重不重叠、会不会冲突（不改任何东西）
 #   bash tools/sync_main.sh --always  一定要合（要 main 的新脚本 / 别人的改动）。不带它时：闸门本来就会放行、或 PR 还是草稿且能干净合并 → 不合
 #     （12-27 基线：7 天已合 PR 共 533 次并 main，约 1/5 本可不并、约 1/5 在草稿期，白换提交号、白跑 CI）
 # 为什么：11-11 数据——近 14 天约 55 次「合并 origin/main，为快进合并做准备」，每次手工 fetch / merge / push / 轮询。
 # 冲突：只有 .gitattributes 里登记的（*.list、tests/run_all.mjs 两边各加一行）和「旧分支带着已不入库的生成文件」自动处理；其余列出文件后 merge --abort，由作者判断。
 set -eu
+# 01-02：参数认不出就退出 2，绝不当默认动作往下走（同 pr_merge.sh 误合 #2231；守卫 unit/tool_args）
+case "$*" in ""|--check|--always) ;; --dry) set -- --check;; *) echo "❌ 不认识的参数：$*（只有 --check / --dry：只看；--always：一定合）。没有合并、没有推送。"; exit 2;; esac
 # 用 git 找仓库根目录，不用 $0：旧分支没有本脚本时按文档用管道运行（git show origin/main:tools/sync_main.sh | bash），
 #   那时 $0 是 bash，dirname/.. 会跑到仓库外的上一层（11-11 协作者实测；上一层若也是仓库，就会在错的仓库里合并推送）
 R=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "❌ 当前目录不在 git 仓库里：先 cd 到 nanbanqiu 仓库再运行"; exit 1; }
