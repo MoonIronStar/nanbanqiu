@@ -1,0 +1,151 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>现场墙原型 v2</title><meta name="claude:search" content="澳网现场照片墙原型第二版：页面跟着墨尔本的天色变化，手机和电脑两种布局，可放映、大屏、发一张照片。全部为示例插画和示例数据。">
+<style>
+:root{--g:#176B4D;--lime:#C6EA3D;--bg:#F7F5EE;--ink:#1B2620;--mut:#56645D;--card:#fff;--line:#E3E3D8;--accent:#176B4D;--on:#fff;--sky1:#CDE7F6;--sky2:#F7F5EE}
+body[data-t=dusk]{--bg:#FBF0E4;--line:#EEDCC8;--sky1:#F9C58F;--sky2:#FBF0E4;--mut:#6A584A}
+body[data-t=night]{--bg:#12322D;--ink:#F5F1E4;--mut:#B7C8BE;--card:#1B403A;--line:#2D544C;--accent:#C6EA3D;--on:#1B2620;--sky1:#0F2B3C;--sky2:#12322D}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;transition:background .6s,color .6s;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+.demo{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:6px;background:#fff;color:#56645D;font-size:12px;border-bottom:1px dashed #aaa}.demo button{border:1px solid #ddd;border-radius:999px;padding:3px 10px}.demo button.on{background:#1B2620;color:#fff}
+.sky{background:linear-gradient(var(--sky1),var(--sky2))}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:18px 0 12px}
+h1{font-size:13px;letter-spacing:.16em;font-weight:600;color:var(--mut)}
+.clock{font-size:34px;font-weight:200;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px}.clock b{font-size:15px;font-weight:600;margin-left:10px}
+.nav{display:flex;gap:18px;white-space:nowrap}.nav button{min-height:44px;font-weight:600;color:var(--mut)}.nav button.on{color:var(--ink);box-shadow:inset 0 -2px var(--accent)}
+.layout{display:grid;gap:16px;padding-bottom:120px}
+@media(min-width:900px){.layout{grid-template-columns:400px 1fr;gap:32px;align-items:start}.side{position:sticky;top:16px}.fab{display:none}}
+.hero{position:relative;display:block;width:100%;aspect-ratio:4/5;border-radius:20px;overflow:hidden;text-align:left;box-shadow:0 18px 40px -22px rgba(10,30,20,.55)}
+@media(max-width:899px){.hero{aspect-ratio:1/1;max-height:56vh}}
+svg{display:block}.hero svg,.t svg{width:100%;height:100%}
+.shade{position:absolute;inset:auto 0 0;padding:48px 14px 12px;color:#fff;background:linear-gradient(transparent,rgba(8,26,18,.74));text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.shade p{font-size:20px;font-weight:600}.shade span{font-size:12px}
+.now{position:absolute;top:12px;left:12px;background:var(--lime);color:#1B2620;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.prompt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:12px;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.prompt small{display:block;color:var(--mut);font-size:12px}.prompt b{font-size:16px}.prompt i{margin-left:auto;font-style:normal;color:var(--accent);font-weight:700;white-space:nowrap}
+.desk{display:none}@media(min-width:900px){.desk{display:flex;gap:8px;margin-top:12px}.desk button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);font-weight:600}.desk .main{background:var(--accent);color:var(--on);border:0}}
+.bar{display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:4;background:var(--bg);padding:4px 0}
+.bar button{min-height:44px;color:var(--mut);font-weight:600}.bar button.on{color:var(--ink);box-shadow:inset 0 -2px var(--accent)}.bar .play{margin-left:auto;color:var(--accent)}
+h2{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--mut);margin:14px 0 8px}h2:after{content:"";height:1px;background:var(--line);flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;grid-auto-flow:dense}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}}
+.t{position:relative;aspect-ratio:4/5;border-radius:10px;overflow:hidden;text-align:left;background:var(--card)}
+@media(min-width:600px){.t:nth-child(7n+1){grid-column:span 2;grid-row:span 2}}
+.t .shade{padding:28px 10px 7px;font-size:12px}
+.one{grid-template-columns:1fr;max-width:460px;margin:0 auto}.one .t{grid-column:auto!important;grid-row:auto!important}
+.t.new{animation:in .6s cubic-bezier(.2,0,0,1)}@keyframes in{from{opacity:0;transform:translateY(-14px)}}
+.ball{width:14px;height:14px;border-radius:50%;background:var(--lime);display:inline-block;vertical-align:-2px;box-shadow:inset 3px -3px 0 rgba(0,0,0,.08)}
+.drop{position:fixed;width:44px;height:44px;border-radius:50%;background:var(--lime);border:2px solid #fff;z-index:40;pointer-events:none}
+.later{text-align:center;color:var(--mut);padding:40px 12px}.later b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.pill{position:fixed;left:50%;transform:translateX(-50%);top:12px;background:var(--lime);color:#1B2620;border-radius:999px;padding:10px 18px;font-weight:700;font-size:13px;z-index:8;box-shadow:0 8px 20px -10px #000;white-space:nowrap}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;background:var(--lime);color:#1B2620;display:grid;place-items:center;z-index:6;box-shadow:0 0 0 5px var(--bg),0 10px 26px -8px rgba(0,0,0,.45)}
+@media(min-width:900px){.fab{display:none}}
+.note{font-size:12px;color:var(--mut);text-align:center;margin-top:24px}
+.ov{position:fixed;inset:0;background:#0E2620;color:#fff;z-index:20;display:flex;flex-direction:column}
+.ov .stage{flex:1;min-height:0;position:relative;touch-action:pan-y;overflow:hidden}.ov .stage svg{position:absolute;inset:0;width:100%;height:100%}
+.ov .stage.ken svg{animation:ken 5.5s ease-out both}@keyframes ken{from{transform:scale(1)}to{transform:scale(1.07)}}
+.ov .bg{position:absolute;inset:0;opacity:.28;filter:blur(30px)}
+.ov .top{display:flex;gap:4px;padding:10px 12px 0}.ov .top i{flex:1;height:2px;background:#ffffff30}.ov .top i b{display:block;height:100%;width:0;background:#fff}
+.ov nav{display:flex;justify-content:space-between;align-items:center;padding:4px 8px}.ov nav button{min-width:44px;min-height:44px}
+.ov .cap{width:100%;max-width:640px;margin:0 auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}.ov .cap p{font-size:18px;font-weight:600}.ov .cap small{color:#C3D4CA}
+.act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.act button{border:1px solid #ffffff45;border-radius:999px;padding:8px 16px;min-height:44px}.act button.on{background:var(--lime);color:#1B2620;border-color:var(--lime)}.act .go{margin-left:auto;border-color:var(--lime);color:var(--lime)}
+.qr{position:absolute;right:24px;bottom:24px;width:132px;padding:10px;background:#fff;color:#1B2620;border-radius:14px;text-align:center;font-size:12px;font-weight:700}.qr div{aspect-ratio:1;margin-bottom:6px;background:repeating-conic-gradient(#1B2620 0 25%,#fff 0 50%) 0 0/16px 16px}
+.mask{position:fixed;inset:0;background:rgba(8,22,16,.55);z-index:15}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:92dvh;overflow:auto;background:#fff;color:#1B2620;border-radius:24px 24px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom));z-index:16;animation:up .32s cubic-bezier(.2,0,0,1)}@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(min-width:900px){.sheet{bottom:auto;top:50%;transform:translateY(-50%);border-radius:24px;animation:none}}
+.picks{display:flex;gap:8px;margin-top:10px}.picks button{width:76px;height:94px;border-radius:12px;overflow:hidden;border:3px solid transparent}.picks button.on{border-color:#176B4D}.picks svg{width:100%;height:100%}
+.sheet h4{font-size:13px;color:#56645D;margin:12px 0 6px}.row{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid #E3E3D8;border-radius:999px;padding:7px 14px;min-height:36px}.chip.on{background:#176B4D;color:#fff;border-color:#176B4D}
+input{width:100%;font-size:16px;padding:12px;border:1px solid #E3E3D8;border-radius:12px;margin-top:12px}
+.cta{width:100%;margin-top:14px;padding:14px;border-radius:12px;background:#176B4D;color:#fff;font-weight:700}.cta:disabled{opacity:.4}
+.err{background:#FDECEC;color:#8a2b2b;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:100px;background:#1B2620;color:#fff;border-radius:12px;padding:10px 16px;font-size:13px;z-index:30;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body data-t="night">
+<div class="demo">天色：<button data-th="day">日场</button><button data-th="dusk">黄昏</button><button data-th="night" class="on">夜场</button>｜<button data-n="0">还没人发</button><button data-n="3">刚开始</button><button data-n="14" class="on">热闹时</button>｜<button id="push">来了新照片</button><button id="off">断网</button></div>
+<div class="sky"><div class="wrap"><header><div><h1>一起看澳网 · 墨尔本</h1><div class="clock" id="clock"></div></div><div class="nav"><button class="on">现场</button><button id="sched">赛程</button></div></header></div></div>
+<main class="wrap layout"><aside class="side"><div id="hero"></div><button class="prompt" id="prompt"></button><div class="desk"><button class="main" id="cam2">发照片</button><button id="screen">大屏放映</button></div></aside>
+<section><div class="bar" id="bar"><button class="on" data-f="all">全部</button><button data-f="on">现场</button><button data-f="off">场外</button><button class="play" id="play">▶ 放映</button></div><div id="wall"></div><p class="note">示例插画与示例数据 · 非赛事官方 · 只收照片，仅供个人分享</p></section></main>
+<button class="pill" id="pill" hidden></button>
+<button class="fab" id="cam" aria-label="拍一张"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+<div id="layer"></div>
+<script>
+const $=s=>document.querySelector(s);
+const W='viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice"';
+const R=(x,y,w,h,f,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`,C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`,P=(d,f,s='none',w=0)=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`;
+const crowd=(y,c)=>Array.from({length:84},(_,i)=>C(10+(i%14)*29+(Math.floor(i/14)%2)*14,y+Math.floor(i/14)*16,5,c[(i*5+Math.floor(i/14))%c.length])).join("");
+const court=(sky,base,inner,cr)=>R(0,0,400,500,sky)+R(0,150,400,110,'#24463a')+crowd(160,cr)+R(0,260,400,240,base)+P('M90 280H310L380 500H20Z',inner,'#fff',3)+P('M142 280L112 500M258 280L288 500M118 360H282M200 360V440','none','#fff',3)+P('M60 372H340','none','#eee',6);
+const art=[
+ court('#8fd0f2','#3a9b6e','#2f7fc1',['#fff','#f6c453','#ef6f5c','#cfe8ff'])+C(322,62,30,'#ffe58a'),
+ court('#2b3f77','#2c7a58','#3a6fd0',['#ffd9a0','#fff','#9fc0ff','#ff9e80'])+[40,360].map(x=>R(x-3,40,6,120,'#9aa8c8')+R(x-24,22,48,26,'#fff8d6',6)).join(''),
+ R(0,0,400,500,'#ffd7a8')+C(200,150,70,'#ffefc2')+R(0,330,400,170,'#d9a46c')+[60,150,250,340].map((x,i)=>R(x-3,260,6,120,'#7b5238')+P(`M${x-52} 268Q${x} ${190+i*8} ${x+52} 268Z`,['#ef6f5c','#176B4D','#f6c453','#3a6fd0'][i])+C(x,330,14,'#5a3d2c')+R(x-16,345,32,60,['#fff','#c6ea3d','#fff','#f7b7a3'][i],12)).join(''),
+ R(0,0,400,500,'#f7efe0')+P('M120 250L200 470L280 250Z','#d9a05b')+P('M130 275L255 320M145 320L240 355M265 270L160 345','none','#b77e3e',5)+C(160,235,62,'#ffb3c1')+C(240,235,62,'#fff4b8')+C(200,170,62,'#c6ea3d')+C(215,108,14,'#e5484d'),
+ R(0,0,400,500,'#31403a')+R(40,80,320,210,'#111',14)+R(52,92,296,186,'#2f7fc1',6)+P('M110 110H290L330 270H70Z','#3a9b6e','#fff',3)+C(225,160,8,'#c6ea3d')+R(0,360,400,140,'#c98d5a')+R(60,390,70,80,'#fff',8)+C(250,420,55,'#f6c453')+C(235,405,10,'#e5484d')+C(268,428,9,'#e5484d')+C(240,440,8,'#176B4D'),
+ R(0,0,400,500,'#bfe3f5')+R(0,300,400,200,'#3a9b6e')+C(200,270,135,'#d4ed4a')+P('M95 185Q205 270 95 355M305 185Q195 270 305 355','none','#fff',14)+C(330,70,34,'#ffe58a')
+];
+const svg=i=>`<svg ${W} role="img" aria-label="示例插画">${art[i]}</svg>`;
+const D=[[1,'夜场灯一亮，全场都站起来了','阿澄','看台',1,'2 分钟前',12],[2,'排队 20 分钟，值得','Momo','园区',1,'6 分钟前',5],[4,'西瓜切好，悉尼分场开看','老周','电视前',0,'9 分钟前',8],[3,'38 度，靠它续命','小鱼','园区',1,'14 分钟前',9],[5,'园区里这颗球比我高','Kai','园区',1,'21 分钟前',3],[0,'','阿树','看台',1,'26 分钟前',2],[4,'第三盘不敢眨眼','Yuki','电视前',0,'31 分钟前',4],[1,'下班赶来的','Vivi','看台',1,'38 分钟前',0],[0,'日场的蓝天','Lin','看台',1,'4 小时前',7],[2,'入口排队其实很快','豆豆','园区',1,'4 小时前',1],[3,'草莓味的更好吃','Ann','园区',1,'5 小时前',6],[5,'','Bo','园区',1,'5 小时前',0],[4,'酒吧里一起喊','阿乐','别处',0,'7 小时前',2],[0,'占到第二排！','Jo','看台',1,'7 小时前',11]];
+const mk=(d,i)=>({id:i,a:d[0],x:d[1],u:d[2],spot:d[3],on:d[4],ago:d[5],b:d[6],early:/小时/.test(d[5])});
+const T={day:['13:20','日场进行中','现在的天空是什么颜色？','日场'],dusk:['18:10','日场收尾 · 夜场将开','进场前，你在吃什么？','黄昏'],night:['19:42','夜场进行中','此刻你的视角是什么样？','夜场']};
+let ALL=D.map(mk),f='all',pend=[],seq=100,offline=false,timer,th='night';
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const list=()=>ALL.filter(p=>f==='all'||(f==='on')===!!p.on);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const balls=p=>p.b?` · <i class="ball"></i> ${p.b}`:'';
+const tile=p=>`<button class="t${p.nw?' new':''}" data-id="${p.id}" aria-label="${esc(p.x||'照片')}，${esc(p.u)}">${svg(p.a)}<span class="shade">${p.mine?'我 · ':''}${esc(p.u)} · ${p.ago}${balls(p)}</span></button>`;
+function draw(){const L=list(),h=L[0],t=T[th];
+ $('#clock').innerHTML=`${t[0]}<b>${t[1]}</b>`;
+ $('#prompt').innerHTML=`<span><small>今日一拍</small><b>${t[2]}</b></span><i>拍一张 ›</i>`;
+ $('#hero').innerHTML=h?`<button class="hero" data-id="${h.id}">${svg(h.a)}<span class="now">最新 · ${h.ago}</span><span class="shade"><p>${esc(h.x||h.u+' 拍的')}</p><span>${esc(h.u)} · ${h.spot}${h.on?' · 在现场':''}${balls(h)}</span></span></button>`
+   :`<div class="hero" style="display:grid;place-items:center;background:var(--card);aspect-ratio:4/3"><div class="later"><b>${ALL.length?'这一类还没有照片':t[3]+'的第一张，等你'}</b>看台的灯、排队的伞、家里切好的西瓜，都算现场。</div></div>`;
+ const R=L.slice(1),g=(n,a)=>a.length?`<h2>${n}</h2><div class="grid${a.length<3?' one':''}">${a.map(tile).join('')}</div>`:'';
+ $('#wall').innerHTML=g('刚刚这一小时',R.filter(p=>!p.early))+g('今天早些时候',R.filter(p=>p.early));
+ $('#play').hidden=L.length<2;$('#bar').hidden=!ALL.length;ALL.forEach(p=>p.nw=0)}
+function toast(m){const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.textContent=m;document.body.append(e);setTimeout(()=>e.remove(),2200)}
+function close(){clearInterval(timer);$('#layer').innerHTML='';$('#layer').onclick=null}
+function viewer(id,auto,big){const L=list();if(!L.length)return;let i=Math.max(0,L.findIndex(p=>p.id===id)),t=0,paused=false;const N=Math.min(L.length,12);
+ const show=()=>{const p=L[i];t=0;$('#layer').innerHTML=`<div class="ov" role="dialog" aria-modal="true" aria-label="照片">
+ ${auto?`<div class="top">${Array.from({length:N},(_,k)=>`<i><b style="width:${k<i%N?100:0}%"></b></i>`).join('')}</div>`:''}
+ <nav><button data-v="x" aria-label="关闭">✕</button><span>墨尔本 ${T[th][0]}</span><button data-v="more" aria-label="更多">⋯</button></nav>
+ <div class="stage${auto&&!paused?' ken':''}"><div class="bg">${svg(p.a)}</div><svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid meet" role="img" aria-label="示例插画">${art[p.a]}</svg>${big?'<div class="qr"><div></div>扫码发一张<br>（示意）</div>':''}</div>
+ <div class="cap">${p.x?`<p>${esc(p.x)}</p>`:''}<small>${esc(p.u)} · ${p.spot} · ${p.ago}${p.on?' · 在现场':''}</small>
+ ${big?'':`<div class="act"><button data-v="ball" class="${p.my?'on':''}"><i class="ball"></i> ${p.b||'送个球'}</button>${auto?`<button data-v="pause">${paused?'继续':'暂停'}</button>`:`<button data-v="re">回复</button><button class="go" data-v="go">我也想去 · 约一起看</button>`}</div>`}</div></div>`;
+  const s=$('.stage');let x0=null,last=0;s.onpointerdown=e=>x0=e.clientX;s.onpointerup=e=>{const d=e.clientX-x0;if(Math.abs(d)>40)return go(d<0?1:-1);const n=Date.now();if(n-last<300){ball(e.clientX,e.clientY);return}last=n;if(auto&&!big){setTimeout(()=>{if(last===n){paused=!paused;show()}},310)}}};
+ const go=d=>{i=(i+d+L.length)%L.length;show()};
+ const ball=(x,y)=>{const p=L[i];if(!p.my){p.my=1;p.b++}const e=document.createElement('div');e.className='drop';e.style.cssText=`left:${x-22}px;top:${y-22}px`;document.body.append(e);
+  if(!still.matches)e.animate([{transform:'translateY(-90px) scale(1.2)',opacity:0},{transform:'translateY(0)',opacity:1,offset:.4},{transform:'translateY(-22px)',offset:.65},{transform:'translateY(0)',offset:.85},{opacity:0}],{duration:900,easing:'ease-out'});
+  setTimeout(()=>{e.remove();if($('.ov'))show()},still.matches?250:900)};
+ show();clearInterval(timer);
+ $('#layer').onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v,p=L[i];if(v==='x'){close();draw()}else if(v==='ball'){if(p.my){p.my=0;p.b--;show()}else{const r=e.target.closest('button').getBoundingClientRect();ball(r.left+30,r.top-30)}}else if(v==='pause'){paused=!paused;show()}else if(v==='more')toast('举报 · 不看这个人 · 删除自己的');else if(v==='re')toast('回复沿用现有看球帖');else if(v==='go')toast('接现有「约一起看」')};
+ if(auto&&!still.matches)timer=setInterval(()=>{if(paused)return;t+=100;const b=document.querySelectorAll('.top i b')[i%N];if(b)b.style.width=t/50+'%';if(t>=5000)go(1)},100)}
+function compose(cap){let pick=null,spot='',onsite=false,text='',fail=false;
+ const render=()=>{$('#layer').innerHTML=`<div class="mask" data-c="x"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="发到现场墙"><h3>${cap||'发到现场墙'}</h3>
+ <div class="picks">${[1,2,3,4].map(i=>`<button data-p="${i}" class="${pick===i?'on':''}" aria-label="示例照片 ${i}">${svg(i)}</button>`).join('')}</div>
+ <input id="tx" maxlength="60" placeholder="说一句（可不写）" value="${esc(text)}">
+ <h4>在哪看</h4><div class="row">${['看台','园区','电视前','别处'].map(s=>`<button class="chip${spot===s?' on':''}" data-s="${s}">${s}</button>`).join('')}</div>
+ <h4>现场标记</h4><button class="chip${onsite?' on':''}" data-c="loc">${onsite?'✓ 定位在园区附近':'定位确认我在现场'}</button>
+ ${fail?'<div class="err">没发出去，图和字都还在。连上网后点「重试」。</div>':''}
+ <button class="cta" data-c="pub" ${pick===null?'disabled':''}>${fail?'重试':'发上墙'}</button><p class="note" style="margin-top:8px;color:#56645D">别拍清陌生孩子的脸；照片仅供个人分享。</p></div>`;
+  $('#tx').oninput=e=>text=e.target.value};
+ $('#layer').onclick=e=>{const b=e.target.closest('[data-p],[data-s],[data-c]');if(!b)return;
+  if(b.dataset.p)pick=+b.dataset.p;else if(b.dataset.s)spot=spot===b.dataset.s?'':b.dataset.s;else if(b.dataset.c==='x')return close();else if(b.dataset.c==='loc')onsite=!onsite;
+  else if(offline)fail=true;else{ALL.unshift({id:seq++,a:pick,x:text.trim(),u:'我',spot:spot||'没说在哪',on:onsite||spot==='看台'||spot==='园区',ago:'刚刚',b:0,mine:1,nw:1});close();f='all';chips();draw();scrollTo({top:0});land();return}
+  render()};render()}
+/* 全页唯一的高光：发成功后一颗球落到自己那张大图上 */
+function land(){const h=$('.hero');toast('上墙了');if(!h||still.matches)return;const r=h.getBoundingClientRect(),e=document.createElement('div');e.className='drop';e.style.cssText=`left:${r.right-64}px;top:${r.top+20}px`;document.body.append(e);
+ e.animate([{transform:'translate(-120px,260px) scale(.6)',opacity:0},{transform:'translate(-30px,-40px)',opacity:1,offset:.45},{transform:'translate(0,6px)',offset:.7},{transform:'translate(0,-10px)',offset:.85},{transform:'none'}],{duration:1000,easing:'cubic-bezier(.3,.6,.4,1)'}).onfinish=()=>setTimeout(()=>e.remove(),500)}
+const chips=()=>document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+const mark=(sel,b)=>document.querySelectorAll(sel).forEach(x=>x.classList.toggle('on',x===b));
+document.querySelector('.demo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.th){th=d.th;document.body.dataset.t=th;const a=th==='night'?1:0,z=ALL.find(p=>p.id===0);if(z)z.a=a;D[0][0]=a;mark('[data-th]',b);draw()}
+ else if(d.n!==undefined){ALL=D.slice(0,+d.n).map(mk);pend=[];$('#pill').hidden=true;mark('[data-n]',b);draw()}
+ else if(b.id==='off'){offline=!offline;b.classList.toggle('on',offline)}
+ else{const x=D[seq%D.length];pend.push({...mk(x,seq++),ago:'刚刚',early:false,nw:1});$('#pill').hidden=false;$('#pill').textContent=`↑ ${pend.length} 张新的`}};
+$('#pill').onclick=()=>{ALL.unshift(...pend.reverse());pend=[];$('#pill').hidden=true;draw();scrollTo({top:0,behavior:'smooth'})};
+$('#bar').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f){f=b.dataset.f;chips();draw()}else viewer(list()[0].id,true)};
+const open=e=>{const t=e.target.closest('[data-id]');if(t)viewer(+t.dataset.id)};$('#wall').onclick=open;$('#hero').onclick=open;
+$('#cam').onclick=$('#cam2').onclick=()=>compose();$('#prompt').onclick=()=>compose(T[th][2]);
+$('#screen').onclick=()=>{if(!list().length)return toast('还没有照片可放');document.documentElement.requestFullscreen?.().catch(()=>{});viewer(list()[0].id,true,true)};
+$('#sched').onclick=()=>toast('赛程页沿用现有看球页');
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#layer').innerHTML){close();draw()}else if($('.ov')&&/Arrow(Left|Right)/.test(e.key)){const r=$('.stage');r.onpointerdown({clientX:0});r.onpointerup({clientX:e.key==='ArrowRight'?-99:99})}});
+draw();
+</script></body></html>

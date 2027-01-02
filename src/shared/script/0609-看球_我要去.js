@@ -11,4 +11,4 @@ const aoTicketKey=()=>aoNextGo();
 let AO_TK=null;
 function aoTicketCard(doc){AO_TK=aoTicketKey();if(!AO_TK)return[];const p=aoSessionParts(AO_TK),s=doc.sessions.find(x=>x.key===AO_TK)||{},tm=p.night?s.nightTime:s.dayTime,n=aoDaysTo(p.day,aoClock(Date.now()).day);
   return[{id:'sys-ticket',tone:4,eyebrow:'我的票根',title:(p.night?'夜场':'日场')+(s.stage?' · '+s.stage:''),big:{text:String(+p.day.slice(8)),unit:+p.day.slice(5,7)+' 月 · 周'+AO_WK[new Date(p.day+'T00:00:00Z').getUTCDay()]},
-    body:{kind:'line',text:(n>0?n+' 天后':'今天')+(tm?' · '+tm+' 开场':'')},buttons:[{label:'邀朋友同去',to:{kind:'invite',value:AO_TK}},{label:'看这场',to:{kind:'session',value:AO_TK}}]}]}
+    body:{kind:'line',text:(n>0?n+' 天后':'今天')+(tm?' · '+tm+' 开场':' · 时间待官方公布')},buttons:[{label:'邀朋友同去',to:{kind:'invite',value:AO_TK}},{label:'看这场',to:{kind:'session',value:AO_TK}}]}]}

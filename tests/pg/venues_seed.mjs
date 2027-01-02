@@ -28,6 +28,30 @@ try {
   // 可重复执行
   const e2 = loadSchema(c, 'nbq', SEED); T('再执行一次无错误', !e2.length, e2.slice(0, 3));
   T('再执行一次数量不变（不重复）', await n('select count(*) n from venues') === nv && await n('select count(*) n from suburbs') === ns);
+  // #1308：核对过（admin）的坐标不许新增两家完全同点——撞坐标会让地图合并到排在前面的那家（NTC 与 Tennis World 那次，ADR 0022）。
+  //   下面是 12-23 的现状清单（只许减）：除 NTC / Tennis World 这类确认过的同一地点外，多半是只定位到了区、待逐条核对（#1308 第 1 项）。
+  //   核对改了坐标 → 从清单删掉或改短对应一行；新增同点 = 红，先核对坐标。
+  const DUP_BASE = [
+    'Altona North Tennis Club | Altona Tennis Club',
+    'Balwyn North Tennis Club | Balwyn Tennis Club | North Balwyn Tennis Club',
+    'Bayswater North Tennis Club | Bayswater Tennis Club',
+    'Blackburn North Tennis Club | Blackburn Tennis Club',
+    'Blackburn South Tennis Club | Eley Park Tennis Club',
+    'Camberwell Junction Tennis Club | Camberwell United Tennis Club | City of Camberwell Tennis Club | East Camberwell Tennis Club',
+    'Carrum Beach Tennis Club | Long Beach Tennis Club',
+    'Coburg Tennis Club | East Coburg Tennis Club',
+    'Croydon Tennis Club | East Croydon Kilsyth Tennis Club',
+    'Edinburgh Gardens Tennis Courts | Fitzroy Tennis Club',
+    'Glen Waverley Tennis Club | Glenvale Tennis Club | Monash Tennis Centre (GW Sports Hub)',
+    'Grace Park Hawthorn Club Tennis | Hawthorn Tennis Club',
+    'Kew Tennis Club | North Kew Tennis Club | Victoria Park Tennis Club',
+    'Lalor Tennis Club | West Lalor Tennis Club',
+    'Monash University Clayton Tennis Courts | Monash University Tennis Club',
+    'National Tennis Centre (Tennis World) | Tennis World Melbourne Olympic Park (NTC)',
+    'Werribee Centrals Tennis Club | Werribee Tennis Club',
+  ];
+  const dup = (await admin.query(`select string_agg(name, ' | ' order by name) g from venues where status = 'active' and geo_source = 'admin' group by st_y(location::geometry), st_x(location::geometry) having count(*) > 1 order by 1`)).rows.map(x => x.g);
+  T('核对过的坐标：完全同点的和现状清单一致（不许新增；核对掉的从清单删）', JSON.stringify(dup) === JSON.stringify(DUP_BASE), { 新增: dup.filter(x => !DUP_BASE.includes(x)), 过期: DUP_BASE.filter(x => !dup.includes(x)) });
   // 经典球场抽查：名字、区、距离
   const r = (await admin.query(`select suburb, postcode from venues where name = 'South Camberwell Tennis Club'`)).rows[0];
   T('抽查：South Camberwell Tennis Club 在 Glen Iris 3146 一带', r && r.suburb === 'Glen Iris' && /^31\d\d$/.test(r.postcode), r);

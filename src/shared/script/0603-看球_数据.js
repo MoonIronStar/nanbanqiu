@@ -22,7 +22,8 @@ const aoFailBar=t=>`<div class="ao-fail"><span>${t}</span><button data-ao="retry
 /* 各区块按顺序画 */
 const aoParts=[],aoAfter=[],aoClicks={};   // aoClicks：页内按钮 data-ao=<名> → 处理函数，后面的卡往里加   // aoAfter：画完之后要做的事（如大卡滚动同步页签）
 function aoDraw(){const m=document.getElementById('aoMain');if(!m)return;
-  try{m.innerHTML=AO.state==='loading'&&!AO.doc?'<div class="ao-skel" aria-busy="true"><i></i><i></i><i></i></div>'
+  try{if(typeof aoWallDraw==='function'&&aoWallDraw(m))return;   // 现场墙页签（0618）
+    m.innerHTML=AO.state==='loading'&&!AO.doc?'<div class="ao-skel" aria-busy="true"><i></i><i></i><i></i></div>'
     :AO.state==='fail'?aoFailBar('没连上，赛程暂时打不开')
     :AO.state==='empty'||!AO.doc?'<p class="ao-empty">赛程还在整理，开赛前会更新</p>'
     :(AO.stale?aoFailBar('没连上，现在看到的是上次的赛程'):'')+aoParts.map(f=>f(AO.doc)).join('');

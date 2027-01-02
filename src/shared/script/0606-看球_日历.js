@@ -6,6 +6,8 @@ function aoDays(ev){const a=[];if(!ev||!ev.start||!ev.end)return a;for(let d=ev.
 let AO_DAY=null;
 function aoDayPick(doc){const days=aoDays(doc.event),t=aoClock(Date.now()).day;if(!days.length)return null;
   return days.includes(AO_DAY)?AO_DAY:days.includes(t)?t:t<days[0]?days[0]:days[days.length-1]}
+/* 场次开场时间：官方没公布（夜场预置、资格赛日）写「待官方公布」；已过去的场次不再写（资格赛日始终不会有时间） */
+const aoTmText=(k,tm)=>tm||(aoPast(k)?'':'待官方公布');
 const aoWho=(doc,k)=>(aoPlayer(doc,k)||{}).name||k||'待定';
 /* 对阵一行（原型 v36）：时间 | 球员色圆（点开球员）+ 两个名字 / 球场 | 一起去看。按时间排，没写「不早于」的按开场时间算。 */
 function aoMatchRow(doc,m,tm,stage){const solo=!m.b||m.b==='待定';   // 对手没定：只写这一位（原型）
@@ -18,7 +20,7 @@ function aoWhoInner(k){const ok=typeof AOF!=='undefined'&&AOF.state==='ok',ps=ok
   return `${ids.length?`<span class="ao-faces">${ids.slice(0,3).map(id=>av(aoUserOf(AOF.profiles,id))).join('')}</span>`:''}<span><b>${known?aoCountText(n,'要去'):'看看谁去'}</b>${top?`<em>${esc(top.body)}</em>`:''}</span><i aria-hidden="true">›</i>`}
 function aoSessionBlock(doc,s){const night=aoSessionParts(s.key).night,tm=night?s.nightTime:s.dayTime,
   ms=(doc.matches||[]).filter(m=>m.session===s.key).sort((a,b)=>String(a.notBefore||tm||'').localeCompare(String(b.notBefore||tm||''))||String(a.court||'').localeCompare(String(b.court||''))||(a.order||0)-(b.order||0));
-  return `<div class="ao-sess" data-s="${esc(s.key)}"><div class="ao-sh2"><div><h4><button class="ao-sh" data-ao="sess" data-s="${esc(s.key)}">${night?'夜场':'日场'}</button>${tm?`<time>${esc(tm)}</time>`:''}</h4>${s.stage?`<p>${esc(s.stage)}</p>`:''}</div>${aoGoHTML(s.key)}</div>
+  return `<div class="ao-sess" data-s="${esc(s.key)}"><div class="ao-sh2"><div><h4><button class="ao-sh" data-ao="sess" data-s="${esc(s.key)}">${night?'夜场':'日场'}</button>${aoTmText(s.key,tm)?`<time>${esc(aoTmText(s.key,tm))}</time>`:''}</h4>${s.stage?`<p>${esc(s.stage)}</p>`:''}</div>${aoGoHTML(s.key)}</div>
   ${ms.length?`<ul>${ms.map(m=>aoMatchRow(doc,m,tm,s.stage)).join('')}</ul>${ms.length>5?`<button class="ao-allm" data-ao="allm">看全部 ${ms.length} 场</button>`:''}`:'<p class="ao-none">对阵还没公布</p>'}
   <button class="ao-whor" data-ao="sess" data-s="${esc(s.key)}" data-who="${esc(s.key)}">${aoWhoInner(s.key)}</button></div>`}
 function aoDayHTML(doc,d){const ss=(doc.sessions||[]).filter(s=>s&&aoSessionParts(s.key).day===d).sort((a,b)=>String(a.key).localeCompare(String(b.key)));
@@ -54,3 +56,22 @@ function aoPick(d,key,scroll=true){const doc=AO.doc;if(!doc)return;const days=ao
 AO_TO.day=v=>aoPick(v);
 AO_TO.session=v=>aoPick(aoSessionParts(v).day,v);
 aoClicks.day=b=>aoPick(b.dataset.d,null,false);
+/* E1 加到日历（开关 NBQ_AO_CAL_ON，12-28 起正式站默认开）：同球局 .ics 写法；墨尔本时间换 UTC，没时间写全天，UID 固定 */
+const NBQ_AO_CAL_ON=nbqFF('NBQ_AO_CAL_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_ao_cal');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
+function aoUtc(day,hm){const[y,mo,d]=day.split('-').map(Number),[h,mi]=hm.split(':').map(Number),want=Date.UTC(y,mo-1,d,h,mi);let t=want;
+  for(let i=0;i<3;i++)t+=want-Date.parse(aoClock(t).at+':00Z');return t}
+const aoIcsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+function aoIcs(doc,k,pk,now){const s=(doc.sessions||[]).find(x=>x&&x.key===k);if(!s)return null;const p=aoSessionParts(k),pl=pk?aoPlayer(doc,pk):null,
+  m=pl&&(doc.matches||[]).find(x=>x&&x.session===k&&(x.a===pk||x.b===pk)),tm=(m&&m.notBefore)||(p.night?s.nightTime:s.dayTime),hm=/^\d\d:\d\d$/.test(tm||'')?tm:null,
+  f=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''),dd=d=>d.replace(/-/g,''),
+  name=m?aoWho(doc,m.a)+(m.b&&m.b!=='待定'?' 对 '+aoWho(doc,m.b):''):pl?pl.name:'',start=hm&&aoUtc(p.day,hm),
+  when=hm?['DTSTART:'+f(start),'DTEND:'+f(start+(m?3:6)*36e5)]:['DTSTART;VALUE=DATE:'+dd(p.day),'DTEND;VALUE=DATE:'+dd(aoAddDay(p.day,1))],
+  url=typeof nbqLinkFor==='function'?nbqLinkFor('https://nanbanqiu.app/#/ao/s/'+k,location.hostname):'https://nanbanqiu.app/#/ao/s/'+k,
+  note=(m&&m.notBefore?'不早于 '+m.notBefore+' 开打':hm?hm+' 开场':'开场时间还没公布')+'。南伴球 · 一起看澳网 '+url;
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nanbanqiu//CN','BEGIN:VEVENT','UID:ao-'+k.replace(':','-')+(pl?'-'+pk:'')+'@nanbanqiu.app','DTSTAMP:'+f(now||Date.now()),...when,
+    'SUMMARY:'+aoIcsEsc('🎾 澳网 · '+(name?name+' · ':'')+aoSesShort(k)),'LOCATION:'+aoIcsEsc((m&&m.court?m.court+', ':'')+'Melbourne Park'),'DESCRIPTION:'+aoIcsEsc(note),'URL:'+url,
+    ...(hm?['BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:2 小时后开场','END:VALARM']:[]),'END:VEVENT','END:VCALENDAR'].join('\r\n')}
+const aoCalRow=(k,pk,sub)=>NBQ_AO_CAL_ON&&k&&!aoPast(k)?`<button class="ao-next" data-ao="cal" data-s="${esc(k)}"${pk?` data-k="${esc(pk)}"`:''}><b>加到日历</b><span>${esc(sub)}</span><i aria-hidden="true">›</i></button>`:'';
+aoClicks.cal=b=>{const t=AO.doc&&aoIcs(AO.doc,b.dataset.s,b.dataset.k);if(!t)return;const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([t],{type:'text/calendar'}));a.download='nanbanqiu-ao-'+b.dataset.s.replace(':','-')+(b.dataset.k?'-'+b.dataset.k:'')+'.ics';a.click();
+  toast(/TRIGGER/.test(t)?'已加到日历（提前 2 小时提醒）':'已加到日历（开场时间公布后再加一次）')};

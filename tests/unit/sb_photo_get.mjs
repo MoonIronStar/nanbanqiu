@@ -34,6 +34,7 @@ const mk = ({ key = KEY, bucket = true, photos = {}, feed = [], mine = [], post 
       if (sql === SB_FEED_SQL) return { rows: feed }; if (sql === SB_MINE_SQL) return { rows: mine }; if (sql === SB_POST_SQL) return { rows: post ? [post] : [] }; if (sql === SB_REPLIES_SQL) return { rows: [] };
       if (sql === SB_TOPICS_SQL) return { rows: [] }; if (sql === SB_PROFILES_SQL) return { rows: [] };
       if (/from sb_photos/.test(sql)) return { rows: m.phRows.filter(r => args[0].includes(r.post_id)) };
+      if (/from watch_post w where post_id/.test(sql)) return { rows: [] };   // 现场墙开关对详情的检查（ADR 0035）：这些帖不是墙帖
       if (/app_switches_get/.test(sql)) return { rows: [{ s: {} }] }; if (/from users where auth_id/.test(sql)) return { rows: [{ id: UID }] };
       throw new Error('没预料到的 SQL：' + sql.slice(0, 60)) }; return fn(q) };
   const m = { objs, log, phRows: [], deps: { verify: async () => ({ ok: true, sub: 'auth-1', claims: {} }), db: { asService: fn => run('nbq_service', null, fn), asUser: (uid, fn) => run('nbq_user', uid, fn), configured: true }, switchesTtlMs: 0, photoKey: key, photos: bucket ? r2Store(b) : null } };

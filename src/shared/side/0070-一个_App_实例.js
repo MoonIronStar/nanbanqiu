@@ -211,7 +211,7 @@ function App(el,init){
     const sub=id=>{const T=S.T[id];return id===TODAY?'今日推荐 · 已有 '+T.n+' 张':T.mine?'你刚发起的':T.user?`${T.by?`由 ${esc(T.by)} `:'大家'}发起 · ${T.n} 人发过`:T.n+' 条'};
     let h=G.map(([l,a])=>`<div class="pk-l">${l}</div>${a.map(id=>`<button class="pi${C.topic===id?' on':''}" data-tp="${id}"><span class="pin2">#</span><div><b>${esc(S.T[id].t)}</b><small>${S.T[id].ask?esc(S.T[id].ask)+' · ':''}${sub(id)}</small></div>${ic('check')}</button>`).join('')}`).join('');
     const exact=ids.some(id=>S.T[id].t.toLowerCase()===lq)||!!(SIM[lq]&&S.T[SIM[lq]]);
-    if(q&&!exact&&!(S.real&&!SB_NEWTOPIC_ON())){const nw=sbGeneric(lq)?`<div class="tnew no"><b>#${esc(q)}</b> 话题太宽泛，请写得具体些，例如 #反手终于开窍了</div>`:[...q].length<2?'':`<button class="pi tnew" data-tnew="${esc(q)}"><span class="pin2">+</span><div><b>新建 #${esc(q)}</b><small>发出后，别人也能用这个话题</small></div></button>`;
+    if(q&&!exact&&!(S.real&&!SB_NEWTOPIC_ON())){const nw=sbGeneric(lq)?`<div class="tnew no"><b>#${esc(q)}</b> 话题过于宽泛，请写得更具体，例如 #反手终于开窍了</div>`:[...q].length<2?'':`<button class="pi tnew" data-tnew="${esc(q)}"><span class="pin2">+</span><div><b>新建 #${esc(q)}</b><small>发出后，别人也能用这个话题</small></div></button>`;
       h=sbGeneric(lq)?nw+(G.length?`<div class="pk-l">试试这些</div>`+h.replace(/<div class="pk-l">[^<]*<\/div>/g,''):''):(G.length?`<div class="pk-l">已有相似的</div>`+h.replace(/<div class="pk-l">[^<]*<\/div>/g,''):'')+nw}
     return h+(q?'':`<button class="pi${!C.topic?' on':''}" data-tp="" style="margin-top:8px"><span class="pin2">–</span><div><b>不加话题</b></div>${ic('check')}</button>`)};
   // 弹层 / 选球场从底部滑入前，先让键盘收完：键盘还在时页面被缩成「键盘上方那一小块」（.device.kb），弹层在小块里滑入会顶到最上面，键盘收起后再落回底部（11-17 真机）
@@ -393,7 +393,8 @@ function App(el,init){
     if(S.f&&S.f.k==='topic'&&S.vw==='grid'){drawHome();return}
     const xs=q?q.filter(x=>S.L.includes(x)&&pass(x)&&fOk(x)).sort((a,b)=>b.t-a.t):[];   // 最新的在最上
     if(xs.length&&homeStale()){drawHome();sc.scrollTop=0;return}   // 空首页点胶囊：整页重画，邀请去掉
-    entTop(()=>entNew(xs))};
+    // 回顶最长约 1s：这期间可能切了话题 / 球场（整页重画，S.pend 已空，这几条可能已经画出来了）→ 放进去之前按现在的筛选再挑一遍（#1280）
+    entTop(()=>entNew(xs.filter(x=>S.L.includes(x)&&pass(x)&&fOk(x)&&!held(x)&&!list.querySelector(`[data-ln="${x.id}"]`))))};
   // 球场页 / 话题墙的胶囊：点了才放进来，直接放、不做增高动画，回顶、收起
   const flushCourt=()=>{const q=S.cpend;S.cpend=null;const cl=$('[data-s="court"]');
     if(cl&&q&&q.length){cl.querySelector('.empty')?.remove();q.filter(x=>S.L.includes(x)&&x.w===S.court&&!x.area).sort((a,b)=>a.t-b.t).forEach(x=>cl.insertAdjacentHTML('afterbegin',LH(x,{court:1})));$('[data-ccnt]').textContent=cntTxt(courtRows().length,courtKey(S.court))}

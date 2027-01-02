@@ -110,12 +110,15 @@ const NR = [{ id: '7', kind: 'request', game_id: 'g1', actor_id: 'u2', read_at: 
   { id: '4', kind: 'badge', game_id: null, actor_id: null, read_at: null, created_at: '2026-10-28T01:00:00Z' },
   { id: '3', kind: 'recap', game_id: 'g1', actor_id: null, read_at: null, created_at: '2026-10-27T01:00:00Z' },
   { id: '2', kind: 'full', game_id: 'gX', actor_id: 'u2', read_at: null, created_at: '2026-10-26T01:00:00Z' }];
+T('通知：爽约申诉结果不要求球局已读入（#195）', X.nbqNtfList([{ id: 90, kind: 'noshow_result', game_id: 'gx', created_at: '2027-01-01T00:00:00Z' }], 'me', new Set()).length === 1);
 let nl = X.nbqNtfList(NR, 'me', new Set(['g1']));
 T('通知：只留有球局文案的种类，邀约 / 徽章 / 赛后（第 6 轮）和球局不在内存里的先不显示', nl.map(n => n.id).join() === '7,6', nl);
 T('通知：字段对上前台（from = 触发的人，at 毫秒，read 看 read_at，id 是数字）', nl[0].from === 'u2' && nl[0].user_id === 'me' && nl[0].at === Date.parse('2026-10-30T01:00:00Z') && nl[0].read === false && nl[1].read === true && typeof nl[0].id === 'number', nl);
+T('通知：有球友反馈你没到场要进通知列表（不然没开推送的人无从申诉）；球局没读入时先补读', X.nbqNtfList([{ id: '91', kind: 'noshow', game_id: 'g1', created_at: '2027-01-01T00:00:00Z' }], 'me', new Set(['g1'])).length === 1 && X.nbqNtfNeedGames([{ id: '91', kind: 'noshow', game_id: 'g9' }], new Set(['g1'])) === true);
 T('通知：服务器给的已读不用再同步，未读的本地点开后才要同步', X.nbqUnsyncedReads(nl).length === 0 && X.nbqUnsyncedReads([{ ...nl[0], read: true }, nl[1]]).join() === '7');
 T('通知：本地自造的（没有 srv）不参与同步', X.nbqUnsyncedReads([{ id: 101, read: true }]).length === 0);
 T('通知：有指向内存里没有的球局的 → 需要先补读球局；邀约 / 徽章不算', X.nbqNtfNeedGames(NR, new Set(['g1'])) === true && X.nbqNtfNeedGames(NR.slice(0, 5), new Set(['g1'])) === false);
+T('通知（留个时间）：成局 / 有现成的局指向内存里没有的球局 → 需要先补读；已在内存里、引荐提醒不用', ['avail_game', 'avail_hit'].every(kind => X.nbqNtfNeedGames([{ kind, game_id: 'g9' }], new Set(['g1']), new Set()) === true && X.nbqNtfNeedGames([{ kind, game_id: 'g1' }], new Set(['g1']), new Set()) === false) && X.nbqNtfNeedGames([{ kind: 'avail_intro', actor_id: 'u2' }], new Set(), new Set()) === false);
 T('推送公钥 base64url → 字节', Array.from(X.nbqKeyBytes('AQID')).join() === '1,2,3' && Array.from(X.nbqKeyBytes('-_8')).join() === '251,255');
 
 

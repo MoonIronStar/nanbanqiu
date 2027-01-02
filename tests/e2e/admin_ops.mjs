@@ -147,9 +147,31 @@ try {
     T('3b.6 「已下线」里能看到它，有「重新上线」', await until(() => p.evaluate(() => /要下线的球场/.test(document.getElementById('page').innerText) && !!document.querySelector('[data-mpm="verify"]'))));
     await p.click('[data-mpm="verify"]');
     T('3b.7 重新上线：库里回到已上线', await until(async () => (await one(`select status from map_places where id=$1`, [H.id])).status === 'verified'));
+    // 12-23（20270130）：改信息、撤销合并，点了直接生效
+    await p.route(/admin\/api\/map\/review\?.*status=verified/, async r => { await sleep(1500); await r.continue() });
+    await p.click('[data-mpm="status"][data-v="verified"]');
+    await until(async () => /球友标的 Carlson/.test(await txt(p, '#page')));   // 等「已上线」列表读回：旧列表里也有这一行，晚回来的重画会清掉刚填的表单
+    const erow = async nm => p.evaluate(nm => { const tr = [...document.querySelectorAll('[data-mpm="edit"]')].map(b => b.closest('tr')).find(tr => tr.innerText.includes(nm)); return tr ? +tr.querySelector('[data-mpm="edit"]').dataset.i : -1 }, nm);
+    await until(async () => (await erow('要下线的球场')) >= 0); i = await erow('要下线的球场'); await p.click(`[data-mpm="edit"][data-i="${i}"]`);
+    await p.fill(`[data-mpm-form="${i}"] [data-mpm-f="name"]`, 'Princes Park 球场'); await p.selectOption(`[data-mpm-form="${i}"] [data-mpm-f="fee"]`, 'free');
+    await p.selectOption(`[data-mpm-form="${i}"] [data-mpm-f="light"]`, 'yes'); await p.fill(`[data-mpm-form="${i}"] [data-mpm-f="courts"]`, '4');
+    await p.click(`[data-mpm="save"][data-i="${i}"]`);
+    T('3b.8 改信息：名字、费用、灯光、片数存进库里，状态不变', await until(async () => { const r = await one(`select name, attrs, status from map_places where id=$1`, [H.id]); return r.name === 'Princes Park 球场' && r.attrs.fee === 'free' && r.attrs.light === 'yes' && r.attrs.courts === '4' && r.status === 'verified' })
+      && await until(async () => /Princes Park 球场/.test(await txt(p, '#page')) && /免费/.test(await txt(p, '#page'))));
+    await p.click('[data-mpm="status"][data-v="merged"]');
+    T('3b.9 「已合并」里能看到合并过的点和合并到哪个点', await until(async () => { const t = await txt(p, '#page'); return /导入的 Carlson/.test(t) && /已合并到「球友标的 Carlson」/.test(t) && !!(await p.$('[data-mpm="unmerge"]')) }));
+    await p.click('[data-mpm="unmerge"]');
+    T('3b.10 撤销合并：库里回到已上线、不再指向目标，来源编号还挂在它身上', await until(async () => { const r = await one(`select status, merged_into from map_places where id=$1`, [D.id]); return r.status === 'verified' && r.merged_into === null })
+      && (await one(`select place_id from map_place_sources where ref='osm:way/9'`)).place_id === D.id);
+    T('3b.11 撤销后「已合并」里没有了', await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
+    await reload(p); await goPage(p, 'review');
+    T('3b.11a 整页刷新后：改过的名字、费用还在，撤销合并的点回到已上线', await until(async () => { const t = await txt(p, '#page'); return /Princes Park 球场/.test(t) && /免费/.test(t) && /导入的 Carlson/.test(t) }));
+    { const o = await session('han@x.com'); await goPage(o.p, 'review');
+      T('3b.11b 换一个管理员账号、换一个浏览器登录：看到的也是改过的信息和撤销后的点', await until(async () => { const t = await txt(o.p, '#page'); return /Princes Park 球场/.test(t) && /4 片/.test(t) && /导入的 Carlson/.test(t) }));
+      T('3b.11c 换账号那边没有页面错误', !o.pe.length, o.pe); await o.ctx.close() }
     await p.click('[data-mpm="layer"][data-v="wall"]');
-    T('3b.8 切到网球墙：重读、没有地点时说明', await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
-    T('3b.9 没有页面错误', !pe.length, pe); await ctx.close();
+    T('3b.12 切到网球墙：重读、没有地点时说明', await until(async () => /这里还没有地点/.test(await txt(p, '#page'))));
+    T('3b.13 没有页面错误', !pe.length, pe); await ctx.close();
   }
   // ================= 5. 城市 =================
   {
@@ -176,9 +198,12 @@ try {
     const V = (await one(`insert into venues(name,short_name,suburb,postcode,location,surfaces,status,city) values ('E2E Court','E2E','Brighton','3186','POINT(145 -37.9)','{hard}','active','melb') returning id`)).id;
     await q(`insert into games(share_code,host_id,venue_id,starts_at,duration_min,game_type,capacity,utr_min,utr_max,status,visibility) values ('E2E01',$1,$2,now()-interval '1 day',90,'singles',2,3,6,'open','public')`, [H.id, V]);
     const { p, pe, ctx } = await session('ops@x.com'); await goPage(p, 'overview');
+    // 12-30：每次打开默认「24 小时」（顶栏第一个、已选中，范围文案写近 24 小时）；下面的种子数据（前天 + 昨天）按 30 天核对
+    T('6.0 打开后台默认「24 小时」', await until(async () => (await p.evaluate(() => { const b = document.querySelector('#rng button'); return !!b && b.dataset.rg === '0' && b.classList.contains('on') && /24 小时/.test(b.textContent) })) && /近 24 小时/.test(await txt(p, '#page'))));
+    await p.click('#rng [data-rg="30"]');
     T('6.1 概览：真数据卡片（活跃、人齐、今天、每天、最活跃的球友），新注册合计 9', await until(async () => { const t = await txt(p, '#page'); return /活跃球友/.test(t) && /开打时人齐/.test(t) && /今天还没开打/.test(t) && /最活跃的球友/.test(t) && /新注册\s*9\b/.test(t) && !/还没接真数据/.test(t) }));
     T('6.2 概览里出现前面几节建的真球友（最活跃的球友表）或「还没有数据」，没有「读不出来」', !/暂时读不出来|读不出来/.test(await txt(p, '#page')));
-    for (const k of ['cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb']) {
+    for (const k of ['cards', 'regions', 'traffic', 'growth', 'platform', 'env', 'life', 'after', 'grow', 'sb', 'map_wall', 'map_court']) {
       await p.evaluate(k => { S.page = k; render() }, k);
       const ok = await until(async () => { const t = await txt(p, '#page'); return !/读取中/.test(t) }); const t = await txt(p, '#page');
       T(`6.3 ${k}：读完、没有「暂时读不出来」的卡片`, ok && !/暂时读不出来/.test(t) && !/还没接真数据/.test(t), t.slice(0, 300));
@@ -246,6 +271,38 @@ try {
     T('8.3 刷新后在「最近处理」：成立、处理人、备注', await until(async () => { const t = await txt(p, '#page'); return /申诉人丙/.test(t) && /成立/.test(t) && /Amy/.test(t) && /聊天记录显示到了/.test(t) }));
     T('8.4 没有页面错误', !pe.length, pe); await ctx.close();
   }
+  // ================= 8b. 手机宽度（390）：有导航入口、审核表格变卡片、按钮不出屏（后台诊断 A3） =================
+  {
+    const U = await user('手机举报人'), V = await user('名字比较长的被举报球友'), long = '这个人在群聊里反复发广告链接https://example.com/' + 'a'.repeat(50);
+    await q(`insert into reports(reporter_id,target_type,target_id,reason,note,source,via) values ($1,'user',$2,'harass',$3,'in_app','chat')`, [U.id, V.id, long]);
+    const P = (await one(`insert into sb_posts(user_id,city,body) values ($1,'melb','手机审核的照片') returning id`, [V.id])).id;
+    await q(`insert into sb_photos(post_id,idx,storage_key,review,flagged_by) values ($1,0,$2,'blurred','report')`, [P, `sb/${V.id}/${'0'.repeat(20)}.jpg`]);
+    await q(`insert into reports(reporter_id,target_type,target_id,reason,source,via) values ($1,'sb_post',$2,'photo','in_app','sideline')`, [U.id, P]);
+    await q(`insert into map_places(layer,kind,name,location,city,status) values ('wall','wall','手机待审的墙',st_setsrid(st_makepoint(145.1,-37.8),4326)::geography,'melb','pending')`);
+    await q(`update noshow_appeals set status='pending', decided_at=null, decided_by=null`);
+    const { p, pe, ctx } = await session('ops@x.com'); await p.setViewportSize({ width: 390, height: 844 });
+    const open = () => p.evaluate(() => { const r = document.getElementById('nav').getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth });
+    T('8b.1 390 宽：侧栏收起，顶栏有「打开菜单」按钮（至少 40×40）', !(await open()) && await p.evaluate(() => { const r = document.getElementById('navBtn')?.getBoundingClientRect(); return !!r && r.width >= 40 && r.height >= 40 && r.left >= 0 && r.right <= innerWidth }));
+    await p.click('#navBtn', { timeout: 3000 });
+    T('8b.2 点按钮：菜单打开，焦点在菜单里，读屏状态是已展开', await open() && await p.evaluate(() => document.getElementById('nav').contains(document.activeElement) && document.getElementById('navBtn').getAttribute('aria-expanded') === 'true'));
+    await p.keyboard.press('Escape');
+    T('8b.3 Esc 关闭，焦点回到按钮', !(await open()) && await p.evaluate(() => document.activeElement.id === 'navBtn' && document.activeElement.getAttribute('aria-expanded') === 'false'));
+    await p.click('#navBtn'); await p.mouse.click(370, 500); T('8b.4 点菜单外面关闭', !(await open()));
+    const go = async k => { await p.click('#navBtn'); await p.click(`#nav [data-pg="${k}"]`) };
+    // 出屏的可操作元素（含页面整体横向溢出）；空 = 合格
+    const out = () => p.evaluate(() => [...(document.documentElement.scrollWidth > innerWidth ? ['页面宽 ' + document.documentElement.scrollWidth] : []), ...[...document.querySelectorAll('#page button,#page select,#page input,#page a,.top button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth || r.left < 0) }).map(e => e.innerText.slice(0, 20) + ' ' + Math.round(e.getBoundingClientRect().right))]);
+    for (const [k, sels] of [['review', ['[data-rp="ok"]', `[data-sq="hide"][data-id="${P}"]`, '[data-sph="keep"]', '[data-mpr="verify"]', '[data-mpm="hide"]']], ['safety', ['[data-ap="up"]']], ['venues', []], ['watchposts', []]]) {
+      await go(k); const ok = await until(() => p.evaluate(s => !/读取中/.test(document.getElementById('page').innerText) && s.every(x => document.querySelector(x)), sels)), o = await out();
+      T(`8b.5 ${k}：点菜单能到、菜单自动收起、按钮都在屏内`, ok && !(await open()) && !o.length, { ok, o });
+      if (process.env.NBQ_SHOT) await p.screenshot({ path: `${process.env.NBQ_SHOT}/${k}.png`, fullPage: true });
+      if (k === 'review') T('8b.6 举报变成卡片：不显示表头，每格带列名', await p.evaluate(() => { const tr = document.querySelector('[data-rp="ok"]').closest('tr'), td = tr.children[4]; return getComputedStyle(tr).display === 'block' && tr.closest('table').tHead.offsetHeight === 0 && getComputedStyle(td, '::before').content.includes('原因') }));
+    }
+    await go('review'); await until(() => vis(p, '[data-rp="ok"]')); await p.click('[data-rp="ok"]');
+    T('8b.7 手机上点「处理」：库里这条举报已处理', await until(async () => (await one(`select status from reports where target_id=$1`, [V.id])).status === 'actioned'));
+    await p.setViewportSize({ width: 1360, height: 900 });
+    T('8b.8 电脑宽度不变：侧栏常驻、没有菜单按钮、表格还是表格', await open() && !(await vis(p, '#navBtn')) && await p.evaluate(() => getComputedStyle(document.querySelector('#page tbody tr')).display === 'table-row'));
+    T('8b.9 没有页面错误', !pe.length, pe); await ctx.close();
+  }
   // ================= 9. 球场别名（球场页的别名卡片：搜 → 加 → 刷新还在 → 删） =================
   {
     await q(`insert into suburbs(name,postcode,centroid) values ('Brighton','3186','POINT(145 -37.9)') on conflict do nothing`).catch(() => { });
@@ -300,8 +357,9 @@ try {
   {
     const op = await session('ops@x.com'); await goPage(op.p, 'admin');
     T('4.1 运营：看得到操作日志（前面几节的处理都在），看不到管理员名单', await until(async () => { const t = await txt(op.p, '#page'); return /操作日志/.test(t) && /只有超级管理员能看/.test(t) && /Amy/.test(t) && /user\.status/.test(t) }));
+    T('4.1b 系统状态读的是真数据：列出检查项和阈值', await until(async () => { const t = await txt(op.p, '#page .rmon'); return /定时任务没在跑/.test(t) && !/演示数据/.test(t) }));
     await op.p.click('[data-ra="cat"][data-v="risk"]');
-    T('4.2 日志按类别筛：只剩风险类', await until(() => op.p.evaluate(() => { const rows = [...document.querySelectorAll('#page table tbody tr')]; return rows.length > 0 && rows.every(r => /risk\./.test(r.innerText)) })));
+    T('4.2 日志按类别筛：只剩风险类', await until(() => op.p.evaluate(() => { const rows = [...document.querySelectorAll('#page .card:not(.rmon) table tbody tr')]; return rows.length > 0 && rows.every(r => /risk\./.test(r.innerText)) })));
     T('4.3 运营没有页面错误', !op.pe.length, op.pe); await op.ctx.close();
 
     const { p, pe, ctx } = await session('han@x.com'); await goPage(p, 'admin');

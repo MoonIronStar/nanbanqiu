@@ -1,3 +1,19 @@
 /* 真数据页（#27 第 4 步起）共用的小样式；类名带用途，不和演示页的类混用 */
 .lnk{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;text-align:left}
 .lnk:hover{text-decoration-color:currentColor}
+.card.rmon{margin-top:14px}
+/* 手机宽度（后台诊断 A3）：侧栏收成左侧菜单，由顶栏 #navBtn 打开（开关在 0290）；审核类页面的表格一行变一张卡片 */
+@media(max-width:860px){
+  .navbtn{display:grid;place-items:center;width:44px;height:44px;margin:-8px 0 -8px -10px;border-radius:10px}
+  .side{display:none;width:min(280px,82vw);z-index:7;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  #app.nav-open .side{display:flex}#app.nav-open::before{content:"";position:fixed;inset:0;z-index:6;background:rgba(10,20,15,.4)}
+  #nav{overscroll-behavior:contain}#nav button{height:44px!important;flex:none}
+  .rowacts{flex-wrap:wrap}
+  #page.cards>.card>table,#page.cards>.card>table>tbody,#page.cards>.card>table>tbody>tr,#page.cards>.card>table>tbody>tr>td{display:block}
+  #page.cards>.card>table>thead{display:none}
+  #page.cards>.card>table>tbody>tr{padding:12px 0;border-bottom:1px solid var(--line)}#page.cards>.card>table>tbody>tr:last-child{border-bottom:0}
+  #page.cards>.card>table>tbody>tr>td{border:0;padding:3px 0;overflow-wrap:anywhere}
+  #page.cards>.card>table>tbody>tr>td[data-th]{position:relative;padding-left:72px;min-height:26px}#page.cards>.card>table>tbody>tr>td[data-th]::before{content:attr(data-th);position:absolute;left:0;top:5px;font-size:11.5px;color:var(--mut)}
+  #page.cards td .rowacts{justify-content:flex-start;gap:8px;margin-top:6px}#page.cards td .rowacts .btn{height:40px;padding:0 14px}
+  #page.cards select,#page.cards input,#page.cards textarea{max-width:100%}
+}

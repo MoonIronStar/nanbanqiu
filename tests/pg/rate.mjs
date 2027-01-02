@@ -34,32 +34,32 @@ try {
 
   // ---------- 规则表 ----------
   const rules = (await q(`select * from rate_rules order by rule`)).rows;
-  T('规则 40 条（12-21 球场 social 加补充 / 纠错每天、同一项 30 天、报信息不对每天 3 条，12-20 网球墙地图改成每天 10 个新点 / 10 条感受、按墨尔本自然日，新组加 2 条（旧 3 条留着不再用），12-18 网球墙地图加标点每天 / 每周、写感受每天 3 条，发起约看每天 1 条，#24 看球加入约看每天 1 条，#13 看球发帖每小时 / 每天 2 条，#12 看球加关注 / 投票各 1 条，11-14 登录交接换码按 IP 加 1 条，5b-2 加了下载我的数据每天 1 次，R3-2 加了开放时通知我，第七批 S2a 加了场边发布 2 条、新建话题 1 条，S2b 加了回复、点网球各 1 条，#110 加了按编号查球员卡每小时 / 每天 2 条，11-07 我的 UTR 加 1 条，#393 P1 场边照片 2 条，#307 添加到桌面提示状态每小时 30 次 1 条），错误码都在规格错误码表里', rules.length === 40 && rules.every(r => CODES.has(r.code)), rules.map(r => r.code).filter(c => !CODES.has(c)));
+  T('规则 44 条（12-31 写名字加入按手机 / 按网络每小时 2 条，12-24「留个时间」查询限流 1 条，12-23「留个时间」保存每小时 60 次 1 条，12-21 球场 social 加补充 / 纠错每天、同一项 30 天、报信息不对每天 3 条，12-20 网球墙地图改成每天 10 个新点 / 10 条感受、按墨尔本自然日，新组加 2 条（旧 3 条留着不再用），12-18 网球墙地图加标点每天 / 每周、写感受每天 3 条，发起约看每天 1 条，#24 看球加入约看每天 1 条，#13 看球发帖每小时 / 每天 2 条，#12 看球加关注 / 投票各 1 条，11-14 登录交接换码按 IP 加 1 条，5b-2 加了下载我的数据每天 1 次，R3-2 加了开放时通知我，第七批 S2a 加了场边发布 2 条、新建话题 1 条，S2b 加了回复、点网球各 1 条，#110 加了按编号查球员卡每小时 / 每天 2 条，11-07 我的 UTR 加 1 条，#393 P1 场边照片 2 条，#307 添加到桌面提示状态每小时 30 次 1 条），错误码都在规格错误码表里', rules.length === 44 && rules.every(r => CODES.has(r.code)), rules.map(r => r.code).filter(c => !CODES.has(c)));
   for (const k of ['game_daily_limit', 'game_open_limit', 'apply_hourly_limit', 'apply_daily_limit', 'apply_same_limit', 'message_too_fast', 'dm_new_limit', 'report_daily_limit', 'nickname_limit', 'otp_too_fast', 'otp_daily_limit', 'otp_locked'])
     if (!CODES.has(k)) T('规格里有 ' + k, false);
-  T('规格 §0.4 列了限制表', /### 0\.4 频率限制/.test(SPEC) && SPEC.includes('| 发起球局 | 每天 5 个'));
+  T('规格 §0.4 列了限制表', /### 0\.4 频率限制/.test(SPEC) && SPEC.includes('| 发起球局 | 每天 10 个'));
 
-  // ---------- 发起球局：每天 5 个；进行中最多 5 个 ----------
+  // ---------- 发起球局：每天 10 个；进行中最多 10 个 ----------
   const G1 = await user(); let r, ok = 0;
-  for (let i = 0; i < 5; i++) if ((await create(G1, i)).ok) ok++;
-  await q(`update games set status='cancelled' where host_id=$1`, [G1]);   // 取消了也照样算今天发的（进行中上限 5 不挡）
-  r = await create(G1, 5);
-  T('发局：5 个能发，取消后第 6 个 game_daily_limit', ok === 5 && is(r, 'game_daily_limit'), r);
+  for (let i = 0; i < 10; i++) if ((await create(G1, i)).ok) ok++;
+  await q(`update games set status='cancelled' where host_id=$1`, [G1]);   // 取消了也照样算今天发的（进行中上限 10 不挡）
+  r = await create(G1, 10);
+  T('发局：10 个能发，取消后第 11 个 game_daily_limit', ok === 10 && is(r, 'game_daily_limit'), r);
   T('发局：等到墨尔本次日 0 点（1 秒–24 小时）', waitIn(r, 1, 86400), r.detail);
-  await back(G1, 'game_create', '24 hours 1 minute'); r = await create(G1, 6);
+  await back(G1, 'game_create', '24 hours 1 minute'); r = await create(G1, 11);
   T('24 小时后恢复', r.ok, r);
-  const GD = await user(); await q(`insert into rate_hits(subject, grp, at) select $1, 'game_create', mel_day_start(mel_today()) - interval '1 minute' from generate_series(1, 5)`, [GD]);
-  r = await create(GD, 0); T('发局按自然日：昨天 23:59 发的 5 个不算今天', r.ok, r);
-  await q(`insert into rate_hits(subject, grp, at) select $1, 'game_create', mel_day_start(mel_today()) + interval '1 second' from generate_series(1, 4)`, [GD]);
-  r = await create(GD, 1); T('发局按自然日：今天 0 点后已发 5 个（含刚发的）→ 第 6 个 game_daily_limit', is(r, 'game_daily_limit'), r);
-  const G2 = await user(); for (let i = 0; i < 5; i++) await create(G2, i, true); ok = 0; for (let i = 0; i < 5; i++) if ((await create(G2, i)).ok) ok++;
-  T('填错被拒的不占次数', ok === 5);
-  const G3 = await user(); for (let i = 0; i < 5; i++) await game(G3);
-  r = await create(G3, 0); T('进行中 5 个 → game_open_limit', is(r, 'game_open_limit'), r);
+  const GD = await user(); await q(`insert into rate_hits(subject, grp, at) select $1, 'game_create', mel_day_start(mel_today()) - interval '1 minute' from generate_series(1, 10)`, [GD]);
+  r = await create(GD, 0); T('发局按自然日：昨天 23:59 发的 10 个不算今天', r.ok, r);
+  await q(`insert into rate_hits(subject, grp, at) select $1, 'game_create', mel_day_start(mel_today()) + interval '1 second' from generate_series(1, 9)`, [GD]);
+  r = await create(GD, 1); T('发局按自然日：今天 0 点后已发 10 个（含刚发的）→ 第 11 个 game_daily_limit', is(r, 'game_daily_limit'), r);
+  const G2 = await user(); for (let i = 0; i < 10; i++) await create(G2, i, true); ok = 0; for (let i = 0; i < 10; i++) if ((await create(G2, i)).ok) ok++;
+  T('填错被拒的不占次数', ok === 10);
+  const G3 = await user(); for (let i = 0; i < 10; i++) await game(G3);
+  r = await create(G3, 0); T('进行中 10 个 → game_open_limit', is(r, 'game_open_limit'), r);
   await q(`update games set status='cancelled' where id = (select id from games where host_id=$1 limit 1)`, [G3]);
   r = await create(G3, 0); T('取消一个后能发', r.ok, r);
-  const G4 = await user(); const res = await Promise.all(Array.from({ length: 10 }, (_, i) => create(G4, i)));
-  T('同时点 10 次只成功 5 次', res.filter(x => x.ok).length === 5 && res.filter(x => is(x, 'game_daily_limit') || is(x, 'game_open_limit')).length === 5, res.map(x => x.err || 'ok'));
+  const G4 = await user(); const res = await Promise.all(Array.from({ length: 16 }, (_, i) => create(G4, i)));
+  T('同时点 16 次只成功 10 次', res.filter(x => x.ok).length === 10 && res.filter(x => is(x, 'game_daily_limit') || is(x, 'game_open_limit')).length === 6, res.map(x => x.err || 'ok'));
 
   // ---------- 申请 + 直接加入：每小时 10、每天 30、同一局 3 次 ----------
   const H = await user(); const GS = []; for (let i = 0; i < 36; i++) GS.push(await game(H));
@@ -149,7 +149,7 @@ try {
   r = await call(A, `select nbq_rate($1,'apply')`, [A]); T('前台不能直接调计数函数', !r.ok && /permission denied/.test(r.err), r);
   r = await call(A, `select count(*) from rate_hits`); T('前台看不到计数表', !r.ok && /permission denied/.test(r.err), r);
   r = await call(A, `update rate_rules set max_hits=999`); T('前台不能改规则', !r.ok, r);
-  r = await as('nbq_admin')(null, `select count(*) from rate_rules`); T('后台能看规则', r.ok && +r.v === 40, r);
+  r = await as('nbq_admin')(null, `select count(*) from rate_rules`); T('后台能看规则', r.ok && +r.v === 44, r);
 
   // ---------- 改数值只改表 / 每晚清理 ----------
   await q(`update rate_rules set max_hits=4 where rule='game_day'`); const G5 = await user(); ok = 0; for (let i = 0; i < 5; i++) if ((await create(G5, i)).ok) ok++;

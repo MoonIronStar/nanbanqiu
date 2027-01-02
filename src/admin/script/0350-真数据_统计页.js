@@ -27,7 +27,8 @@ const STP={
   platform:[['table','手机和电脑对比','device_compare',{w:2}],['funnel','添加到主屏幕','pwa_install_funnel']],
   env:[['table','打开方式','env_usage',{w:2}],['table','在微信 / 小红书里打开之后','inapp_handoff_funnel',{w:2}],
     ['table','一次打开出了几个提示','prompt_opens',{note:'提示协调器开着时才有数据',w:2}],['table','每个提示出现和被挡','prompt_by_id',{note:'提示协调器开着时才有数据',w:2}]],
-  life:[['kpis','开打时人齐','fill_rate'],['bars','申请的结果','application_outcomes',{l:'outcome',v:'n',pct:true}],['heat','开打时间','start_heatmap',{v:'games',w:2}],['bars','球局详情从哪进','game_view_via',{l:'via',v:'views',by:'device'}]],
+  life:[['kpis','开打时人齐','fill_rate'],['bars','申请的结果','application_outcomes',{l:'outcome',v:'n',pct:true}],['heat','开打时间','start_heatmap',{v:'games',w:2}],['bars','球局详情从哪进','game_view_via',{l:'via',v:'views',by:'device'}],
+    ['table','留个时间','avail_stats',{w:2,note:'比例的分母：点开 / 关掉 = 提示条出现；保存 = 打开选时间；两人都想打 = 发出引荐',lbl:{step:'项目',n:'次数',rate:'比例'}}]],
   after:[['bars','邀约的结果','invite_outcomes',{w:2,l:'status',v:'n',pct:true}],['table','「少看」的效果','less_effect_counts']],
   grow:[['table','新用户留存（按注册周）','retention',{w:2}],['table','徽章稀有度','badge_rarity'],['table','升级卡住的人','level_stuck']],
   events:[['table','事件定义（埋点）','event_defs',{w:2,noExport:true}]],
@@ -44,7 +45,7 @@ async function stxLoad(page){const k=stxKey(page),g=STX.gen;if(STX.loading[k])re
   if(cf.length&&STX.cache[k]){const P=admPrevWindow(S.range),r2=await admApi('GET',`/stats?fns=${cf.join(',')}&from=${P.from.toISOString()}&to=${P.to.toISOString()}`);
     if(g===STX.gen&&r2.ok&&r2.body&&r2.body.data){STX.cache[k+'#p']=r2.body.data;if(RL.me&&S.page===page&&stxKey(page)===k)render()}}}
 function stxTable(rows,o){const cols=(o&&o.cols)||Object.keys(rows[0]||{});
-  return `<table><thead><tr>${cols.map(c=>`<th>${esc(STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&(STX_SCR[r[c]]||typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1])||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+  return `<table><thead><tr>${cols.map(c=>`<th>${esc((o&&o.lbl&&o.lbl[c])||STX_LBL[c]||c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${typeof r[c]==='number'?' class="mono"':''}>${esc(c==='member_no'&&r[c]!=null?'#'+String(r[c]).padStart(4,'0'):c==='screen'&&(STX_SCR[r[c]]||typeof SCREENS!=='undefined'&&(SCREENS.find(s=>s[0]===r[c])||[])[1])||stxFmt(c,r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
 // 条形图（排名 / 构成）：l = 名字列、v = 数值列、by = 先按这一列合并（比如按设备分开的行合成一条）、n = 最多几条、pct = 显示占比；明细表折叠在下面（导出也用它）
 const STX_OUT={approved:'通过',declined:'婉拒',rejected:'婉拒',full_auto:'满员自动结束',blocked:'被「少遇到」拦下',withdrawn:'自己撤回',expired:'过期没处理',left:'通过后退出',pending:'还在等'};
 function stxBars(rows,o){let rs=rows;if(o.by){const m=new Map();rows.forEach(r=>m.set(r[o.l],(m.get(r[o.l])||0)+(+r[o.v]||0)));rs=[...m].map(([k,v])=>({[o.l]:k,[o.v]:v}))}
@@ -80,10 +81,10 @@ async function stxExport(fn,ids,reason){const W=admWindow(S.range),to=W.to,from=
   if(r.status===401)return toLogin('登录已过期，请重新登录');if(!r.ok||!r.body||!Array.isArray(r.body.rows))return admToast(realErr(r));
   const rows=r.body.rows,cols=Object.keys(rows[0]||{}),cell=v=>{const x=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);return /[",\n]|^[=+\-@]/.test(x)?'"'+x.replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"':x};
   const csv=[cols.map(c=>cell(STX_LBL[c]||c)).join(','),...rows.map(x=>cols.map(c=>cell(x[c])).join(','))].join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`${fn}_${S.range}d${ids?'_ids':''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`${fn}_${admIsH24(S.range)?'24h':S.range+'d'}${ids?'_ids':''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0);
   admToast(`已导出 ${rows.length} 行（已记进操作日志）`)}
 function realStatsPage(page){const k=stxKey(page),data=STX.cache[k];if(!data&&!STX.err[k])stxLoad(page);
-  return `<div class="rowacts" style="margin-bottom:12px;flex-wrap:wrap"><span class="cap" style="margin:0">时间范围在顶栏选 · ${esc(admWindowTxt(admWindow(S.range)))}${STX.cache[k+'#p']?` · 对比 ${esc(upDate(admPrevWindow(S.range).from))} – ${esc(upDate(admPrevWindow(S.range).to))}`:''}</span><span class="cap" style="margin:0 0 0 auto">${STX.at[k]?'读取于 '+esc(admStamp(STX.at[k]).slice(5)):''}</span><button class="btn sm" data-stx="reload">刷新</button></div>
+  return `<div class="rowacts" style="margin-bottom:12px;flex-wrap:wrap"><span class="cap" style="margin:0">时间范围在顶栏选 · ${esc(admWindowTxt(admWindow(S.range)))}${STX.cache[k+'#p']?` · 对比 ${esc((admIsH24(S.range)?admStamp:upDate)(admPrevWindow(S.range).from))} – ${esc((admIsH24(S.range)?admStamp:upDate)(admPrevWindow(S.range).to))}`:''}</span><span class="cap" style="margin:0 0 0 auto">${STX.at[k]?'读取于 '+esc(admStamp(STX.at[k]).slice(5)):''}</span><button class="btn sm" data-stx="reload">刷新</button></div>
   ${STX.err[k]?`<div class="card nodata"><h2>读不出来</h2><p>${esc(STX.err[k])} <button class="btn sm" data-stx="reload">重试</button></p></div>`:''}
   <div class="grid g2">${STP[page].map(c=>stxCard(c,data,STX.cache[k+'#p'])).join('')}</div><p class="cap">数字来自数据库的统计函数（和「数据口径」页同一套定义）；按墨尔本时间。</p>`}
 // 数据口径页：事件定义（库里）+ 每张卡片的数据源和口径（CARDSRC，纯文字定义、没有数字）

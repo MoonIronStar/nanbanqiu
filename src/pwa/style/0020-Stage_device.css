@@ -27,6 +27,10 @@
 .env-wechat .wxbar{display:flex}
 .wxbar .dots{font-size:22px;letter-spacing:1px;line-height:1;padding-bottom:8px}
 .wxtip{display:none;align-items:center;gap:8px;background:#FFF8E1;color:#7A5200;font-size:12.5px;padding:8px 16px;border-bottom:1px solid #F3E3B5;margin:0 -16px;cursor:pointer}
+.wxtip{height:var(--wxt);box-sizing:border-box}   /* 高度只在下一行定：场边（Shadow DOM）靠继承 --wxt 给它让位 */
+.env-wechat{--wxt:35px}.a2p-wx-off .env-wechat{--wxt:0px}
 .env-wechat .wxtip{display:flex}.a2p-wx-off .wxtip{display:none!important}
+#scr-side .wxtip{position:absolute;top:calc(var(--sb) + var(--wx));left:0;right:0;margin:0;z-index:1}
+#scr-side.top .wxtip{display:none}   /* 场边的发布 / 回复 / 照片等盖满全屏时不挡 */
 .wxtip b{margin-left:auto;font-weight:600;white-space:nowrap}
 

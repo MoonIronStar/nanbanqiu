@@ -72,6 +72,7 @@ const a = process.argv.slice(2).join(' '), E = process.env, die = t => { console
 if (E.LIST && a.includes('/runs?')) die(E.LIST);
 if (a.includes('rate_limit')) out({ resources: { core: { remaining: +(E.LEFT || 5000), reset: 0 } } });
 else if (a.includes('/jobs')) { if (!a.includes('filter=all')) die('HTTP 400'); if (a.includes('/runs/2/') && E.BAD) die(E.BAD); const j = { name: 'j', started_at: '2026-11-01T00:00:00Z', completed_at: E.OPEN ? null : '2026-11-01T00:02:00Z' }; out([{ jobs: [j, j] }]) }
+else if (E.HOURS && a.includes('..')) { const h = +/T(\\d\\d):00:00Z\\.\\.\\d{4}-\\d\\d-\\d\\dT\\1:59:59Z/.exec(a)[1], ids = h === 3 ? [1, 2] : h === 23 ? [3] : []; out([{ total_count: h === 23 ? +E.HOURS : ids.length, workflow_runs: ids.map(id => ({ id, path: 'tests.yml', event: 'push', conclusion: 'success', head_sha: 's' + id })) }]) }
 else out([{ total_count: +(E.TOTAL || 2), workflow_runs: [1, 2].map(id => ({ id, path: E.SPLIT && id === 2 ? 'x.yml' : 'tests.yml', event: 'push', conclusion: 'success', head_sha: 's' + id })) }]);
 `, { mode: 0o755 });
   const go = (env = {}, extra = []) => spawnSync(process.execPath, [script, '--since=2026-11-01', '--until=2026-11-01', ...extra], { encoding: 'utf8', env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH, NBQ_RETRY_MS: '1', ...env } });
@@ -81,7 +82,11 @@ else out([{ total_count: +(E.TOTAL || 2), workflow_runs: [1, 2].map(id => ({ id,
   r = go({ BAD: 'HTTP 502' }, ['--breakdown=tests.yml']); T('--breakdown 同样不静默少算', r.status === 3 && first(r).startsWith('【不完整】'), [r.status, r.stdout]);
   r = go({ BAD: 'HTTP 401' }); T('401：退出 1、不出报表', r.status === 1 && first(r).includes('没有出报表') && !r.stdout.includes('估算'), [r.status, r.stdout]);
   r = go({ TOTAL: '1500' }); T('运行列表被截断：退出 3 并写明', r.status === 3 && r.stdout.includes('只取到 2/1500'), [r.status, r.stdout]);
+  r = go({ TOTAL: '1500', HOURS: '1' }); T('超限那天按小时重取：取全、去重、不标不完整', r.status === 0 && !first(r).includes('不完整') && first(r).includes('3 次运行') && first(r).includes('估算 6 分钟'), [r.status, r.stdout, r.stderr]);
+  r = go({ TOTAL: '1500', HOURS: '1200' }); T('某小时仍超限：退出 3、点名那个小时', r.status === 3 && first(r).startsWith('【不完整】') && r.stdout.includes('2026-11-01 23 时只取到 1/1200'), [r.status, r.stdout]);
   r = go({ LEFT: '301' }); T('额度不够：不开跑、退出 3', r.status === 3 && first(r).includes('没开跑'), [r.status, r.stdout]);
+  r = spawnSync(process.execPath, [script, '--since=2026-12-21', '--until=2026-12-27', '--budget=6000'], { encoding: 'utf8', env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH } });
+  T('整月外推按窗口天数（4 分钟 × 31 ÷ 7 = 18），不按结束日的日号（会得 5）', r.stdout.includes('整月预计 18（ok；按这 7 天外推）'), r.stdout);
   r = go({}, ['--budget=1']); T('超预算仍是退出 2', r.status === 2, [r.status, r.stdout]);
   r = go({ OPEN: '1' }); T('job 没结束：标不完整并写条数', r.status === 0 && first(r).startsWith('【不完整】') && r.stdout.includes('还没结束'), [r.status, r.stdout]);
   r = go({ BAD: 'HTTP 502', SPLIT: '1' }); T('整个 workflow 取不到：点名并退出 3', r.status === 3 && r.stdout.includes('x.yml') && r.stdout.includes('没取到的 workflow'), [r.status, r.stdout]);

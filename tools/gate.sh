@@ -14,7 +14,8 @@ changed() {
   if git rev-parse -q --verify "$SHA^2" >/dev/null; then
     local B=; git merge-base --is-ancestor "$SHA" origin/main 2>/dev/null || B=$(git merge-base "$SHA" origin/main 2>/dev/null)
     # 12-22：sync_main 的「合并 origin/main，为快进合并做准备」提交快进进 main 后，^2 是旧 main：和 ^2 比才是 PR 自己的改动（对 ^1 比得到的是 main 带来的，smoke 误报 ❌）
-    [ -z "$B" ] && git log -1 --format=%s "$SHA" | grep -q '^合并 origin/main' && B="$SHA^2"
+    # 12-29：「Update branch」按钮 / 机器人把 main 合进分支的默认说明（Merge branch 'main' into …）是同一种情况（917e65bd 误报缺 smoke）
+    [ -z "$B" ] && git log -1 --format=%s "$SHA" | grep -qE "^(合并 origin/main|Merge (remote-tracking )?branch '(origin/)?main' into )" && B="$SHA^2"
     git -c core.quotepath=off diff --name-only "${B:-$SHA^1}" "$SHA"
   else git -c core.quotepath=off diff-tree --no-commit-id --name-only -r --root "$SHA"; fi 2>/dev/null
 }
@@ -33,12 +34,14 @@ tests_triggered() {
   changed | grep -vE "$TESTS_EXCL" | grep -qE "$TESTS_RE"
 }
 # 12-05（#522）：main 上的 tests 可能整轮成功但浏览器分片被跳过（复用 PR 结果）——「跳过」不等于通过，要核对到绿色运行。
-latest_id() { gh api "repos/$R/actions/runs?head_sha=$2&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$1.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|.id // empty" 2>/dev/null; }
+# 12-28：按工作流查，不查「这个提交的全部运行」——main 头提交上评论事件的运行能过百条，第一页装不下 push 的那轮，闸门假红「没有运行记录」
+runs_url() { echo "repos/$R/actions/workflows/$1.yml/runs?head_sha=$2&per_page=100"; }
+latest_id() { gh api "$(runs_url "$1" "$2")" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$1.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|.id // empty" 2>/dev/null; }
 shards_ran() { # 运行号：这次运行自己真的测过（浏览器分片，或轻量 PR 的 lite / posters）
   local n; n=$(gh api "repos/$R/actions/runs/$1/jobs?per_page=100" --jq '[.jobs[]|select(((.name|startswith("test (")) or .name=="lite" or .name=="posters") and .conclusion=="success")]|length' 2>/dev/null)
   [ "${n:-0}" -gt 0 ] 2>/dev/null; }
 any_ran() { # 同一提交上别的绿色运行自己测过（例：直接推 main 跑过分片，之后的定时运行跳过）
-  local i; for i in $(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq '[.workflow_runs[]|select(.path==".github/workflows/tests.yml" and .conclusion=="success" and ((.display_title // "")|test("visual-baseline|未测：草稿")|not))]|.[:6][].id' 2>/dev/null); do
+  local i; for i in $(gh api "$(runs_url tests "$SHA")" --jq '[.workflow_runs[]|select(.path==".github/workflows/tests.yml" and .conclusion=="success" and ((.display_title // "")|test("visual-baseline|未测：草稿")|not))]|.[:6][].id' 2>/dev/null); do
     [ "$i" != "$1" ] && shards_ran "$i" && { echo "同一提交的运行 $i 测过"; return 0; }; done; return 1; }
 reused() { # 运行号：本次没开分片 → 按 ci_reuse 的同一套规则找到 PR / 手动的绿色运行（同一提交 / 同内容 / PR 头提交），打印说明
   local out sum rc; out=$(mktemp); sum=$(mktemp)
@@ -48,12 +51,12 @@ reused() { # 运行号：本次没开分片 → 按 ci_reuse 的同一套规则�
 covered_by() {
   git merge-base --is-ancestor "$SHA" origin/main 2>/dev/null || return 1
   for N in $(git rev-list --reverse --max-count=5 "$SHA..origin/main"); do
-    C=$(gh api "repos/$R/actions/runs?head_sha=$N&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$1.yml\")]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\")\"" 2>/dev/null)
+    C=$(gh api "$(runs_url "$1" "$N")" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$1.yml\")]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\")\"" 2>/dev/null)
     [ "$C" = "completed success" ] && { [ "$1" != tests ] || shards_ran "$(latest_id tests "$N")"; } && { echo "${N:0:7}"; return 0; }
   done; return 1
 }
 for W in tests-fast tests smoke; do
-  L=$(gh api "repos/$R/actions/runs?head_sha=$SHA&per_page=100" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\")\"" 2>/dev/null); [ "$L" = "null " ] && L=""
+  L=$(gh api "$(runs_url "$W" "$SHA")" --jq "[.workflow_runs[]|select(.path==\".github/workflows/$W.yml\" and ((.display_title // \"\")|test(\"visual-baseline|未测：草稿\")|not))]|sort_by(.created_at)|last|\"\(.status) \(.conclusion // \"\")\"" 2>/dev/null); [ "$L" = "null " ] && L=""
   if [ "$L" = "completed success" ] && [ "$W" = tests ] && ID=$(latest_id tests "$SHA") && ! shards_ran "$ID"; then
     if WHY=$(any_ran "$ID" || reused "$ID"); then echo "✅ tests（本轮没开浏览器分片：${WHY}）"
     else echo "❌ tests：运行 $ID 没开浏览器分片，也查不到可复用的绿色运行（手动跑：gh workflow run tests.yml --ref main -f mode=quick）"; ok=1; fi
