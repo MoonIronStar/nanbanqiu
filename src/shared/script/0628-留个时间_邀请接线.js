@@ -4,7 +4,7 @@
  * 开关 NBQ_AVAIL_INVITE_ON：测试环境开、正式站关；本机 nbq_ff_avinv=1|0 强制；后台 off_avail_invite 远程熄灭。依赖方向 B 的时段行（NBQ_AVAIL_DAY_ON）。 */
 const NBQ_AVAIL_INVITE_ON=nbqFF('NBQ_AVAIL_INVITE_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_avinv');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
 // 这次打开的浏览信号，只在内存：看过哪几天、每天停了多久、第一次切日子、最后一次动手、做过事没有
-const AVI={days:new Set(),dwell:{},cur:null,curAt:0,first:0,last:0,mine0:-1,timer:0,open:false,lit:false,day:0,peer:0,away:null};
+const AVI={afterOpen:false,afterLit:false,days:new Set(),dwell:{},cur:null,curAt:0,first:0,last:0,mine0:-1,timer:0,open:false,lit:false,day:0,peer:0,away:null};
 const aviOn=()=>NBQ_AVAIL_INVITE_ON&&NBQ_AVAIL_DAY_ON&&avOn()&&!avWebShell()&&!(AV.st&&AV.st.off);
 const aviMine=()=>ME?GAMES.map(V).filter(c=>!c.past&&(c.isHost||c.mine==='approved'||c.mine==='pending')).length:0;
 const aviHome=()=>UI.tab==='disc'&&UI.mode==='cal'&&!UI.detail;
@@ -54,15 +54,36 @@ function aviOpen(now){const p=aviPick();AVI.day=p.o;AVI.peer=p.peer;AVI.open=tru
 function aviRedraw(){const box=document.querySelector('.av-sheet.avi');if(box)box.innerHTML=aviHTML()}
 function aviEnd(dismiss){if(!AVI.open)return;AVI.open=false;if(dismiss&&!AVI.lit){aviNote('dismiss');avEv('avail_nudge',{act:'dismiss',trig:'browse'})}
   if(typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge')}
+/* 打完一场（方案 §3.4）：赛后卡填完、找不到想再约的人时（r1Next 原来直接关），同一张卡的第二步问「下次什么时候想打？」。
+ * 最近两天、每天最多两段（先放打过的那一段），点亮即存；没打成 / 爽约 / 申诉不问；14 天最多一次；不占一次打开的名额。 */
+function aviAfterRows(g){const p0=nbqAvailPartOf(avHour(new Date(g.starts_at))),lit=avLitSet(),out=[];
+  for(let o=0;o<7&&out.length<2;o++){const ps=avDayParts(o).sort((a,b)=>(b===p0)-(a===p0)).slice(0,2);if(ps.length)out.push([o,ps])}
+  return out.map(([o,ps])=>`<p class="avi-dn">${avDayName(avDay(o))}</p>${ps.map((r,i)=>{const k=nbqAvailKey(avDay(o),r);return avRowHTML(k,r,i,lit.has(k))}).join('')}`).join('')}
+function aviAfterFoot(){return AVI.afterLit?'<button type="button" class="btn btn-p w100" data-av="aviAfterDone">回到球局</button>':'<button type="button" class="uf-q" data-av="aviAfterNo">这次不用</button>'}
+function aviAfter(gid){const g=GAMES.find(x=>x.id===gid);if(!g||!aviOn()||!ME)return false;
+  if(typeof agBad==='function'&&agBad(g))return false;   // 没打成、我没去、爽约、申诉：不问下一次
+  const now=Date.now(),d=nbqAvailInvite('after',aviFacts(now),aviMem(),now);if(!d.show)return false;
+  const rows=aviAfterRows(g);if(!rows)return false;
+  const sent=typeof rcOthers==='function'&&typeof r1Given==='function'&&rcOthers(g,ME.id).some(u=>r1Given(gid,u).length);
+  AVI.afterLit=false;AVI.afterOpen=true;
+  UF_OPEN(`<div class="uf avi-after" data-g="${esc(gid)}"><div class="uf-h">${sent?'好印象送出去了':'记下了'}</div><p class="uf-s">下次什么时候想打？</p><div class="av-day avi-body"><div class="av-rows" role="group" aria-label="有空的时段">${rows}</div></div><div class="avi-foot">${aviAfterFoot()}</div></div>`);UF_RENDER();
+  if(!document.querySelector('.avi-after')){AVI.afterOpen=false;return false}
+  aviNote('after');avEv('avail_nudge',{act:'shown',trig:'after'});return true}
+function aviAfterEnd(dismiss){if(!AVI.afterOpen)return;AVI.afterOpen=false;if(dismiss&&!AVI.afterLit){aviNote('dismiss');avEv('avail_nudge',{act:'dismiss',trig:'after'})}}
 if(NBQ_AVAIL_ON&&NBQ_AVAIL_INVITE_ON&&typeof AV_ACT!=='undefined'){
-  Object.assign(AV_ACT,{aviDay:b=>{AVI.day=+b.dataset.o;AV.dayErr=false;aviRedraw()},aviNo:()=>{aviEnd(true);closeSheet()},aviDone:()=>{aviEnd(false);closeSheet()}});
+  Object.assign(AV_ACT,{aviDay:b=>{AVI.day=+b.dataset.o;AV.dayErr=false;aviRedraw()},aviNo:()=>{aviEnd(true);closeSheet()},aviDone:()=>{aviEnd(false);closeSheet()},
+    aviAfterNo:()=>{aviAfterEnd(true);UF_CLOSE()},aviAfterDone:()=>{aviAfterEnd(false);UF_CLOSE()}});
   // 浮层里点亮一格：点亮本身由 0626 avLamp 处理（当场存、没存上退回）；这里只记「点亮过」、换底部按钮
+  document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('.avi-after [data-av="lamp"]');if(!a||!AVI.afterOpen)return;
+    if(a.classList.contains('on')&&!AVI.afterLit){AVI.afterLit=true;aviNote('lit');avEv('avail_nudge',{act:'lit',trig:'after'});const f=document.querySelector('.avi-after .avi-foot');if(f)f.innerHTML=aviAfterFoot()}});
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.av-sheet.avi [data-av="lamp"]');if(!b||!AVI.open)return;
     if(b.classList.contains('on')&&!AVI.lit){AVI.lit=true;aviNote('lit');avEv('avail_nudge',{act:'lit',trig:'browse'})}const f=document.querySelector('.av-sheet.avi .avi-foot');if(f)f.innerHTML=aviFoot()});   // 只换底部：刚亮起的灯正在呼吸，不整张重画
   ['pointerdown','touchmove','wheel','keydown'].forEach(t=>document.addEventListener(t,()=>{if(AVI.first&&!AVI.open)aviPoke()},{capture:true,passive:true}));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')clearTimeout(AVI.timer)});
   const wrap=(name,fn)=>{const o=window[name];if(typeof o==='function')window[name]=function(){fn.apply(this,arguments);return o.apply(this,arguments)}};
-  wrap('closeSheet',()=>{if(document.querySelector('#sheet.show .av-sheet.avi'))aviEnd(true)});   // × / 下滑 / 点遮罩都走这里
+  wrap('closeSheet',()=>{if(document.querySelector('#sheet.show .av-sheet.avi'))aviEnd(true);if(document.querySelector('#sheet.show .avi-after'))aviAfterEnd(true)});   // × / 下滑 / 点遮罩都走这里
   const o=window.renderDisc;if(typeof o==='function')window.renderDisc=function(){const r=o.apply(this,arguments);try{aviSeen()}catch(err){console.error(err)}return r};
+  // 赛后卡：有想再约的人照旧「下周同一时间？约 X」（人比时间更好）；找不到人才接这一步
+  const r=window.r1Next;if(typeof r==='function')window.r1Next=function(gid){const v=r.apply(this,arguments);if(v)return v;try{return aviAfter(gid)}catch(err){console.error(err);return false}};
   const p=window.avPaint;if(typeof p==='function')window.avPaint=function(){const r=p.apply(this,arguments);if(AVI.open)aviRedraw();return r};   // 没存上时 0626 会重画：浮层里也显示那一行小字
 }

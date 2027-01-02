@@ -11,3 +11,7 @@
 .avi-foot .av-note{margin:4px 4px 10px;text-align:center;font-size:12px;color:var(--mut,#667085);animation:av-in .3s both}
 .avi-foot .btn-p{animation:av-in .2s both}
 @media(prefers-reduced-motion:reduce){.avi-d b,.avi-foot *{transition:none!important;animation:none!important}}
+.avi-after .avi-body{text-align:left;margin:4px 0 6px}
+.avi-after .avi-dn{margin:12px 4px 8px;font-size:12px;font-weight:600;color:var(--mut,#667085)}
+.avi-after .avi-dn:first-child{margin-top:0}
+.avi-after .avi-foot{min-height:0}
