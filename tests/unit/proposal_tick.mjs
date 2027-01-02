@@ -1,5 +1,5 @@
 // 提案「24 小时无异议自动生效」（tools/proposal_tick.mjs，11-11）：倒计时、异议、所有者同意、硬红线不自动生效、重新计时。纯函数，不碰网络。
-import { decide, textOf, planOf, swap, marker, LBL, HARD, SILENCE_H, SCHED, schedBlock, schedRows, schedHash, lastSchedHash, schedDrift, schedText, schedMark, pingText, needsPing, pingMark, OWNER } from '../../tools/proposal_tick.mjs';
+import { decide, textOf, planOf, swap, marker, LBL, HARD, SILENCE_H, SCHED, schedBlock, schedRows, schedStale, syncSchedule, schedHash, lastSchedHash, schedDrift, schedText, schedMark, pingText, needsPing, pingMark, OWNER } from '../../tools/proposal_tick.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const H = 3600e3, T0 = Date.parse('2026-11-11T00:00:00Z'), at = h => new Date(T0 + h * H).toISOString();
 const issue = (o = {}) => ({ number: 9, title: '提案：每周自动清理分支', body: '### 默认方案\n\n每周一自动删已合并分支\n\n### 一句理由\n省事', author: 'MDD1102', created: at(0), ...o });
@@ -56,6 +56,16 @@ T('漂移：读不到表格', schedDrift('## 本周\n没有表', LAB)[0].include
 const tx = schedText(blk, ['x 对不上'], h0);
 T('通知文本：带标记、@ 两个人、指向 #65、每件一行、看得见的行 ≤ 5', tx.startsWith(schedMark(h0)) && SCHED.people.every(x => tx.includes('@' + x)) && tx.includes('#65') && tx.includes('场边一期接真后端 → SMG562 侧会话（#369）') && tx.split('\n').slice(1).length <= 5, tx);
 T('通知文本：无漂移时没有警告行', !schedText(blk, [], h0).includes('⚠'));
+// 复盘 P1-4：表头日期超过 7 天没换 → 通知里报红，按过期周数再提醒（每周一次）
+const day = d => Date.parse(d + 'T00:00:00Z'), hd = '## 本周（12-21 起（事项 11-18 定），最多 3 件）';
+T('过期：7 天内不算', schedStale(hd, day('2026-12-28')) === 0);
+T('过期：第 8 天起给天数', schedStale(hd, day('2026-12-29')) === 8);
+T('过期：跨年按去年算', schedStale(hd, day('2027-01-02')) === 12);
+T('过期：没写日期 = 不报', schedStale('## 本周\n', day('2027-01-02')) === 0);
+T('过期 hash：没过期时和原来一样，过期周数变了才变', schedHash(blk, LAB, 0) === h0 && schedHash(blk, LAB, 1) !== h0 && schedHash(blk, LAB, 1) !== schedHash(blk, LAB, 2));
+const sent = [], run = now => syncSchedule({ gh: (...a) => a[0] === '-X' ? sent.push(a.at(-1)) : JSON.stringify({ body: B65.replace('## 本周', hd + ' 旧') }), list: p => p.includes('comments') ? sent.map(b => ({ body: b })) : LAB.map(x => ({ number: x.number, assignees: x.assignees.map(login => ({ login })) })), R: 'o/r', dry: false, now });
+run(day('2027-01-02')); run(day('2027-01-03'));
+T('过期：发一次并带红字，同一过期周不重发', sent.length === 1 && sent[0].includes('🔴') && sent[0].includes('12 天没更新'), sent);
 // 11-19（#398 P0）：需拍板的 Issue 第一时间 @ 所有者
 T('格式不合格（malformed）也 @ 所有者与作者', (t => /@SMG562/.test(t) && /@MDD1102/.test(t))(textOf(issue(), { action: 'malformed' })));
 T('需拍板提醒带标记并 @ 所有者', (t => t.startsWith(pingMark) && t.includes('@SMG562'))(pingText({ title: '某提案' })));
