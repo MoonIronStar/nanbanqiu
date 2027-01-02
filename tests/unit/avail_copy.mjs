@@ -5,7 +5,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 const DIR = process.env.NBQ_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const bare = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');   // 注释里讲规则可以用口语
-const SRC = [...['0624-留个时间_数据', '0625-留个时间_页面', '0626-留个时间_接线'].map(n => [n, bare(read(`src/shared/script/${n}.js`))]),
+const SRC = [...['0624-留个时间_数据', '0625-留个时间_页面', '0626-留个时间_接线', '0628-留个时间_邀请接线'].map(n => [n, bare(read(`src/shared/script/${n}.js`))]),
   ['推送引导（留个时间）', bare(read('src/shared/script/0496-推送引导.js')).split('\n').filter(l => /PN_AVAIL_SUB=|avail:\[/.test(l)).join('\n').replace(/game:\[[^\]]*\],invite:\[[^\]]*\],|,applied:\[[^\]]*\]/g, '')],
   ['推送文字', bare(read('server/notify/rules.mjs')).split('\n').filter(l => /avail/.test(l)).map(l => l.replace(/soon: \[.*$/, '')).join('\n')]];
 const BAD = ['很正常', '运气', '碰到', '碰上', '聊一', '去聊\'', '马上知道', '不想自己', '点开看看', '帮你', '好的'];

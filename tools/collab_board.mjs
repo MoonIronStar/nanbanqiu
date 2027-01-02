@@ -161,14 +161,14 @@ export function mainNotices(prs, commits) {
     const re = mentionRe(pr.number), mine = new Set(pr.files || []), hits = [];
     for (const c of commits) {
       if (c.parents > 1 || already(pr.comments || [], mainKey(c.sha))) continue;
-      const same = pr.draft ? [] : c.files.map(f => f.filename).filter(f => mine.has(f));   // 12-24（复盘 L4，R038）：草稿不报「同改」——三天半 903 条、111 个草稿每次都被叫醒；转 Ready 时 land_pr / sync_main 会一次并好。「提到你」照发
+      const same = pr.mergeable !== 'dirty' ? [] : c.files.map(f => f.filename).filter(f => mine.has(f));   // 01-02：「同改」只在真有冲突时报（能自动合的由 land_pr / sync_main 一次并好；草稿不读 mergeable，自然不报，见 12-24 R038）。「提到你」照发
       const lines = [...String(c.message || '').split('\n'), ...c.files.flatMap(f => String(f.patch || '').split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).map(l => l.slice(1)))];
       const said = lines.find(l => re.test(l));
       if (same.length || said) hits.push({ c, same, said });
     }
     if (!hits.length) continue;
     const item = h => `- \`${h.c.sha.slice(0, 7)}\` ${String(h.c.message || '').split('\n')[0].slice(0, 60)}：${[h.same.length ? `同改 ${h.same.slice(0, 5).map(f => '`' + f + '`').join('、')}${h.same.length > 5 ? ` 等 ${h.same.length} 个文件` : ''}` : '', h.said ? `提到你：「${h.said.trim().slice(0, 80)}」` : ''].filter(Boolean).join('；')}`;
-    out.push({ number: pr.number, body: hits.map(h => `<!-- ${mainKey(h.c.sha)} -->`).join('') + `\n@${pr.author} main 有 ${hits.length} 个新提交和这个 PR 有关：\n${hits.map(item).join('\n')}\n\n下一步：同改了文件 → 合并前 \`bash tools/sync_main.sh\`（\`pr_merge.sh\` 也会提示）；提到你 → 看看那一行要不要你跟进。\n\n> 自动消息（协作看板，#189）。同一个提交只提醒一次。` });
+    out.push({ number: pr.number, body: hits.map(h => `<!-- ${mainKey(h.c.sha)} -->`).join('') + `\n@${pr.author} main 有 ${hits.length} 个新提交和这个 PR 有关：\n${hits.map(item).join('\n')}\n\n下一步：同改且有冲突 → \`bash tools/sync_main.sh\` 解冲突；提到你 → 看看那一行要不要你跟进。\n\n> 自动消息（协作看板，#189）。同一个提交只提醒一次。` });
   }
   return out;
 }
@@ -270,4 +270,6 @@ async function main() {
   if (okey && okey !== prev) post(issue.number, `<!-- nbq-owner-set:${okey} -->\n@${OWNER} 现在需要你的 PR：${rows.filter(r => r.c.ball === 'owner').map(r => `#${r.p.number} ${r.p.title}（${r.c.reason}）`).join('；')}。其余不用你处理。`);
   else if (!okey && prev) post(issue.number, `<!-- nbq-owner-set: -->\n现在没有需要所有者处理的 PR。`);
 }
-if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) await main();
+if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  try { await main() } catch (e) { console.log(`::error title=协作看板::看板没跑完：${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}`); process.exit(1) }   // 原因直接写在 Actions 注解里
+}
