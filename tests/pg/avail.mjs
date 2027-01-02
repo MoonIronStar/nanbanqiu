@@ -21,6 +21,8 @@ try {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
+  // 统计按入口分行（I5）单独一行跑，排在上面那串之后（上面重跑 20270213 会把 avail_stats 换回旧的）
+  { let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, 'server/migrations/20270302_avail_stats_trig.sql'), 'utf8')) } catch (e) { ok = e.message } T('迁移 20270302_avail_stats_trig 再跑一遍不报错', ok === true, ok) }
 
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), alg: 'ES256', kid: 'k1' }, U = 'https://t.supabase.co', ISS = U + '/auth/v1';
@@ -227,10 +229,17 @@ try {
   await wipe(); await q('delete from events');
   await q(`insert into events(event, occurred_at, anon_id, session_id, build, props) select e, now(), gen_random_uuid()::text, 's-1', 'pwa', p::jsonb from (values
     ('avail_nudge','{"act":"shown"}'),('avail_nudge','{"act":"shown"}'),('avail_nudge','{"act":"tap"}'),('avail_nudge','{"act":"dismiss"}'),
-    ('avail_open','{}'),('avail_open','{}'),('avail_save','{"n":2}'),('avail_save','{"n":0}'),('avail_found','{"act":"shown"}'),('avail_found','{"act":"view"}')) v(e,p)`);
+    ('avail_open','{}'),('avail_open','{}'),('avail_save','{"n":2}'),('avail_save','{"n":0}'),('avail_found','{"act":"shown"}'),('avail_found','{"act":"view"}'),
+    ('avail_nudge','{"act":"shown","trig":"browse","peer":1}'),('avail_nudge','{"act":"shown","trig":"browse","peer":0}'),('avail_nudge','{"act":"shown","trig":"browse","peer":0}'),('avail_nudge','{"act":"shown","trig":"browse","peer":0}'),
+    ('avail_nudge','{"act":"lit","trig":"browse"}'),('avail_nudge','{"act":"dismiss","trig":"browse"}'),('avail_nudge','{"act":"dismiss","trig":"browse"}'),('avail_nudge','{"act":"skip","trig":"browse","why":"gap_7d"}'),
+    ('avail_nudge','{"act":"shown","trig":"after"}'),('avail_nudge','{"act":"shown","trig":"after"}'),('avail_nudge','{"act":"lit","trig":"after"}'),
+    ('avail_nudge','{"act":"shown","trig":"miss"}'),('avail_nudge','{"act":"dismiss","trig":"miss"}')) v(e,p)`);
   await set('A', [S(d2, 2)]); await set('B', [S(d2, 2)]); i = (await state('A')).intro; await answer('A', i.id, 'yes'); await answer('B', i.id, 'yes');
   const stats = Object.fromEntries((await q(`select * from avail_stats(now() - interval '1 day', now() + interval '1 day')`)).map(x => [x.step, [Number(x.n), x.rate === null ? null : Number(x.rate)]]));
   T('提示条与保存的比例', JSON.stringify([stats['提示条出现'], stats['提示条点开'], stats['提示条关掉'], stats['打开选时间的人'], stats['保存了时间的人']]) === JSON.stringify([[2, null], [1, 0.5], [1, 0.5], [2, null], [1, 0.5]]), stats);
+  // 主动邀请按入口分行（I5）：不混进原来的提示条，被规则挡住的（skip）不算
+  T('主动邀请按入口分行', JSON.stringify(['逛了一圈：邀请出现', '逛了一圈：其中有人同一天有空', '逛了一圈：点亮了', '逛了一圈：关掉', '没约上之后：邀请出现', '没约上之后：点亮了', '没约上之后：关掉', '打完一场：邀请出现', '打完一场：点亮了', '打完一场：关掉'].map(k => stats[k])) === JSON.stringify([[4, null], [1, 0.25], [1, 0.25], [2, 0.5], [1, null], [0, 0], [1, 1], [2, null], [1, 0.5], [0, 0]]), stats);
+  T('主动邀请的行排在提示条后面', await q(`select array_agg(step order by o) s from avail_stats(now() - interval '1 day', now() + interval '1 day') with ordinality t(step, n, rate, o)`).then(r => { const a = r[0].s; return a.indexOf('提示条关掉') + 1 === a.indexOf('逛了一圈：邀请出现') && a.indexOf('打完一场：关掉') + 1 === a.indexOf('打开选时间的人') }));
   T('现成局弹层', JSON.stringify([stats['现成局弹层出现'], stats['现成局点了看看']]) === JSON.stringify([[1, null], [1, 1]]), stats);
   T('引荐到两人同意（按引荐 / 按人）', JSON.stringify([stats['现在还留着时间的人'], stats['发出引荐'], stats['收到引荐的人'], stats['有人回应的引荐'], stats['两人都想打'], stats['有人点了这次算了'], stats['没人回应就过期']]) === JSON.stringify([[2, null], [1, null], [2, 2], [1, 1], [1, 1], [0, 0], [0, 0]]), stats);
   await q(`update games set starts_at = now() - interval '1 hour'`);
