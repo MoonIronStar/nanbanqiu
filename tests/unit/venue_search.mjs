@@ -92,11 +92,15 @@ T('附近只有一家、名字对不上 → 沿用旧行为，合并到那一家
 T('附近没有 → null', placeDup(POOL, { pid: 'x', name: 'Nowhere', lat: -10, lng: 100 }, near) === null);
 
 // ---------- ③ 鲁棒与性能 ----------
+// 耗时取墙钟和本进程 CPU 时间里较小的：run_all 并行 / 机器忙时墙钟能涨到 10 倍（等 CPU），CPU 时间基本不变；算法真变慢两个都会超
+const took = fn => { const t = Date.now(), c = process.cpuUsage(); const ok = fn(), u = process.cpuUsage(c); return { ok, ms: Math.min(Date.now() - t, (u.user + u.system) / 1000) } };
 T('venTokens：大小写 / 标点 / 全角 / 变音符号 / center≈centre / & 统一', tokens('Café  N.T.C & Ｃenter').join(' ') === 'cafe n t c and centre', tokens('Café  N.T.C & Ｃenter'));
 T('venTokens：撇号不拆词（St Mary\'s = st marys）；中文连续字符算一个词', tokens("St Mary's").join(' ') === 'st marys' && tokens('国家网球中心 NTC').join('|') === '国家网球中心|ntc');
 T('abbreviation 的几种写法抹平后相同', new Set(['NTC', 'n.t.c', 'N T C', 'n-t-c', 'ＮＴＣ'].map(compact)).size === 1);
-T('表情 / 超长输入 / 特殊字符不报错、不卡', (() => { const t = Date.now(); const bad = ['🎾🎾', 'a'.repeat(20000), '<script>alert(1)</script>', '%%%', '\u0000', '((((('].every(q => Array.isArray(S(q))); return bad && Date.now() - t < 1500 })());
-T('性能：289 家 × 200 次搜索 < 1 秒（逐字输入时每个键都搜一次）', (() => { const t = Date.now(); for (let i = 0; i < 200; i++) S(['ntc', 'national tennis', 'albert', 'tennis world', 'natonal tennis centre'][i % 5]); return Date.now() - t < 1000 })());
+{ const r = took(() => ['🎾🎾', 'a'.repeat(20000), '<script>alert(1)</script>', '%%%', '\u0000', '((((('].every(q => Array.isArray(S(q))));
+  T('表情 / 超长输入 / 特殊字符不报错、不卡', r.ok && r.ms < 1500, r.ms); }
+{ const r = took(() => { for (let i = 0; i < 200; i++) S(['ntc', 'national tennis', 'albert', 'tennis world', 'natonal tennis centre'][i % 5]); return true });
+  T('性能：289 家 × 200 次搜索 < 1 秒（逐字输入时每个键都搜一次）', r.ms < 1000, r.ms); }
 T('缓存：改名后立刻搜得到新名字、搜不到旧名字', (() => { const v = { name: 'Alpha Courts', short: 'Alpha', suburb: 'Kew' }, pool = [v], a = search(pool, 'alpha'); v.name = 'Omega Courts'; v.short = 'Omega'; return a.length === 1 && search(pool, 'omega').length === 1 && search(pool, 'alpha').length === 0 })());
 T('接口下发的 aliases（字符串或 {t,k}）也认', (() => { const v = { name: 'Foo Tennis Club', short: 'Foo TC', suburb: 'Kew', aliases: ['fubar', { t: '富巴', k: 'zh' }] }; return search([v], 'fubar')[0].tier === 0 && search([v], '富巴')[0].tier === 0 && search([v], 'fubar')[0].via === 'fubar' })());
 T('不改动传入的球场对象（纯函数）', (() => { const v = { name: 'Foo Tennis Club', short: 'Foo TC', suburb: 'Kew' }, s = JSON.stringify(v); search([v], 'foo'); return JSON.stringify(v) === s })());
