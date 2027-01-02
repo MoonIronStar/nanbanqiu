@@ -41,25 +41,72 @@ export function openNote(prompt, look = ghLook) {
 const answered = f => { try { const fd = fs.openSync(f, 'r'), b = Buffer.alloc(1 << 20); try { return b.toString('utf8', 0, fs.readSync(fd, b, 0, b.length, 0)).includes('"type":"assistant"') } finally { fs.closeSync(fd) } } catch { return false } };   // 记录里已有回复 = 续接的会话，不是第一条
 export const firstNote = input => once(input, 'open') || answered(input.transcript_path) ? null : openNote(input.prompt);
 
+// 只留「会被执行的文字」再匹配（01-02 两次误拦）：heredoc 正文与引号里的话去掉；bash/sh/zsh 的 -c、eval、喂给 shell 的 heredoc、双引号里的 $( ) 照样认，防绕过
+export function stripHeredoc(cmd) {
+  const out = [], want = [];
+  for (const line of String(cmd).split('\n')) {
+    const h = want[0];
+    if (h) { if (line.replace(/^\t+/, '') === h.end) want.shift(); else if (h.run) out.push(line); else if (!h.quoted) out.push(...(line.match(/\$\([^()]*\)/g) || [])); continue }
+    out.push(line);
+    for (const m of line.matchAll(/(?<!<)<<-?\s*(['"]?)([A-Za-z_]\w*)\1/g)) want.push({ end: m[2], quoted: !!m[1], run: /(^|[;&|(]\s*)(bash|sh|zsh)\b[^;&|]*$/.test(line.slice(0, m.index)) });
+  }
+  return out.join('\n');
+}
+const subs = s => { const out = []; for (let i = 0; i < s.length; i++) { if (s[i] === '`') { const j = s.indexOf('`', i + 1); if (j > 0) { out.push(s.slice(i, j + 1)); i = j } } else if (s.startsWith('$(', i)) { let d = 1, j = i + 2; for (; j < s.length && d; j++) d += s[j] === '(' ? 1 : s[j] === ')' ? -1 : 0; out.push(s.slice(i, j)); i = j - 1 } } return out };
+function unquote(s) {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\') { out += c + (s[++i] ?? ''); continue }
+    if (c === '#' && (!i || /[\s;&|(]/.test(s[i - 1]))) { const j = s.indexOf('\n', i); i = (j < 0 ? s.length : j) - 1; continue }
+    if (c !== '"' && c !== "'") { out += c; continue }
+    let j = i + 1; while (j < s.length && s[j] !== c) j += c === '"' && s[j] === '\\' ? 2 : 1;
+    const q = s.slice(i + 1, j); i = j;
+    if (/(\b(bash|sh|zsh)\s+(-\w+\s+)*-\w*c|\beval)\s*$/.test(out)) out += '\n' + unquote(q) + '\n';
+    else if (!/[\s;&|]/.test(q)) out += q;   // 单个词（网址、秒数、子命令）保留
+    else out += c === '"' ? `"${subs(q).map(unquote).join(' ')}"` : "''";
+  }
+  return out;
+}
+export const codeOnly = cmd => unquote(stripHeredoc(cmd));
+// 命令位置：行首 / ; & | ( { ` 之后，或 do then timeout xargs 这类前缀词之后
+const GH_Q = /(?:^|[\n;&|({`]|\b(?:do|then|else|elif|if|while|until|time|exec|command|nohup|env)\s|\bxargs\b[^|;&\n]*\s|\btimeout\s+\S+\s)[ \t]*(?:!\s*)?(?:\w+=\S*\s+)*gh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/;
+
 // ① 手写轮询 / 会 403 重试的命令 → 直接拒绝并给替代品（PreToolUse）
 export function pollingBlock(cmd) {
   if (typeof cmd !== 'string' || /tools\/(ci_wait|pr_state|pr_merge|gate)\.sh/.test(cmd.split(/[;&|\n]/)[0])) return null;
-  if (/\bgh\s+(pr\s+(view|checks|status|list)|issue\s+(view|list))\b/.test(cmd)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/' + REPO + '/pulls?state=open"`、`gh api repos/' + REPO + '/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
-  if (/\b(while|until)\b[\s\S]*\b(sleep|gh|curl)\b[\s\S]*\bdone\b/.test(cmd) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(cmd) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(cmd)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
+  const code = codeOnly(cmd);
+  if (GH_Q.test(code)) return '`gh pr view/checks/list`、`gh issue view/list` 在云会话里走 GraphQL 会 403 并白白重试（11-19 又踩）。查状态用 `bash tools/pr_state.sh <PR号> status`；列表 / 详情用 REST：`gh api "repos/' + REPO + '/pulls?state=open"`、`gh api repos/' + REPO + '/issues/<号>`；等 CI 用 `bash tools/ci_wait.sh <PR号>`。';
+  // 读输入的 while read 循环（没有 sleep）是逐条处理，不算轮询
+  if (/\b(while|until)\b[\s\S]*\bsleep\b[\s\S]*\bdone\b/.test(code) || /\b(while|until)\b(?!\s+(?:\w+=\S*\s+)*read\b)[\s\S]*\b(gh|curl)\b[\s\S]*\bdone\b/.test(code) || /\bsleep\s+\d+[\s\S]*\bgh\s+(api|run)\b/.test(code) || /\bgh\s+(api|run)\b[\s\S]*\bsleep\s+\d+/.test(code)) return '别手写轮询循环：等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`；有 PR 订阅就推完结束本轮，事件会唤醒你。';
   return null;
 }
 // ①f gh 直调有现成脚本的高频项 → 拦一次（12-09 影子提示，#1103 第 2 项实测没降，12-27 升级；本机 7 天 Bash 7024 次里一段命令以 gh 开头的 1821 次，读 PR 详情 312 次、其中不带 --jq 整份 JSON 110 次，读 CI 运行约 170 次）
 //   写操作（-X / -f / -F / --input）、取 PR 文件列表 / 评论 / 正文、看失败日志（--log）放行；同一会话同一种只提示一次（见 preDecision）
 export function ghDirectNote(cmd) {
   if (typeof cmd !== 'string' || process.env.NBQ_GHDIRECT === '0') return null;
-  for (const seg of cmd.split(/\n|;|&&|\|\|/)) {
+  for (const seg of stripHeredoc(cmd).split(/\n|;|&&|\|\|/)) {
     const m = /^\s*(?:\w+=\S*\s+)*gh\s+(api|run)\s+(.*)$/.exec(seg); if (!m) continue;
     const a = m[2], q = /(?:--jq|-q)[\s=]+(?:(['"])(.*?)\1|(\S+))/.exec(a), jq = q ? q[2] ?? q[3] : undefined;
     if (/(^|\s)(-X|--method|-f|-F|--field|--raw-field|--input)(\s|=|$)/.test(a)) continue;
     if (m[1] === 'run') { if (/^(list|view|watch)\b/.test(a) && !/--log/.test(a)) return { k: 'ci', r: '`gh run list/view/watch` 查 CI → 用 `bash tools/ci_wait.sh [提交号|PR号]`（一次等到出结果，只打印结论和失败项）；看失败日志 `gh run view <id> --log-failed` 不提示。' }; continue }
-    if (/\/actions\/(runs|workflows\/[^/\s'"]+\/runs)\b(?!\/\S*\/(logs|jobs\/\S*\/logs))/.test(a) && !/\/(jobs|timing|artifacts)\b/.test(a)) return { k: 'ci', r: '直接读 `actions/runs` 查 CI 状态 → 用 `bash tools/ci_wait.sh [提交号|PR号]`；核上线用 `bash tools/gate.sh <提交号>`。做 CI 统计 / 复盘（jobs、耗时）不用管这条。' };
+    if (/\/actions\/(runs|workflows\/[^/\s'"]+\/runs)\b(?!\/\S*\/(logs|jobs\/\S*\/logs))/.test(a) && !/\/(jobs|timing|artifacts)\b/.test(a) && !/(^|\s)--paginate\b/.test(a)) return { k: 'ci', r: '直接读 `actions/runs` 查 CI 状态 → 用 `bash tools/ci_wait.sh [提交号|PR号]`；核上线用 `bash tools/gate.sh <提交号>`。做 CI 统计 / 复盘（jobs、耗时）不用管这条。' };
     if (/\/pulls\/(\d+|\$\{?\w+\}?)(['"\s?]|$)/.test(a) && (jq === undefined || /^[\s\[\]().,"|@\w\\=:${}-]*$/.test(jq) && !/\b(body|title|labels|user|requested_reviewers|base)\b/.test(jq) && /\b(state|merged|draft|head|mergeable\w*|merge_commit_sha)\b/.test(jq)))
       return { k: 'pr', r: jq === undefined ? '`gh api …/pulls/<号>` 不带 --jq 会整份 PR JSON（约 20KB）进上下文，之后每轮重读。查状态用 `bash tools/pr_state.sh <PR号> status`（分支 / 头提交 / 草稿 / 是否合并 / 落后 main）；要别的字段加 `--jq`。' : '查 PR 状态 / 是否合并 / 头提交 → `bash tools/pr_state.sh <PR号> status` 一行全给；合不合得了用 `bash tools/pr_merge.sh <PR号> --check`。' };
+  }
+  return null;
+}
+// ①g2 对非 main 分支手动触发整套 tests → 拦下（01-01 分钟核对：12-21~27 手动 full 71 次、6123 分钟、每次约 86；几乎都是草稿 / 集成分支拿它当本机测试，冒烟代跑约十几分钟就够）
+//   放行：main、visual-baseline（重拍截图）、命令里写了 NBQ_FULL="原因"。只认命令位置上的 gh，grep / echo 里提到不算
+export function fullTestsBlock(cmd) {
+  if (typeof cmd !== 'string') return null;
+  for (const seg of cmd.replace(/\\\n/g, ' ').split(/\n|;|&&|\|\|/)) {
+    const m = /^\s*(?:(?:do|then|else)\s+)?((?:\w+=(?:"[^"]*"|'[^']*'|\S*)\s+)*)gh\s+(api|workflow\s+run)\s+(.*)$/.exec(seg); if (!m) continue;
+    const api = m[2] === 'api', a = m[3];
+    if (!(api ? /\/workflows\/tests\.yml\/dispatches/ : /(^|\s)['"]?tests(\.yml)?['"]?(\s|$)/).test(a)) continue;
+    const ref = /(?:\bref=|--ref[\s=]+|-r\s+)['"]?([^\s'"]+)/.exec(a)?.[1] ?? (api ? '' : 'main');
+    if (ref === 'main' || /mode\]?=['"]?visual-baseline/.test(a) || /\bNBQ_FULL=(?:"[^"]+"|'[^']+'|[^\s"']+)/.test(m[1])) continue;
+    return '对分支手动触发整套 tests 每次约 86 分钟机器时间。要测草稿 / 集成分支用 `bash tools/ci_wait.sh --local <PR号|提交号>`（按改动选测，公共层自动只跑冒烟集；绿了转 Ready 也认）；只查一两项加 `--grep=<名字>`。完整浏览器测试转 Ready 后自动跑。确实要整套（如一年数据量性能）：命令前加 NBQ_FULL="原因"。';
   }
   return null;
 }
@@ -105,11 +152,20 @@ export function landNote(cmd, ctx) {
   const k = HARD(); if (!k || ctx < k * 1000 || !/(^|[;&|\n]\s*)(\w+=\S*\s+)*bash\s+tools\/land_pr\.sh\s+\d+(?![^\n;&|]*--(dry|check))/.test(String(cmd || ''))) return null;
   return `上下文已约 ${Math.round(ctx / 1000)}K（硬线 ${k}K）：别在这个会话里等落地。推完交给小会话（brief：PR 号 + bash tools/land_pr.sh <号>；接手用 pr_state.sh <号> take "原因"），本会话结束本轮。`;
 }
-// ①b3 回合内超长（复盘 12-29：超 200K 的会话两周 12 → 85 个、占 token 73%）：回合末和新消息的提醒管不到长自主回合 → 跑命令前提示一次，不拦
-const LONGK = () => process.env.NBQ_LONG_K !== undefined ? +process.env.NBQ_LONG_K : 200;
+// ①b3 回合内超长（复盘 12-29：超 200K 的会话两周 12 → 85 个、占 token 73%）：回合末和新消息的提醒管不到长自主回合 → 跑命令前拦一次（01-02：只提示没降），并在本地写好交接草稿；再跑即放行
+const LONGK = () => process.env.NBQ_LONG_K !== undefined ? +process.env.NBQ_LONG_K : 180;
 export function longTurnNote(ctx) {
   const k = LONGK(); if (!k || ctx < k * 1000) return null;
-  return `上下文已约 ${Math.round(ctx / 1000)}K：每一步都重读整段。把手上这一件做完就收尾——写交接（做到哪、下一步、PR 号），剩下的开新会话做。（只提示这一次；NBQ_LONG_K=0 可关）`;
+  return `上下文已约 ${Math.round(ctx / 1000)}K：每一步都重读整段。把手上这一件做完就收尾——写交接（做到哪、下一步、PR 号），剩下的开新会话做。（只拦这一次，再跑一次即放行；NBQ_LONG_K=0 可关）`;
+}
+const sidOf = input => String(input.session_id || path.basename(input.transcript_path || 'x')).replace(/[^\w-]/g, '').slice(0, 64) || 'x';
+export function handoffDraft(input) {   // 只用本机 git，不联网；写不成返回 null
+  try {
+    const git = (...a) => spawnSync('git', a, { cwd: input.cwd || process.cwd(), encoding: 'utf8', timeout: 3000 }), br = git('rev-parse', '--abbrev-ref', 'HEAD'); if (br.status !== 0) return null;
+    const out = a => git(...a).stdout.trimEnd(), dirty = out(['status', '--porcelain']).split('\n').filter(Boolean), f = path.join(GDIR(), `nbq-handoff-${sidOf(input)}.md`);
+    fs.writeFileSync(f, `# 交接草稿\n- 分支：${br.stdout.trim()}\n- 头提交：${out(['rev-parse', '--short', 'HEAD'])}\n- 未提交（${dirty.length}）：\n${dirty.slice(0, 20).join('\n') || '无'}\n- 近 3 个提交：\n${out(['log', '-3', '--oneline'])}\n- 做到哪：\n- 下一步：\n- PR 号：\n`);
+    return f;
+  } catch { return null }
 }
 // ①c 整读大文件（进度记录.md 等）→ 先 grep 定位，再 offset / limit 读几十行
 export function bigReadBlock(tool, inp, size) {
@@ -121,16 +177,16 @@ export function bigReadBlock(tool, inp, size) {
   return `${path.basename(inp.file_path)} 有 ${Math.round(size / 1024)}KB：别整读。先 grep 定位，再用 offset / limit 读相关几十行。`;
 }
 const once = (input, kind) => {   // 已提示过 → true；否则记下并返回 false（标记文件，出错当没提示过）
-  const sid = String(input.session_id || path.basename(input.transcript_path || 'x')).replace(/[^\w-]/g, '').slice(0, 64) || 'x', m = path.join(GDIR(), `nbq-guard-${sid}-${kind}`);
+  const m = path.join(GDIR(), `nbq-guard-${sidOf(input)}-${kind}`);
   if (fs.existsSync(m)) return true; try { fs.writeFileSync(m, '1') } catch { return true } return false;   // 标记写不下去 → 当提示过（否则每次都拦，卡死）
 };
 export function preDecision(input) {
   const tool = input.tool_name, inp = input.tool_input || {};
   if (tool === 'Bash') {
-    const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), nh = noHelpBlock(inp.command, root); if (nh) return deny('nohelp', nh); const pb = prBodyBlock(inp.command, root); if (pb) return deny('prbody', pb);   // 12-29：原来三类都记 poll，台账数不出哪类在拦（拦的范围没变）
+    const r = pollingBlock(inp.command); if (r) return deny('poll', r); const root = process.env.CLAUDE_PROJECT_DIR || process.cwd(), nh = noHelpBlock(inp.command, root); if (nh) return deny('nohelp', nh); const pb = prBodyBlock(inp.command, root); if (pb) return deny('prbody', pb); const ft = fullTestsBlock(inp.command); if (ft) return deny('fulltests', ft);   // 12-29：原来三类都记 poll，台账数不出哪类在拦（拦的范围没变）
     const q = prBodyBlock(inp.command, root, null, { loose: true }); if (q) return hint('prgap', q + '（影子：这次只提示不拦）');   // 12-09 #1103 4e 三处漏口
     const n = landNote(inp.command, input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (n && !once(input, 'land')) return hint('landctx', n);
-    const lt = longTurnNote(input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (lt && !once(input, 'longturn')) return hint('longturn', lt);   // R051：长自主回合碰不到回合末硬线
+    const lt = longTurnNote(input.transcript_path ? ctxNowOf(input.transcript_path) : 0); if (lt && !once(input, 'longturn')) { const f = handoffDraft(input); return deny('longturn', lt + (f ? ` 交接草稿已写到 ${f}（补上做到哪、下一步、PR 号）。` : '')) }   // R051：长自主回合碰不到回合末硬线
     const g = ghDirectNote(inp.command); if (!g || once(input, 'gh-' + g.k)) return null;   // 12-27 影子没降 → 升级成拦（#1103 4b）：同会话同种只拦第一次，确实要原始数据就再调一次，不会死锁
     return deny('ghdirect', g.r + '（只拦这一次：确实要原始数据，再跑一次即放行；NBQ_GHDIRECT=0 可关）');
   }
@@ -185,11 +241,11 @@ export function stopReason(input, { dir = os.tmpdir() } = {}) {
 }
 
 // ④ 机器台账（11-17）：每个会话一行纯数字（无对话内容）写进 Issue #349，所有者与协作者两侧同一份代码；每周一定时任务读它，判每条闸门「有没有效 / 过没过时」。NBQ_LEDGER=0 不上报。
-export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghdirect', 'nohelp', 'prbody', 'longturn'];
+export const LEDGER_ISSUE = 349, HIT_KINDS = ['long', 'edits', 'poll', 'wake', 'bigread', 'ask', 'newtask', 'ghdirect', 'nohelp', 'prbody', 'longturn', 'fulltests'];
 // 11-29（#879）改口径：以前全文匹配标签，读源码 / 文档、记录里的副本也计数（虚高，此日之前的 hits= / blocks= 不可比）。现在只认三处：
 //   钩子拒绝 = is_error 的工具结果以拒绝信息开头；Stop 提醒 = isMeta 的「Stop hook …」消息里「· [nbq:种类]」行；
 //   脚本闸门 = Bash 输出里以脚本实际打印格式出现的行（新增闸门照这个格式写，单测按脚本里的闸门名核对）
-const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread|ghdirect|nohelp|prbody)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
+const DENIED = /^(?:PreToolUse:\S+ hook (?:blocking )?error[^\n]*?)?\[nbq:(poll|wake|bigread|ghdirect|nohelp|prbody|fulltests)\]/, STOPPED = /^· \[nbq:(long|edits|ask)\]/gm;
 const PRINTED = [/^\s*(?:推送被拦下|提交被拦下|提醒|❌ |⚠️ )\[nbq:(?:block|warn):([\w-]+)\]/, /^\s*(?:如果这个 PR 就是你这个会话开的|→ 有没满足的项，没有合并|doc_budget: \d+ 份文档).*\[nbq:block:([\w-]+)\]\s*$/];
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => typeof x === 'string' ? x : x?.text || '').join('\n') : '';
 export function gateHitsOf(jsonl) {

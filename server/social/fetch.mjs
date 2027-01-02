@@ -1,4 +1,4 @@
-// 抓一页（ADR 0036）：只抓公网的 http/https，跳转逐跳检查，守 robots.txt，限时限量。结果只分 ok / gone / blocked / error。
+// 抓一页（ADR 0036）：只抓公网的 http/https，跳转逐跳检查，守 robots.txt，限时限量。结果只分 ok / gone / blocked / error；没读到的另带 why（原因）和 code（返回码），报告里好分清是 robots 还是对方拒绝。
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 export const UA = 'NanbanqiuBot/1.0 (club session checker)';
@@ -79,20 +79,21 @@ export function createFetcher({ fetchImpl = fetch, resolve = lookup, timeout = 1
     try {
       let x = await safeUrl(url, resolve);
       for (let hop = 0; x && hop <= HOPS; hop++) {
-        if (denied(x.href)) return { status: hop ? 'blocked' : 'excluded' };   // 原网址就在禁抓站 = 跳过；后来跳过去的 = 要提醒后台换网址
+        if (denied(x.href)) return { status: hop ? 'blocked' : 'excluded', why: hop ? '跳到停读的站' : '停读名单' };   // 原网址就在禁抓站 = 跳过；后来跳过去的 = 要提醒后台换网址
         const rb = await rules(x);
-        if (rb === null) return { status: 'error' };
-        if (!allowed(rb, x.pathname + x.search)) return { status: 'blocked' };
+        if (rb === null) return { status: 'error', why: 'robots.txt 读不到' };
+        if (!allowed(rb, x.pathname + x.search)) return { status: 'blocked', why: 'robots 不允许' };
         const r = await get(x.href);
         if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { x = await safeUrl(new URL(r.headers.get('location'), x).href, resolve); continue }
-        if (r.status === 404 || r.status === 410) return { status: 'gone' };
-        if ([401, 403, 429, 451].includes(r.status)) return { status: 'blocked' };
+        if (r.status === 404 || r.status === 410) return { status: 'gone', why: `HTTP ${r.status}`, code: r.status };
+        if ([401, 403, 429, 451].includes(r.status)) return { status: 'blocked', why: `HTTP ${r.status}`, code: r.status };
         const type = r.headers.get('content-type') || '';
-        if (!r.ok || !types.test(type)) return { status: 'error' };
+        if (!r.ok) return { status: 'error', why: `HTTP ${r.status}`, code: r.status };
+        if (!types.test(type)) return { status: 'error', why: '不是网页' };
         const buf = await readBytes(r, max);
         return { status: 'ok', html: buf.toString('utf8'), buf, type, url: x.href };
       }
-      return { status: 'error' };
-    } catch (e) { return { status: e?.cause?.code === 'ENOTFOUND' ? 'gone' : 'error' } }   // 域名没了算打不开，会提醒后台
+      return { status: 'error', why: '网址不合规或跳转太多' };
+    } catch (e) { return e?.cause?.code === 'ENOTFOUND' ? { status: 'gone', why: '域名没了' } : { status: 'error', why: e?.name === 'TimeoutError' ? '超时' : '连不上' } }   // 域名没了算打不开，会提醒后台
   };
 }
