@@ -52,7 +52,12 @@ jobs:
             tools/lib/actions_usage.mjs
             tools/lib/wip_stale.mjs
             tools/lib/fail_class.mjs
+            tools/lib/select_shadow.mjs
+            tools/lib/admin_lite.mjs
             docs/演练记录.md
+            .github/workflows/tests.yml
+            tests/
+            !tests/visual/baseline/
             tests/spec/release_contract.json
             tests/spec/release_contract.d/
             tests/lib/release_contract.mjs

@@ -43,7 +43,11 @@ export const RULES = [
   [/^南伴球_(PWA|Web)\.html$/, ['frontend/', 'visual/']],
   [/^南伴球_场边设计稿/, ['side_design']],
   // 后台
-  [/^src\/admin\/|^南伴球_后台/, ['admin/', 'e2e/sb', 'e2e_admin_login']],
+  [/^src\/admin\/|^南伴球_后台/, ['admin/', 'e2e/sb', 'e2e_admin']],
+  [/^(server\/migrations|schema\.d)\/\d+_\w*(social|club)\w*\.sql$|^tests\/pg\/admin_social\.mjs$/, ['frontend/e2e_admin_social']],   // #2210：俱乐部 / 社交库结构 → 后台「俱乐部活动待核对」端到端
+  // 前台测试的公用件（#2210）：谁 require 它就选谁；漏登记时 unit/select 会红
+  [/^tests\/frontend\/helpers\/geom\.js$/, ['frontend/dact_overlap', 'frontend/growth_write']],
+  [/^tests\/frontend\/helpers\/ux\.js$/, ['frontend/ux_aodate', 'frontend/ux_aorow']],
   // 数据库
   [/^schema(\.sql$|\.d\/.*\.sql$)/, ['schema/', 'pg/', 'frontend/e2e_fullstack']],
   [/^server\/api\//, ['pg/api', 'frontend/e2e_fullstack']],
@@ -80,7 +84,7 @@ export const RULES = [
 ];
 
 // 测试文件本身：tests/<套件>/<名>.<后缀> → 同名的测试
-const TEST_FILE = /^tests\/([a-z_]+)\/([^/]+?)\.(?:mjs|js|cjs|py)$/;
+const TEST_FILE = /^tests\/([a-z0-9_]+)\/([^/]+?)\.(?:mjs|js|cjs|py)$/;
 
 export function selectByChanged(files, { smoke = false } = {}) {
   const tokens = new Set(BASE), unmatched = [], ignored = [];
@@ -91,7 +95,7 @@ export function selectByChanged(files, { smoke = false } = {}) {
     let hit = false;
     for (const [re, ts, sm] of RULES) if (re.test(f)) { (smoke && sm ? sm : ts).forEach(t => tokens.add(t)); if (smoke && sm) smoked = true; hit = true }
     const m = f.match(TEST_FILE);
-    if (m) { tokens.add(m[1] + '/' + m[2]); hit = true }
+    if (m) { tokens.add(m[1] + '/' + m[2]); if (m[1] === 'e2e') tokens.add('frontend/e2e_' + m[2]); hit = true }   // tests/e2e/x.mjs 多数登记成 frontend/e2e_x（#2210）
     if (!hit) unmatched.push(f);
   }
   return { all, tokens: [...tokens], unmatched, ignored, smoked };
