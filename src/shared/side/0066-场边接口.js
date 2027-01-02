@@ -9,8 +9,7 @@ const SB_PHOTO_POST=()=>sbFlag('NBQ_SB_PHOTO_POST',true);
 // 停传照片（#492 第5项）：读 /api/switches 的 photos_paused===true 才算停；读不到一律当没停（不误藏入口）
 const sbPhotosPaused=async f=>{try{const r=await f('/api/switches',{method:'GET',cache:'no-store'});if(!r||!r.ok)return false;const d=await r.json();return !!(d&&d.switches&&d.switches.photos_paused===true)}catch(_){return false}};
 const SB_PHOTOS_ON=()=>sbFlag('NBQ_SB_PHOTOS_ON',true),SB_LATER_ON=()=>sbFlag('NBQ_SB_LATER_ON',false),SB_NEWTOPIC_ON=()=>sbFlag('NBQ_SB_NEWTOPIC_ON',true);
-// 11-19 发布页减负（所有者定）：话题的「开头」三行、照片色调（原片 / 暖阳 / 胶片 / 清晨）先关，往后再决定开不开；设 true 才显示
-const SB_FILLS_ON=()=>sbFlag('NBQ_SB_FILLS_ON',false),SB_TONES_ON=()=>sbFlag('NBQ_SB_TONES_ON',false);
+// 发布页的话题「开头」三行、照片色调已砍（#1421，SMG562 2026-12-15；原代码在 837d880c）。已发帖子和本机草稿带的 tone 照常显示、照常发送
 const SB_CFG_KEY='nbq_sb_cfg',SB_FEED_KEY='nbq_sb_feed',SB_POLL_MS=30000;
 const sbLS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 // ---- 配置：只往前走。内置第 1 版（SB_CONFIG）不能盖掉后台发布的 v2：版本号不比手上的大就不用 ----

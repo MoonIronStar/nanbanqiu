@@ -663,9 +663,6 @@ svg.i{width:18px;height:18px;flex:none}
 .phfw button:before{content:"";width:8px;height:8px;border-radius:50%;background:#E5484D}
 .cmp-top .go.dis{opacity:.45}
 .lib{display:flex;gap:6px;margin-top:10px}
-.tones2{display:flex;gap:2px;margin-top:12px}
-.tones2 button{height:28px;padding:0 11px;border-radius:14px;font-size:12px;font-weight:600;color:var(--mut);transition:all .25s}
-.tones2 .on{background:var(--ink);color:#fff}
 
 .ctool{display:flex;align-items:center;gap:8px;padding:10px 0 0}
 .compose.cmp-ty .ctool{padding-top:8px}
@@ -950,10 +947,6 @@ svg.i{width:18px;height:18px;flex:none}
 .st{display:block;width:100%;text-align:left;padding:10px 2px;font-size:15px;color:var(--mut);line-height:1.45;border-bottom:1px solid var(--hair);transition:color .15s}
 .st:last-child{border-bottom:0}.st i{font-style:normal;opacity:.6}
 .st:hover,.st:active{color:var(--ink)}
-.tsg{display:flex;flex-direction:column}
-.tsg button{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;padding:10px 2px;border-bottom:1px solid var(--hair);font-size:14.5px}
-.tsg button b{font-weight:600;color:var(--acc);white-space:nowrap}.tsg button span{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tsg .more{border-bottom:0;color:var(--mut);font-size:13px;align-items:center;gap:2px}.tsg .more .cv{width:13px;height:13px;opacity:.6}
 /* 底栏：直接写，也可以展开 */
 .qtp{display:flex;align-items:center;gap:8px;height:0;opacity:0;overflow:hidden;padding:0 4px;transform:translateY(6px);transition:height .26s var(--out),opacity .2s,transform .26s var(--out),margin .26s var(--out)}
 .qing .qtp{height:30px;opacity:1;transform:none;margin-bottom:8px}
