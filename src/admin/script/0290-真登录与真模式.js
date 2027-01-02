@@ -70,7 +70,12 @@ function toLogin(msg){REAL_RESET.forEach(f=>{try{f()}catch(_){}});RP.list=null;R
 async function realTouch(){if(!RL.me||Date.now()-RL.touchAt<20000)return;RL.touchAt=Date.now();
   const r=await admApi('GET','/me');if(!RL.me)return;
   if(r.status===401)return toLogin('登录已过期，请重新登录');
-  if(meOk(r)){RL.me=r.body;S.role=realRole(r.body.role);realPaintMe();render()}}
+  if(meOk(r)){const same=realSig(r.body)===realSig(RL.me);RL.me=r.body;S.role=realRole(r.body.role);realPaintMe();
+    if(!same||(TOUCH_FRESH.has(S.page)&&!pageDirty()))render()}}
+// 重画 = 整页重写，会清掉写到一半的内容（后台诊断 A1）：身份没变就不重画；只有画的时候才重读过期队列的两页例外，且页面上没有没提交的输入
+const realSig=m=>JSON.stringify([m.name,m.role,m.cities,m.perms]),TOUCH_FRESH=new Set(['review','venues']);
+const pageDirty=()=>[...document.querySelectorAll('#page input,#page textarea,#page select')].some(e=>e===document.activeElement||(/^(checkbox|radio)$/.test(e.type)?e.checked!==e.defaultChecked
+  :e.tagName==='SELECT'?e.selectedIndex!==Math.max(0,[...e.options].findIndex(o=>o.defaultSelected)):e.value!==e.defaultValue));
 if(NBQ_MODE==='real'){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)realTouch()});
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-pg]'))realTouch()},true);
