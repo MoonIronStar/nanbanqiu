@@ -26,7 +26,7 @@ function requestsHTML_(c){if(!(c.isHost&&c.pend.length&&!['past','cancelled'].in
   const n=c.pend.length,k=RQ.sort[c.id]||'rec',L=rqSorted(c),open=RQ.open[c.id]||n<=RQ_FOLD+1,show=open?L:L.slice(0,RQ_FOLD);
   return `<div class="sec-t rq-h"><span>申请 · ${n}</span>${n>c.spots?`<span class="rq-sp">还差 ${c.spots} 位</span>`:''}</div>
   ${n>=4?`<div class="rq-sort">${[['rec','推荐'],['time','最早申请'],['lvl','水平接近']].map(([v,l])=>`<button data-rq="sort" data-g="${c.id}" data-v="${v}" class="${k===v?'on':''}">${l}</button>`).join('')}</div>`:''}
-  ${n>c.spots?`<p class="rq-n">人齐后，其余申请会自动结束，对方看到的是「这局已经满员」</p>`:''}
+  ${n>c.spots?`<p class="rq-n">人齐后，其余申请会自动结束，对方看到的是「球局已满员」</p>`:''}
   ${show.map(p=>rqRow(c,p,n>=4)).join('')}
   ${show.length<n?`<button class="rq-more" data-rq="more" data-g="${c.id}">展开其余 ${n-show.length} 位</button>`:''}`}
 if(RQ_WEB)requestsHTML=requestsHTML_;else window.requestsHTML=requestsHTML_;
