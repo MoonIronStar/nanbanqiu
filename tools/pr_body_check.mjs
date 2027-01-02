@@ -62,7 +62,19 @@ export function assertDelta(fl) {
 }
 export const assertNote = d => !d.touched ? '' : d.net >= 0 ? `ℹ️ 测试断言数未减（改到 ${d.touched} 个测试文件，净 +${d.net}）`
   : `⚠️ 测试断言数减少 ${-d.net}，需要复核说明原因：${d.less.map(x => `${x.f}（+${x.add} −${x.del}）`).join('、')}`;
-export function checkBody(body, files, { merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null, scenarios = null, flags = null, lite = false } = {}) {
+// 01-02（复盘 P0-2，#2181 边做边改方向、6 个 PR 关掉）：feat + 迁移的 PR 要引用决定台账里现行的 `D:编号`（方向先定稿再开库）；
+//   不改用户可见流程写「决定：无（理由）」。ledger = PR 头上的台账全文；拿不到（离线单测 / 开 PR 钩子）只查有没有编号。只管 01-03 起开的 PR
+//   不 import decision_refs.mjs：pr-checklist 稀疏检出和 pr_merge.sh 的闸门清单都只带本文件
+export function decisionRefOk(body, ledger = null) {
+  const b = body || '';
+  if (/^[ \t>*-]*决定\s*[:：]\s*无[（(][^）)\n]{4,}[）)]/m.test(b)) return true;
+  const ids = b.match(/\bD:[a-z0-9][a-z0-9-]{1,40}\b/g) || [];
+  if (ledger === null) return ids.length > 0;
+  const live = String(ledger).split('\n').filter(l => /^\| \d{2}-\d{2} \|/.test(l)).map(l => l.split('|').slice(1, -1))
+    .filter(c => !/取代|作废/.test(c[c.length - 1] || '')).flatMap(c => (c[2] || '').match(/\bD:[a-z0-9-]+/g) || []);
+  return ids.some(id => live.includes(id));
+}
+export function checkBody(body, files, { title = '', ledger = null, merge = false, created = '', md = null, src = null, srcDel = null, flagTest = null, scenarios = null, flags = null, lite = false } = {}) {
   const b = body || '', bad = [], code = (files || []).some(f => CODE.test(f)), front = (files || []).some(f => /^src\//.test(f));
   if (code) {
     const sec = /入口清单[^\n]*\n([\s\S]*?)(?=\n#{1,3} |\n## |$)/.exec(b), txt = sec ? sec[1] : '';
@@ -109,6 +121,7 @@ export function checkBody(body, files, { merge = false, created = '', md = null,
   if ((files || []).some(f => NOTIF_ENTRY.test(f)) && Date.parse(created) >= Date.parse('2026-12-16T00:00:00Z') && !envMatrixOk(b)) bad.push('改了通知 / 放到桌面 / 引导条入口：描述要写「环境矩阵：」一行——Safari 标签 · iOS 26 书签图标 · 桌面 App · 微信 各一句结果（怎么认环境见 真机清单.md §5d）；确实不改显示写「环境矩阵：无（理由）」');
   // 只管 12-26 起开的 PR，在途的不卡
   if ((files || []).some(f => DB_PATH.test(f)) && Date.parse(created) >= Date.parse('2026-12-26T00:00:00Z') && !oldFrontOk(b)) bad.push('改了库结构 / 迁移：描述要写一行「旧前端兼容：…」——迁移跑完、新前端还没发布时，老页面读写会不会出错（如「只加列且有默认值，老页面不读不写」）；不兼容就写清怎么分两次发');
+  if (/^feat\b/i.test(title) && (files || []).some(f => /^server\/migrations\/.*\.sql$/.test(f)) && Date.parse(created) >= Date.parse('2027-01-03T00:00:00Z') && !decisionRefOk(b, ledger)) bad.push('带迁移的功能 PR：描述要引用决定台账里现行的决定编号（如「决定：D:xxx」，本 PR 新增台账行也算）——用户可见的流程改动先定稿再开库；不改用户可见流程写「决定：无（理由）」');
   // 11-26（#799 复盘）：只改素材 / 文档（marketing/、docs/、.md、图片）的 PR 没有可勾的运行风险，不要求勾风险类别；代码 / 工具 / 工作流 / 库照旧
   const assetOnly = (files || []).length > 0 && (files || []).every(f => /^(marketing\/|docs\/|\.claude\/skills\/)|\.(md|svg|webp|png|jpe?g)$/.test(f));
   if (!assetOnly && !ticked(b, '(较大风险|小修小补)')) bad.push('风险类别没勾（较大风险 / 小修小补）');
@@ -154,8 +167,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     let small = []; try { small = gh([`repos/${R}/contents/tests/spec/release_contract.d?ref=${pr.head.sha}`]).filter(f => f.name.endsWith('.json')) } catch { /* 404 = 没有这个目录 */ }
     flags = mergeFlags([readJson('tests/spec/release_contract.json'), ...small.map(f => readJson(f.path))]);
   }
+  // PR 头上没有台账 / 读不到时 gh() 会按环境问题退出，不误判红
+  const ledger = /\bD:[a-z0-9]/.test(pr.body || '') ? Buffer.from(gh([`repos/${R}/contents/docs/${encodeURIComponent('决定台账.md')}?ref=${pr.head.sha}`]).content, 'base64').toString('utf8') : null;
   const L = adminLite(fl); if (L.ok) console.log(`ℹ️ 按 L 档（后台小改轻流程，#2161）：${L.why}；浏览器测试只跑后台相关，真机项可用「截图：」代替`);
-  const bad = checkBody(pr.body, files, { merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios, flags, lite: L.ok });
+  const bad = checkBody(pr.body, files, { title: pr.title, ledger, merge, created: pr.created_at, md, src, srcDel, flagTest, scenarios, flags, lite: L.ok });
   const note = assertNote(assertDelta(fl)); if (note) console.log(note);
   bad.forEach(x => console.log('❌ ' + x)); if (!bad.length) console.log('✅ PR 描述核对通过' + (merge ? '（含真机项）' : ''));
   process.exit(bad.length ? 1 : 0);
