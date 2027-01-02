@@ -185,7 +185,7 @@ const { U, NOW } = M;
   await dc('[data-cam]'); await pg.settle(600);
   await dc('[data-cset]'); await pg.settle(500);
   T('一期：发布设置里没有「2 小时后再公开」，有「允许回复」', await SRQ('.csh', "r.textContent.includes('允许回复') && !r.textContent.includes('2 小时后再公开')"), await SRQ('.csh', 'r.textContent'));
-  T('照片 / 新话题开关默认开，稍后公开默认关', await E(() => SB.flags.photos() === true && SB.flags.later() === false && SB.flags.newTopic() === true));
+  T('照片 / 新话题开关默认开，稍后公开的开关已删', await E(() => SB.flags.photos() === true && !('later' in SB.flags) && SB.flags.newTopic() === true));
   T('一期：照片开关能紧急关', await E(() => { window.NBQ_SB_PHOTOS_ON = false; const o = SB.flags.photos(); delete window.NBQ_SB_PHOTOS_ON; return o === false }));
   // ---- #393 P4b：发布页真选图 → 压缩 → 上传 → 发布带 photos（开关 NBQ_SB_PHOTO_POST）----
     await E(() => { window.NBQ_SB_PHOTO_POST = true }); await dc('[data-cx]'); await pg.settle(600); await dc('[data-cam]'); await pg.settle(800);
