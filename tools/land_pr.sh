@@ -152,8 +152,13 @@ handoff_bot() {
   local has last
   has=$(gh api "repos/$R/issues/$N" --jq '.labels[].name') || { gh_stop; echo "❌ 读不到标签，没交出去"; exit 1; }
   if ! printf '%s\n' "$has" | grep -qx 自动合并; then
-    last=$(gh api "repos/$R/issues/$N/events?per_page=100" --paginate --jq '.[]|select(.label.name=="自动合并")|.event') || { gh_stop; echo "❌ 读不到标签记录，没交出去"; exit 1; }
-    [ "$(printf '%s\n' "$last" | tail -1)" != unlabeled ] || { echo "⏸ 「自动合并」标签被摘过 = 暂缓：不贴回。要合就到 PR 网页手动贴"; exit 2; }
+    last=$(gh api "repos/$R/issues/$N/events?per_page=100" --paginate --jq '.[]|select(.label.name=="自动合并")|"\(.event) \(.actor.login // "")"') || { gh_stop; echo "❌ 读不到标签记录，没交出去"; exit 1; }
+    # 01-02（#2207）：人摘的 = 暂缓；看板（github-actions[bot]）从不替人暂缓，它摘的是误冲掉的，贴回。看不出是谁 → 按人算
+    last=$(printf '%s\n' "$last" | tail -1)
+    case "$last" in
+      'unlabeled github-actions[bot]') echo "ℹ️ 「自动合并」是看板机器人冲掉的，不是人摘的：贴回";;
+      unlabeled*) echo "⏸ 「自动合并」标签被 ${last#unlabeled } 摘过 = 暂缓：不贴回。要合就到 PR 网页手动贴"; exit 2;;
+    esac
     gh api -X POST "repos/$R/issues/$N/labels" -f "labels[]=自动合并" >/dev/null || { echo "❌ 标签没贴上，机器人看不到这个 PR"; exit 1; }
   fi
   # 已经绿着的 PR 没有新事件，不叫就要等下次 main 前进或 6 小时定时
