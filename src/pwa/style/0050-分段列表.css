@@ -71,3 +71,9 @@
 .glist .gr.full .tagx,.glist .gr.past .tagx{color:#7F8882}
 .glist .morebtn{border:0;border-radius:0;height:52px;background:linear-gradient(var(--line2),var(--line2)) 18px 0/calc(100% - 36px) 1px no-repeat;font-size:16px;color:var(--mut)}
 .glist.gend{margin-top:16px}   /* 已结束折叠行：和上面的时段列表隔开一点 */
+/* 发现页空日子：场地图 + 一句话 + 按钮，略高于可用区正中；负下边距抵掉 .scr 比底栏多留的 32px，空页不滚 */
+.none.noneday{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px 40px;margin-bottom:-32px}
+.noneday svg{display:block;width:304px;max-width:100%;height:auto;flex:none}
+.noneday h3{margin:30px 0 0;font-size:18px;font-weight:650;line-height:26px;letter-spacing:.02em;color:var(--ink)}
+.noneday .none-go{margin-top:24px;flex:none}
+@media (max-height:700px){.none.noneday{padding-bottom:16px}.noneday svg{width:236px}.noneday h3{margin-top:20px}.noneday .none-go{margin-top:18px}}

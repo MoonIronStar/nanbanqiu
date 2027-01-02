@@ -34,14 +34,19 @@ function grHTML(c,row){const{cls,tag}=grState(c);
     <div class="gr-r">${row?'':`<span class="dots">${listSeats(c)}</span>`}<span class="tagx">${tag}</span></div></button>`}
 function rank(c){const{st}=grState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
 let DISC_EXTRA=null;   // 俱乐部场次插进按天列表（0632 社交夜外壳在开关开着时赋值；null = 和没有它时一模一样）
+// 空日子（没开筛选时）：细线球场，球停在发球区外角内侧（12-28 定稿 A1·P1）；只讲这一天，不给别的日期的跳转
+const DAY_COURT='<svg width="304" height="160" viewBox="0 0 304 159.7" aria-hidden="true"><rect width="304" height="159.7" rx="18" fill="#E6F0EA"/><g fill="none" stroke="#94BCA7" stroke-width="1.25"><rect x="18" y="18" width="268" height="123.68"/><path d="M18 33.45H286M18 126.24H286M79.84 33.45V126.24M224.16 33.45V126.24M79.84 79.84H224.16M18 79.84h5M286 79.84h-5"/></g><path d="M152 7.69V151.99" stroke="#5F9C80" stroke-width="1.75"/><g fill="#5F9C80"><circle cx="152" cy="7.69" r="2.2"/><circle cx="152" cy="151.99" r="2.2"/></g><ellipse cx="211.56" cy="117.21" rx="4.75" ry="1.7" fill="#176B4D" opacity=".17"/><g transform="translate(210.06 112.71)"><circle r="5" fill="#C6EA3D"/><g transform="rotate(-32)" fill="none" stroke="#fff" stroke-width=".75" stroke-linecap="round"><path d="M-3.1-3.95C-.2-2.1-.2 2.1-3.1 3.95"/><path d="M3.1-3.95C.2-2.1.2 2.1 3.1 3.95"/></g></g></svg>';
+function emptyDay(head){const v=$('#calView');v.innerHTML=head+`<div class="none noneday">${DAY_COURT}<h3>这天还没有球局</h3><button class="none-go" data-a="create" data-ngday="${UI.day}">发起一局</button></div>`;
+  const n=v.querySelector('.noneday'),s=n.closest('.scr');   // 撑到底栏上沿，图和按钮才能居中；页面没显示时量不到，就按内容自然高
+  if(s&&s.clientHeight)n.style.minHeight=s.clientHeight-(n.getBoundingClientRect().top-s.getBoundingClientRect().top+s.scrollTop)-$('.tabbar').offsetHeight+'px'}
 function renderCal(items){
   const d=cwOf(dayAt(UI.day)),open=items.filter(c=>!c.past).reduce((s,c)=>s+Math.max(0,c.spots),0);
   let h=`<div class="dayhead"><b>${UI.day===0?'今天':UI.day===1?'明天':WD[d.getDay()]} · ${d.getMonth()+1}月${d.getDate()}日</b>${LIST_HIDDEN[UI.day]?`<span>只显示最近的 ${DAY_CAP} 局</span>`:''}</div>`;
   const ex=DISC_EXTRA?DISC_EXTRA(UI.day):null;
   const down=typeof nbqListDown==='function'&&nbqListDown();
   if(down&&!items.length&&!ex){$('#calView').innerHTML=h+`<div class="none"><p>${down==='wait'?'正在读取球局':'暂时没连上'}</p>${down==='wait'?'':'<button class="none-go" data-a="reload">重试</button>'}</div>`;return}
-  if(!items.length&&!ex){const all=api.list(),cnt=o=>all.filter(c=>dOff(c.start)===o&&!c.past).length;let nx=null;for(let k=1;k<7&&nx==null;k++)for(const o of [UI.day+k,UI.day-k])if(o>=0&&o<7&&cnt(o)){nx=o;break}
-    const nd=nx!=null?cwOf(dayAt(nx)):null,ff=(F.levels.size||F.types.size||(F.tags&&F.tags.size));$('#calView').innerHTML=h+`<div class="none"><p>${ff?'当前条件下，这天没有球局':'这天还没有球局'}</p><button class="none-go" data-a="create" data-ngday="${UI.day}">发起一局</button>${ff?`<button class="none-alt" data-a="fReset">查看全部球局 ›</button>`:nx!=null?`<button class="none-alt" data-day="${nx}">${nx===0?'今天':nx===1?'明天':WD[nd.getDay()]} ${nd.getMonth()+1}/${nd.getDate()} 有 ${cnt(nx)} 局 ›</button>`:''}</div>`;return}
+  if(!items.length&&!ex){if(!(F.levels.size||F.types.size||(F.tags&&F.tags.size))){emptyDay(h);return}
+    $('#calView').innerHTML=h+`<div class="none"><p>当前条件下，这天没有球局</p><button class="none-go" data-a="create" data-ngday="${UI.day}">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`;return}
   const ended=items.filter(c=>c.past).sort((x,y)=>x.start-y.start);   // 已结束的局默认折叠到当天底部一行（12-01 所有者同意）
   if(UI.day===0&&!ex&&!avFiltered()&&ended.length===items.length)h+=`<div class="none"><p>今天的球局已结束</p><button class="none-go" data-a="create" data-ngday="0">发起一局</button></div>`;
   BANDS.forEach(b=>{const list=items.filter(c=>!c.past&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]);if(!list.length)return;
