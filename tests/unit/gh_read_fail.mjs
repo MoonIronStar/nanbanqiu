@@ -1,5 +1,6 @@
 // 读 GitHub 接口失败 ≠ 检查结果（12-25 实测：限流 403 → pr_merge 打出「❌ tests：{」、land_pr 当红线自动 @ 所有者、pr_state 报「远端已不在」）。
 // 临时仓库 + 假 gh：FAIL 里的正则命中的读取回 403（报错 JSON 进 stdout，和真 gh 一样），MISS 命中的回 404。所有写操作记进 LOG。
+// 01-02 起借同一套桩测 pr_merge.sh 的参数（--dry / --check / 未知旗标 / 多余参数）：只有这里的假 PR 能走到「全绿」，才分得清是参数拦的还是检查拦的。
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { cleanGitEnv } from '../lib/git_env.mjs';
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
@@ -8,9 +9,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-ghfail-'));
 const w = path.join(tmp, 'w'), bare = path.join(tmp, 'o.git'), bin = path.join(tmp, 'bin'), log = path.join(tmp, 'log');
 const env = { ...cleanGitEnv(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const git = (...a) => spawnSync('git', a, { cwd: w, env, encoding: 'utf8' }).stdout.trim();
+const gitBare = (...a) => spawnSync('git', a, { cwd: bare, env, encoding: 'utf8' }).stdout.trim();
 const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(w, f)), { recursive: true }); fs.writeFileSync(path.join(w, f), t) };
 const GH = `#!/usr/bin/env node
 const fs = require('fs'), a = process.argv.slice(2), s = a.join(' '), E = process.env;
+fs.appendFileSync(E.LOG + '.all', s.split('\\n')[0] + '\\n');   // 读写都记（参数测试核对「一次请求都没发」）
 if (/ (-X|-f) /.test(s)) { fs.appendFileSync(E.LOG, 'WRITE ' + s.split('\\n')[0] + '\\n'); process.exit(0) }
 const die = (c, m) => { process.stdout.write('{\\n  "message": "' + m + '"\\n}\\n'); process.stderr.write('gh: ' + m + ' (HTTP ' + c + ')\\n'); process.exit(1) };
 if (E.MISS && new RegExp(E.MISS).test(s)) die(404, 'Not Found');
@@ -45,6 +48,17 @@ try {
   }
   r = sh(['tools/pr_merge.sh', '9', '--check'], { FAIL: 'api user', MSG: 'Resource not accessible by integration' });
   T('pr_merge --check：Actions 令牌读 /user 403 → 照常核对，不算结果未知', r.st === 0 && /全部满足/.test(r.out), r);
+  // 01-02 逃逸（#2231）：pr_merge.sh <号> --dry 的旗标被忽略，全绿就真合并了。这里每项检查都是绿的，只有参数能拦住合并
+  const mg = (...a) => { fs.rmSync(log + '.all', { force: true }); const m0 = gitBare('rev-parse', 'main'), x = sh(['tools/pr_merge.sh', ...a]); return { ...x, calls: fs.existsSync(log + '.all') ? fs.readFileSync(log + '.all', 'utf8') : '', moved: gitBare('rev-parse', 'main') !== m0 } };
+  const merged = x => /pulls\/9\/merge/.test(x.log) || x.moved;
+  r = mg('9'); T('对照：不带旗标 + 全绿 → 桩收到合并请求（证明下面几条「没合并」不是空跑）', r.st === 0 && merged(r), r);
+  for (const a of [['9', '--dry'], ['9', '--check'], ['--dry', '9'], ['--check', '9'], ['9', '--dry', '--check']]) {
+    r = mg(...a); T(`pr_merge ${a.join(' ')}：只核对，不合并、不写任何东西`, r.st === 0 && /全部满足/.test(r.out) && !merged(r) && r.log === '', r);
+  }
+  for (const [a, why] of [[['9', '--bogus'], /不认识的旗标：--bogus/], [['9', '--dry-run'], /不认识的旗标/], [['9', '-n'], /不认识的旗标/], [['9', '--check', '--bogus'], /不认识的旗标/], [['--bogus'], /不认识的旗标/],
+    [['9', '10'], /多余参数：10/], [['9', 'dry'], /多余参数：dry/], [['9', '--check', '10'], /多余参数/], [['9', ''], /多余参数/], [[], /用法/], [['--check'], /用法/]]) {
+    r = mg(...a); T(`pr_merge ${JSON.stringify(a)}：退出 2、说明原因、一次 GitHub 请求都没发`, r.st === 2 && why.test(r.out) && r.calls === '' && !merged(r), r);
+  }
   r = sh(['tools/land_pr.sh', '9'], { FAIL: 'actions/runs' }); T('land_pr：读接口 403 → 停下，一条评论都不发', unknown(r) && r.log === '' && !/交接/.test(r.out), r);
   r = sh(['tools/land_pr.sh', '9', '--dry'], { FAIL: 'actions/runs' }); T('land_pr --dry：403 → 不能说「检查全绿」', unknown(r) && !/检查全绿/.test(r.out), r);
   r = sh(['tools/land_pr.sh', '9'], { FAIL: 'pulls/9/files' }); T('land_pr：读 PR 文件 403 → 停下不合并', unknown(r) && r.log === '', r);
