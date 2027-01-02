@@ -1,6 +1,6 @@
 // 比赛数据每周报告（ADR 0041；方案 比赛_数据方案.md §4）：哪些值到期或没人看过、这周该看哪几页、该出下一季却没出的。
 // 只提醒，不改任何值。写进一个固定 Issue（每周更新同一个），运行状态存在它末尾的隐藏注释里，不连库、不用密钥。
-//   node server/compete/report.mjs --dry     只打印，不写 Issue
+//   node server/compete/report.mjs --dry     只打印，不写 Issue（加 --no-web 连网页也不读）
 //   node server/compete/report.mjs           更新 Issue（要 GH_TOKEN、GITHUB_REPOSITORY）
 //   node server/compete/report.mjs --beat    失联检查：10 天没更新就退出 1
 import { fileURLToPath } from 'node:url';
@@ -97,13 +97,18 @@ export function github({ repo = process.env.GITHUB_REPOSITORY, token = process.e
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// 不在顶层 await：scan.mjs 引用本文件，顶层等它会互相等死
+async function main() {
   const today = melbToday(), dry = process.argv.includes('--dry');
   try {
     const gh = dry ? null : github(), issue = gh ? await gh.find() : null, prev = readState(issue?.body);
     if (process.argv.includes('--beat')) { const b = beat(prev, today); console.log(b || (issue ? '比赛数据检查：按时在跑' : '比赛数据检查：还没跑过')); process.exit(b ? 1 : 0) }
-    const r = report(load(), today, prev);
+    // 读网页在这里才引入：失联检查和 --no-web 不碰网络。NBQ_COMPETE_DIFF=1 才把「页面变了」写成提醒，之前是空跑
+    const d = load(), { scan, readBase } = await import('./scan.mjs'), s = process.argv.includes('--no-web') ? null : await scan(d, readBase(), prev, today, { on: process.env.NBQ_COMPETE_DIFF === '1' });
+    const r = report(d, today, prev, s);
     console.log(r.text);
     if (gh) await gh.save(issue, r.text);
+    if (s?.broken) { console.log('❌ 过半页面没读到，或检查程序异常'); process.exit(1) }
   } catch (e) { console.log('❌ 比赛数据检查出错：' + e.message); process.exit(1) }
 }
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

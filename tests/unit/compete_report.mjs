@@ -1,5 +1,5 @@
 // 比赛数据每周报告（server/compete/report.mjs）：到期、没人看过、人工日程、该出下一季、状态注释、失联。全用虚构样本，不联网。
-import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url'; import { spawnSync } from 'child_process';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..'), at = p => pathToFileURL(path.join(DIR, p)).href;
 const R = await import(at('server/compete/report.mjs')), { base } = await import(at('tests/fixtures/compete/base.mjs')), { load } = await import(at('server/compete/data.mjs'));
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
@@ -40,6 +40,7 @@ T('接口失败要抛错，不当成没有 Issue', await R.github({ fetchImpl: a
 
 const real = R.report(load(path.join(DIR, 'data/compete')), '2027-01-04');
 T('真数据跑得通：Pennant 排在最前三条里，没有手机号和邮箱', real.todo.slice(0, 4).some(g => g.id === 'seasons/pennant-2027') && real.text.length < 30000 && !/@|undefined|NaN/.test(real.text), real.todo.slice(0, 4).map(g => g.id));
+{ const r = spawnSync(process.execPath, [path.join(DIR, 'server/compete/report.mjs'), '--dry', '--no-web'], { encoding: 'utf8', timeout: 20000 }); T('命令行真的跑得完（scan 和 report 互相引用，顶层 await 会卡死）', r.status === 0 && /## 待核对/.test(r.stdout), [r.status, r.stderr.slice(0, 200)]) }
 const wf = fs.readFileSync(path.join(DIR, '.github/workflows/metrics.yml'), 'utf8'), job = /\n  compete-watch:\n([\s\S]*?)(?=\n  [a-z#]|$)/.exec(wf)?.[1] || '';
 T('工作流：每周一跑、只在 main、只多 issues 写权限、不碰密钥和数据库', /'23 21 \* \* 0'/.test(job) && /refs\/heads\/main/.test(job) && /permissions: \{ contents: read, issues: write \}/.test(job) && !/secrets\.|environment:/.test(job), job.slice(0, 200));
 T('失联检查放在另一个作业里（自己坏了也有人报）', /server\/compete\/report\.mjs --beat/.test(wf.replace(job, '')));

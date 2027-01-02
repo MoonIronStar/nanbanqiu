@@ -385,7 +385,7 @@ jobs:
     permissions: { contents: read, issues: write }
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env: { GH_TOKEN: '${{ github.token }}', ARGS: "${{ inputs.watch == 'compete-dry' && '--dry' || '' }}" }
+    env: { GH_TOKEN: '${{ github.token }}', ARGS: "${{ inputs.watch == 'compete-dry' && '--dry' || '' }}", NBQ_COMPETE_DIFF: '${{ vars.NBQ_COMPETE_DIFF }}' }   # 变量设 1 = 空跑结束，页面变化开始写进提醒
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
