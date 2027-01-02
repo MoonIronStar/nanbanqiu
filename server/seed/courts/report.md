@@ -1,9 +1,9 @@
-# 免费公共网球场（2026-12-23：区政府官方名单 × OpenStreetMap 位置）
+# 免费公共网球场（2027-01-02：区政府官方名单 × OpenStreetMap 位置）
 
-- 区政府官网写明免费的球场 67 处，对上 OSM 位置的 34 处（A 档，会导入、进后台待审核）；没对上 19 处（不导入，见下）
-- 另有区政府只写「公共球场」的 14 处（B 档，导入、费用留空）
-- OSM 里另有 168 处像公共场、但区政府没写明免费（线索，不导入）；4294 处排除
-- 和上次比：导入名单新增 32、消失 0
+- 区政府官网写明免费的球场 68 处，对上 OSM 位置的 40 处（A 档，会导入、进后台待审核）；没对上 18 处（不导入，见下）
+- 另有区政府只写「公共球场」的 10 处（B 档，导入、费用留空）
+- OSM 里另有 165 处像公共场、但区政府没写明免费（线索，不导入）；4294 处排除
+- 和上次比：导入名单新增 2、消失 0
 
 ## HAN 的 4 个例子
 - Carlson Reserve：A 档 · Carlson Avenue Reserve Tennis Court · 2 片 · 区政府官网写明免费 / 公共使用、https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve、check:high
@@ -12,8 +12,8 @@
 - Maidstone：L 档 · Maidstone Park Tennis Courts · 2 片 · 在公园里、OSM 线索（区政府没写明免费，不导入）
 
 ## 准确率（自动核验）
-- 答案集里核对过的导入点 47 个，其中真是免费公共场 47 个：**准确率 100.0%**（门槛 95%、至少核对 30 个）
-- 答案集里的免费公共场 52 处，导入名单找到 47 处：查全率 90.4%
+- 答案集里核对过的导入点 48 个，其中真是免费公共场 48 个：**准确率 100.0%**（门槛 95%、至少核对 30 个）
+- 答案集里的免费公共场 52 处，导入名单找到 48 处：查全率 92.3%
 - 结论：**过门槛，可以出导入迁移**
 
 ## 会导入：区政府确认 + OSM 位置
@@ -30,6 +30,7 @@
 | KNOX | Flamingo Reserve | Flamingo Reserve Tennis Courts | 2 | 不用约 | -37.868606, 145.22286 | https://www.knox.vic.gov.au/our-services/sports-parks-playgrounds-and-reserves/sports-and-leisure/recreation-and-sporting-facilities-knox/tennis-courts |
 | HOBSONS BAY | Altona Green | Altona Green Park Tennis Court | 1 | 不用约 | -37.887394, 144.78349 | https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court |
 | HOBSONS BAY | Donald McLean Reserve | Donald McLean Reserve Tennis Courts | 2 | 不用约 | -37.827389, 144.885459 | https://www.hobsonsbay.vic.gov.au/Community/Sport-and-recreation/How-to-book-a-tennis-court |
+| MANNINGHAM | Sheahans Reserve | Sheahans Road Reserve Tennis Court | 1 | 不用约 | -37.759601, 145.093457 | https://www.manningham.vic.gov.au/arts-venues-and-recreation/places-and-spaces/find-recreation-facility-or-leisure-centre |
 | MANNINGHAM | Koonung Park | Koonung Reserve Tennis Courts | 2 | 要在区政府系统免费预约 | -37.778207, 145.088719 | https://www.manningham.vic.gov.au/parks/koonung-park |
 | MELTON | Springlake | Springlake Village Park Tennis Court | 1 | 不用约 | -37.752528, 144.736858 | https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Parks-and-Trails/Parks-Recreation/Springlake-Village-Park |
 | MONASH | Carlson Reserve | Carlson Avenue Reserve Tennis Court | 2 | 不用约 | -37.904538, 145.124033 | https://www.monash.vic.gov.au/Things-to-Do/Parks-Recreation/Carlson-Reserve |
@@ -53,10 +54,10 @@
 | MAROONDAH | Yarrunga Reserve | Yarrunga Reserve Tennis Court | 2 | 不用约 | -37.774529, 145.270672 | https://www.maroondah.vic.gov.au/files/assets/public/v/1/documents/about-council/strategies-and-plans/maroondah-tennis-strategy-endorsed-march-2023.pdf |
 | MAROONDAH | Belmont Park | Belmont Park Tennis Court | 1 | 不用约 | -37.81454, 145.282344 | https://www.maroondah.vic.gov.au/files/assets/public/v/1/documents/about-council/strategies-and-plans/maroondah-tennis-strategy-endorsed-march-2023.pdf |
 | MONASH | Mount Waverley Reserve | Mount Waverley Reserve Tennis Court | 1 | 不用约 | -37.871942, 145.136242 | https://www.monash.vic.gov.au/files/assets/public/v/1/edms/things-to-do/sport-recreation/active-recreation-opportunities-strategy.pdf |
-| HOBSONS BAY | JK Grant Reserve | J.K Grant Reserve Tennis Courts | 2 | 不用约 | -37.862718, 144.827076 | https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf |
-| HOBSONS BAY | Bruce Comben Reserve | Bruce Comben Reserve Tennis Court | 1 | 不用约 | -37.873387, 144.766054 | https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf |
-| HOBSONS BAY | HD Graham Reserve | H. D. Graham Reserve Tennis Courts | 2 | 不用约 | -37.876903, 144.795124 | https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf |
-| HOBSONS BAY | Homestead Run Reserve | Homestead Run Reserve Tennis Courts | 2 | 不用约 | -37.88591, 144.758391 | https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf |
+| HOBSONS BAY | JK Grant Reserve | J.K Grant Reserve Tennis Courts | 2 | 不用约 | -37.862718, 144.827076 | https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf |
+| HOBSONS BAY | Bruce Comben Reserve | Bruce Comben Reserve Tennis Court | 1 | 不用约 | -37.873387, 144.766054 | https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf |
+| HOBSONS BAY | HD Graham Reserve | H. D. Graham Reserve Tennis Courts | 2 | 不用约 | -37.876903, 144.795124 | https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf |
+| HOBSONS BAY | Homestead Run Reserve | Homestead Run Reserve Tennis Courts | 2 | 不用约 | -37.88591, 144.758391 | https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf |
 | MARIBYRNONG | Braybrook Park Public Tennis Courts | Braybrook Park Tennis Courts | 2 | 不用约 | -37.786358, 144.856483 | https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf |
 | MARIBYRNONG | Cruikshank Park Tennis Courts | Cruickshank Park Tennis Courts | 3 | 不用约 | -37.81802, 144.87588 | https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf |
 | MARIBYRNONG | Yarraville Oval Tennis Courts | Yarraville Oval Tennis Courts | 2 | 不用约 | -37.815511, 144.883245 | https://maribyrnong.vic.gov.au/files/assets/public/v/3/community-services-documents/sports-and-recreation/active-maribyrnong-guide.pdf |
@@ -66,6 +67,7 @@
 | MELTON | Taylors Hill Tennis Courts (North Terrace Reserve) | Taylors Hill Tennis Courts (North Terrace Reserve) | 1 | 不用约 | -37.71997, 144.741681 | https://www.melton.vic.gov.au/Out-n-About/Leisure-Sport-Recreation/Sport-and-Recreation/Tennis-Courts |
 | MERRI-BEK | Elms Court Reserve | Elms Court Reserve Tennis Court | 1 | 不用约 | -37.705602, 144.892187 | https://www.merri-bek.vic.gov.au/exploring-merri-bek/parks-and-gardens/find-a-park/elms-court-reserve/ |
 | GREATER DANDENONG | Fotheringham Reserve Tennis Courts | Fotheringham Reserve Tennis Courts | 2 | 不用约 | -37.972188, 145.195564 | https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075 |
+| GREATER DANDENONG | George Andrews Reserve Tennis Courts | George Andrews Reserve Tennis Courts | 2 | 不用约 | -38.001451, 145.212745 | https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075 |
 | MORNINGTON PENINSULA | Stringer Road Reserve | Stringer Road Reserve Tennis Court | 2 | 不用约 | -38.361568, 144.76505 | https://www.mornpen.vic.gov.au/Things-to-do/Parks-and-reserves/Stringer-Road-Reserve |
 
 ## 交叉验证（每处几个独立来源对得上）
@@ -76,12 +78,13 @@
 | MARIBYRNONG | Johnson Reserve Public Tennis Courts (2) | B | ✓ | ✓ | 公园 | 高 |
 | KNOX | Benedikt Reserve Tennis Court | A | ✓ | — | 公园 | 中 |
 | WHITTLESEA | Epping Recreation Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
-| HOBSONS BAY | Homestead Run Reserve Tennis Courts | B | ✓ | ✓ | 公园 | 高 |
+| HOBSONS BAY | Homestead Run Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | HOBSONS BAY | Donald McLean Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | HUME | Seth Raistrick Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | HUME | The Greenway Reserve Tennis Court | A | ✓ | ✓ | 待人工 | 中 |
 | KNOX | H.V. Jones Park Tennis Court | A | ✓ | ✓ | 公园 | 高 |
 | WYNDHAM | Alcock Road Reserve（5、6 号场免费） | A | ✓ | ✓ | 待人工 | 中 |
+| GREATER DANDENONG | George Andrews Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | MAROONDAH | Glen Park Tennis Court | A | ✓ | ✓ | 公园 | 高 |
 | HUME | Greenvale Drive Reserve Tennis Court | A | ✓ | ✓ | 公园 | 高 |
 | WYNDHAM | Williams Landing Boulevard Reserve（5、6 号场免费） | A | ✓ | ✓ | 待人工 | 中 |
@@ -91,11 +94,12 @@
 | WYNDHAM | Oaktree Avenue Park Tennis Court | A | ✓ | ✓ | 待人工 | 中 |
 | WYNDHAM | Cambridge Reserve（3、4 号场免费） | A | ✓ | ✓ | 待人工 | 中 |
 | MAROONDAH | Canterbury Gardens Tennis Court | A | ✓ | ✓ | 公园 | 高 |
-| HOBSONS BAY | J.K Grant Reserve Tennis Courts | B | ✓ | ✓ | 公园 | 高 |
+| HOBSONS BAY | J.K Grant Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | KNOX | Otway Street Reserve Tennis Court | A | ✓ | ✓ | 待人工 | 中 |
 | KNOX | Flamingo Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | MONASH | Mount Waverley Reserve Tennis Court | A | ✓ | — | 公园 | 中 |
 | MAROONDAH | Belmont Park Tennis Court | A | ✓ | ✓ | 公园 | 高 |
+| MANNINGHAM | Sheahans Road Reserve Tennis Court | B | ✓ | ✓ | 公园 | 高 |
 | KNOX | Park Ridge Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | KNOX | Talaskia Reserve Tennis Court | A | ✓ | ✓ | 公园 | 高 |
 | MAROONDAH | Yarrunga Reserve Tennis Court | A | ✓ | ✓ | 待人工 | 中 |
@@ -103,7 +107,7 @@
 | MONASH | Carlson Avenue Reserve Tennis Court | A | ✓ | ✓ | 公园 | 高 |
 | WYNDHAM | Price Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | HOBSONS BAY | Altona Green Park Tennis Court | A | ✓ | ✓ | 公园 | 高 |
-| HOBSONS BAY | H. D. Graham Reserve Tennis Courts | B | ✓ | ✓ | 公园 | 高 |
+| HOBSONS BAY | H. D. Graham Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 | MARIBYRNONG | Cruickshank Park Tennis Courts | B | ✓ | ✓ | 公园 | 高 |
 | MELTON | Springlake Village Park Tennis Court | A | ✓ | ✓ | 待人工 | 中 |
 | KNOX | Liberty Avenue Reserve Tennis Court | A | ✓ | ✓ | 公园 | 高 |
@@ -113,13 +117,13 @@
 | WHITTLESEA | Tuttle Recreation Reserve Tennis Courts | A | — | ✓ | 公园 | 中 |
 | WYNDHAM | Jamieson Way Reserve Tennis Court | A | ✓ | ✓ | 公园 | 高 |
 | WYNDHAM | Wootten Road Reserve（7–9 号场免费） | A | ✓ | ✓ | 公园 | 高 |
-| HOBSONS BAY | Bruce Comben Reserve Tennis Court | B | ✓ | ✓ | 公园 | 高 |
+| HOBSONS BAY | Bruce Comben Reserve Tennis Court | A | ✓ | ✓ | 公园 | 高 |
 | MARIBYRNONG | Yarraville Oval Tennis Courts | B | ✓ | ✓ | 公园 | 高 |
 | MARIBYRNONG | Henry Turner South Reserve Public Tennis Courts | B | — | ✓ | 公园 | 中 |
 | MELTON | Banchory Ave Tennis Courts | B | — | ✓ | 待人工 | 中 |
 | MELTON | Taylors Hill Tennis Courts (North Terrace Reserve) | B | ✓ | ✓ | 待人工 | 中 |
 | MERRI-BEK | Elms Court Reserve Tennis Court | B | — | ✓ | 公园 | 中 |
-| GREATER DANDENONG | Fotheringham Reserve Tennis Courts | B | ✓ | ✓ | 公园 | 高 |
+| GREATER DANDENONG | Fotheringham Reserve Tennis Courts | A | ✓ | ✓ | 公园 | 高 |
 
 ## 区政府有、这次没导入
 - KNOX · Boronia Park：OSM 和 Vicmap 里都没找到（要人工补位置）
@@ -139,18 +143,17 @@
 - MELTON · Eynesbury Tennis Courts：同一区里对上不止一处，不猜
 - MELTON · Arnolds Creek Tennis Courts：要人工（OSM 有 4 片、公园里有体育俱乐部，区政府没写几片是公共的——等人工核对再导）
 - MELTON · Sugargum Drive Tennis Courts：OSM 和 Vicmap 里都没找到（要人工补位置）
-- GREATER DANDENONG · George Andrews Reserve Tennis Courts：OSM 和 Vicmap 里都没找到（要人工补位置）
 - MORNINGTON PENINSULA · Portsea Recreation Reserve：OSM 里找到的是俱乐部 / 私人 / 收费 / 已收录的
 
 ## C 档排除原因
 - 不在公园里：3832
 - 标了不对外：2271
-- 5 片以上、没标公开：324
+- 5 片以上、没标公开：325
 - 在学校里：306
-- 80 米内是已收录球场：219
-- 80 米内有俱乐部：120
-- 在俱乐部里：99
-- 在私人场所里：46
+- 80 米内是已收录球场：218
+- 80 米内有俱乐部：119
+- 在俱乐部里：98
+- 在私人场所里：47
 - 离墨尔本市中心超过 70 公里：36
 - 名字是俱乐部：35
 - 区政府写明已拆 / 停用 / 收费（排除名单）：6
@@ -205,7 +208,7 @@
 | L | Candlebark Park Tennis Court | 1 |  /  /  /  | -37.747522, 145.140494 | osm:way/1149353130 |
 | L | Balliang East Tennis Courts | 1 |  /  /  /  | -37.794413, 144.413588 | osm:way/1153454186 |
 | L | （无名） | 1 |  /  /  /  | -37.526346, 144.914061 | osm:way/1175506563 |
-| L | （无名） | 2 |  /  /  /  | -37.700727, 145.104166 | osm:way/1182815925 |
+| L | Whatmough Park Tennis Courts | 2 |  /  /  /  | -37.700727, 145.104166 | osm:way/1182815925 |
 | L | （无名） | 1 |  /  /  /  | -37.962689, 144.706801 | osm:way/1184433849 |
 | L | Drysdale Recreation Reserve Tennis Court | 1 |  /  /  /  | -38.174834, 144.559912 | osm:way/1190281968 |
 | L | Gruyere Recreation Reserve Tennis Court | 1 |  /  /  /  | -37.731732, 145.445261 | osm:way/1204367963 |
@@ -223,7 +226,6 @@
 | L | Melbourne Park Tennis Court | 1 |  /  /  /  | -37.820727, 144.976992 | osm:way/126844352 |
 | L | Truganina Progress Association Sports Ground Tennis Court | 1 |  /  /  /  | -37.82317, 144.721585 | osm:way/1273004122 |
 | L | Mentone Racecourse Reserve Tennis Court | 1 |  /  / no / hard | -37.979231, 145.078744 | osm:way/1295264185 |
-| L | （无名） | 2 |  /  /  /  | -38.001451, 145.212745 | osm:way/1304754401 |
 | L | Hothlyn Reserve Tennis Court | 1 |  /  /  / hard | -37.610155, 144.935455 | osm:way/1304776404 |
 | L | Stratford Close Reserve Tennis Court | 1 |  /  /  /  | -38.237053, 145.170811 | osm:way/1311648877 |
 | L | Barry J Powell Reserve Tennis Courts | 2 |  /  /  /  | -37.954011, 145.196091 | osm:way/1312411021 |
@@ -280,7 +282,6 @@
 | L | Nar Nar Goon Recreation Reserve Tennis Courts | 3 |  /  /  /  | -38.08309, 145.572487 | osm:way/332219372 |
 | L | David MacFarian Reserve Tennis Courts | 2 |  /  /  /  | -38.33814, 144.738003 | osm:way/354418517 |
 | L | （无名） | 2 |  /  /  /  | -37.937157, 145.490196 | osm:way/372560339 |
-| L | Sheahans Road Reserve Tennis Court | 1 |  /  /  /  | -37.759601, 145.093457 | osm:way/402589212 |
 | L | Gordons Road Reserve Tennis Courts | 2 |  /  /  /  | -37.630589, 145.079109 | osm:way/437901779 |
 | L | Melton Recreation Reserve Tennis Courts | 2 |  /  /  /  | -37.685164, 144.588517 | osm:way/447624151 |
 | L | Parkwood Green Reserve Tennis Courts | 3 |  /  /  /  | -37.698499, 144.746192 | osm:way/45976143 |
@@ -288,7 +289,6 @@
 | L | Maddingley Park Tennis Court | 1 |  /  /  /  | -37.684794, 144.436845 | osm:way/495977548 |
 | L | （无名） | 4 |  /  /  /  | -37.896524, 144.748476 | osm:way/503287279 |
 | L | Greaves Road Reserve Tennis Court | 1 |  /  /  /  | -38.058025, 145.315078 | osm:way/51792740 |
-| L | Charlie Grech Reserve Tennis Court | 1 |  /  /  /  | -37.655074, 144.89793 | osm:way/531020350 |
 | L | French Island Recreational Reserve Tennis Court | 1 |  /  /  /  | -38.382624, 145.296352 | osm:way/541997487 |
 | L | Milgate Park Tennis Court | 1 |  /  /  /  | -37.776719, 145.170423 | osm:way/54356934 |
 | L | Little River Reserve Tennis Courts | 2 |  /  /  /  | -37.96222, 144.496862 | osm:way/556979228 |

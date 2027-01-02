@@ -1,6 +1,6 @@
 {
  "_说明": "免费公共网球场：A = 区政府官网写明免费、对上 OSM 位置（导入）；L = OSM 线索（不导入）（server/seed/courts/collect.mjs 生成，请勿手改）。位置 © OpenStreetMap contributors，ODbL。",
- "osm_base": "2026-12-23T10:14:53Z",
+ "osm_base": "2027-01-02T01:13:17Z",
  "items": [
   {
    "ref": "osm:node/12308482011",
@@ -856,16 +856,17 @@
    "name": "Homestead Run Reserve Tennis Courts",
    "lat": -37.88591,
    "lng": 144.758391,
-   "tier": "B",
+   "tier": "A",
    "why": [
-    "council_public",
-    "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
-    "manual:2026-12-23",
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf",
+    "manual:2026-12-24",
     "check:high"
    ],
    "attrs": {
     "courts": 2,
     "surface": "hard",
+    "fee": "free",
     "book": "walkin"
    },
    "park": "Homestead Run Reserve",
@@ -1135,7 +1136,7 @@
     "osm:way/1182815925",
     "osm:way/1182815926"
    ],
-   "name": null,
+   "name": "Whatmough Park Tennis Courts",
    "lat": -37.700727,
    "lng": 145.104166,
    "tier": "L",
@@ -1146,7 +1147,7 @@
    "attrs": {
     "courts": 2
    },
-   "park": null,
+   "park": "Whatmough Park",
    "venue": null
   },
   {
@@ -1599,19 +1600,36 @@
     "osm:way/1304754401",
     "osm:way/1304754402"
    ],
-   "name": null,
+   "name": "George Andrews Reserve Tennis Courts",
    "lat": -38.001451,
    "lng": 145.212745,
-   "tier": "L",
+   "tier": "A",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_free",
+    "https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075",
+    "manual:2026-12-24",
+    "check:high"
    ],
    "attrs": {
-    "courts": 2
+    "courts": 2,
+    "fee": "free",
+    "book": "walkin",
+    "light": "no"
    },
-   "park": null,
-   "venue": null
+   "park": "George Andrews Reserve",
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "GREATER DANDENONG"
+   },
+   "council": "GREATER DANDENONG",
+   "official": "George Andrews Reserve Tennis Courts",
+   "check": {
+    "osm": true,
+    "vicmap": true,
+    "zone": "pass",
+    "level": "high"
+   }
   },
   {
    "ref": "osm:way/1304776404",
@@ -2246,15 +2264,16 @@
    "name": "J.K Grant Reserve Tennis Courts",
    "lat": -37.862718,
    "lng": 144.827076,
-   "tier": "B",
+   "tier": "A",
    "why": [
-    "council_public",
-    "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
-    "manual:2026-12-23",
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf",
+    "manual:2026-12-24",
     "check:high"
    ],
    "attrs": {
     "courts": 2,
+    "fee": "free",
     "book": "walkin"
    },
    "park": "J.K Grant Reserve",
@@ -3234,16 +3253,31 @@
    "name": "Sheahans Road Reserve Tennis Court",
    "lat": -37.759601,
    "lng": 145.093457,
-   "tier": "L",
+   "tier": "B",
    "why": [
-    "in_park",
-    "osm_lead"
+    "council_public",
+    "https://www.manningham.vic.gov.au/arts-venues-and-recreation/places-and-spaces/find-recreation-facility-or-leisure-centre",
+    "manual:2026-12-29",
+    "check:high"
    ],
    "attrs": {
-    "courts": 1
+    "courts": 1,
+    "book": "walkin"
    },
    "park": "Sheahans Road Reserve",
-   "venue": null
+   "venue": null,
+   "zone": {
+    "zone": "PPRZ",
+    "scheme": "MANNINGHAM"
+   },
+   "council": "MANNINGHAM",
+   "official": "Sheahans Reserve",
+   "check": {
+    "osm": true,
+    "vicmap": true,
+    "zone": "pass",
+    "level": "high"
+   }
   },
   {
    "ref": "osm:way/414532214",
@@ -3584,15 +3618,16 @@
    "name": "H. D. Graham Reserve Tennis Courts",
    "lat": -37.876903,
    "lng": 144.795124,
-   "tier": "B",
+   "tier": "A",
    "why": [
-    "council_public",
-    "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
-    "manual:2026-12-23",
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf",
+    "manual:2026-12-24",
     "check:high"
    ],
    "attrs": {
     "courts": 2,
+    "fee": "free",
     "book": "walkin"
    },
    "park": "H. D. Graham Reserve",
@@ -3705,25 +3740,6 @@
     "courts": 1
    },
    "park": "Greaves Road Reserve",
-   "venue": null
-  },
-  {
-   "ref": "osm:way/531020350",
-   "refs": [
-    "osm:way/531020350"
-   ],
-   "name": "Charlie Grech Reserve Tennis Court",
-   "lat": -37.655074,
-   "lng": 144.89793,
-   "tier": "L",
-   "why": [
-    "in_park",
-    "osm_lead"
-   ],
-   "attrs": {
-    "courts": 1
-   },
-   "park": "Charlie Grech Reserve",
    "venue": null
   },
   {
@@ -4819,15 +4835,16 @@
    "park": "BRUCE COMBEN RESERVE",
    "lat": -37.873387,
    "lng": 144.766054,
-   "tier": "B",
+   "tier": "A",
    "why": [
-    "council_public",
-    "https://www.hobsonsbay.vic.gov.au/files/assets/public/documents/community/sport-and-recreation/policies-and-strategies/tennis-needs-assessment-summary.pdf",
-    "manual:2026-12-23",
+    "council_free",
+    "https://www.hobsonsbay.vic.gov.au/files/assets/public/v/5/documents/community/sports-and-recreation/policies-and-strategies/tennis-needs-assessment-final-report.pdf",
+    "manual:2026-12-24",
     "check:high"
    ],
    "attrs": {
     "courts": 1,
+    "fee": "free",
     "book": "walkin"
    },
    "zone": {
@@ -5016,15 +5033,16 @@
    "park": "FOTHERINGHAM RESERVE",
    "lat": -37.972188,
    "lng": 145.195564,
-   "tier": "B",
+   "tier": "A",
    "why": [
-    "council_public",
+    "council_free",
     "https://greaterdandenong.vic.gov.au/_flysystem/filerepo/A3746075",
-    "manual:2026-12-23",
+    "manual:2026-12-24",
     "check:high"
    ],
    "attrs": {
     "courts": 2,
+    "fee": "free",
     "book": "walkin",
     "light": "no"
    },
