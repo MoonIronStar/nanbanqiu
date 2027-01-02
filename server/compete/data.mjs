@@ -28,7 +28,7 @@ const month = v => Number.isInteger(v) && v >= 1 && v <= 12;
 export const realDate = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const d = new Date(v + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === v };
 const fee = v => !!v && typeof v === 'object' && v.min > 0 && (v.max === undefined || v.max >= v.min) && ENUM.per.includes(v.per);
 export const FACTS = {
-  types: { team: oneOf('team'), clock: oneOf('clock'), solo: txt, when: txt, cost: txt, fit: txt, how: list(txt), prep: list(txt), myths: list(txt) },
+  types: { team: oneOf('team'), clock: oneOf('clock'), solo: txt, when: txt, cost: txt, fit: txt, how: list(txt), prep: list(txt), myths: list(txt), months: list(month) },
   competitions: { running: oneOf('running'), format: oneOf('format'), entry: oneOf('entry'), who: txt, needs: txt, days: list(v => DAYS.includes(v)), time: txt, level: txt, play_months: list(month), entry_months: list(month), fee },
   seasons: { starts: realDate, ends: realDate, fee },
   windows: { opens: realDate, closes: realDate },

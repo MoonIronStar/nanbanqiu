@@ -1,0 +1,3 @@
+/* 比赛页手机外壳：整屏盖住底栏 */
+.cp-page{position:absolute;inset:0;z-index:60;padding-top:var(--sb)}.cp-body{padding-bottom:calc(32px + var(--hb))}
+.cp-entry{margin:0 0 10px}.ao-entry+.cp-entry{margin-top:8px}

@@ -146,7 +146,7 @@ function snDetailHTML(){const D=SN.d,c=snClock(),x0=snItems().find(i=>i.no===D.n
   ${later.length?`<h3 class="csn-h3">接下来</h3><ul class="csn-next">${later.slice(0,3).map(n=>`<li><span>${esc(snDay(n.date,c,n))}</span><span>${esc(snTime(n))}${n.change==='moved'?' · 改时间':n.change==='extra'?' · 加场':''}${snPublicHoliday(n.date)?' · 公共假期':''}</span></li>`).join('')}</ul>`:''}
   ${cxl.length?`<ul class="csn-cx">${cxl.slice(0,3).map(k=>`<li>${esc(snDay(k.date,c,x))} 停一次${k.note?'：'+esc(k.note):''}</li>`).join('')}</ul>`:''}
   <p class="csn-src">${esc([chk,'以俱乐部公布为准，前往前请到官网确认'].filter(Boolean).join(' · '))}${link?` · <a class="csn-site" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${src?'原网页':'俱乐部官网'}</a>`:''}</p>
-  ${D.s&&snFixOn()?'<button class="csn-fix" data-csn="wrong">有信息要更新？告诉我们</button>':''}</div>
+  ${D.s&&snFixOn()?'<button class="csn-fix" data-csn="wrong">有信息要更新？告诉我们</button>':''}${typeof cpOn==='function'&&cpOn()?'<button class="csn-fix" data-cp="open">想打计分的比赛？看网球比赛</button>':''}</div>
   ${snDetActs(x,act,{join,site,call})}`}
 const snMD=ymd=>{const [,m,d]=String(ymd).split('-').map(Number);return m+' 月 '+d+' 日'};
 const SN_HOLIC='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 2 20h20L12 3Zm0 7v4m0 3v.01"/></svg>';
