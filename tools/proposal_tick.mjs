@@ -40,7 +40,13 @@ export const schedMark = h => `<!-- nbq-sched:${h} -->`;
 export const schedBlock = body => (/^## 本周[\s\S]*?(?=\n---\n|(?![\s\S]))/m.exec(body || '') || [''])[0];
 export const schedRows = block => block.split('\n').filter(l => /^\|/.test(l) && !/^\|\s*(事项|-{3})/.test(l)).map(l => l.split('|').slice(1, -1).map(x => x.trim()));
 const countdownOf = block => (block.split('\n').find(l => /^\*\*上线倒计时/.test(l)) || '').trim();
-export const schedHash = (block, labeled) => createHash('sha1').update(JSON.stringify([schedRows(block), countdownOf(block), labeled.map(x => `${x.number}:${[...x.assignees].sort()}`).sort()])).digest('hex').slice(0, 10);
+// 复盘 P1-4（01-02）：表头「## 本周（MM-DD 起…」超过 7 天没换 = 过期。返回天数（没过期 / 读不出日期 = 0）；没写年份，落在将来的算去年
+export const schedStale = (block, now) => {
+  const m = /^## 本周（(\d{2})-(\d{2}) 起/.exec(block || ''); if (!m) return 0;
+  const at = y => Date.UTC(y, m[1] - 1, +m[2]), y = new Date(now).getUTCFullYear(), t = at(y) > now + 86400e3 ? at(y - 1) : at(y);
+  const days = Math.floor((now - t) / 86400e3); return days > 7 ? days : 0;
+};
+export const schedHash = (block, labeled, staleWeeks = 0) => createHash('sha1').update(JSON.stringify([schedRows(block), countdownOf(block), labeled.map(x => `${x.number}:${[...x.assignees].sort()}`).sort(), ...(staleWeeks ? [staleWeeks] : [])])).digest('hex').slice(0, 10);
 export const lastSchedHash = bodies => { for (const b of [...bodies].reverse()) { const m = /<!-- nbq-sched:([0-9a-f]{10}) -->/.exec(b || ''); if (m) return m[1] } return '' };
 export const schedDrift = (block, labeled) => {
   const rows = schedRows(block), first = rows.map(r => /#(\d+)/.exec(r[3] || '')).filter(Boolean).map(m => +m[1]), lab = labeled.map(x => x.number), w = [];
@@ -56,14 +62,14 @@ export const schedText = (block, drift, hash) => {
   const rows = schedRows(block).slice(0, SCHED.cap).map(r => `- ${(r[0] || '').replace(/[：:（(].*$/, '').slice(0, 26)} → ${(r[1] || '').replace(/[（(].*$/, '')}（${(r[3] || '').split(/\s+/)[0]}）`);
   return [schedMark(hash), `【排期变化】${SCHED.people.map(x => '@' + x).join(' ')} #${SCHED.issue} 顶部「本周」块或「本周」标签变了（排期以 #${SCHED.issue} 为准，开工先读）：`, ...rows, ...(drift.length ? [`⚠ 对不上：${drift.join('；')}`] : [])].join('\n');
 };
-export function syncSchedule({ gh, list, R, dry }) {
+export function syncSchedule({ gh, list, R, dry, now = Date.now() }) {
   const block = schedBlock(JSON.parse(gh(`repos/${R}/issues/${SCHED.issue}`)).body);
   if (!block) return console.log('排期对账：#65 顶部读不到「本周」块，跳过');
   const labeled = list(`repos/${R}/issues?labels=${encodeURIComponent(SCHED.label)}&state=open&per_page=100`).filter(i => !i.pull_request).map(i => ({ number: i.number, assignees: (i.assignees || []).map(a => a.login) }));
-  const hash = schedHash(block, labeled), last = lastSchedHash(list(`repos/${R}/issues/${SCHED.notify}/comments?per_page=100`).map(c => c.body || ''));
+  const days = schedStale(block, now), hash = schedHash(block, labeled, Math.floor(days / 7)), last = lastSchedHash(list(`repos/${R}/issues/${SCHED.notify}/comments?per_page=100`).map(c => c.body || ''));
   console.log(`排期对账：当前 ${hash}，上次通知 ${last || '无'}`);
   if (hash === last) return;
-  const text = schedText(block, schedDrift(block, labeled), hash);
+  const text = schedText(block, [...(days ? [`🔴「本周」块已 ${days} 天没更新（\`node tools/lib/wip_stale.mjs --weekdraft\` 起草）`] : []), ...schedDrift(block, labeled)], hash);
   if (dry) return console.log(text);
   gh('-X', 'POST', `repos/${R}/issues/${SCHED.notify}/comments`, '-f', `body=${text}`);
 }
