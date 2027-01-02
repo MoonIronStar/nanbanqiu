@@ -95,11 +95,11 @@ async function open(on) {
       ['这次打开放过别的提示', async () => { await pg.evaluate(() => { NBQ_PROMPT_SEEN = true }) }],
       ['正在看详情', async () => { await pg.evaluate(() => { UI.detail = 'x' }) }],
       ['最后停在空日（空日卡已经在）', async () => { await pg.evaluate(() => { for (let i = GAMES.length - 1; i >= 0; i--) if (dOff(new Date(GAMES[i].starts_at)) === 3) GAMES.splice(i, 1); render() }) }],
-      ['这周只剩 2 个时段', async () => { await pg.evaluate(() => { window.__p = avDayParts; avDayParts = o => o === 6 ? [3, 4] : [] }) }],
+      ['这周能选的时段不够（把门槛调到比能选的还多）', async () => { await pg.evaluate(() => { window.__m = NBQ_AVINV.MIN_SLOTS; NBQ_AVINV.MIN_SLOTS = [0, 1, 2, 3, 4, 5, 6].reduce((n, o) => n + avDayParts(o).length, 0) + 1 }) }],
     ]) {
       await reset(); await setup(); await browse([1, 2, 3]); await pg.waitForTimeout(2600);
       t('不出：' + n, (await sheet()) === null, await sheet());
-      await pg.evaluate(() => { UI.detail = null; if (window.__p) { avDayParts = window.__p; window.__p = null } });
+      await pg.evaluate(() => { UI.detail = null; if (window.__m) { NBQ_AVINV.MIN_SLOTS = window.__m; window.__m = null } });
     }
 
     // —— 小惊喜：附近真有人也留了某一段，标题说这件事，默认选那一天 ——
