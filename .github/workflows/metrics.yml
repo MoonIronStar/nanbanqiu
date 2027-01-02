@@ -26,7 +26,7 @@ on:
       date: { description: '每日海报：日期 YYYY-MM-DD（留空 = 最早没发的）', type: string, default: '' }
       kind: { description: '每日海报：只出哪种（day 每日 / week 每周；留空 = 都出）', type: string, default: '' }
       prefix: { description: '每日海报：R2 键前缀（测试库填 staging/，正式留空）', type: string, default: '' }
-      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；social-verify = 独立来源比对（只读）；social-drill = 抓取失败告警演练（不连库，开一个演练 Issue）；social-change = 改页演练（只写测试库，再跑一次改回）；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-drill, social-change, social-check, social-verify], default: off }
+      watch: { description: '改为只跑一种自动检查：dry / write = 看球赛程自动发布（试跑 / 写库）；rehearse = 演练（2026 真数据平移到 2027，只写测试库）；rehearse-size = 演练只量大小（不连库）；social-dry / social-write = Club Social 来源检查；social-verify = 独立来源比对（只读）；compete / compete-dry = 比赛数据每周报告（更新 Issue / 只看）；social-drill = 抓取失败告警演练（不连库，开一个演练 Issue）；social-change = 改页演练（只写测试库，再跑一次改回）；off = 不跑', type: choice, options: [off, dry, write, rehearse, rehearse-size, social-dry, social-write, social-accept, social-drill, social-change, social-check, social-verify, compete, compete-dry], default: off }
       ao: { description: '改为只跑「一月看球数据同步」（docs/design/ao2027/赛期同步.md）', type: boolean, default: false }
       courts: { description: '改为只跑「免费公共网球场收集」（handoff/public-courts-collector/方案.md）：new = 重拉 OSM；courts-raw/<日期>-<运行号> = 沿用那次原始结果（调规则用）；留空 = 不跑', type: string, default: '' }
       archive: { description: '【所有者授权】手动清分支：逗号分隔的分支名，只处理 branch_prune 归为「需决定」的（先打 archive 标签再删）；平时留空', type: string, default: '' }
@@ -378,6 +378,20 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/1988/comments" -F "body=@$NBQ_SOCIAL_REPORT" >/dev/null
           exit $rc
 
+  # 比赛数据每周报告（ADR 0041，server/compete/report.mjs）：到期、没人看过、这周该看哪几页 → 固定一个 Issue「比赛数据 · 待核对」，每周更新同一个。不连库、不用密钥、不改数据。
+  compete-watch:
+    if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '23 21 * * 0') || (github.event_name == 'workflow_dispatch' && (inputs.watch == 'compete' || inputs.watch == 'compete-dry'))) }}
+    concurrency: { group: compete-watch, cancel-in-progress: false }
+    permissions: { contents: read, issues: write }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}', ARGS: "${{ inputs.watch == 'compete-dry' && '--dry' || '' }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          set -o pipefail
+          node server/compete/report.mjs $ARGS | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Club Social 每日检查（server/social/check.mjs）：数据不变量 + 抓取心跳 + 公开接口探测（库里今天该有、接口读不到就报），和抓取作业分开；正式库同样要设了 NBQ_SOCIAL_WATCH_PROD=1 才查
   social-check:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && inputs.watch == 'social-check')) }}
@@ -405,6 +419,15 @@ jobs:
         run: |
           [ -n "$NBQ_DB_URL" ] || { echo "::error::设了 NBQ_SOCIAL_WATCH_PROD 但没有 NBQ_SOCIAL_DB_URL_PROD"; exit 1; }
           rc=0; node server/social/check.mjs || rc=$?; cat "$NBQ_SOCIAL_REPORT" >> "$GITHUB_STEP_SUMMARY"; exit $rc
+      - name: 比赛数据检查有没有按时跑（超过 10 天没更新就开 Issue，同一周不重复；不影响上面的 Club Social 检查）
+        if: ${{ !cancelled() }}
+        run: |
+          rc=0; m=$(node server/compete/report.mjs --beat) || rc=$?; echo "$m" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$rc" = 0 ] && exit 0
+          t="比赛数据检查没按时跑 $(TZ=Australia/Melbourne date +%G-W%V)"
+          n=$(gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue in:title \"$t\"" --jq .total_count)
+          [ "$n" = 0 ] && gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$m"$'\n\n看 metrics.yml 的 compete-watch 作业。过期的值页面自己不显示，不会显示错的。' >/dev/null
+          echo "::warning::$m"
       - name: 有问题 → 开 Issue（同一周不重复）
         if: ${{ !cancelled() && (steps.stg.outcome == 'failure' || steps.prod.outcome == 'failure') }}
         run: |
