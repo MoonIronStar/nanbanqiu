@@ -390,7 +390,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           set -o pipefail
-          node server/compete/report.mjs $ARGS | tee -a "$GITHUB_STEP_SUMMARY"
+          node server/compete/report.mjs ${ARGS:+"$ARGS"} | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Club Social 每日检查（server/social/check.mjs）：数据不变量 + 抓取心跳 + 公开接口探测（库里今天该有、接口读不到就报），和抓取作业分开；正式库同样要设了 NBQ_SOCIAL_WATCH_PROD=1 才查
   social-check:

@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+{ const bad = process.argv[2]; if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（这个命令没有参数，也没有只演练的写法）。没有部署、没有换密钥。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), W = path.join(ROOT, 'notify-worker');
 const step = s => console.log('\n── ' + s);

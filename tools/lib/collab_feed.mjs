@@ -68,6 +68,7 @@ const login = () => process.env.GITHUB_ACTOR || (() => { try { return gh(['user'
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const a = process.argv.slice(2), dry = a.includes('--dry'), co = coOwners(); let body = null;
+  const bad = a.find(x => x !== '--dry' && (x.startsWith('-') || a[0] !== 'note')); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只有 note <类> <正文> 和 --dry）。没有发。`); process.exit(2) }   // 01-02，守卫 unit/tool_args
   if (a[0] === 'note') body = buildNote(a[1], a.slice(2).filter(x => x !== '--dry').join(' '), login(), co);
   else {   // Actions：按事件类型取
     const ev = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')), name = process.env.GITHUB_EVENT_NAME;

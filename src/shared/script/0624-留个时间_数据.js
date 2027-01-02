@@ -92,6 +92,6 @@ async function avAnswer(a){const i=avIntro();if(!i||AV.saving)return;
     avClose();if(r.data.game_id){if(typeof nbqRefresh==='function')await nbqRefresh();await avLoad(true);
       const j=avIntro();j&&j.game_id===r.data.game_id?avOpenSheet('done'):avOpenChat(r.data.game_id);return}
     await avLoad(true);
-    if(a!=='yes'){a==='no'?toast('这次先跳过',{ok:true,sub:'对方不会知道'}):toast('已撤回',{ok:true});return}
+    if(a!=='yes'){a==='no'?toast('这次先跳过',{ok:true,sub:'对方不会知道'}):a==='time'?toast('这一段已熄掉',{ok:true,sub:'对方不会知道'}):a==='nofit'?toast('以后不再为你们配对',{ok:true,sub:'对方不会知道'}):toast('已撤回',{ok:true});return}
     avOpenSheet('wait');toast('已告诉对方',{ok:true,sub:'对方也同意，就约好了'});if(typeof pnBar==='function')pnBar('avail')};
   a==='yes'?pactGate(send):send()}
