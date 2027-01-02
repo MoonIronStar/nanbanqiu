@@ -3,6 +3,7 @@ import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { file
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..'), at = p => pathToFileURL(path.join(DIR, p)).href;
 const { publish, load } = await import(at('server/compete/data.mjs')), { base } = await import(at('tests/fixtures/compete/base.mjs'));
 const X = vm.runInThisContext('(()=>{' + fs.readFileSync(path.join(DIR, 'src/shared/script/0660-比赛_规则.js'), 'utf8') + '\n;return{cpToday,cpView,cpFresh,cpWinState,cpSeasonState,cpMonths,cpDiff}})()');
+{ const TZM = 'Australia/Melbourne', v = X.cpView, t = X.cpToday; X.cpView = (d, n) => v(d, n, TZM); X.cpToday = n => t(n, TZM) }   // 页面传 CITY.tz
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const noon = d => Date.parse(d + 'T02:00:00Z'), day0 = Date.parse('2027-01-01T00:00:00Z'), iso = n => new Date(day0 + n * 864e5).toISOString().slice(0, 10);
 const age = (on, d) => (Date.parse(d) - Date.parse(on)) / 864e5;
