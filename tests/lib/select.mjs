@@ -58,9 +58,11 @@ export const RULES = [
   [/^server\/migrations\/20261202_venue_aliases\.sql$/, ['pg/venue_aliases', 'pg/venues_seed']],   // ADR 0022 第 2 步：别名表 + 改名迁移
   [/^server\/migrations\/20261203_admin_venue_alias\.sql$/, ['pg/admin_venues', 'pg/venue_aliases']],   // ADR 0022 第 2 步后半：后台增删别名函数
   [/^server\/social\/check\.mjs$|^server\/migrations\/20270223_club_audit\.sql$/, ['pg/club_audit', 'pg/venue_social_monitor']],   // 俱乐部 A1：每日检查与资料盘点
+  [/^server\/migrations\/(20270228_on_switches|20261230_venue_suggestions_v2)\.sql$/, ['frontend/e2e_admin_social']],   // #2210：这个端到端直接读写 app_switches / venue_suggestions，文件名里没有 social
   [/^server\/migrations\/20270228_on_switches\.sql$/, ['pg/admin_switches', 'pg/switches', 'pg/sb_photo', 'unit/release_safety']],   // 远程开放键 on_*（ADR 0017 修订 1）
   [/^server\/migrations\/20270227_social_website_candidates\.sql$|^server\/social\/watch\.mjs$/, ['pg/social_website_candidates', 'unit/social_watch']],   // 俱乐部官网候选（A2）
   [/^server\/migrations\/20270226_social_watch_catchup\.sql$/, ['pg/social_watch_catchup', 'pg/social_session_reads', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline']],   // 草稿缺逐场证据 → 来源次日补读
+  [/^server\/migrations\/20270302_social_live_reads\.sql$/, ['pg/social_session_reads', 'pg/social_watch_catchup', 'pg/venue_social_autopause', 'pg/admin_social', 'unit/social_watch']],   // 已上线场次也逐场比对，对不上放提醒
   [/^server\/migrations\/20270230_social_read_strict\.sql$/, ['pg/social_session_reads', 'pg/social_watch_catchup', 'pg/admin_social', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline', 'unit/social_watch', 'unit/social_verify']],   // 程序读到一致：标准补严
   [/^server\/migrations\/20270225_social_session_reads\.sql$|^server\/social\/watch\.mjs$/, ['pg/social_session_reads', 'pg/venue_social', 'unit/social_watch']],   // 程序读原页的逐场证据 + 整批通过
   [/^server\/social\/fetch\.mjs$|^server\/migrations\/20270224_social_watch_ta\.sql$/, ['pg/social_watch_ta', 'unit/social_watch', 'unit/social_verify', 'unit/social_discover']],   // 读页程序与抓取范围对账（12-31 读 TA 页面）

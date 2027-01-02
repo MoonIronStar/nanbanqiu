@@ -172,3 +172,33 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .wd.av-ring i span.z{box-sizing:border-box;background:none;border:1.5px solid var(--g)}
 .wd.av-ring i span.z{animation:av-in .3s .3s both}   /* 整行铺满之后，日期下的小环才出现：先这一格、再这一周 */
 @media(prefers-reduced-motion:reduce){.av-row,.av-row::before,.av-row *,.av-row .av-dot::after,.av-day>p,.av-day .av-note{animation:none!important;transition:none!important}}
+
+/* 配上以后（F2）：同一行亮起第二盏灯；等回应时对方那盏浅浅地慢呼吸；没成时下次看到它慢慢熄掉 */
+.av-dot2+.av-dot{margin-left:-3px}
+.av-row.match .av-dot2{background:#2BA878}
+.av-row.met-now .av-dot2{animation:av-wake .9s .3s cubic-bezier(.2,.8,.2,1) both}
+.av-row.wait .av-dot2{background:color-mix(in srgb,#2BA878 35%,var(--gs));outline:0 solid color-mix(in srgb,#2BA878 10%,transparent);animation:av-far 6s ease-in-out infinite}
+.av-row.met-gone .av-dot2{background:#2BA878;animation:av-out 1.2s .4s ease-in both}
+@keyframes av-out{to{opacity:0;transform:scale(.6)}}
+.av-day .av-pause{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.av-day .av-pause .av-go{min-height:32px;padding:0}
+/* 两人都想打：两盏灯靠拢变圆 → 合成一团微微压扁 → 变成荧光黄绿的网球、缝线从中间画出、向上轻弹 → 落稳、光环散开（约 0.9 秒） */
+.av-merge{position:relative;width:120px;height:96px;margin:4px auto 10px}
+.av-merge .l,.av-merge .r{position:absolute;top:37px;width:22px;height:22px;border-radius:7px;background:#2BA878}
+.av-merge .l{left:22px;animation:av-ml .3s cubic-bezier(.5,0,.5,1) both,av-out .12s .3s both}
+.av-merge .r{right:22px;animation:av-mr .3s cubic-bezier(.5,0,.5,1) both,av-out .12s .3s both}
+@keyframes av-ml{to{transform:translateX(27px);border-radius:50%}}
+@keyframes av-mr{to{transform:translateX(-27px);border-radius:50%}}
+.av-ball{position:absolute;left:36px;top:24px;width:48px;height:48px;overflow:visible;animation:av-pop .6s .3s cubic-bezier(.3,1.4,.5,1) both}
+.av-ball circle{fill:var(--lime)}
+.av-ball .hl{fill:url(#av-felt)}
+.av-ball path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:40;stroke-dashoffset:40;animation:av-seam .3s .5s ease-out forwards}
+@keyframes av-pop{0%{opacity:0;transform:scale(.5,.4)}40%{opacity:1;transform:scale(1.12,.88)}70%{transform:translateY(-6px) scale(.98,1.04)}100%{opacity:1;transform:none}}
+@keyframes av-seam{to{stroke-dashoffset:0}}
+.av-merge .ring{position:absolute;left:36px;top:24px;width:48px;height:48px;border-radius:50%;border:2px solid var(--lime);opacity:0;animation:av-glow .6s .5s ease-out}
+.av-merge .shade{position:absolute;left:42px;top:78px;width:36px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--ink) 12%,transparent);filter:blur(2px);animation:av-in .3s .45s both}
+@media(prefers-reduced-motion:reduce){.av-merge *,.av-row .av-dot2{animation:none!important}.av-merge :is(.l,.r){display:none}.av-ball path{stroke-dashoffset:0}.av-row.met-gone .av-dot2{display:none}}
+/* 失望之后（F3）：那场所在的一段，灯微微亮一下（暗示「就是这一段」，不替他点亮） */
+.av-row.av-hint:not(.on) .av-dot{animation:av-hint 1.2s .5s ease-in-out both}
+@keyframes av-hint{45%{background:color-mix(in srgb,#2BA878 45%,var(--gs))}}
+@media (prefers-reduced-motion:reduce){.av-row.av-hint .av-dot{animation:none}}
