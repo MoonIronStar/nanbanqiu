@@ -9,6 +9,8 @@ try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270227_social_website_candidates.sql')));
+  const fix = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270308_social_website_no_platform.sql')));   // 上面重跑把函数换回了旧版
+  T('20270308 可重复运行', !fix.length, fix);
   T('迁移可重复运行', !again.length, again);
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
@@ -34,6 +36,13 @@ try {
   T('官网取站点根，带来源网址和批次号，机器提的', a.length === 1 && a[0].val === 'https://www.kewtc.com.au/' && a[0].evidence.url === 'https://www.kewtc.com.au/social-tennis?x=1' && a[0].evidence.run === '2027-01-02T00:00:00Z' && a[0].origin === 'machine', a);
   T('sites.google.com 上的用原网址', (await sug(G))[0]?.val === 'https://sites.google.com/view/hawthorntc/social', await sug(G));
   T('已有官网 / TA 平台页 / 政府站 / 打不开 / 失败退避中 → 不提', (await Promise.all([W, TA, TA2, GOV, GONE, FL].map(sug))).every(x => x.length === 0));
+  // 平台页被登记成 club_site（社交页填了平台网址、或后台「改来源」选了官网）：站点根是平台首页，不能当这家的官网
+  const P1 = await club('https://play.tennis.com.au/tatc/social'), P2 = await club('https://clubspark.net/tatc/'), P3 = await club('https://www.tennis.com.au/tatc/about-us'), OWN = await club('https://www.sunburytennis.com.au/about');
+  const P4 = (await one(`insert into venues(name, short_name, suburb, location, surfaces, status, city, social_url) values ('Reg TC', 'Reg', 'Kew', 'SRID=4326;POINT(145.03 -37.8)', '{hard}', 'active', 'melb', 'https://play.tennis.com.au/regtc') returning id`)).id;
+  await q(`insert into venue_sessions(venue_id, title, kind, access, visitors, status) values ($1, 'Social', 'social', 'drop_in', 'yes', 'draft')`, [P4]);
+  T('社交页填平台网址：登记成 club_site（就是这样进来的）', (await one(`update venue_sources set fetch_status = 'ok' where venue_id = $1 returning kind`, [P4]))?.kind === 'club_site');
+  const r2 = await svc(`select svc_social_website_candidates(null) as r`);
+  T('平台页不提官网；名字像平台的自有域名照常提', r2.r === 1 && (await sug(OWN))[0]?.val === 'https://www.sunburytennis.com.au/' && (await Promise.all([P1, P2, P3, P4].map(sug))).every(x => !x.length), { r2, got: await Promise.all([P1, P2, P3, P4].map(sug)) });
   T('再跑一次不重复提', (await svc(`select svc_social_website_candidates(null) as r`)).r === 0);
   await q(`delete from venue_suggestions where venue_id = $1`, [G]);
   await q(`insert into app_switches(key, is_on) values ('off_social_club', true) on conflict (key) do update set is_on = true`);
