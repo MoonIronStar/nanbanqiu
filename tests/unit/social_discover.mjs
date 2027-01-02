@@ -2,7 +2,7 @@
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const mod = f => import(pathToFileURL(path.join(DIR, f)).href);
-const { isClubPage, scope, hrefs, locs, pdfText, crawl, judge, endDiffers, sessionsFrom, summary, marker, history, trend, report } = await mod('server/social/discover.mjs'), { ask, fresh, parseReply } = await mod('server/social/confirm.mjs'), { createFetcher } = await mod('server/social/fetch.mjs');
+const { run: deep, isClubPage, scope, hrefs, locs, pdfText, crawl, judge, endDiffers, sessionsFrom, summary, marker, history, trend, report } = await mod('server/social/discover.mjs'), { ask, fresh, parseReply } = await mod('server/social/confirm.mjs'), { createFetcher } = await mod('server/social/fetch.mjs');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 
 // 身份：实测按名字猜域名命中过珀斯、伦敦、美国的同名俱乐部
@@ -24,6 +24,17 @@ const g = await crawl('https://c.org.au/', { page, wait: async () => {}, pdf: ()
 T('深读：子页面、sitemap、PDF 都读到', g.pages === 3 && g.pdfs === 1 && g.lines.some(l => l.l === 'Friday 6pm - 8pm') && g.lines.some(l => l.l === 'Sunday 3pm'), g);
 T('深读：外站网页链接不跟（只跟同站和外站 PDF）', !asked.some(u => u.includes('tennis.com.au')), asked);
 T('深读：页数有上限', (await crawl('https://c.org.au/', { page, wait: async () => {}, limit: 1, pdf: () => '' })).pages === 1);
+
+{ // 平台页不深读（12-31 放开读 TA 后，名录里 149 家的起点是 TA）；对方连续拒绝就停
+  const seen = [], ta = 'https://play.tennis.com.au/atc', p2 = async u => { seen.push(u); return u.endsWith('.xml') ? { status: 'gone' } : { status: 'ok', type: 'text/html', url: u, html: '<a href="https://www.tennis.com.au/social.pdf">social</a><p>Social tennis</p><p>Friday 6pm - 8pm</p>' + '<p>x</p>'.repeat(9) + '<p>Closed from 20 December</p>' } };
+  const d = await deep({ clubs: [{ 俱乐部: 'A', 官网: ta, social页: ta + '/social' }, { 俱乐部: 'B', 官网: 'https://b.org.au/', social页: 'https://b.clubspark.net/s' }], sessions: [{ 编号: '1', 俱乐部: 'A', 现有时间: '每周五 18:00–20:00' }, { 编号: '2', 俱乐部: 'B', 现有时间: '每周五 18:00–20:00' }], known: [], page: p2, wait: async () => {} });
+  T('深读：不读 Tennis Australia / ClubSpark 平台页（起点、站内链接都不跟）', seen.length === 2 && seen.every(u => u.startsWith('https://b.org.au/')), seen);
+  T('深读：平台上的俱乐部记「没读到」', d.find(c => c.club === 'A').rows[0].level === 'unread' && !d.find(c => c.club === 'A').starts.length, d);
+  T('深读：离 social 远的停办公告也抽，场次不算吻合', d.find(c => c.club === 'B').rows[0].level === 'differs' && /Closed/.test(d.find(c => c.club === 'B').rows[0].text), d);
+  const many = '<a href="/a1">play</a><a href="/a2">play</a><a href="/a3">play</a><a href="/a4">play</a><a href="/a5">play</a>', no = code => { const s2 = []; return [s2, async u => { s2.push(u); return u === 'https://c.org.au/' ? { status: 'ok', type: 'text/html', html: many, url: u } : u.endsWith('.xml') ? { status: 'gone' } : { status: 'blocked', code } }] };
+  const [s403, p403] = no(403), [s429, p429] = no(429);
+  await crawl('https://c.org.au/', { page: p403, wait: async () => {} }); await crawl('https://c.org.au/', { page: p429, wait: async () => {} });
+  T('深读：连续 3 次被拒、或 429 一次就停', s403.length === 5 && s429.length === 3, [s403, s429]); }
 
 T('结束时间对不上', endDiffers('每周日 15:00–18:00', 'Sundays – 3.00pm to 5.00pm') && !endDiffers('每周五 18:00–20:00', 'Fridays – 6.00pm to 8.00pm') && !endDiffers('每周日 08:30–?', 'Sunday from 8.30am') && !endDiffers('每周一 08:30–10:00', 'between 8.30 and 10am'));
 const j = judge([{ 编号: '1', 俱乐部: 'C', 现有时间: '每周日 15:00–18:00' }, { 编号: '2', 俱乐部: 'C', 现有时间: '每周五 18:00–20:00' }], ['Sundays 3pm to 5pm', 'Fridays 6pm to 8pm'].map(l => ({ l, url: 'u' })));
