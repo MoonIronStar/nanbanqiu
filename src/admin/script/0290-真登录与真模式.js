@@ -344,7 +344,12 @@ if(NBQ_MODE==='real'){
 const _realRender=render;
 render=function(){if(NBQ_MODE!=='real')return _realRender.apply(this,arguments);
   if(!RL.me)return;drawNav();$('#pt').textContent=TITLES[S.page]||'后台';
-  const f=REAL_PAGES[S.page];$('#page').innerHTML=f?f():realPlaceholder(S.page)};
+  const f=REAL_PAGES[S.page];$('#page').innerHTML=f?f():realPlaceholder(S.page);cardRows()};
+// 手机宽度下审核类页面的表格变卡片（样式在 0140）：给每格写上列名
+const CARD_PAGES=new Set(['review','safety','venues','watchposts']);
+function cardRows(){const on=CARD_PAGES.has(S.page);$('#page').classList.toggle('cards',on);if(!on)return;
+  document.querySelectorAll('#page>.card>table').forEach(t=>{const th=t.tHead?[...t.tHead.rows[0].cells].map(c=>c.textContent.trim()):[];
+    [...t.tBodies].forEach(b=>[...b.rows].forEach(r=>[...r.cells].forEach((c,i)=>{if(th[i]&&c.colSpan===1&&c.textContent.trim())c.dataset.th=th[i]})))})}
 const _realDrawNav=drawNav;
 drawNav=function(){if(NBQ_MODE!=='real')return _realDrawNav.apply(this,arguments);
   const vis=PAGES.filter(p=>p[0]==='h'||S.role!=='viewer'||p[0]==='account'||VIEWER_PAGES.has(p[0]));   // 只读：只列它能看的统计页（服务端照样拦）
@@ -353,6 +358,14 @@ drawNav=function(){if(NBQ_MODE!=='real')return _realDrawNav.apply(this,arguments
 const _realLogout=logout;
 logout=async function(){if(NBQ_MODE!=='real')return _realLogout.apply(this,arguments);
   const r=await admApi('POST','/logout',{});toLogin(r.ok?'已退出登录':'已在本机退出；网络没通，服务器上的登录会在 12 小时内自动失效')};
+
+// ---------- 手机菜单（860 以下侧栏收起，两种模式都用）：选了页面、点外面、Esc、退出都收起 ----------
+function navOpen(on,back){const b=$('#navBtn');$('#app').classList.toggle('nav-open',on);b.setAttribute('aria-expanded',String(on));
+  if(on)($('#nav .on')||$('#nav button'))?.focus();else if(back)b.focus()}
+document.addEventListener('click',e=>{const t=e.target,open=$('#app').classList.contains('nav-open');if(!t.closest)return;
+  if(t.closest('#navBtn'))return navOpen(!open,true);
+  if(open&&(!t.closest('.side')||t.closest('[data-pg],.me button')))navOpen(false,!t.closest('.me button'))},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#app').classList.contains('nav-open'))navOpen(false,true)});
 
 // ---------- 启动：先问服务器「我是谁」，期间不显示登录页（不闪），也不显示后台 ----------
 if(NBQ_MODE==='real'){lgRecoveryUI();(async()=>{const r=await admApi('GET','/me');if(meOk(r))enterApp(r.body);else toLogin(r.ok?'服务返回的内容不对，请稍后再试':r.status===401?'':realErr(r))})()}

@@ -6,7 +6,7 @@
 };
 function ntfText(n){if(n.invite_id)return invText(n);if(n.kind==='series_hold'||n.kind==='approved_hold')return sxText(n);const c=V(GAMES.find(g=>g.id===n.game_id)),f=U(n.from)||{name:''},when=`${relDay(c.start)} ${hm(c.start)} · ${c.v.short}`;
   return {request:[`${f.name} ${etaOf(n)?'想加入':'申请加入你的球局'}`,`UTR ${f1(f.ntrp)} · ${when}${etaOf(n)}`],approved:[`${f.name} 接受了你的申请 🎾`,when],rejected:['本次未能加入 🎾',`${rejText(n)} · 查看附近球局 ›`],
-    full:['球局已满员',`${when} · 查看附近球局`],player_left:[`${f.name} 取消了参加`,`${when} · 名额已重新开放`],game_cancelled:[`${f.name} 取消了球局`,when],unfilled:c.spots<=0?['这局凑齐了 🎾',when]:+c.start+LATE_JOIN<=NOW?['这局没有凑齐',`${when} · 按原设置重新发起 ›`]:[`还缺 ${c.spots} 位，${ufLeft(c)}后开打`,`${when} · ${c.postponed?'再分享或放宽水平':'再分享、放宽水平或顺延 1 小时'} ›`],unfilled_end:['这局没有凑齐',`${when} · 按原设置重新发起 ›`],postponed:[`${f.name} 把球局顺延了 1 小时`,`${when} · 可退出球局`],changed:[`${f.name} 修改了球局`,`${(n.lines||['时间或地点有变化']).join('，')} · 请确认能否参加 ›`]}[n.kind]}
+    full:['球局已满员',`${when} · 查看附近球局`],player_left:[`${f.name} 取消了参加`,`${when} · 名额已重新开放`],game_cancelled:[`${f.name} 取消了球局`,when],unfilled:c.spots<=0?['这局凑齐了 🎾',when]:+c.start+LATE_JOIN<=NOW?['这局没有凑齐',`${when} · 按原设置重新发起 ›`]:[`还缺 ${c.spots} 位，${ufLeft(c)}后开打`,`${when} · ${c.postponed?'再分享或放宽水平':'可再次分享、放宽水平或顺延 1 小时'} ›`],unfilled_end:['这局没有凑齐',`${when} · 按原设置重新发起 ›`],postponed:[`${f.name} 把球局顺延了 1 小时`,`${when} · 可退出球局`],changed:[`${f.name} 修改了球局`,`${(n.lines||['时间或地点有变化']).join('，')} · 请确认能否参加 ›`]}[n.kind]}
 function notify(uid,kind,game_id,from){const n={id:++NID,user_id:uid,kind,game_id,from,at:Date.now(),read:false,...(typeof NR_EXTRA!=='undefined'&&NR_EXTRA||{})};NOTIFS.unshift(n);nrDeliver(n)}
 // 点通知去哪：有人申请 → 球局详情并定位到 TA 的申请；没排上 → 当天附近别的局；其余 → 球局详情
 function ntfOpen(n){n.read=true;renderBadge&&renderBadge();

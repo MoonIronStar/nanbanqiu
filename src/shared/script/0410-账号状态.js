@@ -76,7 +76,7 @@ function acctDelOpen(){if(!ME)return;const now=Date.now(),up=GAMES.filter(g=>g.s
     <button class="btn btn-d w100" data-ac="delGo" style="margin-top:14px">确认注销</button><button class="btn btn-s w100" data-ac="close" style="margin-top:8px">取消</button></div>`)}
 function acctDelete(){if(!ME)return;const u=ME,r=acctSet(u.id,'deleted',{reason:'本人注销'});u.deleted_at=Date.now();
   track('account_delete',{upcoming_left:r.left,hosted_cancelled:r.cancelled});UF_CLOSE();
-  ME=null;if(typeof UI!=='undefined')UI.sel=null;render();if(typeof anNewAnon==='function')setTimeout(()=>{try{if(!ME)anNewAnon()}catch(_){}},0);
+  ME=null;if(typeof UI!=='undefined')UI.sel=null;if(typeof nbqLocClear==='function')nbqLocClear();render();if(typeof anNewAnon==='function')setTimeout(()=>{try{if(!ME)anNewAnon()}catch(_){}},0);
   setTimeout(()=>toast('账号已注销，30 天内登录可以恢复'),200)}
 function acctRestore(){if(!ME)return;ME.status='active';ME.status_reason=null;ME.deleted_at=null;track('account_restore',{});UF_CLOSE();render();toast('账号已恢复')}
 // 登录时：注销 30 天内 → 问要不要恢复；封禁 → 不能登录

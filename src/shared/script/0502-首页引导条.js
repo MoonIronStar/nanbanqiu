@@ -15,7 +15,7 @@ const NBQ_INTRO_ON=nbqFF('NBQ_INTRO_ON',(()=>{try{return typeof NBQ_ENV!=='undef
 const NBQ_INTRO=(()=>{const s={on:false,deep:false,force:false,state:null,K:1,hover:false,t:0,anims:[]};
   s.on=NBQ_INTRO_ON;
   // 落地网址在启动路由改写 hash 之前记下
-  try{s.deep=/^#\/./.test(location.hash)||/\/(g|u|p)\//.test(location.pathname)||(typeof AN!=='undefined'&&(AN.entry==='share'||AN.entry==='push'))}catch(_){}
+  try{s.deep=/^#\/./.test(location.hash)||/\/(g|u|p|b)\//.test(location.pathname)||(typeof AN!=='undefined'&&(AN.entry==='share'||AN.entry==='push'))}catch(_){}
   // 测试用：网址带 ?intro=1 强制显示且不占额度（仅预览 / 本地；正式站无效）
   try{s.force=typeof NBQ_ENV!=='undefined'&&NBQ_ENV!=='prod'&&/[?&]intro=1(&|$)/.test(location.search)}catch(_){}
   try{if(window.__NBQ_INTRO_K>0)s.K=window.__NBQ_INTRO_K}catch(_){}   // 测试用：把时间整体缩短

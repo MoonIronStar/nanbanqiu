@@ -14,7 +14,7 @@
 
 ## 做事的规矩
 - **页面只改 `src/`**，改完 `node tools/build.mjs` + `node tools/lint.mjs`；不改拼好的 HTML。等 CI 用 `bash tools/ci_wait.sh [提交号|PR号]`，别手写轮询。
-- **发布流程 B**：登录账号、推送、数据读写与迁移、启动流程、Service Worker 走「分支 → 预览站 → 真机 → PR」；小修直接推 main。**收尾一条命令 `bash tools/land_pr.sh <PR号>`**（转 Ready→等 CI→`pr_merge.sh` 自助合并→回帖；独立复核只对公共层 / 接口 / 迁移 / 测试运行器）：非红线 `--check` 全 ✅ 就合，**不等所有者说「合」、不写「待所有者看」**，卡红线它自动 @ 人；在制品 ≤ 3（ADR 0012）；红线里的流程类 PR 自检全绿直接合，只有 4 类单向门问所有者；不能快进按提示 `bash tools/sync_main.sh`。
+- **发布流程 B**：登录账号、推送、数据读写与迁移、启动流程、Service Worker 走「分支→预览站→真机→PR」（默认关开关的缓看）；小修直接推 main。**收尾一条命令 `bash tools/land_pr.sh <PR号>`**（`BOT_LIVE=1` 起只「转 Ready→贴标签→回帖」，机器人合、红线由人合，会话不合、不给协作者 PR 贴标签；复核只对公共层/接口/迁移/测试运行器）：**不等所有者说「合」、不写「待所有者看」**，卡红线自动 @ 人；在制品 ≤ 3（ADR 0012）；不能快进跑 `bash tools/sync_main.sh`。
 - **PR 归分支所属会话管**：草稿 / Ready / 关闭只由该分支的会话改（`tools/pr_state.sh <PR号> ready|draft|mine`）；别的会话只留言【请转草稿/Ready】，被叫醒先 `mine`，不是自己的就取消订阅（`docs/协作分工.md` §1b）。
 - **小批量**：一个 PR 一件事、手写改动 ≤ 200 行；每人非草稿 PR ≤ 2 个（#229）；大功能用开关分几次合进 main。开分支用 `bash tools/new_branch.sh <名>`。PR 先开**草稿**；本地测过才转 Ready、攒成一次推送（脚本拦，见 CONTRIBUTING.md）。
 - **推 main 的顺序由 `pre-push` 管**：本地 `run_all --changed=origin/main` 全绿、工作区干净才放行；跳过要 `NBQ_UNTESTED="原因"`。
@@ -25,5 +25,5 @@
 - **改规则 = 同时改旧规则的测试**；用户明确说过的要求先写成测试再改；用户发现的问题记 `逃逸缺陷.md`，同类第二次升级成自动检查。
 - **进度靠脚本**：`bash tools/handoff_check.sh`；拍板写进 Issue；`进度记录.md` 只改长期事实；**待所有者事项只登记 `docs/owner_todos/`，状态机器核对（ADR 0019），不抄进交接 / PR 描述 / 回复，只写 id；所有者说做完 → `node tools/lib/owner_todo.mjs --done <id> "依据"`**。
 - **不确定原因先拿数据**（只读 SQL、截图、日志一行），不把推测当结论；**汇报 PR / 分支 / CI 现状先实查**（`bash tools/pr_state.sh <PR号> status`、`ci_wait.sh`），不转述脚本提示和评论里的提交号。
-- **规则预算**（ADR 0020）：本文件、技能入口加一条删一条；他档超线先搬后删（`doc_budget --spill-plan`）。
+- **规则预算**（ADR 0020）：本文件、技能入口加一删一；平时不为软线删字，每周集中搬（`doc_budget`）。
 

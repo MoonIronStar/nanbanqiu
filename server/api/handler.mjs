@@ -47,7 +47,7 @@ const why = e => { const c = String(e && e.code || ''), m = String(e && e.messag
 // ---- 写操作（5g-3 第 3 步）：规则全在数据库的 api_ 函数里，这里只管登录、参数格式、错误码 → HTTP 状态 ----
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 数据库错误（P0001，message = 错误码，见 tests/spec/api_spec.md §1）→ HTTP 状态；表里没有的按 409
-const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join', 'map_off', 'map_new_account', 'social_off', 'venue_new_account']);
+const ST403 = new Set(['forbidden', 'women_only', 'blocked', 'not_host', 'invite_closed', 'invite_played_only', 'invite_declined_twice', 'not_in_game', 'register_paused', 'watch_off', 'watch_cannot_join', 'map_off', 'map_new_account', 'social_off', 'venue_new_account', 'avail_off']);
 const ST422 = new Set(['invalid', 'map_out_of_city', 'watch_bad_key', 'watch_ticket_trade', 'watch_session_past', 'watch_poll_closed', 'postpone_too_late', 'invite_self', 'counter_same', 'time_past', 'time_out_of_range', 'report_note_required', 'message_link', 'nickname_not_allowed', 'adult_required', 'topic_too_generic', 'topic_name_not_allowed', 'buddy_self']);
 export const statusOf = code => code === 'login_required' ? 401 : code === 'not_found' ? 404 : code === 'pact_required' ? 428 : code === 'restore_expired' ? 410
   : /^account_/.test(code) || ST403.has(code) ? 403 : ST422.has(code) ? 422
@@ -175,14 +175,16 @@ export const WALL_FEED_SQL = `select ${SB_POST_COLS}, w.spot, coalesce(w.onsite,
 export const WALL_HEAD_SQL = `select count(*)::int as n, coalesce(max(p.publish_at)::text, '') as latest,
      count(*) filter (where p.publish_at >= date_trunc('day', now() at time zone 'Australia/Melbourne') at time zone 'Australia/Melbourne')::int as today
    from sb_posts p join watch_post w on w.post_id = p.id where ${WALL_WHERE}`;
+const CONTENT_MEMO = new WeakMap();   // 看球配置（C5）：内容人人一样、不看登录，每个实例内按 ?v= 缓存 15 秒；开赛日几千人同时打开也只查约一次库
 const HEAD_MEMO = new WeakMap();   // 每个实例内缓存 10 秒：几百个页面同时轮询也只查约一次库（head 不含任何人的内容）
 export const SB_REPLIES_SQL = `select r.id::float8 as id, r.user_id, r.to_user, r.body, r.created_at, coalesce(r.user_id = nbq_uid(), false) as mine, (r.status = 'hidden') as hidden
    from sb_replies r where r.post_id = $1 and r.deleted_at is null and (r.status = 'visible' or r.user_id = nbq_uid()) order by r.created_at, r.id limit 200`;
-// 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
+// 通知列表（12-12 起带场边三种：sb_ball / sb_reply / sb_reply_to；12-27 起看球 watch_player 带 ao_players = 哪几位球员 · 哪个场次，澳网梳理 E4）。场边的正文按「我现在看得到的」取（行级权限 + 没删没隐藏）：
 //   看不到 = 正文为空、sb_gone = true（前台点开时显示「这条已经不在了」，不引用已删 / 被隐藏的内容）；profiles 只给场边通知里触发的人（名字 + 头像色）
 export const NOTIF_LIST_SQL = `select n.id::float8 as id, n.kind, n.game_id, n.invite_id, n.actor_id, n.read_at, n.created_at,
-   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
-   (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone
+   n.sb_post_id, n.sb_reply_id::float8 as sb_reply_id, n.sb_count, n.social_no::float8 as social_no, p.body as sb_post_body, p.scene as sb_scene, p.photo_count as sb_photos, r.body as sb_reply_body,
+   (n.sb_post_id is not null and (p.id is null or (n.kind <> 'sb_ball' and r.id is null))) as sb_gone,
+   case when n.kind = 'watch_player' then (select jsonb_agg(jsonb_build_object('k', w.player_key, 'n', w.player_name, 's', w.session_key) order by w.session_key, w.created_at) from watch_player_notice w where w.notif_id = n.id) end as ao_players
    from notifications n
    left join sb_posts p on p.id = n.sb_post_id and p.deleted_at is null and p.status = 'visible'
    left join sb_replies r on r.id = n.sb_reply_id and r.deleted_at is null and r.status = 'visible'
@@ -338,7 +340,12 @@ const ROUTES = {
   'GET /api/me': async (req, d) => {
     const w = await whoIs(req, d); if (w.err) return w.err;
     if (!w.uid) return send(200, { registered: false });
-    const user = await d.db.asUser(w.uid, async q => (await q(`select ${ME_SEL} from users where id = nbq_uid()`)).rows[0] || null);
+    const user = await d.db.asUser(w.uid, async q => { const me = (await q(`select ${ME_SEL} from users where id = nbq_uid()`)).rows[0]; if (!me) return null;
+      // 自己的场次 / 组局 / 好评人数（全部历史），和球友卡片同一口径（只加不改，ADR 0013）
+      const c = (await cardsOf(q, [w.uid]))[w.uid], out = c ? { ...me, played: c.played, hosted: c.hosted, kudos: c.kudos } : me;
+      // 游戏化 P0b：成就数字和等级由库算（顺带写 users.level）；还没跑过迁移 20270122 的库照旧
+      if ((await q(`select to_regprocedure('api_my_stats()') is not null as ok`)).rows[0].ok) { const st = (await q('select api_my_stats() as v')).rows[0].v; if (st) { out.stats = st; out.level = st.level } }
+      return out });
     return send(200, user ? { registered: true, user } : { registered: false });
   },
   // ---- 第 2 步：只读接口（球场 / 球局 / 球友公开资料）----
@@ -373,11 +380,44 @@ const ROUTES = {
     const p = await d.db.asUser(w.uid, async q => (await q(`select id, member_no, nickname, last_initial, utr, utr_estimated, avatar_kind, avatar_animal, avatar_color, seal_roll, card_theme, level, gone from public_profiles where id = $1`, [id])).rows[0] || null);
     return p ? send(200, { profile: p }) : send(404, { error: 'not_found' });
   },
+  // ---- 本周球局单（#2125 ②，迁移 20270221_host_board）：拿到链接的人不登录也能看；女生局、私人局的规则和 /api/games 一样。off_board = 整套按不存在 ----
+  //   清单只给发起人昵称头像、场次、已加入球友的昵称（不给 id、手机号、全名）。j=球局码.球员编号：核对此人确在那一场，才回昵称（分享卡片标题用）
+  'GET /api/board': async (req, d) => {
+    const u = new URL(req.url).searchParams, code = u.get('code') || ''; if (!/^[a-z0-9]{12}$/.test(code)) return send(400, { error: 'bad_code' });
+    let uid = null;
+    if (req.headers.get('Authorization')) { const w = await whoIs(req, d); if (w.err) return w.err; if (!w.uid) return send(403, { error: 'not_registered' }); uid = w.uid }
+    const host = (await switchesOf(d)).off_board ? null : await d.db.asService(async q => (await q('select id, nickname, avatar_kind, avatar_animal, avatar_color, seal_roll from users where id = nbq_board_host($1)', [code])).rows[0]);
+    if (!host) return send(404, { error: 'not_found' });
+    const where = `g.host_id = $1 and g.status in ('open','full') and g.starts_at > now() and g.starts_at < nbq_board_until()`;
+    const games = uid ? await d.db.asUser(uid, async q => (await q(`select ${GAME_COLS} from ${GAME_FROM} where g.visibility = 'public' and ${where} order by g.starts_at limit 50`, [host.id])).rows)
+      : await anonGames(d, where, [host.id], 'order by g.starts_at limit 50');
+    const less = uid ? await lessHostsOf(d, uid) : new Set();
+    const rows = await d.db.asService(async q => (await q(`select p.game_id, u.nickname, u.member_no, g.share_code from game_participants p join users u on u.id = p.user_id join games g on g.id = p.game_id
+      where p.game_id = any($1::uuid[]) and p.status = 'approved' and p.role = 'player' order by p.approved_at`, [games.map(g => g.id)])).rows);
+    const j = /^([A-Za-z0-9]{3,16})\.(\d{1,9})$/.exec(u.get('j') || ''), who = j && rows.find(r => r.share_code === j[1] && +r.member_no === +j[2]);
+    return send(200, { host, own: uid === host.id, joiner: who ? { nickname: who.nickname, share_code: who.share_code } : null,
+      games: asViewer(games, less).map(g => ({ ...g, players: rows.filter(r => r.game_id === g.id).map(r => r.nickname), direct: !less.has(host.id) })) });
+  },
+  'POST /api/me/board': (req, d, p) => act(req, d, p, async q => ({ code: (await one(q, 'select api_board_mine() as c')).c }), { body: false }),
+  'POST /api/board/:code/join': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    if (!UUID.test(b.game_id)) throw bad();
+    if ((await switchesOf(d)).off_board) throw Object.assign(new Error('not_found'), { code: 'P0001' });
+    return { status: (await one(q, 'select api_board_join($1, $2) as s', [x.code, b.game_id])).s } }),
   // ---- 第 3 步：球局与申请的写操作（对应 api_spec §4–§5）----
   'POST /api/me/pact': (req, d, p) => act(req, d, p, async q => { await q('select api_pact_accept()'); return { ok: true } }, { body: false }),
   'POST /api/games': (req, d, p) => act(req, d, p, async (q, b) => {
     const id = (await one(q, 'select api_game_create($1::jsonb) as id', [JSON.stringify(b)])).id;
     return { id, share_code: (await one(q, 'select share_code from games where id = $1', [id])).share_code } }, { idem: 'POST /api/games' }),
+  // 一次发多场（#2125 ③）：同一个事务，一场不合格整批回滚；detail = n<第几场，从 0 起> 让前台说清是哪天
+  'POST /api/games/batch': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!Array.isArray(b.games) || b.games.length < 1 || b.games.length > 7 || b.games.some(g => !g || typeof g !== 'object')) throw bad();
+    const games = [];
+    for (let i = 0; i < b.games.length; i++) {
+      let id; try { id = (await one(q, 'select api_game_create($1::jsonb) as id', [JSON.stringify(b.games[i])])).id }
+      catch (e) { if (e.code === 'P0001' && !/^\d+$/.test(e.detail || '')) e.detail = 'n' + i; throw e }
+      games.push({ id, share_code: (await one(q, 'select share_code from games where id = $1', [id])).share_code });
+    }
+    return { games } }, { idem: 'POST /api/games/batch' }),
   'PATCH /api/games/:id': (req, d, p) => act(req, d, p, async (q, b, x) => ({ changes: (await one(q, 'select api_game_edit($1, $2::jsonb) as r', [x.id, JSON.stringify(b)])).r }), { ids: ['id'] }),
   'POST /api/games/:id/postpone': (req, d, p) => act(req, d, p, async (q, b, x) => ({ starts_at: (await one(q, 'select api_game_postpone($1) as t', [x.id])).t }), { ids: ['id'], body: false }),
   'POST /api/games/:id/cancel': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_cancel($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
@@ -389,8 +429,16 @@ const ROUTES = {
   'POST /api/games/:id/requests/:uid/approve': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_approve($1, $2) as r', [x.id, x.uid])).r, { ids: ['id', 'uid'], body: false }),
   'POST /api/games/:id/requests/:uid/decline': (req, d, p) => act(req, d, p, async (q, b, x) => {
     await q('select api_decline($1, $2, $3, $4)', [x.id, x.uid, typeof b.reason === 'string' ? b.reason : null, typeof b.note === 'string' ? b.note : null]); return { ok: true } }, { ids: ['id', 'uid'] }),
+  'POST /api/games/:id/players/:uid/remove': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_remove($1, $2)', [x.id, x.uid]); return { ok: true } }, { ids: ['id', 'uid'], body: false }),
   'DELETE /api/games/:id/requests/me': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_leave($1) as s', [x.id])).s }), { ids: ['id'], body: false }),
   'POST /api/games/:id/change-ack': (req, d, p) => act(req, d, p, async (q, b, x) => ({ status: (await one(q, 'select api_change_ack($1, $2) as s', [x.id, typeof b.choice === 'string' ? b.choice : null])).s }), { ids: ['id'] }),
+  // ---- 「留个时间」（#1676，迁移 20270202_avail / 20270205）：规则全在库函数里。位置放请求体里（不进网址）；返回里没有别人的时间表、经纬度和回答 ----
+  'GET /api/avail': (req, d, p) => act(req, d, p, async q => (await one(q, 'select api_avail_state($1) as r', [new URL(req.url).searchParams.get('city') || 'melb'])).r, { body: false }),
+  'POST /api/avail/peers': (req, d, p) => act(req, d, p, async (q, b) => ({ peers: (await one(q, 'select api_avail_peers($1, $2, $3) as r', [str(b.city) || 'melb', typeof b.lat === 'number' ? b.lat : null, typeof b.lng === 'number' ? b.lng : null])).r })),
+  'PUT /api/avail': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_avail_set($1::jsonb, $2, $3, $4) as r', [JSON.stringify(b.slots ?? null), typeof b.lat === 'number' ? b.lat : null, typeof b.lng === 'number' ? b.lng : null, str(b.city) || 'melb'])).r),
+  'PUT /api/avail/notify': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_avail_notify($1) as r', [typeof b.on === 'boolean' ? b.on : null])).r),
+  'PUT /api/avail/women': (req, d, p) => act(req, d, p, async (q, b) => (await one(q, 'select api_avail_women($1) as r', [typeof b.on === 'boolean' ? b.on : null])).r),
+  'POST /api/avail/intros/:id': (req, d, p) => act(req, d, p, async (q, b, x) => (await one(q, 'select api_avail_answer($1, $2) as r', [x.id, str(b.answer)])).r, { ids: ['id'] }),
   // ---- 第 3 步（续）：邀约、赛后、球友偏好、聊天、举报、屏蔽、通知 ----
   'POST /api/invites': (req, d, p) => act(req, d, p, async (q, b) => ({ id: (await one(q, 'select api_invite($1::jsonb) as id', [JSON.stringify(b)])).id })),
   'POST /api/invites/:id/accept': (req, d, p) => act(req, d, p, async (q, b, x) => ({ game_id: (await one(q, 'select api_invite_accept($1) as g', [x.id])).g }), { ids: ['id'], body: false }),
@@ -405,8 +453,14 @@ const ROUTES = {
   'DELETE /api/games/:id/noshow': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (!UUID.test(str(b.target_id) || '')) throw bad();
     await q('select api_noshow_undo($1, $2)', [x.id, b.target_id]); return { ok: true } }, { ids: ['id'] }),
+  'POST /api/games/:id/optout': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_optout($1, $2)', [x.id, str(b.kind)]); return { ok: true } }, { ids: ['id'] }),
+  'DELETE /api/games/:id/optout': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_game_optout_undo($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
   'POST /api/games/:id/appeal': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_noshow_appeal($1, $2, $3)', [x.id, str(b.reason), str(b.note)]); return { ok: true } }, { ids: ['id'] }),
-  'PUT /api/players/:id/pref': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_pref_set($1, $2)', [x.id, str(b.pref)]); return { ok: true } }, { ids: ['id'] }),
+  'PUT /api/players/:id/pref': (req, d, p) => act(req, d, p, async (q, b, x) => {
+    // 带 mute = 新写法（少遇到原因 + 私信单独静音）；不带 = 旧前台，少遇到即静音
+    if ('mute' in b) await q('select api_pref_set($1, $2, $3, $4)', [x.id, str(b.pref), str(b.reason), b.mute === true]);
+    else await q('select api_pref_set($1, $2)', [x.id, str(b.pref)]);
+    return { ok: true } }, { ids: ['id'] }),
   'POST /api/players/:id/kudos': (req, d, p) => act(req, d, p, async (q, b, x) => {
     if (!UUID.test(str(b.game_id) || '')) throw bad();
     return { kudos: (await one(q, 'select api_kudos($1, $2) as n', [b.game_id, x.id])).n } }, { ids: ['id'] }),
@@ -440,7 +494,7 @@ const ROUTES = {
   'DELETE /api/buddies/:id': (req, d, p) => act(req, d, p, async (q, b, x) => { await q('select api_buddy_remove($1)', [x.id]); return { ok: true } }, { ids: ['id'], body: false }),
   // 赛后读回（11-04 第 6 轮 6d）：我的多遇到 / 少遇到、近 7 天的赛后感受、我给的印象、我的没到场反馈、我的申诉。全部是我自己的数据（RLS）
   'GET /api/me/after': (req, d, p) => act(req, d, p, async q => {
-    const prefs = (await q(`select target_id, pref, game_id, updated_at from player_prefs where user_id = nbq_uid() order by updated_at desc limit 500`)).rows;
+    const prefs = (await q(`select target_id, pref, reason, mute_dm, game_id, updated_at from player_prefs where user_id = nbq_uid() order by updated_at desc limit 500`)).rows;
     const feels = (await q(`select f.game_id, f.feel, f.closed_at from game_feel f join games g on g.id = f.game_id
                             where f.user_id = nbq_uid() and g.starts_at + make_interval(mins => g.duration_min) > now() - interval '8 days' order by f.game_id limit 200`)).rows;
     const impressions = (await q(`select i.game_id, i.to_id, i.kinds::text[] as kinds from impressions i join games g on g.id = i.game_id
@@ -448,7 +502,9 @@ const ROUTES = {
     const noshows = (await q(`select n.game_id, n.target_id from noshow_reports n join games g on g.id = n.game_id
                               where n.reporter_id = nbq_uid() and g.starts_at > now() - interval '15 days' limit 200`)).rows;
     const appeals = (await q(`select game_id, reason, status, created_at from noshow_appeals where user_id = nbq_uid() order by created_at desc limit 50`)).rows;
-    return { prefs, feels, impressions, noshows, appeals } }, { body: false }),
+    const optouts = (await q(`select p.game_id, p.optout as kind from game_participants p join games g on g.id = p.game_id
+                              where p.user_id = nbq_uid() and p.optout is not null order by g.starts_at desc limit 500`)).rows;
+    return { prefs, feels, impressions, noshows, appeals, optouts } }, { body: false }),
   'GET /api/notifications': async (req, d) => {
     const w = await whoIs(req, d); if (w.err) return send(401, { error: 'login_required' }); if (!w.uid) return send(401, { error: 'login_required' });
     const out = await d.db.asUser(w.uid, async q => { const rows = (await q(NOTIF_LIST_SQL)).rows, sb = [...new Set(rows.filter(r => r.sb_post_id && r.actor_id).map(r => r.actor_id))];
@@ -527,6 +583,12 @@ const ROUTES = {
   'POST /api/me/badges': (req, d, p) => act(req, d, p, async (q, b) => {
     const c = b.codes; if (!Array.isArray(c) || c.length > 20 || !c.every(x => typeof x === 'string' && x.length <= 20)) throw bad();
     await q('select api_badges_claim($1::text[])', [c]); return { ok: true } }),
+  // 游戏化 P1b：时刻队列（规则全在 api_my_moments / api_moments_seen）；库还没跑迁移 20270123 时返回空
+  'GET /api/me/moments': (req, d, p) => act(req, d, p, async q => ({ moments: (await q(`select to_regprocedure('api_my_moments()') is not null as ok`)).rows[0].ok ? (await one(q, 'select api_my_moments() as v')).v : [] }), { body: false }),
+  'GET /api/me/kindness': (req, d, p) => act(req, d, p, async q => ({ kindness: (await q(`select to_regprocedure('api_my_kindness()') is not null as ok`)).rows[0].ok ? (await one(q, 'select api_my_kindness() as v')).v : null }), { body: false }),
+  'POST /api/me/moments/seen': (req, d, p) => act(req, d, p, async (q, b) => {
+    if (!Array.isArray(b.ids) || b.ids.length > 100 || !b.ids.every(x => Number.isSafeInteger(x) && x > 0)) throw bad();
+    await q('select api_moments_seen($1::bigint[])', [b.ids]); return { ok: true } }),
   // 添加到桌面提示状态（#307）：只收白名单事件，时间用服务器的；返回最新状态（和 GET /api/me 的 a2hs 同形）
   'POST /api/me/a2hs': (req, d, p) => act(req, d, p, async (q, b) => {
     if (typeof b.event !== 'string' || b.event.length > 12) throw bad();
@@ -658,9 +720,17 @@ const ROUTES = {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
     return (await one(q, 'select sb_config($1::int) as c', [v === null ? null : +v])).c }, { body: false, anon: true }),
   // 一月看球配置（赛程、球员、大卡，ADR 0028）：没登录也能读；?v= 手上的版本没变只回 {version, same}；还没发布过回 {version: 0}
-  'GET /api/watch/content': (req, d, p) => act(req, d, p, async q => {
+  'GET /api/watch/content': async (req, d) => {
     const v = new URL(req.url).searchParams.get('v'); if (v !== null && !/^\d{1,9}$/.test(v)) throw bad();
-    return (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 } }, { body: false, anon: true }),
+    const ttl = d.contentTtlMs ?? 15000, read = () => d.db.asUser(null, async q => (await one(q, `select watch_content_public('ao27', $1::int) as c`, [v === null ? null : +v])).c ?? { version: 0 });
+    if (!(ttl > 0)) return send(200, await read());
+    let memo = CONTENT_MEMO.get(d.db); if (!memo) CONTENT_MEMO.set(d.db, memo = new Map());
+    let m = memo.get(v ?? '');
+    if (!m || Date.now() - m.at >= ttl) {
+      if (memo.size >= 16) memo.clear();   // ?v= 乱填的值不会把缓存撑大
+      const k = v ?? '', p = read(); m = { at: Date.now(), p }; memo.set(k, m); p.catch(() => { if (memo.get(k) === m) memo.delete(k) });   // 出错不缓存，下一次重查
+    }
+    return send(200, await m.p, { 'Cache-Control': `public, max-age=${Math.ceil(ttl / 1000)}` }) },
   // 一月看球 #12（ADR 0028）：关注 / 我要去 / 投票都写「目标状态」不是切换，重试安全；规则（开关、键在已发布配置里、场次没结束、限频）全在 api_watch_* 里
   'GET /api/watch/summary': (req, d, p) => act(req, d, p, async q => (await one(q, `select api_watch_summary('ao27') as s`)).s, { body: false, anon: true }),
   'PUT /api/watch/follow': (req, d, p) => act(req, d, p, async (q, b) => {
@@ -867,6 +937,12 @@ async function switchesOf(d, fresh) {
   return SW.v;
 }
 // 维护页开着时放行：读开关本身、版本、页面报错上报（前台要靠它们知道在维护、排查要靠它们）
+// 上线监控：没预料到的 503 记进 client_errors（暂时只能按《出事处理手册》§2.7 用 SQL 查，无邮件、无后台展示，见 #2043）。只记路由和错误码；记不进去不影响回应，最多等 1 秒
+async function logApiFail(deps, name, e) {
+  let t; try {
+    await Promise.race([deps.db.asService(q => q('select client_error_log($1,$2,$3,$4,$5)', ['web', '', `接口失败 ${name} ${(e && (e.code || e.name)) || ''}`.slice(0, 200), 'server', 0])), new Promise(r => { t = setTimeout(r, 1000) })]);
+  } catch (_) { } finally { clearTimeout(t) }
+}
 const MAINT_OK = new Set(['GET /api/manifest', 'GET /api/switches', 'GET /api/version', 'POST /api/client-errors']);
 
 export async function handleApi(request, deps) {
@@ -878,5 +954,5 @@ export async function handleApi(request, deps) {
   if (!h) return pathExists(path) ? send(405, { error: 'method_not_allowed' }) : send(404, { error: 'not_found' });
   if (!MAINT_OK.has(key) && (await switchesOf(deps)).maintenance) return send(503, { error: 'maintenance' }, { 'Retry-After': '300', 'Cache-Control': 'no-store' });
   try { return await h(request, deps, params) }
-  catch (e) { const r = dbError(e); if (r) return r; console.error('api_error', name, e && (e.code || e.name)); return send(503, { error: 'db_unavailable' }) }   // 细节不外露（数据库地址、报错原文）；排查看日志
+  catch (e) { const r = dbError(e); if (r) return r; console.error('api_error', name, e && (e.code || e.name)); await logApiFail(deps, name, e); return send(503, { error: 'db_unavailable' }) }   // 细节不外露（数据库地址、报错原文）；排查看日志
 }

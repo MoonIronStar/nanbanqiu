@@ -21,23 +21,47 @@ function nbqEnvDiagHTML(){if(!NBQ_ENVDIAG_ON)return'';const t=nbqEnvDiag().repla
 //   开 = 手机端 PWA 包里各通知入口（「我的」细条 / 旧版底部行、设置「提醒方式」、提醒方式浮层手机行、通知页卡片、申请后浮层）只照 0494 的表画；
 //   关 = 各入口原来的写法一字不差。测试库预览站默认开、正式站默认关（改正式站默认要所有者定）；本机 nbq_ff_nr_env=1 / 0 强制开 / 关
 const NBQ_NR_ENV_ON=nbqFF('NBQ_NR_ENV_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_nr_env');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+// 开关 NBQ_PUSH_HELP_ON（12-30 iPhone SE 真机：桌面 App 点「打开通知」只闪一句「可以在系统设置里打开」，设置里却没有南伴球）：
+//   开 = 桌面 App 里开不了通知时（没有推送接口 / 系统窗口没点允许）弹分步说明（0494 nbqPushHelp + openPushHelp），「我的」页细条在收不到推送的手机上改说原因；
+//   关 = 原来的一闪提示一字不差。默认开（共同所有者 MDD1102 12-31 决定，#2160 合并后）；后台 off_push_help 远程熄灭；本机 nbq_ff_push_help=1 / 0 强制开 / 关
+const NBQ_PUSH_HELP_ON=nbqFF('NBQ_PUSH_HELP_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_push_help');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 // 入口查表：开关关或不是手机端 → undefined（入口走原来的写法）；否则 null（不显示）或格子（0494 nbqNotifCell）
-function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return undefined;return nbqNotifCell(pushState(),entry,{oldIos:!iosPushOk(),ios26:typeof a2vIos26==='function'&&a2vIos26()})}   // ios26：iOS 26 Safari 给书签图标的引导（a2vIos26 在 pwa/0265，用到时才取）
+function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return undefined;return nbqNotifCell(pushState(),entry,{oldIos:!iosPushOk(),ios26:typeof a2vIos26==='function'&&a2vIos26(),help:NBQ_PUSH_HELP_ON})}   // ios26：iOS 26 Safari 给书签图标的引导（a2vIos26 在 pwa/0265，用到时才取）
 // 新引导（开关 NBQ_A2HS2_ON）的统一说法：按钮和标题用「放到桌面」，只有引用 iOS 菜单原文时才写「添加到主屏幕」；开关关时一个字都不变
 const a2n=(o,n)=>(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?n:o;
 // iOS 16.4 以下的 iPhone 收不到网页推送：新引导（开关 NBQ_A2HS2_ON）的入口不承诺「马上提醒」。版本从 UA 读，读不到按支持处理
 function iosPushOk(ua){ua=ua===undefined?(navigator.userAgent||''):ua;const m=/(?:iPhone|iPad|iPod).*? OS (\d+)_(\d+)/.exec(ua);return!m||+m[1]>16||(+m[1]===16&&+m[2]>=4)}
-const PN_TXT={game:['有人申请，第一时间知道','不开着南伴球，也会提醒你'],invite:['对方回复，不错过','接受、回复或换时间，都会提醒你']};
-const PN_BTN={ask:['开启提醒','enablePush','i-bell'],need_install:['放到主屏幕','a2hs','i-plus'],denied:['怎么开','pushDenied','i-bell'],wechat:['怎么换','wxguide','i-share']};
-function pushNudgeHTML(why){
-  if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME)return'';   // 电脑端不推送（11-03 你定的），只有手机端引导
-  const st=pushState();if(st==='on'||st==='unsupported'||st==='installed'||(st==='need_install'&&typeof a2hsRecent==='function'&&a2hsRecent()))return'';
-  if(!nbqPromptCtx('push_nudge',()=>!((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'?'invite':st==='wechat'?'wx':'card'))))return'';   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策；T6 情境片：协调器开时先问它（一次打开最多 1 个情境提示），关时只看这个 gate
+const PN_TXT={game:['有人申请，第一时间知道','未打开南伴球时也会提醒'],invite:['对方回复，不错过','接受、回复或换时间，都会提醒你'],avail:['开启匹配提醒'],applied:['发起人回复时提醒你']};
+const PN_V2_T={game:'有人申请，马上知道',invite:'对方回复，马上知道',applied:'发起人回复，马上知道'};
+const PN_BTN={ask:['开启通知','enablePush','i-bell'],need_install:['放到主屏幕','a2hs','i-plus'],denied:['开启通知','pushDenied','i-bell'],wechat:['在浏览器打开','wxguide','i-share']};
+// 一处决定「要不要出、出哪种」：返回 null 或 {st, t, sub, b}。场景只报 why，画成卡片（pushNudgeHTML）还是底部条（pnBar）由这里的调用方定
+function pnNudge(why){
+  if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME)return null;   // 电脑端不推送（11-03 你定的），只有手机端引导
+  const st=pushState();if(st==='on'||st==='subscribed'||st==='unsupported'||st==='installed'||(st==='need_install'&&typeof a2hsRecent==='function'&&a2hsRecent()))return null;
+  if(!PN_BTN[st])return null;
+  if(!nbqPromptCtx('push_nudge',()=>!((st==='need_install'||st==='wechat')&&typeof a2pGate==='function'&&!a2pGate(why==='invite'||why==='applied'?why:st==='wechat'?'wx':'card'))))return null;   // 开关 NBQ_A2HS_POLICY_ON：被动入口只问 0262 的决策；T6 情境片：协调器开时先问它（一次打开最多 1 个情境提示），关时只看这个 gate
   const t=(PN_TXT[why]||PN_TXT.game).slice(),b=PN_BTN[st].slice();if(st==='need_install')b[0]=a2n(b[0],'放到桌面');   // 文案开关在用到时才取：NBQ_A2HS2_ON 在后面的 pwa/0265 才定义，加载时取会撞上还没初始化的 const
-  if(pnV2())t[0]=why==='invite'?'对方回复，马上知道':'有人申请，马上知道';   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
+  if(pnV2()&&PN_V2_T[why||'game'])t[0]=PN_V2_T[why||'game'];   // 全站同一句：有人回复 / 申请，「马上知道」（旧：第一时间知道 / 不错过 混着用）
   const oldIos=st==='need_install'&&pnV2()&&!iosPushOk();if(oldIos)t[0]='所有球局，一眼看到';
   const sub=st==='need_install'?a2n('放到主屏幕后，才能像 App 一样收提醒',oldIos?'放到桌面，附近的球局一眼看到':'放到桌面，球友回复马上知道'):st==='denied'?'':st==='wechat'?'微信里收不到提醒，换到浏览器':'';
-  return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t[0]}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
+  return{st,t:t[0],sub:why==='avail'?'':sub,b}}
+// 开关 NBQ_PN_BAR_ON：申请 / 邀约 / 分享这些业务浮层里不放引导按钮，只留一个记号；浮层关掉时出底部条。默认开（所有者 12-27 决定）；后台 off_pn_bar 远程熄灭；本机 nbq_ff_pn_bar=1 / 0
+const NBQ_PN_BAR_ON=nbqFF('NBQ_PN_BAR_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_pn_bar');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
+const pnLaterHTML=why=>`<span data-pnlater="${why}" hidden></span>`;
+if(NBQ_PN_BAR_ON){const _o=window.closeSheet;if(typeof _o==='function')window.closeSheet=function(){const m=document.querySelector('#sheet [data-pnlater]'),open=m&&document.getElementById('sheet').classList.contains('show'),r=_o.apply(this,arguments);if(open)pnBar(m.dataset.pnlater);return r}}
+function pushNudgeHTML(why){if(NBQ_PN_BAR_ON)return pnLaterHTML(why);const n=pnNudge(why);if(!n)return'';const{t,sub,b}=n;
+  return `<div class="pushcard pnudge" data-pn="${why}"><span class="pc-ic"><svg viewBox="0 0 100 100"><use href="#logo"/></svg><i>1</i></span><div><b>${t}</b>${sub?`<p>${sub}</p>`:''}</div><button class="pc-go" data-a="${b[1]}" data-pf="${why}"><svg><use href="#${b[2]}"/></svg>${b[0]}</button></div>`}
+// 底部可关的提示条（业务浮层关掉以后出，不嵌进业务浮层）。只有一行标题 + 动作按钮，不带副标题（12-28 共同所有者定）；按钮直接说动作，不写问句。一次打开最多一次；点 × 静默 30 天
+const PN_BAR_KEY='nbq_pnbar';
+let PN_BAR_SHOWN=false;
+function pnBarClose(){const e=document.getElementById('pnbar');if(e)e.remove()}
+function pnBar(why){
+  if(PN_BAR_SHOWN||document.getElementById('pnbar'))return false;
+  try{if(Date.now()<+(localStorage.getItem(PN_BAR_KEY)||0))return false}catch(_){return false}
+  const n=pnNudge(why),host=document.getElementById('sheet');if(!n||!host)return false;PN_BAR_SHOWN=true;
+  host.parentNode.insertAdjacentHTML('beforeend',`<div class="pnbar" id="pnbar" role="status"><div><b>${n.t}</b></div><button class="pc-go" data-a="${n.b[1]}" data-pf="${why}">${n.b[0]}</button><button class="pnbar-x" type="button" aria-label="关闭">×</button></div>`);
+  document.getElementById('pnbar').addEventListener('click',e=>{if(e.target.closest('.pnbar-x')){try{localStorage.setItem(PN_BAR_KEY,String(Date.now()+30*864e5))}catch(_){}if(typeof a2pLater==='function')a2pLater();pnBarClose()}else if(e.target.closest('.pc-go'))setTimeout(pnBarClose,0)});
+  return true}
 // 记下是从哪个引导点进来的（push_enable 埋点带 from）
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pf]');if(b)window.PUSH_FROM=b.dataset.pf},true);
 // 被拒绝后：不再弹系统窗口，指引去系统设置
@@ -45,7 +69,7 @@ function openPushDenied(){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod
   const steps=ios?['打开 iPhone 的「设置」','点「通知」，找到「南伴球」','打开「允许通知」']:['长按桌面上的南伴球图标，点「应用信息」','点「通知」','打开「允许通知」'];
   if(pnV2()){   // 新版：三步各配一个图标，最后一步画出「开关打开」的样子；用户从设置回来时自动检测（见下面的 visibilitychange），不用再点按钮
     const ic=[ios?'<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>':'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/>','<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>','<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="16" cy="12" r="2.4"/>'];
-    openSheet(`<div class="a2v"><h2 class="a2v-t sm">通知被关掉了</h2><p class="a2v-s">去手机里打开，回来就好。改完后请完全关闭南伴球，再重新打开</p></div>
+    openSheet(`<div class="a2v"><h2 class="a2v-t sm">开启通知</h2><p class="a2v-s">通知已关闭。在手机设置中开启后，完全关闭并重新打开南伴球</p></div>
     <ol class="pdsteps pd2">${steps.map((t,k)=>`<li><span class="g"><svg viewBox="0 0 24 24">${ic[k]}</svg></span><b>${t}</b>${k===2?'<span class="pd-tg" aria-hidden="true"><i></i></span>':''}</li>`).join('')}</ol>
     <button class="btn btn-p" data-a="pushRecheck">我已打开</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`);return}
   openSheet(`<div class="center"><div class="sh-t">通知现在是关闭的</div><p class="sh-s">需要通知才能第一时间告诉你。请在手机「设置」里打开：</p></div>
@@ -57,7 +81,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
   pnPermNow().then(p=>{if(p==='granted')pushRecheck()})});
 // 开通知没成功时给用户看的话：不把内部原因（sw / subscribe / api:500）直接念给用户
 // unsupported 只在桌面 App 里出现（浏览器标签走放到桌面、微信走换浏览器，不会开订阅）：和 0494 表里浮层手机行同一句，不另写（#1369 第 3 条、§13 T2）
-function pnWhyText(why){return why==='unsupported'?((typeof NBQ_NOTIF_UI!=='undefined'&&NBQ_NOTIF_UI.unsupported&&NBQ_NOTIF_UI.unsupported.nrmob&&NBQ_NOTIF_UI.unsupported.nrmob.t)||'这台手机系统太旧，收不到通知'):'通知已允许，但还没连上。稍后再点一次「开启提醒」'}
+function pnWhyText(why){return why==='unsupported'?((typeof NBQ_NOTIF_UI!=='undefined'&&NBQ_NOTIF_UI.unsupported&&NBQ_NOTIF_UI.unsupported.nrmob&&NBQ_NOTIF_UI.unsupported.nrmob.t)||'这台手机系统太旧，收不到通知'):'通知暂未开启成功，请稍后重试'}
 // 通知权限多路核对（11-30 真机：系统设置里「允许通知」是开的，页面里 Notification.permission 却读到 denied）：
 // 三路读数（Notification.permission、permissions.query、pushManager.permissionState）任一路说 granted 就按已允许处理；
 // 真的没允许，pushManager.subscribe 会自己失败，由 nbqPushSub 报「没连上」，不会误报成功
@@ -186,7 +210,7 @@ let PN_AUTH=null;
     if(!seen&&!(typeof a2hsAdded==='function'&&a2hsAdded())&&(typeof a2pGate!=='function'||!a2pOn()||a2pGate('gate'))&&typeof NBQ_NET!=='undefined'&&NBQ_NET&&typeof ENV!=='undefined'&&ENV==='safari'&&typeof a2hsKind==='function'&&a2hsKind()==='ios_safari'){
       PN_AUTH={next,why};
       if(typeof a2hsV2==='function'&&a2hsV2()){openA2HS(true);return}   // 新引导：演示屏没有按钮，下滑 / 点遮罩 = 先在浏览器里用（sheetBack 由 a2hsScreen 挂，别在这里覆盖）；hoGuide 和 a2hs_open 埋点都在 openA2HS 里
-      openSheet(`<div class="center"><div class="sh-t">先添加到主屏幕，再登录</div><p class="sh-s">浏览器和桌面图标不共用登录，从桌面图标打开后再登录即可。</p></div>
+      openSheet(`<div class="center"><div class="sh-t">先添加到主屏幕，再登录</div><p class="sh-s">请从桌面图标打开后登录。</p></div>
       <button class="btn btn-p" data-a="a2hs">添加到主屏幕</button><div style="height:8px"></div><button class="btn btn-s" data-a="authAnyway">先在浏览器里用</button>`);UI.sheetBack=gateDismiss;return}
     return _oa.call(this,next,why)}}}
 // 主屏幕 App 里登录完（没有接着要做的事）：一步开通知。只问一次；系统弹窗只在用户点了「开启通知」之后出现
@@ -225,7 +249,7 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}
 if(typeof closeSheet==='function'){const _cs=closeSheet;closeSheet=function(){try{return _cs.apply(this,arguments)}finally{nbqPromptSheetGone()}}}   // 推送询问、定位询问关掉（以后再说 / 划掉 / 开完 / 点遮罩）让出协调器名额；没占着时什么也不做
 // 弹层真的收起了才让出（T6 情境片，#1535 复核建议）：走 UI.sheetBack 返回上一层、或只关了盖在上面的登录整页时，底下的询问还开着，名额不让。直接摘 show 的两处（0261 资料页、下面 authAnyway）也调这里
-function nbqPromptSheetGone(){const s=document.getElementById('sheet');if(s&&s.classList.contains('show'))return;nbqPromptRelease('push_auto');nbqPromptRelease('geo_auto')}
+function nbqPromptSheetGone(){const s=document.getElementById('sheet');if(s&&s.classList.contains('show'))return;nbqPromptRelease('push_auto');nbqPromptRelease('geo_auto');nbqPromptRelease('avail_nudge')}
 // 新风格（开关 NBQ_A2HS2_ON，脚本在 pwa/0265；调用时才读，不在加载期碰后面才定义的 const）
 function pnV2(){try{return typeof NBQ_A2HS2_ON!=='undefined'&&!!NBQ_A2HS2_ON}catch(_){return false}}
 // 锁屏通知的样子（假的一条，叠一层暗示「还有更多」）：让用户看到「开了之后手机上会出现什么」，比一段解释更有说服力

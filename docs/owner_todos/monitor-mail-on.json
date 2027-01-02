@@ -1,0 +1,1 @@
+{"id": "monitor-mail-on", "title": "打开报警邮件（#2043，代码默认关）：在 notify-worker/wrangler.jsonc 顶层 vars 加 MONITOR_MAIL=1（红线 PR；控制台里手加会被下次部署覆盖），发送程序需已配 RESEND_KEY，再按 notify-deploy-1318 的办法部署；开后第一分钟会把最近 6 小时的报警发给超级管理员邮箱", "blocks": "出问题时收不到邮件，只能自己开后台看「系统状态」"}

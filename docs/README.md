@@ -20,7 +20,8 @@
 | 设计：风格令牌、角色、点评记录 | `docs/design/README.md` | 所有者 |
 | 官网二维码、海报落款样式 | `marketing/qr/README.md` | 共同所有者 |
 | 以后再做 / 待人定 | GitHub Issues | 所有人 |
-| 复盘 | `.claude/skills/collaborator-pitfalls/每周复盘.md`；各次复盘 `docs/历史/复盘/` | 共同所有者 |
+| 复盘 | `.claude/skills/collaborator-pitfalls/每周复盘.md`；各次复盘 `docs/历史/复盘/`（周循环 `AI协作效能循环_方案.md`） | 共同所有者 |
+| PR 怎么进 main（合并闸门、机器人、可复用方案） | `docs/历史/复盘/2026-12-27_合并自动化_梳理复盘与可复用方案.md` | 改合并流程的人 |
 | 前端与原型迭代 | `docs/前端开发与多版本迭代最佳实践.md`、`tools/proto/README.md` | 共同所有者 |
 | 省 token | `docs/效率工程.md` | 共维护 |
 | 测试流水线与小团队文化（参考） | `docs/参考_理想测试流水线与小团队工程文化.md` | 共维护 |

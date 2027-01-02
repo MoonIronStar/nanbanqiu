@@ -12,8 +12,8 @@ const ufCan=c=>c.isHost&&c.status!=='cancelled'&&c.status!=='full'&&c.spots>0&&c
 function ufKeep(){GAMES.forEach(g=>{if(g.status==='cancelled'||g.status==='full'||g.visibility==='private')return;const t=new Date(g.starts_at)-NOW;if(t>2*36e5||t<-6*36e5)return;
   const hasPend=PARTS.some(p=>p.game_id===g.id&&p.status==='pending');const sp=g.capacity-PARTS.filter(p=>p.game_id===g.id&&p.status==='approved').length-(g.filled||0);if(sp<=0)return;const push=k=>notify(g.host_id,k,g.id,g.host_id);
   if(t>0&&!g.ufRemind){g.ufRemind=true;push('unfilled')}else if(t<=-LATE_JOIN&&!g.ufEnd&&!hasPend){g.ufEnd=true;push('unfilled_end')}})}
-const UF_OPEN=h=>typeof openSheet==='function'?openSheet(h):openModal(`<div class="m-b">${h}</div>`,'sm');
-const UF_CLOSE=()=>typeof closeSheet==='function'?closeSheet():closeModal();
+const UF_OPEN=h=>nbqLayer.open(h);   // 两端弹层走 0158（ADR 0037）
+const UF_CLOSE=()=>nbqLayer.close();
 const UF_RENDER=()=>{render();if(typeof renderDetail==='function'&&UI.detail)renderDetail()};
 const ufRow=(k,id,t,s,cls='')=>`<button class="uf-r ${cls}" data-uf="${k}" data-g="${id}"><b>${t}</b><small>${s}</small></button>`;
 function openUnfilled(id){const c=api.get(id);if(!c)return;const g=GAMES.find(x=>x.id===id),ended=+c.start+LATE_JOIN<=NOW,n=c.appr.filter(p=>p.user_id!==c.host_id).length;
@@ -60,7 +60,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!
   }},true);
 // 发起人在球局详情里看到的提示
 function ufHostCard(c){if(!c.isHost)return'';let h='';
-  if(ufCan(c)&&c.start>NOW&&c.start-NOW<=3*36e5)h+=`<div class="ufc"><div><b>还缺 ${c.spots} 位 · ${ufLeft(c)}后开打</b><small>${c.postponed?'已顺延 1 小时 · 可以再分享一次，或者放宽水平':'再分享一次、放宽水平，或者顺延 1 小时'}</small></div><button data-uf="open" data-g="${c.id}">看看办法</button></div>`;
+  if(ufCan(c)&&c.start>NOW&&c.start-NOW<=3*36e5)h+=`<div class="ufc"><div><b>还缺 ${c.spots} 位 · ${ufLeft(c)}后开打</b><small>${c.postponed?'已顺延 1 小时 · 可再次分享或放宽水平':'可再次分享、放宽水平或顺延 1 小时'}</small></div><button data-uf="open" data-g="${c.id}">看看办法</button></div>`;
   if(ufCan(c)&&c.lateOpen)h+=`<div class="ufc"><div><b>已开打 · 还缺 ${c.spots} 位</b><small>${hm(new Date(+c.start+LATE_JOIN))} 前别人还能申请，申请来了可以直接处理</small></div><button data-uf="closeFull" data-g="${c.id}">人齐了</button></div>`;
   if(c.hide_done)h+=hideDoneNote();return h}
 // 「约满或开打后不再公开」提示：发起球局页与球局详情共用一处

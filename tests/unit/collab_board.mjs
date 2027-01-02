@@ -1,6 +1,6 @@
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process'; import { cleanGitEnv } from '../lib/git_env.mjs';
 // 协作看板（tools/collab_board.mjs，11-11）：「球在谁手里」的判定、复核留言解析、提醒去重和标签。纯函数，不碰网络。
-import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, labelsFor, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
+import { splitOf, splitKey, splitText, SPLIT_COMMITS, SPLIT_HOURS, runState, coOwns, pool, mainNotices, mainKey, MAIN_WINDOW_H, SYNC_LOOP, syncsOf, syncText, stuckKey, stuckText, STUCK_MIN, flapOf, flapText, classify, dbFacts, runMergeDrift, dbFiles, ownerActPost, ownerActKey, OWNER_REMIND_H, OWNER_REMIND_MAX, OWNER, reviewState, pingKey, pingText, idleText, already, setBall, ownerKey, render, isoWeek, BALL, depsOf, depKey, depText, depNotices } from '../../tools/collab_board.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
 const NOW = Date.parse('2026-11-11T10:00:00Z'), SHA = 'abcdef1234567890';
 const base = (o = {}) => ({ number: 7, title: 't', author: 'MDD1102', draft: false, sha: SHA, mergeable: 'clean', behind: 0, updated: '2026-11-11T09:00:00Z', level: 'self', ci: { tests: 'ok', fast: 'ok' }, review: 'none', ...o });
@@ -69,9 +69,22 @@ T('提醒 @ 作者并写明下一步', /^<!-- nbq-ball/.test(pingText(P, cl)) &&
 T('isoWeek 同一周相同、跨周不同', isoWeek('2026-11-09T01:00:00Z') === isoWeek('2026-11-15T20:00:00Z') && isoWeek('2026-11-09T01:00:00Z') !== isoWeek('2026-11-16T01:00:00Z'));
 
 // ④ 标签：只换球标签，别的标签原样保留，且不重复
-const L = labelsFor(['协作体系', BALL.ci, '要你定'], 'merge');
-T('标签：去掉旧的球标签、保留其它、加上新的', L.includes('协作体系') && L.includes('要你定') && L.includes(BALL.merge) && !L.includes(BALL.ci) && L.length === 3, L);
-T('标签：已经是这个球 → 不变（不会重复添加）', labelsFor([BALL.merge, 'x'], 'merge').filter(l => l === BALL.merge).length === 1);
+// 01-02（#2207 实例）：看板读完标签、写回之前别人贴 / 摘了标签，整组覆盖会冲掉。用一份「线上标签」模拟，快照故意是旧的
+{
+  const run = (snapshot, live, b, err) => { const now = new Set(live), calls = [];
+    const call = (...a) => { calls.push(a.join(' ')); const m = a[1], del = a[2].split('/labels/')[1], ls = a.filter(x => x.startsWith('labels[]=')).map(x => x.slice(9));
+      if (m === 'PUT') { now.clear(); ls.forEach(l => now.add(l)) } else if (m === 'POST') ls.forEach(l => now.add(l));
+      else if (m === 'DELETE') { if (err) throw Object.assign(new Error('x'), { stderr: err }); const l = decodeURIComponent(del); if (!now.delete(l)) throw Object.assign(new Error('x'), { stderr: 'gh: Label does not exist (HTTP 404)' }) } };
+    setBall('repos/o/r/issues/7/labels', snapshot, b, call); return { now: [...now].sort().join(), calls } };
+  const is = (r, ...l) => r.now === l.sort().join();
+  let r = run([], ['自动合并'], 'author'); T('标签：快照之后才贴上的「自动合并」不被冲掉', is(r, '自动合并', BALL.author), r);
+  r = run(['自动合并', BALL.ci], [BALL.ci], 'merge'); T('标签：快照之后人摘掉的「自动合并」（暂缓）不被贴回', is(r, BALL.merge), r);
+  r = run([BALL.ci, BALL.author, 'x'], [BALL.ci, BALL.author, 'x'], 'merge'); T('标签：旧的球标签都去掉、别的不动', is(r, 'x', BALL.merge), r);
+  r = run([BALL.ci], [], 'merge'); T('标签：旧球标签已经不在（404）→ 照常，不报错', is(r, BALL.merge), r);
+  r = run([BALL.merge, 'x'], [BALL.merge, 'x'], 'merge'); T('标签：球没换 → 一次都不写', !r.calls.length, r);
+  let threw = 0; try { run([BALL.ci], [BALL.ci], 'merge', 'gh: HTTP 403') } catch { threw = 1 } T('标签：去不掉（非 404）→ 报错，不吞掉', threw === 1);
+  T('标签：脚本里没有整组覆盖标签的写法', !/'PUT'[^\n]*\/labels/.test(fs.readFileSync(new URL('../../tools/collab_board.mjs', import.meta.url), 'utf8')));
+}
 
 // ⑤ 看板与所有者提醒
 const rows = [{ p: base({ number: 95, level: 'owner' }), c: classify(base({ number: 95, level: 'owner' }), NOW) }, { p: base({ number: 12, level: 'owner' }), c: classify(base({ number: 12, level: 'owner' }), NOW) }, { p: base({ number: 5, draft: true }), c: classify(base({ number: 5, draft: true }), NOW) }];
@@ -215,4 +228,70 @@ T('depsOf：「依赖 PR：无」/ 没写 / 空 → 没有依赖；多个去重'
   T('拆分提示：每 PR 一个去重键、@作者、写明默认方案', (b => b.includes('<!-- ' + splitKey(P()) + ' -->') && b.includes('@MDD1102') && /默认方案/.test(b))(splitText(P({ ahead: 9 }), ['9 个提交（> 8）'])) && /本周内合掉/.test(splitText(P(), ['已存活 30 小时（> 24）'])));
   const row = (p) => ({ p, c: classify(p, NOW) });
   T('看板：该拆的 PR 在原因格里标 ✂️，机器人的 PR 不标', /✂️该拆：9 个提交/.test(render([row(P({ ahead: 9 }))], NOW)) && !/✂️/.test(render([row(P({ ahead: 9, author: 'dependabot[bot]' }))], NOW)) && !/✂️/.test(render([row(P())], NOW))); }
+// 12-25 合并机器人（复盘 §11 T1）：先演练；真合并要仓库变量 + 人的令牌两样都在；GITHUB_TOKEN 不给 contents 写；合并前必过 pr_merge.sh --check
+{ const wf = fs.readFileSync(new URL('../../.github/workflows/collab-board.yml', import.meta.url), 'utf8');
+  const a = wf.indexOf('\n  automerge:'), job = a > 0 ? wf.slice(a, wf.indexOf('\n  # ', a + 5)) : '';
+  // 12-27（#1912 第 4 项 + 复盘 P11–P14）：事件只当闹钟，每次扫全部带标签的 PR
+  const cond = job.slice(job.indexOf('    if: >-'), job.indexOf('    runs-on:')).replace(/\s+/g, ' ');
+  T('合并机器人：tests 成功、main 前进、手动、定时对账时跑', /workflow_run\.path == '\.github\/workflows\/tests\.yml' && github\.event\.workflow_run\.conclusion == 'success'/.test(cond) && ['push', 'workflow_dispatch', 'schedule'].every(e => cond.includes(`github.event_name == '${e}'`)), cond);
+  // 12-29：tests.yml 设了 run-name，workflow_run.name 拿到的是运行标题，「== 'tests'」永远不成立（看板作业一直跳过、动态作业误跑）
+  T('工作流身份按文件路径判断，不按 workflow_run.name', !/workflow_run\.name/.test(wf) && (wf.match(/workflow_run\.path [!=]= '\.github\/workflows\/tests\.yml'/g) || []).length === 3);
+  T('合并机器人：非机器人的 PR 复核留言也叫醒', /github\.event_name == 'issue_comment' && github\.event\.issue\.pull_request && github\.event\.comment\.user\.type != 'Bot' && contains\(github\.event\.comment\.body, '复核'\)/.test(cond), cond);
+  T('合并机器人：评论正文不进脚本', !/comment\.body/.test(job.slice(job.indexOf('    steps:'))));
+  T('合并机器人：GITHUB_TOKEN 只读代码（contents: read，不给 write）', /contents: read/.test(job) && !/contents: write/.test(job));
+  T('合并机器人：按「自动合并」标签查、只要非草稿的 PR', /-f labels=自动合并/.test(job) && /select\(\.pull_request and \.draft==false\)/.test(job));
+  T('合并机器人：先 pr_merge.sh --check，没过就跳过', job.indexOf('pr_merge.sh "$n" --check') > 0 && job.indexOf('pr_merge.sh "$n" --check') < job.indexOf('GH_TOKEN="$MERGE_TOKEN" bash tools/pr_merge.sh "$n"'));
+  T('合并机器人：真合并要 NBQ_AUTOMERGE=on 且有 NBQ_MERGE_TOKEN，否则只演练回帖', /\[ "\$AUTOMERGE" = on \] && \[ -n "\$MERGE_TOKEN" \]/.test(job) && /演练/.test(job));
+  T('合并机器人：不检出 PR 代码（checkout 不带 ref）', !/ref:/.test(job));
+  // 落后 main 自动同步（12-26）：把工作流里的脚本原样拿出来跑，gh / git / pr_merge.sh 用替身，记下发出的请求
+  const sh = job.slice(job.indexOf('        run: |\n') + 15).replace(/^ {10}/gm, '');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-am-')); fs.mkdirSync(path.join(dir, 'tools'));
+  const W = (f, s) => fs.writeFileSync(path.join(dir, f), '#!/usr/bin/env bash\n' + s + '\n', { mode: 0o755 });
+  W('gh', `case "$*" in
+  *update-branch*) echo "SYNC $GH_TOKEN $*" >>log; [ -z "$FAIL" ] || { echo "HTTP 422: merge conflict"; exit 1; } ;;
+  *comments*-f*) printf 'SAY %s\\n' "$*" >>log ;;
+  *comments*--paginate*|*--paginate*comments*) printf '%s\\n%s\\n' "$OLD" "$LATER" ;;
+  *comments*) printf '%s\\n' "$OLD" ;;
+  *"/issues -f "*) [ -z "$LISTFAIL" ] || exit 1; a="$*"; p=\${a##*-f page=}; p=\${p%% *}; echo "LIST $p $*" >>log
+    case $p in 1) printf '%b\\n' "\${PAGE1-2\\n1\\n2}" ;; 2) printf '%b\\n' "\${PAGE2-0}" ;; *) echo 0 ;; esac ;;
+  *pulls/*) echo "aaaaaaa1111 dev \${HREPO:-o/r}" ;;
+esac`);
+  W('git', 'case "$1" in merge-tree) exit ${CONFLICT:-0};; esac');
+  W('tools/pr_merge.sh', `echo "EXPECT $NBQ_EXPECT_SHA" >>log
+if [ "$2" = --check ]; then echo "CHECK $GH_TOKEN $1" >>log; [ -z "$OUT" ] || { printf '%b\\n' "$OUT"; exit 1; }; exit 0; fi
+echo "MERGE $GH_TOKEN $1" >>log; [ -z "$MERGEFAIL" ] || { echo "❌ 推送失败（不会强推）。"; exit 7; }`);
+  let last;
+  const go = (env = {}) => { fs.rmSync(path.join(dir, 'log'), { force: true });
+    last = spawnSync('bash', ['-c', sh], { cwd: dir, encoding: 'utf8', env: { PATH: dir + ':' + process.env.PATH, REPO: 'o/r', AUTOMERGE: 'on', MERGE_TOKEN: 'pat', GH_TOKEN: 'builtin', OUT: '✅ x\\n❌ 不能快进：main 有新提交', ...env } });
+    try { return fs.readFileSync(path.join(dir, 'log'), 'utf8') } catch { return '' } };
+  const n = (s, re) => (s.match(re) || []).length;
+  let l = go(); T('同步：只差落后 main → 用人的令牌 update-branch（带 expected_head_sha），每次运行只同步 1 个', n(l, /^SYNC pat .*pulls\/1\/update-branch -f expected_head_sha=aaaaaaa1111/gm) === 1 && n(l, /^SYNC/gm) === 1 && /git pull/.test(l), l);
+  for (const env of [{ AUTOMERGE: '' }, { MERGE_TOKEN: '' }]) { l = go(env); T(`同步：缺 ${Object.keys(env)[0]} → 只演练回帖，不动分支`, !/^SYNC/m.test(l) && n(l, /^SAY/gm) === 1 && /演练/.test(l), l); }
+  l = go({ CONFLICT: '1' }); T('同步：有冲突 → 每个 PR 回帖 @ 作者，不动分支', !/^SYNC/m.test(l) && n(l, /@dev .*冲突/g) === 2, l);
+  l = go({ CONFLICT: '128' }); T('同步：预演本身跑不了 → 不回帖、不动分支', !/^(SAY|SYNC|MERGE)/m.test(l), l);
+  l = go({ FAIL: '1' }); T('同步：GitHub 拒绝 → 回帖 @ 作者带原因，接着试下一个', n(l, /^SYNC/gm) === 2 && n(l, /@dev 没能.*422/g) === 2, l);
+  l = go({ OUT: '❌ 不能快进：x\\n❌ tests：failure' }); T('同步：还有别的项没过 → 什么都不做', !/^(SAY|SYNC|MERGE)/m.test(l), l);
+  l = go({ HREPO: 'fork/r' }); T('同步：fork 的分支不动', !/^(SAY|SYNC|MERGE)/m.test(l), l);
+  l = go({ OLD: '<!-- nbq-automerge-conflict:aaaaaaa -->', CONFLICT: '1' }); T('同步：同一提交已回过帖 → 不重复', !/^(SAY|SYNC|MERGE)/m.test(l), l);
+  // 演练时第 1 个已回过帖（本次没发出任何东西）不能占掉「每次只同步 1 个」的名额
+  l = go({ AUTOMERGE: '', OLD: '<!-- nbq-automerge-sync:aaaaaaa -->' }); T('演练：同一提交回过帖不算本次同步过', !/^SAY/m.test(l) && n(l, /^CHECK/gm) === 2, l);
+  // 扫描
+  l = go({ PAGE1: '100\\n1', PAGE2: '1\\n2' }); T('扫描：按标签查并翻页（满 100 翻下一页，不满就停）', n(l, /^LIST/gm) === 2 && /labels=自动合并/.test(l) && /CHECK builtin 1[\s\S]*CHECK builtin 2/.test(l), l);
+  l = go({ PAGE1: '0' }); T('扫描：0 个也打印出来', /扫了 0 个/.test(last.stdout) && last.status === 0, last.stdout);
+  l = go({ LISTFAIL: '1' }); T('扫描：列表读不到 → ::error:: 且作业红', last.status === 1 && /::error::/.test(last.stdout) && !/^CHECK/m.test(l), last.stdout);
+  // 真合并
+  l = go({ OUT: '' }); T('合并：--check 用内置令牌，真合并用人的令牌', /^CHECK builtin 1$/m.test(l) && /^MERGE pat 1$/m.test(l) && !/^CHECK pat/m.test(l), l);
+  l = go({ OUT: '' }); T('合并：--check 和真合并都带 NBQ_EXPECT_SHA=核对时的头', n(l, /^EXPECT aaaaaaa1111$/gm) === 4 && n(l, /^EXPECT/gm) === 4, l);
+  l = go({ CONFLICT: '1', LATER: '<!-- nbq-automerge-conflict:aaaaaaa -->' }); T('回帖去重：标记在 100 条以后（翻页才读到）也不重复', !/^SAY/m.test(l), l);
+  l = go({ OUT: '', MERGEFAIL: '1' }); T('合并：失败 → ::warning:: + 回帖 @ 作者带退出码和失败行', /::warning::/.test(last.stdout) && n(l, /nbq-automerge-mergefail[\s\S]*?@dev .*退出 7.*推送失败/g) === 2, l);
+  const q = job.match(/--jq '(\(length\|tostring\)[^']*)'/);
+  T('扫描：jq 首行是本页条数，只留非草稿 PR 号', !!q && execFileSync('jq', ['-r', q[1]], { input: JSON.stringify([{ number: 1, pull_request: {}, draft: false }, { number: 2, pull_request: {}, draft: true }, { number: 3 }]), encoding: 'utf8' }) === '3\n1\n');
+  fs.rmSync(dir, { recursive: true, force: true });
+  T('影子运行：开着的 PR 列表翻页读全，不是只读前 30 个', /gh api --paginate '[^']*\/pulls\?state=open&per_page=100'/.test(wf)); }
+// 12-25（§11.7）：要复核的 PR，CI 在跑时球就给复核（和 CI 同时做）；不要复核的照旧「CI 在跑」；复核已过 / 要改的照旧
+{ const pend = { tests: 'pending', fast: 'ok' };
+  T('12-25 要复核 + CI 在跑 → 球在复核，写明可以同时做', (c => c.ball === 'review' && /CI 在跑，复核可以同时做/.test(c.reason))(classify(base({ level: 'review', ci: pend }), NOW)));
+  T('12-25 不要复核 + CI 在跑 → 照旧等 CI', classify(base({ level: 'self', ci: pend }), NOW).ball === 'ci');
+  T('12-25 复核已过 + CI 在跑 → 等 CI', classify(base({ level: 'review', review: 'pass', ci: pend }), NOW).ball === 'ci');
+  T('12-25 草稿要复核 → 仍是作者（草稿不派复核）', classify(base({ level: 'review', ci: pend, draft: true }), NOW).ball === 'author'); }
 console.log(`collab_board: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

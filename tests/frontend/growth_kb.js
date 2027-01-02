@@ -1,3 +1,4 @@
+// nbq-allow: demo-mode #1339（演示模式旧测试：迁到真实模式后删这行）
 // #1223 第 2 步：手帐「写一条」弹层里，键盘弹出后正在填的框必须整个看得见。
 // 走真实路径：像 iOS Safari 那样只缩小可视视口（布局高度不变）→ 0285 视口守卫自己加 .kb 与 --vvh。
 // 不能用 setViewportSize 缩高：高小于宽会触发 orientationchange，守卫把基准清零。聚焦用 preventScroll（不让无头浏览器代劳滚动，iOS 弹层里它不可靠）。

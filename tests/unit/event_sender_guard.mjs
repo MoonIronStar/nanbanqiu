@@ -2,6 +2,7 @@
 // 规则：字典里状态为 active 的事件，必须在 src/ 或 server/ 的某个文件里以字符串字面量出现，或在 schema.sql 的字典行之外出现（服务端函数里记的）。
 // deprecated 的不要求。存量：本守卫上线时 active 缺发送点 = 0 条，之后不许新增（没有登记表，直接红）。
 import fs from 'fs'; import path from 'path';
+import { readSchema } from '../lib/schema.mjs';
 const DIR = process.argv[2] || path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x) : '')) };
 export const dictRows = sch => { const m = new Map(); for (const x of sch.matchAll(/^\s*\('([a-z0-9_]+)','[^']*','[^']*','(?:[^']|'')*','(client|server)','([a-z]+)',/gm)) m.set(x[1], { event: x[1], source: x[2], status: x[3] }); return [...m.values()] };
@@ -18,7 +19,7 @@ T('放行：前台有字面量', JSON.stringify(missing(dict, ["track('ev_a')"])
 T('放行：服务端函数里记（字典行之外）', JSON.stringify(missing(dict + "perform log_event('ev_b');\n", ["track('ev_a')"])) === '[]');
 T('不抓 deprecated', !missing(dict, []).includes('ev_c'));
 
-const sch = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8');
+const sch = readSchema(DIR);
 const texts = [...walk(path.join(DIR, 'src')), ...walk(path.join(DIR, 'server'))].map(f => fs.readFileSync(f, 'utf8'));
 T('字典解析到事件', dictRows(sch).length > 100, dictRows(sch).length);
 const m = missing(sch, texts); T('active 事件都有发送点（缺：' + m.join(',') + '）', m.length === 0, m);

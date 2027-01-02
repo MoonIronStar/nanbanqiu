@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const mod = f => import(pathToFileURL(path.join(DIR, 'server/social', f)).href);
-const { facts, factsHash, landline, textLines } = await mod('extract.mjs'), { privateIp, safeUrl, allowed, createFetcher } = await mod('fetch.mjs'), { run, summary, broken } = await mod('watch.mjs');
+const { facts, factsHash, landline, textLines, contacts } = await mod('extract.mjs'), { privateIp, safeUrl, allowed, createFetcher } = await mod('fetch.mjs'), { run, summary, broken } = await mod('watch.mjs'), { RULE } = await import('../../server/social/verify.mjs');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
 const HTML = fs.readFileSync(path.join(DIR, 'tests/fixtures/social/club.html'), 'utf8');
 
@@ -18,6 +18,10 @@ T('条数和长度有上限', facts('<p>social</p>' + Array.from({ length: 80 },
 T('座机：唯一的一个才认，传真不算', landline(HTML) === '(03) 9555 1234', landline(HTML));
 T('座机：两个不同号说不清 → 不认；手机号从不认', landline('<p>03 9111 1111</p><p>03 9222 2222</p>') === null && landline('<p>Call 0412 345 678</p>') === null);
 T('座机：同一个号两种写法算一个；1300 认', landline('<p>(03) 9111 1111</p><p>+61 3 9111 1111</p>') !== null && landline('<p>1300 123 456</p>') === '1300 123 456');
+
+const cc = contacts('<a href="mailto:Secretary@club.org.au">mail</a> coach john.smith@gmail.com <a href="https://www.facebook.com/sharer/sharer.php?u=x">s</a> <a href="https://facebook.com/ourclub/">fb</a> <a href="https://instagram.com/ourclub">ig</a><script>info@tracker.io</script>');
+T('俱乐部邮箱和社交链接：个人邮箱、分享链接、脚本里的不认', cc.email === 'secretary@club.org.au' && cc.social === 'https://www.facebook.com/ourclub', cc);
+T('两个不同的职务邮箱说不清 → 不认', contacts('info@a.org secretary@a.org').email === null && contacts('<p>x</p>').social === null);
 
 T('内网地址认得出', ['127.0.0.1', '10.1.2.3', '192.168.0.1', '169.254.169.254', '172.16.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1'].every(privateIp) && !privateIp('8.8.8.8') && !privateIp('2606:4700::1111'));
 const pub = async () => [{ address: '93.184.216.34' }], priv = async () => [{ address: '10.0.0.1' }];
@@ -79,8 +83,47 @@ const line = job.split('\n').find(l => l.trim().startsWith('body="$(for f in stg
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-')); fs.writeFileSync(path.join(tmp, 'stg.md'), '测试库摘要');
 let out = ''; try { out = execFileSync('bash', ['-e', '-c', line + '; printf %s "$body"'], { env: { ...process.env, RUNNER_TEMP: tmp, GITHUB_SERVER_URL: 'u', GITHUB_REPOSITORY: 'r', GITHUB_RUN_ID: '1' } }).toString() } catch (e) { out = 'EXIT ' + e.status }
 T('告警正文：只有一份摘要时不中途退出', out.includes('测试库摘要'), out);
+T('改页演练不碰正式库', /if: vars\.NBQ_SOCIAL_WATCH_PROD == '1' && [^\n]*inputs\.watch != 'social-change'\n/.test(job));
 T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) && (job.match(/watch\.mjs \|\| rc=\$\?/g) || []).length === 2);
-// 止血（ClubSocial_数据与运营方案 §1）
+// 12-31 起 TA / ClubSpark 页面默认照常抓（#2123 程序读过原页可放行；守 robots）
+{ const tdb = fakeDb([{ id: 't1', url: 'https://play.tennis.com.au/x/social', venue: 'Ta', hash: null }, { id: 't2', url: 'https://ta2.clubspark.com.au:443/y', venue: 'Tb', hash: null }, { id: 't3', url: 'https://club.example.org/s', venue: 'C', hash: null }]);
+  const to = await run(tdb, { page: createFetcher({ fetchImpl: net_({ 'https://play.tennis.com.au/x/social': res(200, HTML), 'https://ta2.clubspark.com.au/y': res(403, ''), 'https://club.example.org/s': res(200, HTML) }), resolve: pub }), wait: async () => {}, dry: true });
+  T('TA / ClubSpark 页面单独计数（官网不算进去）', to.ta.due === 2 && to.ta.ok === 1 && to.ta.blocked === 1, to.ta);
+  T('摘要里有 TA 一行；没有 TA 来源时不出这一行', summary(to, H, true).text.includes('Tennis Australia / ClubSpark 页面：到期 2，读到 1、不让抓 1') && !summary({ ...to, ta: { due: 0 } }, H, true).text.includes('Tennis Australia'), summary(to, H, true).text) }
+{ // 逐场比对（20270225）：读到的来源下的草稿和页面事实比对，上报给后台整批通过当证据；试跑不写
+  const mkDb = (extra = []) => { const sent = []; return { sent, query: async (sql, p) => {
+    if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'm1', url: 'https://m.example.org/s', venue: 'M', hash: null }, { id: 'm2', url: 'https://m.example.org/gone', venue: 'N', hash: null }] }] };
+    if (sql.includes('session_times')) return { rows: [{ r: [{ session: 's1', source: 'm1', rev: 3, when: '每周三 19:00' }, { session: 's2', source: 'm1', rev: 1, when: '每周三 20:30' }, ...extra] }] };
+    sent.push([sql.includes('session_reads') ? 'reads' : 'report', JSON.parse(p[0])]); return { rows: [{ r: { changed: false } }] } } } };
+  const OPEN = HTML.replace(/No social over the Christmas break[^<]*/, '');   // 夹具写着圣诞停办：新规则下不算吻合（#1988）
+  const mp = async u => u.endsWith('/s') ? { status: 'ok', html: OPEN } : { status: 'gone' };
+  let mdb = mkDb(), mo = await run(mdb, { page: mp, wait: async () => {}, reads: true });
+  const rr = (mdb.sent.find(x => x[0] === 'reads') || [])[1] || [];
+  T('逐场比对：时间对上算吻合、对不上算时间不同，带版本和原文；只问读到的来源', rr.length === 2 && rr[0].level === 'match' && rr[0].rev === 3 && rr[0].rule === RULE && /Wednesday/i.test(rr[0].line) && rr[1].level === 'differs' && mo.matched === 1 && mo.compared === 2, rr);
+  T('摘要里有逐场比对一行', summary(mo, H, false).text.includes('逐场比对：草稿 2 场，和原页吻合 1 场'));
+  { const cdb = mkDb([{ session: 's3', source: 'm1', no: 9, rev: 1, when: '每周三 19:00', visitors: 'yes' }]), far = '<p>Closed from 20 December</p>' + '<p>x</p>'.repeat(9);
+    const co = await run(cdb, { page: async u => { const r = await mp(u); return r.html ? { ...r, html: far + r.html } : r }, wait: async () => {}, reads: true });
+    const cr = cdb.sent.find(x => x[0] === 'reads')[1], f = cdb.sent.find(x => x[0] === 'report')[1].facts;
+    T('页头写着停办：不算吻合，摘要点名；指纹用的事实行不变（不会触发熔断）', co.matched === 0 && cr[2].level === 'conflict' && /Closed from 20/.test(cr[2].line) && summary(co, H, false).text.includes('#9（停办）') && !f.some(x => /Closed from 20/.test(x)), [cr, f]); }
+  mdb = mkDb(); mo = await run(mdb, { page: mp, wait: async () => {}, reads: true, dry: true });
+  T('试跑：比对照算，不上报', !mdb.sent.length && mo.matched === 1);
+  mdb = mkDb(); await run(mdb, { page: mp, wait: async () => {} });
+  T('库里没有 20270225（reads 关）：不比对不上报', !mdb.sent.some(x => x[0] === 'reads')); }
+{ // 官网候选（20270227）：写库运行后调一次；试跑、熔断、库里没有函数都不调
+  const wdb = () => { const calls = []; return { calls, query: async (sql, p) => { calls.push(sql);
+    if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'w1', url: 'https://w.example.org/s', venue: 'W', hash: null }] }] };
+    if (sql.includes('website_candidates')) return { rows: [{ r: 2 }] };
+    return { rows: [{ r: { changed: false } }] } } } };
+  const wp = async () => ({ status: 'ok', html: HTML });
+  let d = wdb(), w = await run(d, { page: wp, wait: async () => {}, web: true, runId: '2027-01-01T00:00:00Z' });
+  T('官网候选：写库运行后调一次，结果进摘要', d.calls.filter(x => x.includes('website_candidates')).length === 1 && w.web === 2 && summary(w, H, false).text.includes('官网建议：2 条'), w);
+  d = wdb(); await run(d, { page: wp, wait: async () => {}, web: true, dry: true });
+  T('官网候选：试跑不调', !d.calls.some(x => x.includes('website_candidates')));
+  d = wdb(); await run(d, { page: wp, wait: async () => {} });
+  T('官网候选：库里没有 20270227（web 关）不调', !d.calls.some(x => x.includes('website_candidates'))); }
+T('TA 页面默认照常抓', (await st({ 'https://play.tennis.com.au/x': res(200, HTML) }, 'https://play.tennis.com.au/x')) === 'ok');
+// 停读名单（仓库变量 NBQ_SOCIAL_DENY_HOSTS）：下面几条在名单写了 TA 站名时跑，止血机制照旧
+process.env.NBQ_SOCIAL_DENY_HOSTS = 'tennis.com.au, clubspark.net';
 const TA = ['https://play.tennis.com.au/x', 'https://www.tennis.com.au/y', 'https://TENNIS.com.au./z', 'https://clubspark.net/a'];
 const denyNet = net_({ 'https://a.example.org/s': res(302, '', { location: 'https://play.tennis.com.au/x' }) }), denyPage = createFetcher({ fetchImpl: denyNet, resolve: pub });
 T('禁抓站点：直接和跳转过去都不请求；跳过去的算不让抓（会提醒后台）', (await Promise.all(TA.map(u => denyPage(u)))).every(x => x.status === 'excluded') && (await denyPage('https://a.example.org/s')).status === 'blocked' && !denyNet.seen.some(u => /tennis\.com\.au|clubspark/.test(u)), denyNet.seen);
@@ -90,10 +133,12 @@ T('禁抓站点：不上报、单独计数、不算失败', db.sent.length === 0
 T('全部被拒算失败；过半被拒也算', broken({ due: 1, error: 0, gone: 0, blocked: 1 }) && broken({ due: 4, error: 0, gone: 0, blocked: 3 }) && !broken({ due: 4, error: 0, gone: 0, blocked: 1 }));
 const rn = net_({ 'https://a.example.org/robots.txt': res(301, '', { location: 'https://play.tennis.com.au/robots.txt' }), 'https://a.example.org/s': res(200, HTML) });
 T('robots.txt 跳到禁抓站：不请求那边，也不抓', (await createFetcher({ fetchImpl: rn, resolve: pub })('https://a.example.org/s')).status === 'error' && rn.seen.length === 1, rn.seen);
+delete process.env.NBQ_SOCIAL_DENY_HOSTS;
 const slow = net_({ 'https://a.example.org/robots.txt': () => { throw new DOMException('timeout', 'TimeoutError') }, 'https://a.example.org/s': res(200, HTML) });
 T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolve: pub })('https://a.example.org/s')).status === 'error' && !slow.seen.includes('https://a.example.org/s'), slow.seen);
 // 用环境级 Secret 的作业必须声明环境，读不到连接串要失败
 const jobs = yml.split(/\n(?=  [\w-]+:\n)/).filter(j => j.includes('secrets.NBQ_DB_URL_STAGING'));
+T('来源检查每天跑（周日和其余六天两条 cron 都触发它），别的作业不被新 cron 带起', yml.includes("cron: '23 21 * * 1-6'") && job.includes("schedule == '23 21 * * 1-6'") && yml.includes("schedule != '23 21 * * 1-6'"));
 T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 3 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
 
 // 熔断与每日检查
@@ -104,10 +149,37 @@ db = fakeDb(many(2)); o = await run(db, { page: async () => ({ status: 'ok', htm
 T('两成以内照常入队', o.tripped === 0 && db.sent.every(x => x.hash) && !broken(o), o);
 db = fakeDb(many(3)); o = await run(db, { page: async () => ({ status: 'ok', html: HTML }), wait: async () => {}, accept: true });
 T('人工放行：同一批照常入队', o.tripped === 0 && db.sent.every(x => x.hash), o);
+db = fakeDb(many(0).map(s => ({ ...s, had: true }))); o = await run(db, { page: async () => ({ status: 'ok', html: '<p>nothing here</p>' }), wait: async () => {} });
+T('事实整批消失也算变了：熔断，不带 facts 上报（库里不算消失）', o.tripped === 10 && db.sent.every(x => !('facts' in x)), o);
+db = fakeDb(due.map(s => ({ ...s, retry: true }))); o = await run(db, { page: async () => ({ status: 'error' }), wait: async () => {} });
+const { beat: hb } = await mod('watch.mjs');
+T('失败重试不算过半出错和心跳', o.retry.n === 2 && o.retry.bad === 2 && !broken(o) && hb(o) === 'ok', o);
+T('首次失败照常算', broken({ due: 3, ok: 0, error: 0, gone: 0, blocked: 2, retry: { n: 1, ok: 0, bad: 0, blocked: 0 } }));
 const { beat } = await mod('watch.mjs');
 T('一个都没读到不算心跳；没有到期的算正常', beat({ due: 3, ok: 0, error: 3, gone: 0, blocked: 0 }) === 'failed' && beat({ due: 0, ok: 0, error: 0, gone: 0, blocked: 0 }) === 'ok' && beat({ due: 2, ok: 0, excluded: 2, error: 0, gone: 0, blocked: 0 }) === 'ok');
-const { judge } = await mod('check.mjs');
+const { judge, probe } = await mod('check.mjs');
 T('每日检查：正常 / 有问题 / 心跳超期 / 从没跑过', !judge({ live: 1, problems: {}, watch_age_days: 8 }).bad.length && judge({ live: 1, problems: { no_start: [3] }, watch_age_days: 0 }).bad[0].includes('编号 3')
   && judge({ live: 0, problems: {}, watch_age_days: 9 }).bad.length === 1 && judge({ live: 0, problems: {}, watch_age_days: null }).bad.length === 1);
+T('每日检查：自动暂停了的场次要人去看（20270185）', (j => j.bad.length === 1 && j.bad[0].includes('编号 7、9') && j.text.includes('没开'))(judge({ live: 1, problems: {}, watch_age_days: 0, autopaused: [7, 9] })) && !judge({ live: 1, problems: {}, watch_age_days: 0, autopaused: [] }).bad.length);
+const ok0 = { live: 2, problems: {}, watch_age_days: 0 };
+T('上线后探测：库里该有、接口读不到才报（20270186）', judge({ ...ok0, probe: { want: 2, status: 200, got: 0 } }).bad.length === 1
+  && judge({ ...ok0, probe: { want: 2, err: '超时' } }).bad[0].includes('超时') && judge({ ...ok0, probe: { want: 2, status: 502 } }).bad.length === 1
+  && !judge({ ...ok0, probe: { want: 2, status: 200, got: 1 } }).bad.length && !judge({ ...ok0, probe: { want: 0, status: 200, got: 0 } }).bad.length
+  && !judge({ ...ok0, probe: { want: 0, status: 500 } }).bad.length && !judge({ ...ok0, probe: { want: 3, status: 403, code: 'social_off' } }).bad.length
+  && judge({ ...ok0, probe: { want: 2, status: 200, got: 2 } }).text.includes('公开接口今天 2 场') && probe(null) === null && !judge(ok0).text.includes('公开接口'));
+
+// 市政 / 政府网页不是俱乐部官网：座机（两条通道）、邮箱、社交链接都不交
+const GOVPAGE = '<p>Social tennis Monday 7pm</p><p>Call (03) 9518 3555</p><a href="mailto:info@monash.vic.gov.au">mail</a> <a href="https://facebook.com/citycouncil">fb</a>';
+const govRun = async (url, kind) => { const sent = []; await run({ query: async (sql, p) => { if (sql.includes('watch_due')) return { rows: [{ r: [{ id: 'g', url, kind, venue: 'G', hash: null }] }] }; sent.push({ sql, ...JSON.parse(p[0]) }); return { rows: [{ r: { changed: false, proposed: 0 } }] } } }, { page: async () => ({ status: 'ok', html: GOVPAGE }), wait: async () => {}, club: true }); return sent };
+for (const [url, kind] of [['https://www.stonnington.vic.gov.au/x', 'council'], ['https://monash.vic.gov.au/x', 'club_site'], ['https://WWW.Ryde.NSW.gov.au./x', 'other'], ['https://council.example.org/x', 'council']]) {
+  const g = await govRun(url, kind);
+  T(`市政页不提俱乐部联系方式：${kind} ${url}`, g.length === 1 && g[0].facts.length > 0 && !('phone' in g[0]) && !g.some(x => x.sql.includes('club_report')), g);
+}
+const own = await govRun('https://notgov.au.example.org/x', 'club_site');
+T('俱乐部自己的页面照常提', own.length === 2 && own[0].phone === '(03) 9518 3555' && own[1].sql.includes('club_report'), own);
+
+const { drillRun } = await mod('watch.mjs');
+const dr = await drillRun({ page: async () => ({ status: 'gone' }), wait: async () => {} });
+T('告警演练：4 个假来源都没读到 → 按失败退出，网址是 .invalid', dr.due === 4 && dr.failed.length === 4 && broken(dr), dr);
 
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
