@@ -1,5 +1,5 @@
 // 俱乐部资料候选（迁移 20270304，#1988）：坐标 / 场地数 / 座机只进待审核；通过才写、能撤回；认错的 Brighton 提「不办了」
-import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module'; import { execFileSync } from 'child_process';
 import { startCluster, loadSchema } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
@@ -24,6 +24,9 @@ try {
   const sa = await sess(bri, 'https://play.tennis.com.au/brightontennisclub/EventsV2', 'draft');
   await sess(bri, 'https://play.tennis.com.au/brightontennisclub/EventsV2', 'ended'); const keep = await sess(bri, 'https://brighton-vic.example/social', 'draft');
   const snap = async () => (await one(`select md5(string_agg(t::text, '|' order by t::text)) h from (select v::text t from venues v union all select s::text from venue_sessions s) t`)).h;
+  // 01-02 正式库：包在 do 块里被当成「改写数据」→ 整库备份 200MB 超上限，迁移停了。只新增的候选要让检查看得懂
+  const plan = JSON.parse(execFileSync(process.execPath, [path.join(HERE, '..', '..', 'tools/staging_migrate_check.mjs'), '--backup-plan', path.join(DIR, 'server/migrations/20270304_club_profile_candidates.sql')], { encoding: 'utf8' }));
+  T('只新增候选：执行前不用备份任何表', plan.all === false && !plan.tables.length, plan);
   const before = await snap(), e1 = mig();
   T('迁移执行无错误，球场和活动一个字没改', !e1.length && await snap() === before, e1);
   const sug = async (v, f) => (await q(`select id, changes->$2 as ch, evidence, origin, status from venue_suggestions where venue_id = $1 and changes ? $2`, [v, f])).rows;

@@ -26,9 +26,7 @@ begin
   end if;
 end $$;
 
--- 空库（没有球场）整段跳过
-do $$ begin
-if not exists (select 1 from venues) then return; end if;
+-- 只新增待审候选，写成顶层 insert：执行前检查看得懂，不用整库备份（包在 do 块里会被当成改写数据）。空库时 join 不到球场，不写
 insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence)
 select v.id, null, jsonb_build_object('v', 2), 'machine', 'venue', v.id, 'update',
        jsonb_build_object(x.field, jsonb_build_object('old', o.val, 'new', x.val)),
@@ -91,6 +89,5 @@ select v.id, null, jsonb_build_object('v', 2), 'machine', 'session', s.id, 'clos
   from venue_sessions s join venues v on v.id = s.venue_id left join venue_sources x on x.id = s.source_id
  where v.name = 'Brighton Tennis Club' and v.suburb = 'Brighton' and s.status <> 'ended' and (x.url is null or x.url ~* '/brightontennisclub(/|$)')
    and not exists (select 1 from venue_suggestions g where g.target_id = s.id and g.op = 'close');
-end $$;
 
 insert into schema_migrations(version) values ('20270304_club_profile_candidates') on conflict do nothing;
