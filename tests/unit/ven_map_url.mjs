@@ -19,6 +19,10 @@ if (url) {
   T('地图定位：q=名字 区 VIC（与旧链接一致）', url({ name: 'Albert Reserve TC', suburb: 'Albert Park' }, 'pin') === 'https://maps.google.com/?q=' + encodeURIComponent('Albert Reserve TC Albert Park VIC'));
   T('名字里已有区名不重复拼（Box Hill Tennis Club + Box Hill）', url({ name: 'Box Hill Tennis Club', suburb: 'Box Hill' }, 'dir') === 'https://maps.google.com/?daddr=' + encodeURIComponent('Box Hill Tennis Club VIC'), url({ name: 'Box Hill Tennis Club', suburb: 'Box Hill' }, 'dir'));
   T('没有区名也不出错（只拼名字 + VIC）', url({ name: 'Foo Courts' }, 'dir') === 'https://maps.google.com/?daddr=' + encodeURIComponent('Foo Courts VIC'));
+  // 地图图层（网球墙）：点是用户在地图上标的坐标，导航用坐标，不拼名字和 VIC；球场照旧按名字
+  T('带 at 坐标：daddr=纬度,经度（不加 VIC）', url({ name: '练习墙', suburb: 'Carlton', at: [-37.7835, 144.9615] }, 'dir') === 'https://maps.google.com/?daddr=' + encodeURIComponent('-37.783500,144.961500'));
+  T('at 不是两个数字就当没有（照旧按名字）', url({ name: 'Foo Courts', at: [-37.7, 'x'] }, 'dir') === 'https://maps.google.com/?daddr=' + encodeURIComponent('Foo Courts VIC') && url({ name: 'Foo Courts', at: [1] }, 'dir').endsWith(encodeURIComponent('Foo Courts VIC')));
+  T('球场对象自带 lat/lng 不受影响（不看 lat/lng，只看 at）', url({ name: 'Foo Courts', lat: -37.7, lng: 144.9 }, 'dir') === 'https://maps.google.com/?daddr=' + encodeURIComponent('Foo Courts VIC'));
   T('没有球场对象返回空串，不抛错', url(null, 'dir') === '' && url(undefined, 'pin') === '');
   T('名字里的特殊字符被编码（& # 空格）', !/[&# ]/.test(url({ name: 'A&B #1', suburb: 'X' }, 'dir').split('daddr=')[1]));
   T('库里 290 家：同名不同区的，链接都互不相同', (() => { const seen = new Map(); return POOL.every(x => { const u = url(x, 'dir'); const k = seen.get(u); seen.set(u, x); return !k || k.id === x.id || (k.name !== x.name); }); })());

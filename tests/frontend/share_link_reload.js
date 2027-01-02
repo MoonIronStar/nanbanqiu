@@ -32,6 +32,7 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
         const now = S.now || Date.now();
         if (p === '/api/venues') return J(200, { venues: VENUES });
         if (p === '/api/games') return J(200, { games: [game(G1, 'Ab3k', now)], anon: !authed });
+        if (p === '/api/game' && S.down) return J(500, { error: 'server' });
         if (p === '/api/game') return u.searchParams.get('code') === 'Priv1' && authed && !S.gone ? J(200, { game: game(G3, 'Priv1', now, S.note) }) : J(404, { error: 'not_found' });
         if (p === '/api/session/handoff') return J(200, { code: 'HOCODE1', expires_at: new Date(now + 24 * 3600e3).toISOString() });
         if (p === '/api/session/handoff/check') return J(200, { ok: true });
@@ -80,13 +81,32 @@ const gate = () => { let open; const p = new Promise(r => open = r); return { p,
     // ② / ③：已登录、画面停在这一局时手动刷新
     for (const gone of [false, true]) { const s = await open({});
       await s.login(); await s.must(async () => await s.shown() === G3);
-      await s.must(async () => await s.pg.evaluate(id => (localStorage.getItem('nbq_snap') || '').includes(id), G3));
+      await s.must(async () => await s.pg.evaluate(async id => { const has = () => (localStorage.getItem('nbq_snap') || '').includes(id); if (!has()) await nbqRefresh(); return has() }, G3));   // 单独取的那局可能晚于整页读取回来：再读一遍让它进快照
       const release = hold(s.S, '/api/game'); s.S.gone = gone; await s.pg.reload(); await s.pg.settle(600);
       if (!gone) await check('② 手动刷新', s, release);
       else { await s.must(async () => await s.pg.evaluate(() => !NBQ_STALE)); await idle(); release();
         T(tag('③ 刷新后看不到了：收起这一局并提示'), await s.until(async () => await s.shown() == null && /已结束或不公开/.test(await s.pg.evaluate(() => document.body.innerText))), { shown: await s.shown() });
         T(tag('③ 没有页面报错'), !s.errs.length, s.errs) }
       await s.ctx.close() }
+    // ④ 取新的那次服务器忙：旧的留着，下次重读球局就再取（不用整页刷新）
+    // ⑤ 取回途中我提交了申请：结果回来不把我的记录换掉
+    // ⑥ 取回途中开「申请加入」，随后 404：弹层收掉、不报错
+    for (const k of ['④', '⑤', '⑥']) { const s = await open({});
+      await s.login(); await s.must(async () => await s.shown() === G3);
+      await s.must(async () => await s.pg.evaluate(id => (localStorage.getItem('nbq_snap') || '').includes(id), G3));
+      const release = hold(s.S, '/api/game'); if (k === '④') s.S.down = true; s.S.gone = k === '⑥';
+      await s.pg.reload(); await s.pg.settle(600); await s.must(async () => await s.pg.evaluate(() => !!ME && !NBQ_STALE)); await idle();
+      if (k === '④') { release(); await idle(); s.S.down = false; s.S.note = '新备注'; await s.pg.evaluate(() => nbqRefresh());
+        T(tag('④ 取失败后重读球局会再取一次，显示新内容'), await s.until(async () => (await s.text()).includes('新备注')), { api: s.S.api.slice(-6) }) }
+      if (k === '⑤') { await s.pg.evaluate(([g, u]) => PARTS.push({ id: 'p-mine', game_id: g, user_id: u, status: 'pending', created_at: new Date().toISOString() }), [G3, ME]); s.S.note = '新备注'; release(); await idle();
+        const mine = await s.pg.evaluate(g => api.get(g).mine, G3);
+        T(tag('⑤ 取回途中提交的申请还在'), mine === 'pending', mine) }
+      if (k === '⑥') { await s.pg.evaluate(g => openApply(g), G3); await s.pg.settle(600);
+        T(tag('⑥ 前置：申请弹层开着'), await s.pg.evaluate(() => !!document.querySelector('#sheet.show [data-a="doApply"], #mbg.show [data-a="doApply"]')));
+        release();
+        const up = () => s.pg.evaluate(() => !!document.querySelector('#sheet.show, #mbg.show'));
+        T(tag('⑥ 看不到了：申请弹层一起收掉'), await s.until(async () => await s.shown() == null && !(await up()))) }
+      T(tag(k + ' 没有页面报错'), !s.errs.length, s.errs); await s.ctx.close() }
   }
   await b.close();
   console.log(`share_link_reload: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

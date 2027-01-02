@@ -11,8 +11,8 @@ const venCompact=s=>venTokens(s).join('');
 // 括号里的内容（National Tennis Centre (Tennis World)）：整名、去括号两种写法都算球场的名字
 const venNoParen=n=>String(n||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
 // 地图链接（导航 dir / 定位 pin）：名字 + 区 + VIC。名字里已含区名就不重复拼；同名不同区（St James 在 Brighton 和 Coburg North 各一家）靠区分开。
-function venMapURL(v,mode){if(!v||!v.name)return '';const n=String(v.name),sb=String(v.suburb||''),q=sb&&!venCompact(n).includes(venCompact(sb))?n+' '+sb:n;
-  return 'https://maps.google.com/?'+(mode==='pin'?'q':'daddr')+'='+encodeURIComponent(q+' VIC')}
+function venMapURL(v,mode){if(!v||!v.name)return '';const n=String(v.name),sb=String(v.suburb||''),at=Array.isArray(v.at)&&v.at.length===2&&v.at.every(Number.isFinite)?v.at.map(x=>x.toFixed(6)).join(','):'',q=at||(sb&&!venCompact(n).includes(venCompact(sb))?n+' '+sb:n);
+  return 'https://maps.google.com/?'+(mode==='pin'?'q':'daddr')+'='+encodeURIComponent(at?q:q+' VIC')}
 const VEN_ALIAS_IX=(()=>{const m=new Map();(typeof VEN_ALIAS!=='undefined'?VEN_ALIAS:[]).forEach(e=>m.set(venCompact(e.short)+'|'+venCompact(e.suburb),e.aliases));return m})();
 const VEN_FULL_IX=new Set((typeof VEN_SHOW_FULL!=='undefined'?VEN_SHOW_FULL:[]).map(k=>k.split('|').map(venCompact).join('|')));
 // 选球场列表里一行的球场名：NTC / Tennis World 显示全名，其余显示简称

@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { execFileSync } from 'child_process';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { readSchema, schemaDirIssues } from '../lib/schema.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.resolve(process.argv[2] || process.env.NBQ_DIR || path.join(here, '..', '..'));
 const SPEC = path.join(here, '..', 'spec', 'events_spec.md');
@@ -60,7 +61,7 @@ T('PWA 构建标记 = pwa', /AN_BUILD\s*=\s*['"]pwa['"]/.test(H.pwa)); T('Web �
 
 // 4. 取值对齐：婉拒原因、参加状态、暂停时长
 const REASONS = ['known', 'level', 'pass', 'full_auto', 'timeout', 'blocked'];
-const sch = read('schema.sql');
+const sch = readSchema(DIR);
 const lastDecl = [...sch.matchAll(/check\s*\(\s*decline_reason\s+in\s*\(([^)]*)\)/gi)].filter(m => !/week|rest/.test(m[1])).pop();   // 球局婉拒的最后一次约束定义（排除邀约的 week/rest/pass）
 const schReasons = lastDecl ? [...lastDecl[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]) : [];
 T('数据库婉拒原因 = known/level/pass/full_auto/timeout/blocked', schReasons.sort().join() === [...REASONS].sort().join(), schReasons);
@@ -96,9 +97,10 @@ if (man) {
   }
 }
 const sw = read('sw.js');
+{ const bad = schemaDirIssues(DIR); T('schema.d/ 里的文件都是和某个迁移同名的 .sql（或 README.md）', !bad.length, bad) }
 // 数据库迁移记录（11-03）：每个迁移文件结尾记一行自己；schema.sql（新库一步到位）里有全部版本；拼接文件是最新的
 { const md = 'server/migrations'; if (fs.existsSync(path.join(DIR, md))) {
-    const fl = fs.readdirSync(path.join(DIR, md)).filter(f => f.endsWith('.sql') && !f.startsWith('_')).sort(), stems = fl.map(f => f.replace(/\.sql$/, '')), sch = read('schema.sql');
+    const fl = fs.readdirSync(path.join(DIR, md)).filter(f => f.endsWith('.sql') && !f.startsWith('_')).sort(), stems = fl.map(f => f.replace(/\.sql$/, '')), sch = readSchema(DIR);
     const noRec = fl.filter(f => !new RegExp(`insert into schema_migrations\\(version\\) values[^;]*'${f.replace(/\.sql$/, '')}'`).test(read(md + '/' + f)));
     T('每个迁移文件结尾都在 schema_migrations 记了自己（没记 = 线上看不出有没有跑）', noRec.length === 0, noRec);
     const noSch = stems.filter(x => !sch.includes(`('${x}')`)); T('schema.sql 的 schema_migrations 里有全部迁移版本（新库一步到位）', noSch.length === 0, noSch);

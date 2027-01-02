@@ -1,0 +1,9 @@
+﻿session_key,repeat,dow,month_week,on_date,start_time,end_time,valid_from,valid_to,note
+E7-01,weekly,{7},,,,,,,上午
+E7-01,weekly,{4},,,,,,,晚上，只在夏令时月份
+E7-02,weekly,"{3,4}",,,,,,,上午
+E7-03,weekly,"{3,5}",,,,,,,上午
+E7-04,weekly,"{1,4,5}",,,,,,,晚上
+E7-05,weekly,{4},,,,,,,晚上
+E7-06,weekly,{1},,,,,,,晚上
+E7-07,weekly,{4},,,,,,,晚上，学期内

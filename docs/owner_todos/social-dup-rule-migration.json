@@ -1,0 +1,1 @@
+{"id": "social-dup-rule-migration", "title": "正式库执行 20270211_social_dup_rule.sql（Club Social 每日检查的重复规则，#2013；只替换一个只读函数、不改表不改数据、可重复运行；land_pr 自动走测试库 → 正式库）", "blocks": "#2013 每日检查误报", "verify": {"kind": "migration", "file": "20270211_social_dup_rule.sql"}}

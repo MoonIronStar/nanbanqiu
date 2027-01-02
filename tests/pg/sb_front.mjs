@@ -1,7 +1,7 @@
 // 第八批 F1a：前台场边用的配置 = 数据库 sb_config()（第 1 版）；前台算的今日推荐 = 数据库 sb_pick_today（同一天、同一套规则）
 //   两端（PWA / 网页）都内置了第 1 版配置（正式版开打时读 sb_config(手上的版本号)，版本没变就不重新下载）。
 import fs from 'fs'; import vm from 'vm'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
-import { startCluster, loadSchema } from './cluster.mjs';
+import { startCluster, loadSchema, SB_CONFIG_V1_RESET } from './cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
@@ -16,6 +16,7 @@ try {
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p);
   const anon = async sql => { const cl = await pool.connect(); try { await cl.query('begin'); await cl.query('set local role nbq_user'); const r = await cl.query(sql); await cl.query('commit'); return r.rows[0] } finally { cl.release() } };
+  await q(SB_CONFIG_V1_RESET);   // 前台内置的是第 1 版；地图迁移存的第 2 版只多一个没上线的话题，前台拿到的内容和第 1 版相同（pg/sb_config 断言）
   const db = (await anon('select sb_config() c')).c;
   T('前台至少有一端接入了场边', FILES.length >= 1, FILES);
   for (const f of FILES) {

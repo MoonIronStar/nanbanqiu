@@ -1,0 +1,11 @@
+/* 轻提示换样式（定稿 12-29）：白底细边、柔和阴影，两端一致。位置仍由各端的 .toast 决定 */
+body .toast{display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);white-space:normal;text-align:left;background:#fff;color:var(--ink,#1b2620);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:12px 16px}
+body .toast .tst-ic{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;background:var(--gs,#e6f2eb);color:var(--g)}
+body .toast .tst-ic.warn{background:var(--amberbg);color:var(--amber)}
+body .toast .tst-body{flex:1;min-width:0}
+body .toast .tst-body b{display:block;font-size:14px}
+body .toast .tst-body small{display:block;font-size:12px;color:var(--mut,#667085)}
+body .toast .tst-act{flex:none;min-height:36px;margin-left:8px;border:0;background:none;font-weight:600;color:var(--g);cursor:pointer}
+body .toast.show .tst-act{pointer-events:auto}
+
+body .toast:not(.show) .tst-act{visibility:hidden}

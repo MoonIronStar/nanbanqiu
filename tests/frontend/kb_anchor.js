@@ -36,7 +36,9 @@ async function pickFlow(b, model, mode, h, ios, deep) {
 }
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.NBQ_CHROMIUM || '/opt/pw-browsers/chromium' });
-  for (const [mn, model] of MODELS) for (const [vn, h] of VIEW) {
+  // 时间几乎全在固定等待：各场景各开自己的页面、互不相关，分 6 路同时跑（等待时长和断言不变；输出顺序会交错）
+  const jobs = [];
+  for (const [mn, model] of MODELS) for (const [vn, h] of VIEW) jobs.push(async () => {
     const tag = `${mn} ${vn}`;
     // ---- 场景 1 ----
     const js = await blurFlow(b, model, 'js', h), a3 = await blurFlow(b, model, 'aria3', h), a4 = await blurFlow(b, model, 'aria', h);
@@ -61,10 +63,10 @@ async function pickFlow(b, model, mode, h, ios, deep) {
     const pd = await pickFlow(b, model, 'js', h, true, true);
     T(`${tag} js：先把弹层滚到底再搜、选中球场后，选中的芯片完整落在弹层可视区和屏幕内（#1319 真机三轮）`, vis(pd.c), pd.c); await pd.p.ctx.close();
     await pj.p.ctx.close(); await pa.p.ctx.close();
-  }
+  });
   // ---- 通用性：不是发起球局专用。自造「折起块 + 输入框」弹层 ----
   const G = '<div class="iv"><div class="kbhide" style="height:900px;background:#eee">上面折起的块</div><div class="iv-l">标题</div><input id="gx" style="width:100%;height:44px;box-sizing:border-box"><div style="height:300px">下面一段</div></div>';
-  for (const mode of ['js', 'aria']) {
+  for (const mode of ['js', 'aria']) jobs.push(async () => {
     const p = await open(b, { kind: 'tab', barH: 50 }, mode, 699); await p.pg.evaluate(h => { openSheet(h, false) }, G); await p.W(700);
     await p.E(() => { document.getElementById('sheet').scrollTop = 0 }); await p.W(100);
     await p.E(() => document.getElementById('gx').focus()); await p.W(1600); const up = await p.pg.evaluate(top, 'gx'), svUp = await p.E(sheetRect);
@@ -73,39 +75,45 @@ async function pickFlow(b, model, mode, h, ios, deep) {
     if (mode === 'js') T('通用 对照 js：折起块展开后输入框被推走（位移 > 50px）', mv > 50, { up, dn });
     else { T('通用 aria4：任意弹层里「折起块 + 输入框」，键盘收起后输入框没被推出屏（折起块 900px；内容到底时可以少补，位移 ≤ 弹层高的一半）', mv <= (sv.b - sv.t) / 2, { up, dn, sv }); T('通用 aria4：仍在弹层可视区内', dn.t >= sv.t && dn.b <= sv.b, { dn, sv }) }
     await p.ctx.close();
-  }
+  });
   // ---- 边界 ----
-  let p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 699);   // 输入框不在弹层里（页面上的输入框）：不报错、不乱滚
+  jobs.push(async () => { let p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 699);   // 输入框不在弹层里（页面上的输入框）：不报错、不乱滚
   await p.E(() => { const i = document.createElement('input'); i.id = 'free'; i.style.cssText = 'position:fixed;left:0;top:0;width:100px'; document.body.appendChild(i); i.focus() }); await p.W(1200);
   await p.E(() => document.activeElement.blur()); await p.W(1000);
   T('边界：没有打开的弹层，键盘收起不报错', p.errs.length === 0, p.errs); await p.ctx.close();
-  p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 699);   // 内容不够长、不可滚动
+  });
+  jobs.push(async () => { let p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 699);   // 内容不够长、不可滚动
   await p.pg.evaluate(() => { openSheet('<input id="sm" style="width:100%;height:44px"><div>短</div>', false) }); await p.W(700);
   await p.E(() => document.getElementById('sm').focus()); await p.W(1200); await p.E(() => document.activeElement.blur()); await p.W(1200);
   const st = await p.E(() => document.getElementById('sheet').scrollTop); T('边界：不可滚动的弹层，scrollTop 不被改动、不报错', st === 0 && p.errs.length === 0, { st, errs: p.errs }); await p.ctx.close();
-  p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 699);   // 过期的 data-reveal 不生效
+  });
+  jobs.push(async () => { let p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 699);   // 过期的 data-reveal 不生效
   await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700); await p.E(() => document.getElementById('ngQ').focus()); await p.W(1600);
   await p.E(() => { const c = document.querySelector('.iv-chips button'); c && c.setAttribute('data-reveal', String(Date.now() - 9000)); document.activeElement.blur() }); await p.W(1600);
   const stale = await p.E(() => ({ left: document.querySelectorAll('[data-reveal]').length }));
   T('边界：超过 4 秒的 data-reveal 过期：被清掉、不触发滚动', stale.left === 0, stale); await p.ctx.close();
-  p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 560);   // 弹层高度动画被关掉（减少动态效果）：立即走最终一遍
+  });
+  jobs.push(async () => { let p = await open(b, { kind: 'tab', barH: 50 }, 'aria', 560);   // 弹层高度动画被关掉（减少动态效果）：立即走最终一遍
   await p.E(() => { document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.sheet{transition:none!important}' })); ngInit(); NG.search = true; drawCreate() }); await p.W(700);
   await p.E(() => document.getElementById('ngQ').focus()); await p.W(1600);
   await p.E(() => { const rows = [...document.querySelectorAll('.vp-row[data-ng="pickVen"]')]; document.activeElement.blur(); rows[0].click() }); await p.W(1200);
   const nt = await p.E(chip); T('边界：无过渡动画时选中的芯片同样可见、data-reveal 已清', nt && nt.t >= nt.st && nt.b <= nt.sb && nt.rv === 0, nt); await p.ctx.close();
+  });
   // ---- 点选当刻搜索框就失焦（真机 12-02：选中球场后键盘要隔一会儿才突然收）。iOS Safari 点按钮不会让输入框失焦（按钮不是可聚焦元素），所以上面的场景里「先 blur 再 click」其实把真机会出现的状态抹掉了；这里不预先 blur ----
-  for (const mode of ['aria', 'js']) {
-    p = await open(b, { kind: 'tab', barH: 50 }, mode, 699);
+  for (const mode of ['aria', 'js']) jobs.push(async () => {
+    const p = await open(b, { kind: 'tab', barH: 50 }, mode, 699);
     await p.E(() => { ngInit(); NG.search = true; drawCreate() }); await p.W(700); await p.E(() => document.getElementById('ngQ').focus()); await p.W(1600);
     const kbUp = await p.E(() => document.activeElement && document.activeElement.id);
     const nb = await p.E(() => { const calls = [], ob = HTMLElement.prototype.blur;   // 监听 blur() 调用：Chromium 移除聚焦元素时也会补发 focusout，看事件分不出「主动 blur」和「被重画挤掉」；iOS 只有后者不派发事件，所以直接看是谁调了 blur()
       HTMLElement.prototype.blur = function () { calls.push({ id: this.id, connected: this.isConnected }); return ob.apply(this, arguments) };
       const r = document.querySelector('.vp-row[data-ng="pickVen"]'); r.click(); HTMLElement.prototype.blur = ob; return { calls } });
     T(`点选不预先 blur（${mode}）：点选时主动 blur 了搜索框（在重画之前、它还在页面里），键盘当刻开始收`, kbUp === 'ngQ' && nb.calls.some(c => c.id === 'ngQ' && c.connected), { kbUp, nb }); await p.ctx.close();
-  }
+  });
   // ---- 默认 js 不加载这段 ----
-  p = await open(b, { kind: 'tab' }, 'js', 699);
+  jobs.push(async () => { let p = await open(b, { kind: 'tab' }, 'js', 699);
   const dd = await p.E(() => ({ kba: document.querySelector('.device').classList.contains('kba'), m: NBQ_KBMODE })); T('js：默认模式没有 .kba（滚动锚定只在 aria4）', !dd.kba && dd.m === 'js', dd); await p.ctx.close();
   for (const v of ['aria3', 'aria4', 'aria']) { p = await open(b, { kind: 'tab' }, v, 699); const k = await p.E(() => document.querySelector('.device').classList.contains('kba')); T(`${v}：.kba ${v === 'aria3' ? '没有' : '有'}（A4 只在 aria4 / aria）`, v === 'aria3' ? !k : k, k); await p.ctx.close() }
+  });
+  const next = jobs.values(); await Promise.all(Array.from({ length: 6 }, async () => { for (const job of next) await job() }));
   await b.close(); console.log(`kb_anchor: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);
 })();

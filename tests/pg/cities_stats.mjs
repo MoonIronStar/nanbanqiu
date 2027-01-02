@@ -77,6 +77,9 @@ try {
   T('开打分布按当地钟点（7 点）', hm.join() === '7', hm);
   // 今天面板：珀斯今天 23:00 的局（墨尔本已是明天凌晨）只算珀斯的今天
   //   面板只算还没开打的：过了当地 23 点跑时改成「再过 20 秒」（10-26 夜里跑失败后改）
+  //   离任一城市午夜不到 60 秒时先等过午夜：否则「再过 20 秒」落到明天，今天面板数不到（12-22 墨尔本 23:59:40 跑红）
+  const toMidnight = +(await one(`select min(extract(epoch from city_day_start(c, city_today(c) + 1) - now())) s from unnest(array['melb','per']) c`)).s;
+  if (toMidnight < 60) await new Promise(ok => setTimeout(ok, (toMidnight + 1) * 1000));
   const tToday = (await one(`select greatest(city_day_start('per', city_today('per')) + interval '23 hours', now() + interval '20 seconds') t`)).t;
   const tMelToday = (await one(`select greatest(city_day_start('melb', city_today('melb')) + interval '23 hours', now() + interval '20 seconds') t`)).t;
   await g(V, tToday); await g(VM, tMelToday, U2);

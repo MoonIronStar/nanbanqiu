@@ -1,0 +1,4 @@
+/* 地图电脑外壳：铺在顶部导航下面（同看球） */
+.mp-page{position:fixed;left:0;right:0;bottom:0;top:var(--nav);z-index:45}
+.mp-web{padding:4px 4px 0}
+html.mp-on body{overflow:hidden}   /* 地图盖住时后面的发现页不跟着滚 */

@@ -1,0 +1,10 @@
+﻿key,venue_no,title,title_zh,kind,access,visitors,audience,level_band,utr_min,utr_max,level_text,format,fee_member,fee_visitor,fee_note,first_free,trial_note,includes,how_to_join,join_url,organizer_name,status,source_url,source_fetched,verified_at,next_check_at,confidence,note
+E9-01,v221,Wednesday night social,周三晚 social,social,drop_in,yes,all,all,,,各水平，不用入会,,5,5,$5 灯费,false,,lights,直接来,,,draft,https://www.melbourneplaygrounds.com.au/upwey-tecoma-tennis-club-upwey,cache_unknown,,,medium,
+E9-02,v223,Sunday social,周日上午 social,social,unknown,yes,all,all,,,各年龄各水平,,,,,false,,,发邮件问,,,draft,https://play.tennis.com.au/yarraglentennisclub/SocialTennis,cache_unknown,,,medium,
+E9-03,v223,Monday social,周一上午 social,social,unknown,yes,all,all,,,各年龄各水平,,,,,false,,,发邮件问,,,draft,https://play.tennis.com.au/yarraglentennisclub/SocialTennis,cache_unknown,,,medium,
+E9-04,v223,Thursday night social,周四晚 social,social,unknown,yes,all,all,,,各年龄各水平,,,,,false,,,发邮件问,,,draft,https://play.tennis.com.au/yarraglentennisclub/SocialTennis,cache_unknown,,,medium,
+E9-05,v225,Veterans social hitting,周日早长者 social hit,social,drop_in,yes,seniors,unknown,,,,,,,,false,,,联系召集人,,,draft,https://play.tennis.com.au/beaconsfieldtennisclub/Competitions,cache_unknown,,,medium,
+E9-06,v225,Advanced Hitters,周一晚高水平比赛,social_comp,season_team,yes,all,advanced,,,高水平,,,,,false,,,联系召集人,,,draft,https://play.tennis.com.au/beaconsfieldtennisclub/Competitions,cache_unknown,,,medium,
+E9-07,v225,Unisex Doubles,周三晚混合双打比赛,social_comp,season_team,yes,all,unknown,,,,doubles,,,,false,,,联系召集人,,,draft,https://play.tennis.com.au/beaconsfieldtennisclub/Competitions,cache_unknown,,,medium,
+E9-08,v213,Morning social,周五、周日上午 social,social,unknown,trial,all,unknown,,,,,,,,false,想入会的都欢迎,,,,,draft,https://play.tennis.com.au/emeraldtennisclub/Competition/SocialTennis,cache_unknown,,,low,
+E9-09,v213,Senior men's social,周四上午男子长者 social,social,unknown,trial,men,unknown,,,,,,,,false,,,,,,draft,https://play.tennis.com.au/emeraldtennisclub/Competition/SocialTennis,cache_unknown,,,low,

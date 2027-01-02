@@ -3,6 +3,7 @@
 //   出错时数据库返回的 message 就是错误码；同时核对错误码都在 api_spec.md 的错误码表里。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 const SPEC = fs.readFileSync(path.join(HERE, '..', 'spec', 'api_spec.md'), 'utf8');
@@ -132,6 +133,15 @@ try {
     r = await call(U.L, `select api_join($1)`, [gi]); T('水平不在范围 → level_mismatch', is(r, 'level_mismatch'), r);
     r = await call(U.X, `select api_join($1)`, [gi]); T('发起人对 TA「少遇到」→ 不能直接加入', is(r, 'join_not_allowed') && r.detail === 'less', r);
     r = await call(U.B, `select api_join($1)`, [gi]); T('直接加入 → approved', r.ok && r.v === 'approved' && await nn(U.H, 'joined') === 1, r);
+    // 移出（#2125 第 ① 步）
+    r = await call(U.A, `select api_game_remove($1,$2)`, [gi, U.B]); T('不是发起人不能移出 → not_host', is(r, 'not_host'), r);
+    r = await call(U.H, `select api_game_remove($1,$2)`, [gi, U.H]); T('发起人那一行移不掉 → state_changed', is(r, 'state_changed'), r);
+    r = await call(U.H, `select api_game_remove($1,$2)`, [gi, U.B]);
+    const rm = (await q(`select status::text s, change_ack, removed_at is not null rm from game_participants where game_id=$1 and user_id=$2`, [gi, U.B])).rows[0];
+    T('发起人移出已加入的人：left + 移出标记 + 不算临时退出 + 通知对方，不发「取消了参加」', r.ok && rm.s === 'left' && rm.rm && rm.change_ack === 'out' && await nn(U.B, 'removed') === 1 && await nn(U.H, 'player_left') === +(await q(`select count(*) from notifications where user_id=$1 and kind='player_left' and game_id<>$2`, [U.H, gi])).rows[0].count, { r, rm });
+    r = await call(U.H, `select api_game_remove($1,$2)`, [gi, U.B]); T('已移出的再移出 → state_changed', is(r, 'state_changed'), r);
+    r = await call(U.B, `select api_join($1)`, [gi]); T('被移出后不能直接加入', is(r, 'removed_from_game'), r);
+    r = await call(U.B, `select api_apply($1)`, [gi]); T('被移出后不能申请', is(r, 'removed_from_game'), r);
   }
   // ---------- 修改 / 顺延 / 取消 ----------
   r = await call(U.B, `select api_game_edit($1,$2)`, [g1, JSON.stringify({ note: 'x' })]); T('不是发起人不能改 → not_host', is(r, 'not_host'), r);
@@ -152,7 +162,7 @@ try {
   const IV = (to, extra = {}) => JSON.stringify({ to_user: to, starts_at: t18, ends_at: new Date(+new Date(t18) + 90 * 6e4).toISOString(), venue_id: V, game_type: 'singles', ...extra });
   r = await call(U.B, `select api_invite($1)`, [IV(U.B)]); T('不能约自己 → invite_self', is(r, 'invite_self'), r);
   r = await call(U.H, `select api_invite($1)`, [IV(U.C)]); T('屏蔽 → blocked', is(r, 'blocked'), r);
-  r = await call(U.C, `select api_invite($1)`, [IV(U.H)]); T('对方屏蔽了我 → blocked', is(r, 'blocked'), r);
+  r = await call(U.C, `select api_invite($1)`, [IV(U.H)]); T('对方设了不再碰面 → invite_closed（与对方关闭邀约相同，看不出来）', is(r, 'invite_closed'), r);
   r = await call(U.B, `select api_invite($1)`, [IV(U.P)]); T('对方不接受邀约 → invite_closed', is(r, 'invite_closed'), r);
   r = await call(U.B, `select api_invite($1)`, [IV(U.Q)]); T('对方只接受一起打过的人 → invite_played_only', is(r, 'invite_played_only'), r);
   r = await call(U.X, `select api_invite($1)`, [IV(U.H)]); T('对方对我「少遇到」→ invite_closed', is(r, 'invite_closed') && r.detail === 'less', r);
@@ -199,7 +209,7 @@ try {
   // ---------- 错误码都在规格里 ----------
   const unknown = [...seen].filter(e => !CODES.has(e));
   T(`测试中出现的错误码都在 api_spec.md 里（${seen.size} 个）`, !unknown.length, unknown);
-  const fnCodes = [...fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8').matchAll(/nbq_err\('([a-z_]+)'/g)].map(m => m[1]);
+  const fnCodes = [...readSchema(DIR).matchAll(/nbq_err\('([a-z_]+)'/g)].map(m => m[1]);
   const missing = [...new Set(fnCodes)].filter(e => !e.endsWith('_') && !CODES.has(e));   // account_<状态> 是拼出来的
   T('数据库函数里用到的错误码都在 api_spec.md 里', !missing.length, missing);
 } catch (e) { T('运行', false, e.stack || String(e)) }

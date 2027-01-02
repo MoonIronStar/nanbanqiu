@@ -1,0 +1,7 @@
+﻿session_key,repeat,dow,month_week,on_date,start_time,end_time,valid_from,valid_to,note
+E10-01,weekly,"{1,4}",,,09:00,12:00,,,
+E10-02,weekly,"{1,4}",,,09:00,13:00,,,
+E10-03,weekly,{3},,,19:00,22:00,,,学期内
+E10-04,weekly,{4},,,19:45,22:30,,,
+E10-05,weekly,"{1,2,4}",,,09:00,11:00,,,
+E10-06,weekly,{4},,,19:00,,,,

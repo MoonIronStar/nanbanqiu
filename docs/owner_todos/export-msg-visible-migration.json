@@ -1,0 +1,1 @@
+{"id":"export-msg-visible-migration","title":"两库执行 20270108_export_msg_visible.sql（api_export_me 的消息按 msg_visible 过滤；Actions → staging-migrate：先 staging 再 production，之后跑 db-parity，才合并 #1632，合并后关 #1625）","blocks":"PR #1632（#1625）","verify":{"kind":"migration","file":"20270108_export_msg_visible.sql"}}

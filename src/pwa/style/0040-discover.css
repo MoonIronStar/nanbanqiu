@@ -10,6 +10,8 @@
 .fb .locb{display:flex;align-items:center;gap:6px;min-width:0;height:40px;padding:0;font-size:15px;font-weight:600;color:var(--ink)}
 .fb .locb .lp{flex:none;width:20px;height:20px;color:var(--g)}.fb .locb .dn{flex:none;width:14px;height:14px;color:var(--mut)}
 .fb .lt1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb .lage{flex:none;font-size:13px;font-weight:500;color:var(--mut)}
+.fb .locup{flex:none;margin:0 10px 0 auto;height:30px;padding:0 12px;border-radius:999px;background:var(--gs);color:var(--g);font-size:13px;font-weight:600}   /* 定位过期：位置条上的「更新」（shared 0498） */
 .fb .fic{flex:none;width:40px;height:40px;margin-right:-8px;display:grid;place-items:center;color:var(--ink)}
 .fb .fic svg{width:24px;height:24px;stroke:currentColor}.fb .fic .kb{fill:#fff}
 .fb .fic.on{color:var(--g)}
@@ -27,7 +29,7 @@
 #scr-disc .seg{border-radius:9px}
 #scr-disc .seg button{padding:5px 13px;border-radius:7px;font-size:13px;line-height:20px}
 .fb .fic{margin-right:-8px}.fb .fic svg{width:23px;height:23px}
-.tbell .badge{min-width:16px;height:16px;font-size:10px;padding:0 3px;border-width:1.5px;top:3px;right:1px}
+.tbell .badge{min-width:16px;height:16px;font-size:10px;padding:0 3px;border-width:1.5px}
 .fb .locrow{height:36px}.fb .locb{height:36px}
 .fb .fic.on{background:radial-gradient(circle,var(--gs) 0 17px,transparent 17.5px)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);padding:2px 0 10px}

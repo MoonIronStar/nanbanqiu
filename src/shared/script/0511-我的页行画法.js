@@ -2,7 +2,7 @@
 const ME2_IC={growth:'i-cal',venues:'i-court',buddies:'i-user',partners:'i-user',album:'i-side',settings:'i-gear'};
 function me2Input(){const t=typeof szToday==='function'&&typeof GROWTH!=='undefined'?szToday():'',ready=typeof szReady==='function'&&szReady(),ls=ready?GROWTH.logs||[]:[];
   const pend=ready&&typeof grPending==='function'&&grPending(szMyGames(),ls,GROWTH.skips,t)?1:0;
-  return{f:{growth:typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON,rackets:typeof NBQ_RACKETS_ON!=='undefined'&&NBQ_RACKETS_ON,utr:typeof NBQ_UTR_ON!=='undefined'&&NBQ_UTR_ON,buddies:!!BUDDY.ok},
+  return{f:{growth:typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON,rackets:true,utr:typeof NBQ_UTR_ON!=='undefined'&&NBQ_UTR_ON,buddies:!!BUDDY.ok},
     g:{loaded:ready,pending:pend,year:ls.filter(l=>String(l.played_on||'').slice(0,4)===t.slice(0,4)).length,any:ls.length>0},
     venues:myClubIds().length,rackets:typeof rkList==='function'?(rkList()||{length:null}).length:null,buddies:{n:BUDDY.ok?bdAll().length:BUDDY.list.length,pending:bdIn().length}}}
 function me2RowHTML(r){if(r.id==='rackets'&&(rkList()||[]).length)r={...r,a:'me2Rk'};   // 已有球拍：先列出全部（最多 3 把），改 / 加都在列表里

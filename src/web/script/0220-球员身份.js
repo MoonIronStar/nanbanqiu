@@ -46,7 +46,7 @@ const subHL=(n,q)=>{q=q.trim();const i=q?n.toLowerCase().indexOf(q.toLowerCase()
 const SB_AZ2=()=>[...new Set(SUBURBS.map(s=>s.name[0].toUpperCase()))].sort();
 function subDD(root){const inp=$('#fSub',root),dd=$('#fSubDD',root);if(!inp||!dd)return;const q=inp.value===LOC.label?'':inp.value;let h='';SUBX.items=[];
   const row=s=>{SUBX.items.push(s);return `<button class="sbx-o${SUBX.items.length-1===SUBX.i?' on':''}" data-subpick="${esc(s.name)}"><span>${sbHL(s.name,q)}</span><em>${s.pc}</em></button>`};
-  if(q.trim()){const m=sbSearch(q,8);h=m.length?m.map(row).join(''):`<div class="sbx-no">没有找到「${esc(q.trim())}」，试试邮编</div>`}
+  if(q.trim()){const m=sbSearch(q,8);h=m.length?m.map(row).join(''):`<div class="sbx-no">未找到「${esc(q.trim())}」，可输入邮编搜索</div>`}
   else if(SBS.letter){const list=SUBURBS.filter(s=>s.name[0].toUpperCase()===SBS.letter);h=`<button class="sbx-back" data-sbl="">‹ ${SBS.letter}<span>${list.length} 个区</span></button>`+list.map(row).join('')}
   else{const RL=sbRecentList(),rec=RL.map(n=>SUBURBS.find(s=>s.name===n)).filter(Boolean),hot=sbHot(5+RL.length).map(x=>x.s).filter(s=>!RL.includes(s.name)).slice(0,5);
     if(rec.length)h+=`<div class="sbx-h">最近</div>`+rec.map(row).join('');
@@ -87,11 +87,13 @@ function gcRow(c){const{cls,tag}=gcState(c);return `<button class="gc row ${cls}
 /* 同一格排序：我的 → 待确认 → 可申请（水平越接近、距离越近越靠前） → 已满 / 已结束 */
 function rank(c){const{st}=gcState(c);const tier=st==='host'||st==='approved'?0:st==='pending'?1:st==='open'?2:3;const paceMiss=F.tags&&['match','relax'].some(t=>F.tags.has(t))&&!(c.tags||[]).some(t=>F.tags.has(t))?300:0;
   const fit=ME?Math.abs((c.ntrp_min+c.ntrp_max)/2-ME.ntrp):0;return tier*1000+paceMiss+fit*40+c.dist}
+let DISC_EXTRA=null;   // 俱乐部场次插进日程格子和地图（0632 社交夜外壳在开关开着时赋值；null = 和没有它时一模一样）
 function agendaHTML(all){
   const days=[0,1,2,3,4].map(i=>UI.page+i);
   const vis=all;
-  const bands=BANDS.filter(b=>vis.some(c=>days.includes(dOff(c.start))&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4]));
-  if(!bands.length)return (F.levels.size||F.types.size||(F.tags&&F.tags.size))?`<div class="card none"><p>当前条件下没有球局</p><button class="none-go" data-a="create">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`:`<div class="card none"><p>这几天还没有球局</p><button class="none-go" data-a="create">发起一局</button></div>`;
+  const box=DISC_EXTRA?DISC_EXTRA(days):'';
+  const bands=BANDS.filter(b=>vis.some(c=>days.includes(dOff(c.start))&&cwOf(c.start).getHours()>=b[3]&&cwOf(c.start).getHours()<b[4])),club=!!box;
+  if(!bands.length&&!club)return (F.levels.size||F.types.size||(F.tags&&F.tags.size))?`<div class="card none"><p>当前条件下没有球局</p><button class="none-go" data-a="create">发起一局</button><button class="none-alt" data-a="fReset">查看全部球局 ›</button></div>`:`<div class="card none"><p>这几天还没有球局</p><button class="none-go" data-a="create">发起一局</button></div>`;
   let h=`<div class="card ag"><div class="ag-grid"><div class="ag-h"></div>`;
   days.forEach(o=>{const d=cwOf(dayAt(o)),n=all.filter(c=>dOff(c.start)===o&&!c.past).length;
     h+=`<div class="ag-h${o===0?' today':''}"><small>${dayName(o)}${o<2?' · '+WD[d.getDay()]:''}</small><div class="d"><b>${d.getDate()}</b></div></div>`});
@@ -103,11 +105,11 @@ function agendaHTML(all){
       const key=o+'-'+b[0],open=UI.exp.has(key);let inner='';
       if(!items.length)inner='<div class="ag-empty">·</div>';
       else{const show=items.slice(0,CELL_MAX),rest=items.slice(CELL_MAX);
-        inner=show.sort((x,y)=>x.start-y.start).map(gcHTML).join('');
+        show.sort((x,y)=>x.start-y.start);inner=show.map(gcHTML).join('');
         if(rest.length)inner+=open?rest.sort((x,y)=>x.start-y.start).map(gcHTML).join('')+`<button class="morebtn" data-exp="${key}">收起</button>`
           :`<button class="morebtn" data-exp="${key}"><span class="stk">${rest.slice(0,4).map(()=>'<i></i>').join('')}</span>另外 ${rest.length} 局<svg width="14" height="14"><use href="#i-down"/></svg></button>`}
       h+=`<div class="ag-cell${o===0?' today':''}">${inner}</div>`})});
-  return h+`</div></div><div class="legend"><span><i style="background:#fff;border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g)"></i>可申请</span><span><i style="width:16px;height:16px;border-radius:50%;background:var(--g);color:#fff;font:600 10px/16px sans-serif;text-align:center;font-style:normal">我</i>我在这局</span><span><i style="background:var(--gss);border:1px solid var(--gs);box-shadow:inset 3px 0 0 var(--g)"></i>等待确认</span><span><i style="background:#ECEFEC"></i>已满 / 已结束</span><span style="margin-left:auto">每格最多显示 ${CELL_MAX} 局，按与你的匹配度排序</span></div>`;
+  return h+`</div></div>${box}<div class="legend"><span><i style="background:#fff;border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--g)"></i>可申请</span><span><i style="width:16px;height:16px;border-radius:50%;background:var(--g);color:#fff;font:600 10px/16px sans-serif;text-align:center;font-style:normal">我</i>我在这局</span><span><i style="background:var(--gss);border:1px solid var(--gs);box-shadow:inset 3px 0 0 var(--g)"></i>等待确认</span><span><i style="background:#ECEFEC"></i>已满 / 已结束</span><span style="margin-left:auto">每格最多显示 ${CELL_MAX} 局，按与你的匹配度排序</span></div>`;
 }
 function renderMap(all){
   const items=all.filter(c=>!c.past&&dOff(c.start)>=UI.page&&dOff(c.start)<UI.page+5&&dOff(c.start)===UI.page+UI.mapDay),el=$('#mapEl');
@@ -156,7 +158,7 @@ function mineSampleHTML(){
 function renderMine(){
   let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub"></div></div></div>`;
   if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="pv">${mineSampleHTML()}<div class="pv-cta"><div class="pv-card"><span class="pv-ic"><svg width="30" height="30"><use href="#i-cal"/></svg></span><b>登录后查看你的球局</b><button class="btn btn-p" data-a="login">登录 / 注册</button></div></div></div>`});return}
-  const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
+  const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);h+=bhEntry();
   const thisMonth=past.filter(c=>cwOf(c.start).getMonth()===cwOf(NOW).getMonth()&&cwOf(c.start).getFullYear()===cwOf(NOW).getFullYear()).length;
   h+=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`;
   h+=ivqHTML();
@@ -181,7 +183,7 @@ function passHTML0(c){const st=stateOf(c);
   const people=seatsHTML(c,st);
   return `<div class="pass">${BAND?`<div class="pass-band ${BAND[0]}">${BAND[1]?`<svg><use href="#${BAND[1]}"/></svg>`:''}${esc(BAND[2])}</div>`:''}
     <div class="pass-main"><div class="pass-day">${dateLine(c.start)}</div><div class="pass-time num"><b>${hm(c.start)}</b><span>– ${hm(c.end)}</span>${lt(c.start)}</div>
-      <a class="pass-place" href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)} · ${c.dist.toFixed(1)} km</small></span></a>
+      <a class="pass-place"${c.v.tbd?'':` href="${venMapURL(c.v,'pin')}" target="_blank" rel="noopener"`}><span class="pi"><svg><use href="#i-pin"/></svg></span><span><b>${esc(c.v.name)}</b><small>${esc(c.v.suburb)}${c.v.tbd?'':` · ${c.dist.toFixed(1)} km`}</small></span></a>
       <div class="pass-meta"><div><small>玩法</small><b>${TYPE[c.game_type]}</b></div><div><small>水平</small><b>${lvl(c)}</b></div><div><small>场地</small><b>${surfTxt(c.v)}</b></div></div>
       ${gxHTML(c)}${c.note?`<div class="note">${esc(c.note)}</div>`:''}</div>
     ${privHTML(c)}
@@ -192,7 +194,7 @@ function actionsHTML(c){const st=stateOf(c),nav=venMapURL(c.v,'dir'),safe='<div 
   if(ME&&blockedPair(ME.id,c.host_id))return `<div class="cap">你与发起人之间存在屏蔽关系，无法申请</div>`;
   return {open:`${lateNote(c)}<button class="btn btn-p w100" data-a="apply" data-g="${c.id}">申请加入</button>`,
   pending:`<button class="btn btn-o w100" data-a="leave" data-g="${c.id}">撤回申请</button>${safe}`,
-  approved:`<div class="row2"><button class="btn btn-o" data-a="ics" data-g="${c.id}"><svg><use href="#i-cal"/></svg>加入日历</button><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a></div><button class="btn btn-link red" data-a="leave" data-g="${c.id}">取消参加</button>${safe}`,
+  approved:`<div class="row2"><button class="btn btn-o" data-a="ics" data-g="${c.id}"><svg><use href="#i-cal"/></svg>加入日历</button>${c.v.tbd?'':`<a class="btn btn-p" href="${nav}" target="_blank" rel="noopener"><svg><use href="#i-dir"/></svg>导航</a>`}</div>${+c.start+LATE_JOIN>NOW?`<button class="btn btn-link red" data-a="leave" data-g="${c.id}">取消参加</button>`:''}${safe}`,
   host:`<button class="btn btn-p w100" data-a="share" data-g="${c.id}"><svg><use href="#i-share"/></svg>分享球局</button><div class="hostlinks">${c.start>NOW?`<button class="btn btn-link" data-ge="edit" data-g="${c.id}">修改球局</button><i></i>`:''}<button class="btn btn-link red" data-a="cancelGame" data-g="${c.id}">取消球局</button></div>`,
   full:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button><button class="btn btn-link" data-a="create">自己发起一局</button>`,
   rejected:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button>`,cancelled:`<button class="btn btn-p w100" data-a="explore">看看附近其他球局</button>`,
@@ -216,7 +218,7 @@ function settingsHTML(){return `<div class="m-b${me2On()?' me2-set':''}"><h3 cla
     <button class="set" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">提醒方式<small>${nrDev(ME).mobile.push?'手机推送已开启':PUSH.enabled?'浏览器通知已开启':'未开启推送'}</small></span></button>
     <button class="set" data-em="settings"><span class="ico" style="background:#3B82F6"><svg><use href="#i-mail"/></svg></span><span class="v">邮件提醒<small>${ME.email?esc(ME.email):'默认不发'}</small></span></button>
     <button class="set" data-sx="gender"><span class="ico" style="background:#C2476B"><svg><use href="#i-user"/></svg></span><span class="v">性别<small>${ME.gender==='f'?'女生':ME.gender==='m'?'男生':'未填写'}</small></span></button>
-    ${invSetHTML('set')}<button class="set" data-a="blocklist"><span class="ico" style="background:#667085"><svg><use href="#i-ban"/></svg></span><span class="v">屏蔽名单<small>${ME.blocked.size?ME.blocked.size+' 人':'暂无'}</small></span></button>${anPrivHTML('set')}${pvExportHTML('set')}
+    ${invSetHTML('set')}${pv2SetEntry('set')}<button class="set" data-a="blocklist"><span class="ico" style="background:#667085"><svg><use href="#i-ban"/></svg></span><span class="v">${pv2Word('屏蔽名单','不再碰面的人')}<small>${ME.blocked.size?ME.blocked.size+' 人':'暂无'}</small></span></button>${anPrivHTML('set')}${pvExportHTML('set')}
     <button class="set" data-a="safety"><span class="ico" style="background:var(--g)"><svg><use href="#i-shield"/></svg></span><span class="v">安全须知</span></button>
     <button class="set" data-a="logout"><span class="ico" style="background:#98A2B3"><svg><use href="#i-out"/></svg></span><span class="v">退出登录</span></button></div>${me2On()?acctDelLink():''}</div>`}
 function openSettings(){if(!ME){openAuth(openSettings,'登录后才能打开设置');return}openModal(settingsHTML(),'sm')}

@@ -3,7 +3,7 @@
 //   把这份配置交给两端页面（PWA / 网页）：话题名、问题、今日推荐卡片、底栏轮播都变了，且今日推荐 = 数据库 sb_pick_today；
 //   退回第 1 版（第 3 版内容 = 第 1 版）后页面又变回原样。前台目前内置第 1 版、还没接真后端，所以这里用「换掉内置配置」代替网络下载。
 import { createRequire } from 'module'; import path from 'path'; import fs from 'fs'; import { fileURLToPath } from 'url';
-import { startCluster, loadSchema } from '../pg/cluster.mjs';
+import { startCluster, loadSchema, SB_CONFIG_V1_RESET } from '../pg/cluster.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg'); const { chromium } = require('playwright'); const { SB_FIXTURE_JS } = require('../lib/side_fixture.js');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 500) : '')) };
@@ -14,6 +14,7 @@ try {
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
+  await q(SB_CONFIG_V1_RESET);   // 从设计稿第 1 版起算（地图迁移存的第 2 版拿掉，见 cluster.mjs）
   const as = (role, id) => async (sql, params) => { const cl = await pool.connect();
     try { await cl.query('begin'); await cl.query(`set local role ${role}`); if (id) await cl.query(`select set_config('${role === 'nbq_user' ? 'nbq.uid' : 'nbq.admin'}', $1, true)`, [id]);
       const r = await cl.query(sql, params); await cl.query('commit'); return { ok: true, v: r.rows[0] && Object.values(r.rows[0])[0] } }

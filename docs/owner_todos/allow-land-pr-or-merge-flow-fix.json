@@ -1,0 +1,5 @@
+{
+ "id": "allow-land-pr-or-merge-flow-fix",
+ "title": "会话里合并协作者账号（MDD1102）开的 PR 被自动模式拦下（12-25 晚：所有者账号的 #1780 #1888 #1695 已在会话里合掉，#1887 #1870 的 land_pr 被拒）。还剩 #1887 #1870 #1886（都已并 main；#1870 #1886 有独立复核通过）。二选一：①本人电脑 cd ~/nanbanqiu-git && git pull 后逐个 NBQ_LOCAL_VIA_CI=1 bash tools/land_pr.sh <号>；②协作者本人跑 land_pr",
+ "blocks": "已测好的修复和测试进 main"
+}

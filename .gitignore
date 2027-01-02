@@ -11,6 +11,8 @@ node_modules/
 site/
 !tests/visual/baseline/*.png
 !icons/*.png
+# 3D 墨尔本重建和出图要用的素材（#2149）：漏了它换一台机器就出不了图
+!marketing/wallmap/素材/**/*.png
 .wrangler/
 
 # 生成文件（ADR 0011）：三个页面 HTML 由 src/ 拼出、_bundle.sql 由迁移拼出，不提交；
@@ -32,3 +34,7 @@ marketing/.cache/
 
 # 寻宝图出图目录
 marketing/digest/出图/
+
+# 内置浏览器预览工具生成的临时文件（#982：否则 new_branch / land_pr 报工作区不干净）
+.claude/launch.json
+.claude/preview_web.html

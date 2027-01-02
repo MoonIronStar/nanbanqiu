@@ -1,14 +1,15 @@
 // 第五批 5c：后台页面的权限表 / 错误提示 = 数据库 admin_perms / 规格 §10.4（多一条、少一条、改一个字都会报出来）
 import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
+import { readSchema } from '../lib/schema.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.argv[2] || process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + JSON.stringify(x).slice(0, 600) : '')) };
-const h = fs.readFileSync(path.join(DIR, '南伴球_后台.html'), 'utf8'), sql = fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8'), spec = fs.readFileSync(path.join(HERE, '..', 'spec', 'api_spec.md'), 'utf8');
+const h = fs.readFileSync(path.join(DIR, '南伴球_后台.html'), 'utf8'), sql = readSchema(DIR), spec = fs.readFileSync(path.join(HERE, '..', 'spec', 'api_spec.md'), 'utf8');
 const grab = n => { const m = h.match(new RegExp(`const ${n}=(\\[[^\\n]*\\]|\\{[^\\n]*\\});`)); return m ? vm.runInNewContext('(' + m[1] + ')') : null };
 const FE = grab('ADMIN_PERMS'), FERR = grab('ADMIN_ERR');
 const blks = sql.split('insert into admin_perms(').slice(1).map(b => b.slice(0, b.indexOf('on conflict (action) do update')));
 const ALL = blks.flatMap(blk => [...blk.matchAll(/\('([a-z_.]+)',\s*'([^']+)',\s*'\{([a-z,]+)\}',\s*(true|false)\)/g)].map(m => [m[1], m[2], m[3].split(','), m[4] === 'true']));
 const DB = ALL;   // A1：场边后台四页并入后，sideline.config / admin_config_stale 也在页面里，不再有「待并入」
-T(`数据库权限表 ${ALL.length} 条，含 sideline.config、digest.view`, ALL.length === 26 && ALL.some(d => d[0] === 'sideline.config'), ALL.length);
+T(`数据库权限表 ${ALL.length} 条，含 sideline.config、digest.view、map.review`, ALL.length === 27 && ALL.some(d => d[0] === 'map.review') && ALL.some(d => d[0] === 'sideline.config'), ALL.length);
 T('后台页面 ADMIN_PERMS 与数据库逐条相同（操作、名称、角色、是否要理由）', JSON.stringify(FE) === JSON.stringify(DB), { 页面: FE && FE.filter(x => !DB.some(d => JSON.stringify(d) === JSON.stringify(x))), 数据库: DB.filter(d => !(FE || []).some(x => JSON.stringify(d) === JSON.stringify(x))) });
 T('只读角色只有「查看统计和名单」', DB.filter(d => d[2].includes('viewer')).map(d => d[0]).join() === 'page.view');
 T('owner 能做全部操作', DB.every(d => d[2].includes('owner')));

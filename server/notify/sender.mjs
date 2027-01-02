@@ -4,7 +4,7 @@
 //   推送服务和邮件服务从外面传进来（adapters.mjs 是真实的 Web Push / Resend；测试用假的）：
 //     push.send({endpoint, p256dh, auth, platform}, payload) → {status}（201 成功；404 / 410 订阅失效；其他 = 失败）
 //     mail.send({to, subject, text, unsubscribe}) → {id}；onEmailEvent() 处理退信 / 投诉回调
-import { RETRY_WINDOW_MS, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay } from './rules.mjs';
+import { RETRY_WINDOW_MS, PROACTIVE, RETRY_GAP_MS, transientStatus, priority, quietUntil, staleReason, pickChannels, emailPlan, pushText, emailSubject, EMAIL_RANK, EMAIL_MERGE_MS, EMAIL_DAILY_CAP, MERGE_REQ_MS, localDay, MAP_KINDS, availWhen } from './rules.mjs';
 import { CANONICAL_ORIGIN } from '../site_route.mjs';
 
 const ts = t => new Date(t).toISOString();
@@ -30,7 +30,7 @@ async function loadCtx(db, n) {
     ctx.blocked = (await db.query(`select is_blocked($1,$2) b`, [n.user_id, n.actor_id])).rows[0].b;
   }
   if (n.game_id) {
-    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, v.short_name venue, ct.tz,
+    ctx.game = (await db.query(`select g.id, g.status::text, to_jsonb(g)->>'called_off_at' called_off_at, g.starts_at, g.capacity, g.filled, case when g.note = '场地两人商量着定' then '场地待定' else v.short_name end venue, ct.tz,
         (select count(*)::int from game_participants p where p.game_id=g.id and p.status='approved') ap from games g left join venues v on v.id=g.venue_id left join cities ct on ct.key=g.city where g.id=$1`, [n.game_id])).rows[0];
     if (ctx.game) {
       ctx.spotsLeft = ctx.game.capacity - ctx.game.ap - ctx.game.filled;
@@ -42,8 +42,12 @@ async function loadCtx(db, n) {
   // 看球约看组（#25）：收件人（聊天）/ 加入的人（watch_join）已退组、被移出就不推。只在这两种情况查看球表
   if (ctx.chat?.kind === 'watch') ctx.chat.left = !(await db.query(`select 1 from watch_post w join watch_member m on m.post_id=w.post_id where w.thread_id=$1 and m.user_id=$2 and m.left_at is null`, [n.thread_id, n.user_id])).rows.length;
   if (n.kind === 'watch_join') ctx.joinerLeft = !(await db.query(`select 1 from watch_member where post_id=$1 and user_id=$2 and left_at is null`, [n.sb_post_id, n.actor_id])).rows.length;
+  if (n.kind === 'avail_intro' || n.kind === 'avail_hit') { const a = (await db.query(`select nbq_avail_notif($1, $2) as r`, [n.user_id, n.actor_id])).rows[0].r;   // 留个时间（#1676）：引荐还在不在、是哪个时间
+    ctx.avail = { muted: !!a.muted, stale: a.stale, utr: a.utr ?? null, when: a.day ? availWhen(a.day, a.part) : null };
+    if (n.kind === 'avail_hit' && n.game_id) ctx.avail.barred = !(await db.query(`select nbq_avail_hit_ok($1, $2) as r`, [n.user_id, n.game_id])).rows[0].r }   // 排队期间举报 / 少遇到 / 账号受限：不推
+  if (n.kind === 'watch_player') ctx.wp = (await db.query(`select watch_player_notif($1) r`, [n.id])).rows[0]?.r || null;   // 看球（E4）：推送前再查哪几位还算数
   if (n.invite_id) ctx.invite = (await db.query(`select status::text, expires_at from invites where id=$1`, [n.invite_id])).rows[0];
-  if (n.sb_post_id) ctx.sb = (await db.query(`select p.body post_body, p.photo_count photos, r.body reply_body, sb_notif_stale($1) stale
+  if (n.sb_post_id && !MAP_KINDS.has(n.kind)) ctx.sb = (await db.query(`select p.body post_body, p.photo_count photos, r.body reply_body, sb_notif_stale($1) stale
       from sb_posts p left join sb_replies r on r.id=$3 where p.id=$2`, [n.id, n.sb_post_id, n.sb_reply_id])).rows[0] || { stale: 'removed' };   // 场边（第七批 S2b+）
   return ctx;
 }
@@ -72,8 +76,15 @@ async function queueEmail(db, n, ctx, plan, now) {
     [n.user_id, ctx.user.email, plan.kind, n.game_id, plan.mergeKey, [n.id], emailSubject(plan.kind, [n], ctx), ts(plan.sendAfter)]);
 }
 
+// 看球（澳网梳理 E4）：关注的球员今天 / 明天有官方比赛 → 写通知（前一晚 19:00 到期）。可重复跑，同一人同一球员同一天只写一次
+export async function aoPlayerNotify(pool, { now = Date.now(), event = 'ao27' } = {}) {
+  const db = await pool.connect();
+  try { await db.query('begin'); await db.query('set local role nbq_service'); const n = (await db.query(`select job_watch_player_notify($1, $2::timestamptz) n`, [event, ts(now)])).rows[0].n; await db.query('commit'); return n }
+  catch (e) { await db.query('rollback').catch(() => { }); throw e } finally { db.release() }
+}
+
 // 处理到期的通知
-export async function dispatch(pool, { push, now = Date.now(), limit = 200, version = null, maxAgeMs } = {}) {   // maxAgeMs：只给测试用（模拟时钟和数据库真时钟对不上时放开「过久不补推」）
+export async function dispatch(pool, { push, now = Date.now(), limit = 200, version = null, maxAgeMs, proactiveCap = 0 } = {}) {   // maxAgeMs：只给测试用（模拟时钟和数据库真时钟对不上时放开「过久不补推」）
   const db = await pool.connect(); const stats = { delivered: 0, deferred: 0, stale: 0, merged: 0, emailQueued: 0, errors: 0, retried: 0 };
   try {
     await db.query('begin'); await db.query('set local role nbq_service');
@@ -83,7 +94,7 @@ export async function dispatch(pool, { push, now = Date.now(), limit = 200, vers
     // 一条一条处理，各自包在保存点里：某一条出错（数据异常之类）只跳过它自己——记 none / error、算处理完——
     //   不让它把整批回滚：整批回滚的话，排在前面已经推出去的下一分钟会重推，排在后面的永远发不出去（11-13）。连接本身坏了时回滚保存点会再抛，整批下一轮重来
     const handle = async n => {
-      const ctx = await loadCtx(db, n); ctx.maxAgeMs = maxAgeMs;
+      const ctx = await loadCtx(db, n); ctx.maxAgeMs = maxAgeMs; ctx.aoNow = now;   // aoNow：看球提醒写「今天 / 明天」按发送这一刻
       // ⑤ 夜间顺延
       if (priority(n, ctx.game, now) > 0) {
         const q = quietUntil(now, ctx.quiet);
@@ -92,6 +103,12 @@ export async function dispatch(pool, { push, now = Date.now(), limit = 200, vers
       // ⑥ 过时的不提醒（收件箱照常保留）
       const st = staleReason(n, ctx, now);
       if (st) { await deliver(db, n.id, 'none', 'stale:' + st, null, now); await done(n, now); stats.stale++; return }
+      // 主动类每人每天上限（收件人常用城市的自然日，只数推到设备上的）：超了只进消息列表
+      if (proactiveCap > 0 && PROACTIVE.has(n.kind)) {
+        const sent = (await db.query(`select distinct x.id, d.at from notifications x join notification_deliveries d on d.notification_id=x.id
+            where x.user_id=$1 and x.kind::text = any($2) and d.channel::text like 'push%' and d.at > $3`, [n.user_id, [...PROACTIVE], ts(now - 36 * 36e5)])).rows.filter(r => localDay(+r.at, ctx.userTz) === localDay(now, ctx.userTz));
+        if (new Set(sent.map(r => String(r.id))).size >= proactiveCap) { await deliver(db, n.id, 'none', 'daily_cap', null, now); await done(n, now); stats.stale++; return }
+      }
       // ⑦ 同一局的申请 10 分钟内只推一次
       if (n.kind === 'request') {
         const recent = (await db.query(`select 1 from notifications x join notification_deliveries d on d.notification_id=x.id
@@ -164,7 +181,7 @@ export async function flushEmail(pool, { mail, now = Date.now(), baseUrl = CANON
       if ((await db.query(`select 1 from notification_deliveries where notification_id = any($1) and channel in ('push_mobile','in_app') limit 1`, [m.notification_ids])).rows.length) { await skip('pushed'); continue }
       const open = ns.filter(n => !n.read_at); if (!open.length) { await skip('seen'); continue }
       // 过时：申请 / 结果类的球局已开打；球局已取消（取消通知本身除外）；申请已被处理
-      const g = m.game_id && (await db.query(`select g.status::text, g.starts_at, (select short_name from venues where id=g.venue_id) venue, ct.tz from games g left join cities ct on ct.key=g.city where g.id=$1`, [m.game_id])).rows[0];
+      const g = m.game_id && (await db.query(`select g.status::text, g.starts_at, case when g.note='场地两人商量着定' then '场地待定' else (select short_name from venues where id=g.venue_id) end venue, ct.tz from games g left join cities ct on ct.key=g.city where g.id=$1`, [m.game_id])).rows[0];
       if (g && m.kind !== 'change' && +new Date(g.starts_at) <= now) { await skip('stale'); continue }
       if (g && g.status === 'cancelled' && !ns.some(n => n.kind === 'game_cancelled')) { await skip('stale'); continue }
       let live = open;

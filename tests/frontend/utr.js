@@ -13,7 +13,6 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
-    pg.settle = ms => new Promise(r => setTimeout(r, ms));
     if (on) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_utr', '1') } catch (_) { } });
     await pg.addInitScript(() => { window.AN_LOG = [] });
     const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 3, utr_estimated: true, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], home_city: 'melb' },
@@ -87,7 +86,7 @@ const VENUES = [{ id: V1, name: 'Test Tennis Club', short_name: 'Test TC', subur
     await pg.focus('#utrNum'); await pg.keyboard.press('Enter'); await pg.settle(500);
     T(tag('回车保存 → PUT 正式 4.62 + 链接（只发这三个字段）'), JSON.stringify(S.puts.at(-1)) === '{"utr":4.62,"estimated":false,"profile":"1234567"}', S.puts.at(-1));
     T(tag('页面显示「正式 | 4.62」'), await row() === '正式|4.62', await row());
-    T(tag('清空内存 → 重读 → 还在'), await pg.evaluate(async () => { ME.ntrp = 0; UT.got = false; UT.uid = null; utLoad(); await new Promise(r => setTimeout(r, 400)); render(); return ME.ntrp === 4.62 && UT.profile === '1234567' }) && await row() === '正式|4.62');
+    T(tag('清空内存 → 重读 → 还在'), await pg.evaluate(async () => { ME.ntrp = 0; UT.got = false; UT.uid = null; utLoad(); await window.__nbqSettle(4000); render(); return ME.ntrp === 4.62 && UT.profile === '1234567' }) && await row() === '正式|4.62');
     await open();
     T(tag('再打开：数字和主页编号带出来'), await pg.evaluate(() => document.querySelector('#utrNum').value === '4.62' && document.querySelector('#utrLink').value === '1234567' && document.querySelector('.ut-lk').classList.contains('good')));
     // —— 保存失败：页面不变 + 有提示

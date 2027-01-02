@@ -1,0 +1,1 @@
+{"seq":85,"id":"after-game-p0-migration","title":"正式库执行 20270131_after_game_p0.sql（赛后卡 P0：开打 30 分钟后不能退出、无人可评不发提醒、好印象 14 天；只换三个函数。合并前端前先跑测试库和正式库：Actions → staging-migrate → Run workflow，ref=main 或 PR 分支）","verify":{"kind":"migration","file":"20270131_after_game_p0.sql"}}

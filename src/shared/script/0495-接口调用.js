@@ -65,7 +65,10 @@ function nbqColor(k){if(typeof k==='string'&&/^#[0-9a-f]{3,8}$/i.test(k))return 
 function nbqFromUser(u){if(!u)return null;
   return{id:u.id,no:u.member_no,name:u.nickname,last:u.last_initial||'',ntrp:u.utr,utr_estimated:!!u.utr_estimated,
     avatar_kind:nbqEnum('avatar_kind',u.avatar_kind||'letter',['letter','animal'],'letter'),animal:u.avatar_animal||'tiger',color:nbqColor(u.avatar_color),card_theme:u.card_theme==null?u.card_theme:nbqEnum('card_theme',u.card_theme,['court','hard','clay','grass','night'],'court'),seal_roll:u.seal_roll,wechat:u.wechat_id||undefined,invite_from:u.invite_from||undefined,email:u.mail_set?NBQ_EMAIL_SET:null,emPrefs:u.mail_prefs||undefined,
-    played:u.played,hosted:u.hosted,kudos:u.kudos,level:u.level,gone:!!u.gone,installed:u.installed===true,a2hs:u.a2hs&&typeof u.a2hs==='object'?u.a2hs:null,gender:u.gender==null?null:nbqEnum('gender',u.gender,['f','m'],null),pact_at:u.pact_accepted_at?nbqMs(u.pact_accepted_at):null,home_club_ids:Array.isArray(u.club_ids)?u.club_ids:(u.card_venue_id?[u.card_venue_id]:[]),
+    joined_at:u.created_at?nbqMs(u.created_at):null,
+    played:u.played,hosted:u.hosted,kudos:u.kudos,level:u.level,stats_at:Number.isFinite(u.played)?Date.now():undefined,   // 服务器算的全部历史；stats_at = 读到的时间
+    stats:u.stats&&Number.isFinite(u.stats.played)?u.stats:undefined,   // 只有本人有（游戏化 P0b）
+    gone:!!u.gone,installed:u.installed===true,a2hs:u.a2hs&&typeof u.a2hs==='object'?u.a2hs:null,gender:u.gender==null?null:nbqEnum('gender',u.gender,['f','m'],null),pact_at:u.pact_accepted_at?nbqMs(u.pact_accepted_at):null,home_club_ids:Array.isArray(u.club_ids)?u.club_ids:(u.card_venue_id?[u.card_venue_id]:[]),
     rackets:Array.isArray(u.rackets)&&typeof nbqFromRackets==='function'?nbqFromRackets(u.rackets):undefined,   // 球友卡片带的球拍（#60 PR-C）；/api/me 没有这个字段 = undefined
     blocked:new Set(),base:{}}}
 // 球场 → VEN 条目（接口的 suburb / surfaces 等原样带上）
@@ -98,7 +101,7 @@ function nbqInvVenues(VENS,invs,base){const put=id=>{if(id&&String(id).startsWit
 // 聊天（第 6 轮 6b）：会话列表一行 → 前台会话 + 一条「最后一句」占位消息（ph，点开会话才拉全部）；消息一行 → 前台消息
 function nbqFromThread(t,me){return{id:t.id,type:t.kind==='dm'?'dm':'game',game_id:t.game_id||null,...(t.kind==='dm'?{members:[me,t.other_id]}:{}),srv:true}}
 function nbqThreadLast(t,me){if(t.last_body==null||!t.last_at)return null;return{tid:t.id,from:t.last_sender||(t.unread?(t.other_id||''):me),text:t.last_body,at:nbqMs(t.last_at),ph:true}}
-function nbqFromMsg(m,tid){return{tid,from:m.sender_id,text:m.body,at:nbqMs(m.created_at),id:Number(m.id)}}
+function nbqFromMsg(m,tid){if(m.sys_kind)return{tid,from:null,sys:m.sys_kind,who:m.sys_user,text:'',at:nbqMs(m.created_at),id:Number(m.id)};return{tid,from:m.sender_id,text:m.body,at:nbqMs(m.created_at),id:Number(m.id)}}   // 系统行（加入 / 退出球局）没有发送人，不当聊天消息
 
 // 补全：别人的球局只有卡片，没有参与记录。给每局补上发起人（资料没有时用卡片上的昵称 / UTR）和发起人的参与行；
 // 其余已确认的人只知道人数，算进 filled（前台画成「已有球友」匿名头像），这样余位和接口的 spots_left 一致
@@ -110,13 +113,14 @@ function nbqCompose(games,parts,users){
     g.filled=(g.filled||0)+unk;g.unknown_n=unk})}
 // 登录后一次读入。返回 {ok:true,registered:false} 表示新号码还没资料；任何一步失败 → {ok:false,code}，不留半份
 async function nbqLoadAll(net){
+  const readAt=Date.now();   // 这次读取发出的时刻：之后本机才记下的举报，读回的清单里可能还没有
   const [m,vs]=await Promise.all([net.get('/api/me'),net.get('/api/venues',null,{anon:true})]);
   if(!m.ok)return{ok:false,code:m.code};
   if(!m.data.registered)return{ok:true,registered:false,venues:vs.ok?(vs.data.venues||[]).map(nbqFromVenue):[]};
-  const [pub,mine,inv,blk,aft,bdg,rpt,rk,bd,gr]=await Promise.all([net.get('/api/games'),net.get('/api/games/mine'),net.get('/api/invites'),net.get('/api/blocks'),net.get('/api/me/after'),net.get('/api/me/badges'),net.get('/api/reports/mine'),typeof NBQ_RACKETS_ON!=='undefined'&&NBQ_RACKETS_ON?net.get('/api/me/rackets'):null,typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON?net.get('/api/buddies'):null,typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON?net.get('/api/growth'):null]);   // 屏蔽名单 / 赛后记录读不到不算失败（按没有处理）
+  const [pub,mine,inv,blk,aft,bdg,rpt,rk,bd,gr,mo]=await Promise.all([net.get('/api/games'),net.get('/api/games/mine'),net.get('/api/invites'),net.get('/api/blocks'),net.get('/api/me/after'),net.get('/api/me/badges'),net.get('/api/reports/mine'),net.get('/api/me/rackets'),typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON?net.get('/api/buddies'):null,typeof NBQ_GROWTH_ON!=='undefined'&&NBQ_GROWTH_ON?net.get('/api/growth'):null,typeof NBQ_MOMENTS_ON!=='undefined'&&NBQ_MOMENTS_ON?net.get('/api/me/moments'):null]);   // 屏蔽名单 / 赛后记录读不到不算失败（按没有处理）
   for(const r of [vs,pub,mine,inv])if(!r.ok)return{ok:false,code:r.code};
-  const users={},put=u=>{if(u&&u.id)users[u.id]=nbqFromUser(u)};
-  put(m.data.user);[mine.data.profiles,inv.data.profiles,blk.ok&&blk.data.profiles,bd&&bd.ok&&bd.data.profiles].forEach(o=>Object.values(o||{}).forEach(put));
+  const me=m.data.user,users={},put=u=>{if(u&&u.id)users[u.id]=nbqFromUser(u.id===me.id?{...u,...me}:u)};   // 我自己的名片不许盖掉 /api/me 才有的字段（性别、谁可以约我、微信号、邮件设置）
+  put(me);[mine.data.profiles,inv.data.profiles,blk.ok&&blk.data.profiles,bd&&bd.ok&&bd.data.profiles].forEach(o=>Object.values(o||{}).forEach(put));
   const blocked=blk.ok?(blk.data.blocks||[]).map(b=>b.user_id):[];blocked.forEach(id=>{if(!users[id])put({id,nickname:'已屏蔽的球友'})});   // 名片读不到时用占位，名单里不会缺人
   const gm={};[...(pub.data.games||[]),...(mine.data.games||[])].forEach(g=>{gm[g.id]=nbqFromGame(g)});   // 同一局两边都有时以「我的」为准（后写覆盖）
   const games=Object.values(gm),parts=(mine.data.participants||[]).map(nbqFromPart);
@@ -125,7 +129,7 @@ async function nbqLoadAll(net){
   for(let i=0;i<need.length;i+=50){const pr=await net.get('/api/profiles',{ids:need.slice(i,i+50).join(',')});if(pr.ok)Object.values(pr.data.profiles||{}).forEach(put)}
   nbqCompose(games,parts,users);
   if(users[m.data.user.id])delete users[m.data.user.id].rackets;   // 我自己的球拍只认 /api/me/rackets（卡片里带的那份不算，免得冲掉读失败时沿用的旧值）
-  return{ok:true,registered:true,buddies:bd&&bd.ok&&typeof nbqFromBuddies==='function'?nbqFromBuddies(bd.data):null,me:m.data.user.id,users,venues:(vs.data.venues||[]).map(nbqFromVenue),games,parts,blocked,invites:(inv.data.invites||[]).map(nbqFromInvite),after:aft.ok?aft.data:null,reports:rpt.ok&&Array.isArray(rpt.data.reports)?rpt.data.reports:null,badges:bdg.ok&&Array.isArray(bdg.data.badges)?bdg.data.badges:null,rackets:rk&&rk.ok?nbqFromRackets(rk.data.rackets):null,growth:gr&&gr.ok&&typeof nbqFromGrowth==='function'?nbqFromGrowth(gr.data):null}}   // 球拍读不到（或开关关着）= null，不算失败
+  return{ok:true,registered:true,moments:mo&&mo.ok&&Array.isArray(mo.data.moments)?mo.data.moments:null,buddies:bd&&bd.ok&&typeof nbqFromBuddies==='function'?nbqFromBuddies(bd.data):null,me:m.data.user.id,users,venues:(vs.data.venues||[]).map(nbqFromVenue),games,parts,blocked,invites:(inv.data.invites||[]).map(nbqFromInvite),after:aft.ok?aft.data:null,reports:rpt.ok&&Array.isArray(rpt.data.reports)?rpt.data.reports:null,badges:bdg.ok&&Array.isArray(bdg.data.badges)?bdg.data.badges:null,rackets:rk&&rk.ok?nbqFromRackets(rk.data.rackets):null,growth:gr&&gr.ok&&typeof nbqFromGrowth==='function'?nbqFromGrowth(gr.data):null,readAt}}   // 球拍读不到（或开关关着）= null，不算失败
 // 徽章：服务器上的获得记录 / 已庆祝（以服务器为准；本机刚庆祝过、还没写到服务器的保持已庆祝）
 function nbqBadgesIn(rows){if(rows===null){BDG_FAIL=true;try{bdgCheck(true)}catch(_){}return}if(!Array.isArray(rows)||!ME)return;BDG_SRV=true;BDG_FAIL=false;
   const m=BDG[ME.id]=BDG[ME.id]||{};rows.forEach(b=>{const o=m[b.code];m[b.code]={at:Date.parse(b.earned_at)||null,seen:!!b.seen_at||!!(o&&o.seen)}});
@@ -143,21 +147,24 @@ async function nbqLoadPublic(net){
 const NBQ_INV_KINDS=new Set(['invite','invite_counter','invite_accepted','invite_declined','invite_expired']);
 // 球友（#110）：不带球局；开关开着才收（关着时这两种通知不显示）
 const NBQ_BUDDY_KINDS=new Set(['buddy_request','buddy_accepted']);
-const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left','game_cancelled','joined','expired','unfilled','unfilled_end','postponed','changed','soon','reopen']);
+const NBQ_NTF_KINDS=new Set(['request','approved','rejected','full','player_left','game_cancelled','joined','expired','unfilled','unfilled_end','postponed','changed','soon','reopen','removed','noshow']);
 // 场边三种（12-12 起服务器列表也给）：合并在数据库里做好了（人数、最近的人），前台只换成 0090-场边通知 用的字段；
 //   an / ac = 触发的人的场边名字和头像色（注销了 / 没给名片 = 一位球友），pb / ph / rb = 发布正文 / 照片数 / 回复正文（看不到的为空），sb_gone = 服务器判的已不在
 const NBQ_SB_KINDS=new Set(['sb_ball','sb_reply','sb_reply_to']);
 function nbqFromSbNotif(r,prof){const p=prof&&r.actor_id?prof[r.actor_id]:null,ok=p&&!p.gone;
   return{sb_post_id:r.sb_post_id,sb_reply_id:r.sb_reply_id==null?null:Number(r.sb_reply_id),sb_count:Math.max(1,Number(r.sb_count)||1),
-    an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
+    an:ok?(p.nickname||'球友'):'一位球友',ac:ok?nbqColor(p.avatar_color):'#E6E3DC',pb:r.sb_post_body||'',sc:r.sb_scene||null,ph:Number(r.sb_photos)||0,rb:r.sb_reply_body||'',sb_gone:!!r.sb_gone}}
 function nbqFromNotif(r,me,prof){const n={id:Number(r.id),user_id:me,kind:r.kind,game_id:r.game_id||null,from:r.actor_id||null,at:nbqMs(r.created_at),invite_id:r.invite_id||null,read:!!r.read_at,srv:true,synced:!!r.read_at};
+  if(r.kind==='watch_player')return Object.assign(n,{aop:r.ao_players});   // 看球：关注的球员有比赛（0608 写字、点开去场次页）
+  if(r.kind==='map_ok'||r.kind==='map_no')return Object.assign(n,{map_layer:r.map_layer||'wall',map_no:Number(r.map_no)||null});
+  if(r.kind==='social_fixed')return Object.assign(n,{social_no:Number(r.social_no)||null});   // 俱乐部活动更正被采纳（0634 点开去那一场）   // 地图审核结果（ADR 0033，0620 点开去那个点）
   return NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?Object.assign(n,nbqFromSbNotif(r,prof)):n}   // watch_join = 看球约看有人加入（0617）
 // 过滤 + 转换（球局不在内存里的先不显示：文案要用球局的时间地点）。返回新到的在前，与前台 unshift 的顺序一致
 // 邀约类通知要带 invite_id，且邀约已读入内存（invIds）；不传 invIds 就不显示邀约类
-const nbqNtfOk=(r,gameIds,invIds)=>NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
+const nbqNtfOk=(r,gameIds,invIds)=>r.kind==='watch_player'?!!(typeof NBQ_AO_ON!=='undefined'&&NBQ_AO_ON&&Array.isArray(r.ao_players)&&r.ao_players.length):r.kind==='noshow_result'?!!r.game_id:/^avail_/.test(r.kind||'')?!!(typeof NBQ_AVAIL_ON!=='undefined'&&NBQ_AVAIL_ON&&(r.kind==='avail_intro'?r.actor_id:r.game_id&&gameIds.has(r.game_id))):r.kind==='map_ok'||r.kind==='map_no'?!!(typeof NBQ_MAP_ON!=='undefined'&&NBQ_MAP_ON&&r.map_no):r.kind==='social_fixed'?!!(typeof NBQ_SOCIAL_ON!=='undefined'&&NBQ_SOCIAL_ON&&r.social_no):NBQ_SB_KINDS.has(r.kind)||r.kind==='watch_join'?!!r.sb_post_id:NBQ_BUDDY_KINDS.has(r.kind)?!!(typeof NBQ_BUDDIES_ON!=='undefined'&&NBQ_BUDDIES_ON&&r.actor_id):NBQ_INV_KINDS.has(r.kind)?!!(r.invite_id&&invIds&&invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&gameIds.has(r.game_id));
 function nbqNtfList(rows,me,gameIds,invIds,prof){return(rows||[]).filter(r=>nbqNtfOk(r,gameIds,invIds)).map(r=>nbqFromNotif(r,me,prof))}
 // 需要先补读球局的通知（球局不在内存里）
-const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
+const nbqNtfNeedGames=(rows,gameIds,invIds)=>(rows||[]).some(r=>/^avail_(hit|game)$/.test(r.kind||'')?!!(r.game_id&&!gameIds.has(r.game_id)):NBQ_INV_KINDS.has(r.kind)?!!(invIds&&r.invite_id&&!invIds.has(r.invite_id)):!!(NBQ_NTF_KINDS.has(r.kind)&&r.game_id&&!gameIds.has(r.game_id)));
 // 还没告诉服务器的已读（本地点开 / 全部已读后 read=true，synced 还不是 true）
 const nbqUnsyncedReads=list=>(list||[]).filter(n=>n.srv&&n.read&&!n.synced).map(n=>n.id);
 // 推送公钥 base64url → Uint8Array（pushManager.subscribe 要这种形式）
@@ -179,8 +186,9 @@ const NBQ_NET=NBQ_REAL?nbqNetMake({fetch:(u,o)=>fetch(u,o),base:'',build:NBQ_BUI
 const NBQ_FLOW_PROFILE_ON=nbqFF('NBQ_FLOW_PROFILE_ON',(()=>{try{return localStorage.getItem('nbq_ff_profile')!=='0'}catch(_){return true}})());
 const NP_LV=[['刚入门',1.5,'刚开始学，还在练基本功'],['能对拉',3,'能稳定对拉10个回合以上'],['能打比赛',5,'会发球，打过比赛']],   // 第三项 = 选中后显示的白话说明（不写 UTR 数字：两套自评口径没统一，#103）
   npLvHint=v=>{const x=NP_LV.find(a=>a[1]===v);return x?x[2]:''};
-const nbqOffPick=d=>d&&d.switches&&typeof d.switches==='object'?Object.keys(d.switches).filter(k=>/^off_[a-z0-9_]+$/.test(k)&&d.switches[k]===true).sort():null;
-async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{noauth:true});if(!r||!r.ok)return;const l=nbqOffPick(r.data);if(l)localStorage.setItem('nbq_off',JSON.stringify(l))}catch(_){}}
+// 固定键 maintenance 不在 = 服务器读不到库（回 200 空 switches），当没读到：已记的开放 / 熄灭都不动
+const nbqOffPick=(d,p='off')=>d&&d.switches&&typeof d.switches==='object'&&'maintenance' in d.switches?Object.keys(d.switches).filter(k=>/^(off|on)_[a-z0-9_]+$/.test(k)&&k.startsWith(p+'_')&&d.switches[k]===true).sort():null;
+async function nbqOffSync(net){try{const r=await net.get('/api/switches',null,{noauth:true});if(!r||!r.ok)return;for(const p of['off','on']){const l=nbqOffPick(r.data,p);if(l)localStorage.setItem('nbq_'+p,JSON.stringify(l))}}catch(_){}}
 if(NBQ_NET)nbqOffSync(NBQ_NET);
 // 登录保护（#732 2-6）：多标签刷新锁。所有者 2026-11-29 授权默认开（#864）；旧行为可在本机设 localStorage nbq_ff_loginsafe=0。出事远程关 off_loginsafe
 const NBQ_LOGINSAFE_ON=nbqFF('NBQ_LOGINSAFE_ON',(()=>{try{return localStorage.getItem('nbq_ff_loginsafe')!=='0'}catch(_){return true}})());
@@ -204,7 +212,7 @@ function nbqUpdShow(){if(NBQ_UPD.shown||typeof document==='undefined'||!document
 function nbqMaintShow(){if(typeof document==='undefined'||!document.body||document.getElementById('nbqMaint'))return;
   const d=document.createElement('div');d.id='nbqMaint';d.setAttribute('role','alert');
   d.style.cssText='position:fixed;inset:0;z-index:2147483002;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#F7F5EF;color:#1F2937;font:16px/24px system-ui,sans-serif';
-  d.innerHTML='<div style="font-size:44px">🎾</div><div style="font-weight:700;font-size:18px">系统维护中</div><div style="color:#6B7280">小毛在给球场补网，过几分钟再来看看</div><button type="button" style="border:0;border-radius:999px;padding:10px 24px;font:600 15px system-ui,sans-serif;color:#fff;background:#176B4D">重试</button>';
+  d.innerHTML='<div style="font-size:44px">🎾</div><div style="font-weight:700;font-size:18px">系统维护中</div><div style="color:#6B7280">系统维护中，请稍后再试</div><button type="button" style="border:0;border-radius:999px;padding:10px 24px;font:600 15px system-ui,sans-serif;color:#fff;background:#176B4D">重试</button>';
   d.querySelector('button').addEventListener('click',()=>location.reload());
   document.body.appendChild(d)}
 async function nbqUpdCheck(force){if(!NBQ_BUILD||NBQ_UPD.shown)return;const now=Date.now();if(!force&&now-NBQ_UPD.at<NBQ_UPD.gap)return;NBQ_UPD.at=now;
@@ -216,6 +224,7 @@ if(NBQ_BUILD&&typeof navigator!=='undefined'&&'serviceWorker'in navigator)naviga
 //   （原来读到一半退出，回来后 nbqApply 又把 ME 设回去，等于自动登录回上一个人；读通知时 ME 已空，ME.id 报错）
 let NBQ_EPOCH=0;
 function nbqClear(){NBQ_EPOCH++;if(typeof BUDDY!=='undefined')BUDDY={ok:false,list:[],incoming:[],outgoing:[]};   // 球友（#110）：退出 / 换人时清掉上一个人的
+  if(typeof momClear==='function')momClear();
   if(typeof nbqGrowthIn==='function')nbqGrowthIn(null,false);   // 手帐（#992）：退出 / 换人时清掉上一个人的
   Object.keys(USERS).forEach(k=>delete USERS[k]);GAMES.length=0;PARTS.length=0;if(Array.isArray(NOTIFS))NOTIFS.length=0;
   SERIES.length=0;INVITES.length=0;THREADS.length=0;MSGS.length=0;LASTREAD={};CXCUR=null;KUDOS.clear();ME=null}
@@ -226,25 +235,28 @@ function nbqApply(r){if(!r||!r.ok||!r.registered)return false;
   Object.keys(VEN).forEach(k=>delete VEN[k]);r.venues.forEach(v=>{VEN[v.id]=v});mineVen.forEach(v=>{VEN[v.id]=v});
   Object.keys(USERS).forEach(k=>delete USERS[k]);Object.assign(USERS,r.users);
   nbqLinkHold(r.games);GAMES.length=0;r.games.forEach(g=>GAMES.push(g));PARTS.length=0;r.parts.forEach(p=>PARTS.push(p));
-  ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);if(typeof nbqGrowthIn==='function')nbqGrowthIn(r.growth,gr0);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp();if(typeof a2pWxBar==='function')a2pWxBar()}return true}
+  NBQ_LIST='ok';ME=USERS[r.me];if(ME)ME.blocked=new Set(r.blocked||[]);if(ME&&r.after)nbqApplyAfter(r.after,ME.id);if(ME&&r.reports)nbqApplyReports(r.reports,ME.id,r.readAt);INVITES.length=0;(r.invites||[]).forEach(i=>INVITES.push(i));nbqInvVenues(VEN,INVITES,(ME&&ME.home_club_ids||[])[0]);if(typeof nbqMomentsIn==='function')nbqMomentsIn(r.moments);nbqBadgesIn(r.badges);if(typeof nbqRacketsIn==='function')nbqRacketsIn(ME,r.rackets,rk0);if(typeof nbqBuddiesIn==='function')nbqBuddiesIn(r.buddies);if(typeof nbqGrowthIn==='function')nbqGrowthIn(r.growth,gr0);nbqLinkKeep();nbqRenderSoon();if(!NBQ_STALE){nbqSnapSoon();if(typeof a2pConfirmInApp==='function')a2pConfirmInApp();if(typeof a2pWxBar==='function')a2pWxBar()}return true}
 
 // 我的举报（11-05）：处理中的举报以服务器为准（刷新 / 换设备后还认得出「已举报」）；读不到（null）时保持原样，不清空
-function nbqApplyReports(list,me){
-  REPORTS=REPORTS.filter(r=>r.reporter_id!==me);
+// since = 读取发出的时刻：那之后本机才提交成功的（不是上次读来的 srv 记录）、清单里又没有的，留着，别让旧清单盖掉
+function nbqApplyReports(list,me,since){
+  const late=since?REPORTS.filter(r=>r.reporter_id===me&&!r.id.startsWith('srv')&&r.created_at>=since&&!list.some(x=>x.target_type===r.target_type&&x.target_id===r.target_id)):[];
+  REPORTS=REPORTS.filter(r=>r.reporter_id!==me).concat(late);
   list.forEach(x=>{REPORTS.push({id:'srv'+x.target_type+x.target_id,reporter_id:me,target_type:x.target_type,target_id:x.target_id,reason:x.reason,note:null,via:null,ctx:null,source:'in_app',status:'open',created_at:nbqMs(x.created_at)||Date.now()})})}
 // 向服务器重读「我的举报」（真实模式）；读到返回 true，读不到返回 false 且不动本机记录
-async function nbqReportsPull(){if(!NBQ_NET||!ME)return false;const r=await NBQ_NET.get('/api/reports/mine');
-  if(!ME||!r.ok||!Array.isArray(r.data.reports))return false;nbqApplyReports(r.data.reports,ME.id);return true}
+async function nbqReportsPull(){if(!NBQ_NET||!ME)return false;const at=Date.now(),r=await NBQ_NET.get('/api/reports/mine');
+  if(!ME||!r.ok||!Array.isArray(r.data.reports))return false;nbqApplyReports(r.data.reports,ME.id,at);return true}
 // 赛后记录（第 6 轮 6d）：我的多遇到 / 少遇到 → OPIN；近 7 天的赛后感受 → AFTER（读不到时保持原样，不清空）
 function nbqApplyAfter(a,me){
   Object.keys(OPIN).forEach(k=>delete OPIN[k]);Object.keys(LESS_IV).forEach(k=>delete LESS_IV[k]);
   (a.prefs||[]).forEach(x=>{if(x.pref!=='more'&&x.pref!=='less')return;const k=me+'>'+x.target_id,at=nbqMs(x.updated_at)||Date.now();
-    OPIN[k]={v:x.pref,at,gid:x.game_id||null};if(x.pref==='less')LESS_IV[k]=[[at,Infinity]]});
+    OPIN[k]={v:x.pref,at,gid:x.game_id||null,reason:x.reason||null,mute:x.pref==='less'&&x.mute_dm!==false};if(OPIN[k].mute)LESS_IV[k]=[[at,Infinity]]});
   // 我给别人留的印象（守时 / 友善…）：以服务器为准，刷新后还在
   [...KUDOS.keys()].forEach(k=>{if(k.startsWith(me+'|'))KUDOS.delete(k)});
   (a.impressions||[]).forEach(x=>{const ks=(x.kinds||[]).filter(Boolean);if(ks.length)KUDOS.set(me+'|'+x.to_id+'|'+x.game_id,ks)});
   // 我反馈过谁没来 / 我对爽约反馈的申诉：以服务器为准
   Object.keys(NS).forEach(k=>{if(NS[k])NS[k].delete(me)});Object.keys(NS_APPEAL).forEach(k=>{if(k.endsWith('|'+me))delete NS_APPEAL[k]});
+  Object.keys(OPTOUT).forEach(k=>{if(k.startsWith(me+'|'))delete OPTOUT[k]});(a.optouts||[]).forEach(x=>{OPTOUT[me+'|'+x.game_id]=x.kind});
   (a.noshows||[]).forEach(x=>{const k=x.game_id+'|'+x.target_id;(NS[k]=NS[k]||new Set()).add(me)});
   (a.appeals||[]).forEach(x=>{NS_APPEAL[x.game_id+'|'+me]={reason:x.reason,at:nbqMs(x.created_at)||0,status:x.status||'pending'}});
   Object.keys(AFTER).forEach(k=>{if(k.endsWith('|'+me))delete AFTER[k]});
@@ -275,8 +287,12 @@ function nbqSnapLoad(){try{const s=SBA.on()&&SBA.session();const t=localStorage.
 // 快照画出来之后发现登录其实已失效 / 退出：回到未登录
 function nbqSnapDrop(){nbqSnapClear();if(NBQ_STALE){NBQ_STALE=false;nbqClear();if(typeof NBQ_NET!=='undefined'&&NBQ_NET)nbqBoot()}}
 // 启动（两端 seed() 之后调用）：真实模式先清掉演示数据；球场和公开球局不用登录，先读进来（新用户选 Home Club 要用球场）
-async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;
+// 公开球局读到没有（G1）：一局都没拿到时，读取中 / 失败不能写成「这天没有球局」。'ok' | 'wait' | 'fail'
+let NBQ_LIST='ok';
+const nbqListDown=()=>GAMES.length||NBQ_LIST==='ok'?'':NBQ_LIST;
+async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqClear();nbqSnapLoad();const ep=NBQ_EPOCH;if(!GAMES.length)NBQ_LIST='wait';
   const [v,pub]=await Promise.all([NBQ_NET.get('/api/venues',null,{anon:true}),nbqLoadPublic(NBQ_NET)]);
+  if(ep===NBQ_EPOCH){NBQ_LIST=pub.ok?'ok':'fail';if(ME&&!GAMES.length)render()}
   if(ME||ep!==NBQ_EPOCH)return;   // 读的时候已经登录进来了，以登录后读入的为准；又清空重读过的以后一次为准（否则公开球局读进两份）
   if(v.ok){Object.keys(VEN).forEach(k=>delete VEN[k]);(v.data.venues||[]).forEach(x=>{VEN[x.id]=nbqFromVenue(x)})}
   if(pub.ok){Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p))}
@@ -285,28 +301,33 @@ async function nbqBoot(){if(!NBQ_NET)return;nbqLinkWatch();nbqPushWatch();nbqCle
 //   公开列表里没有的（超过 100 场 / 开打超过 30 分钟）按分享码单独取；单独取来的那一局记在 NBQ_LINK.g，之后重读球局（nbqApply 整个替换）时补回去。
 //   未登录时取不到（女生局、私人局要登录才看得到）：先不算完，登录读入后再试一次
 //   读回来之前用户已经去别处：不盖上去，给可点的入口；看到过又自己关掉的：不再打开（0494，11-29）
-const NBQ_LINK={done:false,g:null,asked:false,w:null,old:false};
+const NBQ_LINK={done:false,g:null,asked:false,w:null,old:false,retry:false};
+// 按分享码取失败（断网 / 服务器忙）→ 记下，下次重读球局成功后再试（#1067：原来只有整页刷新才会再取）
+function nbqLinkRetry(){if(!NBQ_LINK.retry||NBQ_LINK.done)return;NBQ_LINK.retry=false;nbqLinkOpen()}
 const nbqLinkCode=()=>{if(typeof location==='undefined')return null;const m=location.hash.match(/#\/g\/(\w+)/)||location.pathname.match(/\/g\/(\w+)/);return m?m[1]:null};
 // 启动时就开始盯着用户去了哪；own / showing = 链接里这一局自己的画面
 function nbqLinkWatch(){const code=nbqLinkCode();if(!code||NBQ_LINK.w)return;const web=AN_BUILD!=='pwa',id=()=>(GAMES.find(x=>x.share_code===code)||{}).id;
   NBQ_LINK.w=lateWatch({own:v=>v===code||v===id(),showing:()=>{const i=id();return(web&&UI.landing===code)||(!!i&&(UI.detail===i||(web&&UI.sel===i)))}})}
-function nbqLinkKeep(){const g=NBQ_LINK.g;if(g&&!GAMES.some(x=>x.id===g.id)){const c={...g};GAMES.push(c);nbqCompose([c],PARTS,USERS)}}   // 放副本：nbqCompose 会往 filled 上累加
+function nbqLinkKeep(){if(typeof bdKeep==='function')bdKeep();const g=NBQ_LINK.g;if(g&&!GAMES.some(x=>x.id===g.id)){const c={...g};GAMES.push(c);nbqCompose([c],PARTS,USERS)}}   // 放副本：nbqCompose 会往 filled 上累加
 // 整页刷新后快照画着链接里这一局，最新列表里却没有它（只能按分享码单独取）：先留着旧的画着（不然重画时找不到球局报错），再去取新的（11-29）
 function nbqLinkHold(next){if(NBQ_LINK.done||NBQ_LINK.g)return;
   const code=nbqLinkCode(),o=code&&GAMES.find(x=>x.share_code===code);
   if(o&&!next.some(x=>x.id===o.id)){NBQ_LINK.g={...o,filled:(o.filled||0)-(o.unknown_n||0)};NBQ_LINK.old=true}}
 async function nbqLinkFresh(){const o=NBQ_LINK.g,ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/game',{code:o.share_code},ME?undefined:{noauth:true});
-  if(ep!==NBQ_EPOCH||!NBQ_LINK.old||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：旧的先留着，下次读完再试
+  if(ep!==NBQ_EPOCH||!NBQ_LINK.old)return;
+  if(!r.ok&&r.status!==404){NBQ_LINK.retry=true;return}   // 断网 / 服务器忙：旧的先留着，下次读完再试
   NBQ_LINK.old=false;NBQ_LINK.done=true;NBQ_LINK.g=r.ok&&r.data.game?nbqFromGame(r.data.game):null;
+  if(NBQ_LINK.g&&ME&&PARTS.some(p=>p.game_id===o.id&&p.user_id===ME.id)){nbqRenderSoon();return}   // 取回途中我提交了申请：列表里已是服务器的最新一份，别连我的记录一起换掉（#1067）
   [GAMES,PARTS].forEach(l=>{for(let i=l.length;i--;)if((l===GAMES?l[i].id:l[i].game_id)===o.id)l.splice(i,1)});
   if(NBQ_LINK.g){nbqLinkKeep();nbqRenderSoon();return}
+  if(document.querySelector(`#sheet.show [data-g="${o.id}"],#mbg.show [data-g="${o.id}"]`))typeof closeSheet==='function'?closeSheet():closeModal();   // 开着的是这一局的弹层（申请加入…）：收掉，不然点提交报错
   if(UI.sel===o.id)UI.sel=null;if(UI.landing===o.share_code)UI.landing=null;if(UI.detail===o.id)closeDetail();else nbqRenderSoon();toast('这场球局已结束或不公开')}
-async function nbqLinkOpen(){if(!NBQ_NET||NBQ_LINK.done||typeof location==='undefined')return;
+async function nbqLinkOpen(){if(NBQ_NET&&typeof bdBoot==='function')bdBoot();if(!NBQ_NET||NBQ_LINK.done||typeof location==='undefined')return;
   if(NBQ_LINK.old)return nbqLinkFresh();
   const code=nbqLinkCode();if(!code){NBQ_LINK.done=true;return}
   nbqLinkWatch();const w=NBQ_LINK.w,anon=!ME;let g=GAMES.find(x=>x.share_code===code);
   if(!g){const r=await NBQ_NET.get('/api/game',{code},anon?{noauth:true}:undefined);
-    if(NBQ_LINK.done||(!r.ok&&r.status!==404))return;   // 断网 / 服务器忙：留到下次读完再试
+    if(NBQ_LINK.done)return;if(!r.ok&&r.status!==404){NBQ_LINK.retry=true;return}   // 断网 / 服务器忙：留到下次读完再试
     if(r.ok&&r.data.game){NBQ_LINK.g=nbqFromGame(r.data.game);nbqLinkKeep();g=GAMES.find(x=>x.id===NBQ_LINK.g.id)}}
   if(!g){if(!anon){NBQ_LINK.done=true;toast('这场球局已结束或不公开');return}
     if(!NBQ_LINK.asked&&typeof openAuth==='function'){NBQ_LINK.asked=true;
@@ -316,7 +337,7 @@ async function nbqLinkOpen(){if(!NBQ_NET||NBQ_LINK.done||typeof location==='unde
   const open=()=>{const x=GAMES.find(x=>x.share_code===code);if(!x){toast('这场球局已结束或不公开');return}if(AN_BUILD==='pwa')openDetail(x.id,true);else{UI.landing=code;render()}};
   if(w.showing()){if(AN_BUILD!=='pwa')render();return}
   if(w.closed)return;
-  if(lateBusy(w))lateChip('链接里的球局在这儿',()=>{sbaDropLayers();open()});else open()}   // 点入口时开着的弹层 / 弹窗先全收掉，球局不能画在底下
+  if(lateBusy(w))lateChip('链接中的球局',()=>{sbaDropLayers();open()});else open()}   // 点入口时开着的弹层 / 弹窗先全收掉，球局不能画在底下
 // 登录后进入：{st:'ok'} 已有资料并读入 · {st:'new'} 新号码还没资料 · {st:'error',code} · {st:'gone'} 读取途中退出了（什么都不做）
 async function nbqEnter(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);
   if(ep!==NBQ_EPOCH)return{st:'gone'};   // 读取途中退出 / 换了人：不再套用（#202）
@@ -352,15 +373,15 @@ async function nbqNpDone(n,o){   // o.pact：整页 v3 小字里给用户看过�
 
 /* ---- 球局写操作（4b）：先调接口，成功后重新读入「我的球局 + 公开球局」，以服务器为准；失败提示错误码并同步一次 ---- */
 // 重新读入（保持登录；读不到就保留现有数据）
-async function nbqRefresh(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);if(ep!==NBQ_EPOCH)return false;if(r.ok&&r.registered){NBQ_STALE=false;NBQ_FRESH_AT=Date.now();nbqApply(r);return true}return false}
+async function nbqRefresh(){const ep=NBQ_EPOCH,r=await nbqLoadAll(NBQ_NET);if(ep!==NBQ_EPOCH)return false;if(r.ok&&r.registered){NBQ_STALE=false;NBQ_FRESH_AT=Date.now();nbqApply(r);nbqLinkRetry();return true}return false}
 // 球局列表保持新鲜（11-14 真机反馈）：放到主屏幕的 App 从后台回来不会重新载入页面，以前只在「有新通知」时才重读球局，
 //   别人新发布的球局要手动刷新才看得到。现在回到前台 / 网络恢复 / 每 2 分钟重读一次（距上次不到 1 分钟就不读）；未登录读公开球局。正在输入时不重画
 let NBQ_FRESH_AT=Date.now();
 async function nbqFresh(force){if(!NBQ_NET||typeof document==='undefined'||document.visibilityState!=='visible')return false;
   if(!force&&Date.now()-NBQ_FRESH_AT<60000)return false;NBQ_FRESH_AT=Date.now();
   if(ME)return nbqRefresh();
-  const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;
-  GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();return true}
+  const ep=NBQ_EPOCH,pub=await nbqLoadPublic(NBQ_NET);if(ep!==NBQ_EPOCH||ME||!pub.ok)return false;NBQ_LIST='ok';
+  GAMES.length=0;PARTS.length=0;Object.assign(USERS,pub.users);pub.games.forEach(g=>GAMES.push(g));pub.parts.forEach(p=>PARTS.push(p));nbqLinkKeep();nbqRenderSoon();nbqLinkRetry();return true}
 if(typeof document!=='undefined'&&NBQ_NET){document.addEventListener('visibilitychange',()=>{nbqFresh()});addEventListener('pageshow',()=>{nbqFresh()});addEventListener('online',()=>{nbqFresh()});setInterval(()=>{nbqFresh()},120000)}
 /* 跨天刷新（#997）：主屏 App 从后台回来不会重新载入，NOW / T0 要跟着走。界面里存的「距今天几天」（日期条、发局 / 邀约表单、邀约）一起挪，指向的日期不变；
    挪成负数 = 已过期，提交时照常提示「这个时间已经过了」。正在输入时只更新 NOW，T0、偏移和画面整体推迟到下一次检查（只挪数不重画，点日期按钮会差一天） */
@@ -408,13 +429,15 @@ function nbqSaveCard(){if(!nbqOn()||!ME)return;
 const CLUB_MAX=3;
 const nbqSetClubs=async ids=>nbqNoCustom(ids)?null:nbqWrite('clubs',n=>n.put('/api/me/clubs',{venue_ids:[...new Set(ids)].slice(0,CLUB_MAX)}));
 const nbqApplyReq=(id,msg,eta)=>nbqWrite('apply'+id,n=>n.post('/api/games/'+id+'/requests',{message:msg||'',...(eta?{eta}:{})}),nbqSay('apply'));
-const nbqJoin=id=>nbqWrite('join'+id,n=>n.post('/api/games/'+id+'/join'),nbqSay('join'));
+const nbqJoin=id=>nbqWrite('join'+id,n=>{const b=typeof nbqBoardOf==='function'?nbqBoardOf(id):null;return b?n.post('/api/board/'+b+'/join',{game_id:id}):n.post('/api/games/'+id+'/join')},nbqSay('join'));
 const nbqLeave=id=>nbqWrite('leave'+id,n=>n.del('/api/games/'+id+'/requests/me'),nbqSay('leave'));
+const nbqRemove=(id,uid)=>nbqWrite('rm'+id+uid,n=>n.post('/api/games/'+id+'/players/'+uid+'/remove'),nbqSay('apply'));
 const nbqCancel=id=>nbqWrite('cancel'+id,n=>n.post('/api/games/'+id+'/cancel'),nbqSay('cancel'));
 const nbqApprove=(id,uid)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/approve'));
 // 婉拒原因：前台的 full / friends → known，level → level，next / 其他 → pass（后端只有 known | level | pass）
 const nbqReason=r=>({full:'known',friends:'known',known:'known',level:'level'})[r]||'pass';
-const nbqDecline=(id,uid,reason,note)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/decline',{reason:nbqReason(reason),note:(note||'').slice(0,30)}));
+// 12-24：要等服务器回话加整页重读，浮「发送中…」胶囊（婉拒弹层 0330 成功才关；用户真机：原来约 1 秒没反应）
+const nbqDecline=(id,uid,reason,note)=>nbqWrite('dec'+id+uid,n=>n.post('/api/games/'+id+'/requests/'+uid+'/decline',{reason:nbqReason(reason),note:(note||'').slice(0,30)}),nbqSay('apply'));
 // 发局：前台表单 → 接口参数。每周重复（rep）和「约满后不再公开」（hide）后端还没有，真实模式先不带
 function nbqCreateBody(f){return{venue_id:f.venue_id,starts_at:dayAt(f.o,f.t).toISOString(),duration_min:f.dur,game_type:f.type,utr_min:f.mn,utr_max:f.mx,
   note:(f.note||'').trim().slice(0,60),tags:[...f.tags],join_mode:ugMode(f),filled:f.type==='doubles'?3-f.miss:0}}
@@ -432,6 +455,11 @@ function nbqNoCustom(ids){if(!(ids||[]).some(nbqIsCustom))return false;toast('�
 async function nbqCreate(f){if(nbqNoCustom([f.venue_id]))return null;const b=nbqCreateBody(f);   // 断网后再点「发布」沿用同一个 key：不会建出两局（#276）；key 在 nbqWrite 放行后才取，被「发送中」拦下的点击不动槽位
   const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',b),r=await n.post('/api/games',b,{idem:k});NBQ_IDEM.done('create',r);return r},nbqSay('publish'));return d&&d.id||null}
 
+// 本周球局单（#2125 ③）：多选日期整批发，服务器一场不合格整批回滚（detail = n<第几场>）
+async function nbqCreateBatch(f,days){if(nbqNoCustom([f.venue_id]))return null;const body={games:days.map(o=>nbqCreateBody({...f,o}))};let fail=null;
+  const d=await nbqWrite('create',async n=>{const k=NBQ_IDEM.key('create',body),r=await n.post('/api/games/batch',body,{idem:k});NBQ_IDEM.done('create',r);if(!r.ok)fail=r;return r},nbqSay('publish'));
+  const m=fail&&/^n(\d)$/.exec(fail.detail||'');if(fail)toast(`${m?ngMD(days[+m[1]])+' 那场发不了：':''}${apiErrText(fail.code)}。这次一场都没发`);
+  return d}
 /* ---- 邀约写操作（第 6 轮）：先调接口，成功后重读（以服务器为准）；失败提示错误码，邀约卡 / 表单留在原处 ---- */
 const nbqInvVen=id=>{const v=VEN[id];return v&&v.custom?{venue_name:v.name}:{venue_id:id}};   // 自填场地只传名字
 const nbqInvTimes=p=>({starts_at:dayAt(p.o,p.t).toISOString(),ends_at:dayAt(p.o,p.e).toISOString()});
@@ -463,10 +491,10 @@ async function nbqKudosAll(gid,uids){if(NBQ_STALE){toast('正在更新数据，�
   try{for(const u of uids){const r=await NBQ_NET.post('/api/players/'+u+'/kudos',{game_id:gid});if(!r.ok&&r.code!=='login_required'){toast(apiErrText(r.code));break}}await nbqRefresh();return true}finally{NBQ_BUSY.delete(k)}}
 // 反馈「TA 没来」（可撤回）/ 被反馈后申诉：先调接口，成功后重读；对方是否收到通知由服务器按规则决定，前台不再本地造通知
 async function nbqNoshow(gid,uid,on){const d=await nbqWrite('ns'+gid+uid,n=>on?n.post('/api/games/'+gid+'/noshow',{target_id:uid}):n.del('/api/games/'+gid+'/noshow',{target_id:uid}));
-  if(d)track(on?'noshow_report':'noshow_undo',{game_id:gid,target_uid:uid});return !!d}
-async function nbqNoshowAppeal(gid,reason){const d=await nbqWrite('nsa'+gid,n=>n.post('/api/games/'+gid+'/appeal',{reason}));if(d)track('noshow_appeal',{game_id:gid,reason});return !!d}
+  if(d)track(on?'noshow_report':'noshow_undo',{game_id:gid,target_uid:uid});return d}
+async function nbqNoshowAppeal(gid,reason,note){const d=await nbqWrite('nsa'+gid,n=>n.post('/api/games/'+gid+'/appeal',{reason,note}));if(d)track('noshow_appeal',{game_id:gid,reason});return !!d}
 async function nbqRecapDone(gid){return !!(await nbqRecap(gid,{done:true},gid+'done'))}
-async function nbqPrefSet(uid,v){const d=await nbqWrite('pref'+uid,n=>n.put('/api/players/'+uid+'/pref',{pref:v}));return !!d}
+async function nbqPrefSet(uid,v,opt){const d=await nbqWrite('pref'+uid,n=>n.put('/api/players/'+uid+'/pref',{pref:v,...opt}));return !!d}
 
 
 /* ---- 屏蔽 / 举报（第 6 轮 6c）：先调接口，成功才改页面；屏蔽名单登录时读入，刷新不丢 ---- */
@@ -496,33 +524,42 @@ async function nbqPullThreads(){if(!NBQ_NET||!ME)return false;const ep=NBQ_EPOCH
     if(ph&&!MSGS.some(m=>m.tid===t.id&&!m.ph&&m.at>=ph.at)){MSGS.push(ph);if(CXCUR!==t.id)LASTREAD[me+'|'+t.id]=t.unread?ph.at-1:ph.at}});
   return before!==sig()}
 // 读一个会话的消息（最近 50 条），换掉占位；返回有没有新消息
-async function nbqLoadMsgs(t){const ep=NBQ_EPOCH,r=await NBQ_NET.get('/api/threads/'+t.id+'/messages');if(ep!==NBQ_EPOCH||!r.ok)return false;
-  const list=r.data.messages||[];await nbqMissingUsers(list.map(m=>m.sender_id));if(ep!==NBQ_EPOCH)return false;
+async function nbqLoadMsgs(t){const ep=NBQ_EPOCH,old=new Set(MSGS.filter(m=>m.tid===t.id).map(m=>m.id)),r=await NBQ_NET.get('/api/threads/'+t.id+'/messages?sys=1');if(ep!==NBQ_EPOCH||!r.ok)return false;
+  const list=r.data.messages||[];await nbqMissingUsers(list.flatMap(m=>[m.sender_id,m.sys_user]).filter(Boolean));if(ep!==NBQ_EPOCH)return false;
   const had=MSGS.filter(m=>m.tid===t.id&&!m.ph).length;
+  const sent=MSGS.filter(m=>m.tid===t.id&&m.id&&!old.has(m.id)&&!list.some(x=>x.id===m.id));   // 读的途中刚发出去的，这份返回里还没有
   for(let i=MSGS.length-1;i>=0;i--)if(MSGS[i].tid===t.id)MSGS.splice(i,1);
-  list.forEach(m=>MSGS.push(nbqFromMsg(m,t.id)));return list.length!==had}
-// 点开会话：本地临时会话先在服务器建好（私信 / 球局群聊），再读消息、标已读、画出来
+  list.forEach(m=>MSGS.push(nbqFromMsg(m,t.id)));MSGS.push(...sent);return list.length!==had}
+const nbqReadDraw=id=>{NBQ_NET.post('/api/threads/'+id+'/read');cxDraw(id)};
+// 先画后取（#1630 第 2 项）：用内存里的消息先开弹层，读回来原地补。读完前就离开的：仍算未读、不弹回
+async function nbqDrawThenLoad(t){const k=ME.id+'|'+t.id,prev=LASTREAD[k];cxDraw(t.id);await nbqLoadMsgs(t);if(!ME)return;
+  if(!cxOn(t.id)){LASTREAD[k]=prev;cxSync();return}
+  nbqReadDraw(t.id)}
+// 点开会话：服务器上已有的先画后取；本地临时会话先在服务器建好（私信 / 球局群聊），再读消息、标已读、画出来
 let NBQ_CX_N=0,NBQ_CX_W=null;   // 最后一次点开的是第几次；监视器只留一个（旧的那次本来就作废）
 async function nbqThreadOpen(tid){let t=THREADS.find(x=>x.id===tid);if(!t)return;
+  if(!t.tmp){++NBQ_CX_N;return nbqDrawThenLoad(t)}   // 同时作废还在建临时会话的那次
   // 等返回期间用户点了别的会话 / 关了弹层 / 换了页：不再画出来、不标已读（#1021）
-  const n=++NBQ_CX_N,from=CXCUR,tab=UI.tab,up=()=>!!document.querySelector('#sbg.show,#mbg.show,#pop.show'),had=up(),w=NBQ_CX_W||(NBQ_CX_W=lateWatch());lateReset(w);
+  const n=++NBQ_CX_N,from=CXCUR,up=()=>!!document.querySelector('#sbg.show,#mbg.show,#pop.show'),had=up(),w=NBQ_CX_W||(NBQ_CX_W=lateWatch());lateReset(w);
   if(t.tmp){const r=await NBQ_NET.post('/api/threads',t.type==='dm'?{user_id:cxOther(t)}:{game_id:t.game_id});
     if(!r.ok){toast(apiErrText(r.code));return}
     const ex=THREADS.find(x=>x.id===r.data.id&&x!==t);if(ex){THREADS.splice(THREADS.indexOf(t),1);t=ex}else{t.id=r.data.id;delete t.tmp;t.srv=true}}
   await nbqLoadMsgs(t);if(!ME)return;
-  if(n!==NBQ_CX_N||CXCUR!==from||UI.tab!==tab||(had&&!up())||lateBusy(w)){cxSync();return}   // 页签单独比：lateBusy 不把回首页算离开
-  NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
+  if(n!==NBQ_CX_N||CXCUR!==from||(had&&!up())||lateBusy(w)){cxSync();return}
+  nbqReadDraw(t.id)}
 async function nbqSendMsg(t,text,typed){const k='msg'+t.id;if(NBQ_BUSY.has(k))return;NBQ_BUSY.add(k);
   const b={body:text},ik=NBQ_IDEM.key(k,b);   // 断网后再点「发送」沿用同一个 key：不会发出两条（#276）
   try{const r=await NBQ_NET.post('/api/threads/'+t.id+'/messages',b,{idem:ik});NBQ_IDEM.done(k,r);
     if(!ME)return;if(!r.ok){if(r.code!=='login_required')toast(apiErrText(r.code));return}   // 没发出去：输入框里的字留着
     MSGS.push({tid:t.id,from:ME.id,text,at:Date.now(),id:r.data.id});
     if(cxOn(t.id)){cxDraw(t.id);if(typed)cxClear(t.id,text)}else cxSync();   // 发送途中换了会话 / 关了聊天：不切回去（#1021）
-    track('chat_send',{type:t.type,quick:QUICK.includes(text)})}
+    track('chat_send',{type:t.type,quick:cxQuickList(t).includes(text)})}
   finally{NBQ_BUSY.delete(k)}}
 // 开着会话时读新消息；有新的就原地刷新（cxDraw 不动输入框）。返回时已换会话 / 关了聊天：只更新列表，不标已读（#1021）
 async function nbqChatLive(){if(!NBQ_NET||!ME||!CXCUR||document.visibilityState!=='visible')return;const t=THREADS.find(x=>x.id===CXCUR);if(!t||t.tmp||!cxOn(t.id))return;
-  if(!await nbqLoadMsgs(t)||!ME)return;if(!cxOn(t.id)){cxSync();return}
+  if(!await nbqLoadMsgs(t)){   // 没有新消息：标题行可能过期（对方定了场地 / 改了时间，数据已刷新但开着的聊天没重画）
+    const b=ME&&cxOn(t.id)&&(t.type==='dm'||GAMES.some(g=>g.id===t.game_id))&&document.querySelector(`.cx-th[data-t="${t.id}"] .cx-hd b`);if(b&&b.textContent!==cxTitle(t))cxPatch(t);return}
+  if(!ME)return;if(!cxOn(t.id)){cxSync();return}
   NBQ_NET.post('/api/threads/'+t.id+'/read');cxDraw(t.id)}
 
 /* ---- 通知（第 5 轮）：列表 / 未读 / 已读同步、推送订阅、埋点上报 ---- */
@@ -609,22 +646,23 @@ let NBQ_PUSH_W=null;
 const nbqPushLate=chat=>lateWatch({own:v=>!chat&&v==='notif'});   // 通知类推送的目标就是通知页，自己走过去不算离开
 function nbqPushWatch(){if((NBQ_PUSH_N||NBQ_PUSH_T)&&!NBQ_PUSH_W)NBQ_PUSH_W=nbqPushLate(NBQ_PUSH_T)}   // 启动时就开始盯（nbqBoot）
 // 带 ?n= 冷启动、本机快照里有这条时，anBoot（shared 0400）先打开它的去处：本流程自己开的，不算用户换页；要先重读的（申请）期间换过页就给入口
-function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){lateChip('新通知在这儿',()=>{sbaDropLayers();open()});return}open();if(w)lateReset(w)}
+function nbqPushOwn(open){const w=NBQ_PUSH_W;if(!ME)return;if(w&&lateBusy(w)){lateChip('新通知',()=>{sbaDropLayers();open()});return}open();if(w)lateReset(w)}
 const nbqPushShut=()=>{try{closeSheet&&closeSheet()}catch(e){}try{UI.detail&&closeDetail&&closeDetail()}catch(e){}};
 // 打开推送指向的会话：先读会话列表（会话可能是刚建的）和消息，找不到就算了；w 不传 = 从现在算起
-async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;w=w||nbqPushLate(true);const tab=UI.tab;
-  if(!THREADS.some(t=>t.id===tid))await nbqPullThreads();
-  const t=THREADS.find(t=>t.id===tid);if(!t)return false;
-  await nbqLoadMsgs(t);if(!ME)return false;
-  if(lateBusy(w)||UI.tab!==tab)lateChip('新消息在这儿',()=>{sbaDropLayers();openThread(tid)});   // 页签单独比（lateBusy 不把回首页算离开）；点入口：弹层 / 弹窗 / 详情全收掉
+async function nbqOpenThreadFromPush(tid,w){if(!NBQ_NET||!ME||!tid)return false;if(!w)perfStart('push_warm',tid);w=w||nbqPushLate(true);
+  let t=THREADS.find(t=>t.id===tid);
+  if(t&&!lateBusy(w)){if(!cxOn(tid))nbqPushShut();await nbqDrawThenLoad(t);return true}
+  if(t)await nbqLoadMsgs(t);else await Promise.all([nbqPullThreads(),nbqLoadMsgs({id:tid})]);   // 会话号已知：列表和消息一起读
+  t=THREADS.find(t=>t.id===tid);if(!ME)return false;
+  if(!t){toast('消息加载失败，请在「消息」中查看');return false}   // 会话读不到（网络 / 接口失败）：点了推送不能毫无反应（#1067）
+  if(lateBusy(w))lateChip('新消息',()=>{sbaDropLayers();openThread(tid)});   // 点入口：弹层 / 弹窗 / 详情全收掉
   else{if(!cxOn(tid))nbqPushShut();NBQ_NET.post('/api/threads/'+tid+'/read');cxDraw(tid)}   // 正开着这个会话就别收弹层：打到一半的草稿会没（#1067）
   return true}
 let NBQ_PUSH_T_DONE=false;
 function nbqOpenFromPush(force,w){if(!ME||(!force&&(NBQ_PUSH_DONE||!NBQ_PUSH_N)))return;
   if(!force)w=NBQ_PUSH_W;
-  if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;nbqOpenThreadFromPush(NBQ_PUSH_T,w);return}   // 新消息的推送：去会话，不去通知页
+  if(NBQ_PUSH_T&&!NBQ_PUSH_T_DONE){NBQ_PUSH_T_DONE=true;NBQ_PUSH_DONE=true;perfStart('push_cold',NBQ_PUSH_T,0);nbqOpenThreadFromPush(NBQ_PUSH_T,w||nbqPushLate(true));return}   // 新消息的推送：去会话，不去通知页
   NBQ_PUSH_DONE=true;
-  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&(lateBusy(w)||(w.tab&&UI.tab!==w.tab&&UI.tab!=='notif')))lateChip('新通知在这儿',()=>{sbaDropLayers();open()});else open()}}
+  if(typeof go==='function'&&typeof UI!=='undefined'&&typeof NR_PLAT!=='undefined'&&NR_PLAT==='mobile'){const open=()=>{nbqPushShut();UI.msgTab='ntf';go('notif')};if(w&&lateBusy(w))lateChip('新通知',()=>{sbaDropLayers();open()});else open()}}
 // 页面已经开着时点推送：Service Worker 不再让页面整个重新加载（会闪过入口页、发现页），而是发一条消息过来，这里读新通知再切到通知页
-//   w.tab：lateBusy 不把回首页算离开，页签单独比；冷启动那条不记（anBoot 会自己切页）
-if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}const w=nbqPushLate();w.tab=UI.tab;nbqPullNotifs().then(()=>nbqOpenFromPush(true,w))});
+if(NBQ_NET&&'serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='nbq_open_notif')return;if(e.data.kind==='chat'&&e.data.thread_id){nbqOpenThreadFromPush(e.data.thread_id);return}const w=nbqPushLate();nbqPullNotifs().then(()=>nbqOpenFromPush(true,w,e.data.notif_id))});

@@ -1,7 +1,7 @@
 // 我的球拍（#60 / #389 PR2b，ADR 0014）：真实模式（nanbanqiu.app + 假 Supabase + 有状态的假 /api），两端都点真实按钮走一遍入口清单：
 //   添加（搜索 / 品牌 → 系列，点到系列就保存）· 其他系列 · 其他品牌 · 编辑 · 设为主力 · 删除（要确认）—— 每次都断言 PUT 的内容、页面（DOM）和「清空内存 → 重读 → 还在」；
 //   库（GET /api/rackets/lib）读不到 / 数据不对 → 内置兜底（发旧形状）；老行（brand_id 空）回退读 brand / series；昵称这一版不显示、编辑时原样带着；
-//   刷新：先画快照里的球拍；读失败：保留原来的、不许改；保存失败：页面不变 + 有提示；当场校验不发请求；开关关着：不显示、不读接口；退出登录：清掉；
+//   刷新：先画快照里的球拍；读失败：保留原来的、不许改；保存失败：页面不变 + 有提示；当场校验不发请求；退出登录：清掉；
 //   4 个埋点（racket_picker_open / racket_brand_pick / racket_save / racket_invalid）props 与字典一致、不含手写文字。
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
@@ -14,13 +14,12 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
   mk(3, 'Babolat', [[7, 'Pure Drive', ['pd']], [8, '其他系列']]), mk(4, XSS, [[9, 'Bad'], [10, '其他系列']])];
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [false, false], [true, true]]) {
+  for (const f of ['南伴球_PWA.html', '南伴球_Web.html']) for (const [on, me2] of [[true, false], [true, true]]) {
     if (me2 && f.includes('Web')) continue;   // 「我的」页重排（ADR 0027）Web 主从还没做
     const W = f.includes('Web'), tag = s => `${W ? 'Web' : 'PWA'}${me2 ? '（我的页重排）' : on ? '' : '（开关关）'} ${s}`;
     const ctx = await b.newContext({ viewport: W ? { width: 1360, height: 860 } : { width: 390, height: 844 } });
     await ctx.addInitScript(()=>{try{localStorage.setItem('nbq_ff_me2','0')}catch(_){}});   // 本测试查的是旧版「我的」页（新版默认开，见 pwa_me / web_me 的开关开段）
     const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join('|')));
-    await pg.addInitScript(v => { try { localStorage.setItem('nbq_ff_rackets', v) } catch (_) { } }, on ? '1' : '0');
     if (me2) await pg.addInitScript(() => { try { localStorage.setItem('nbq_ff_me2', '1') } catch (_) { } });
     await pg.addInitScript(() => { window.AN_LOG = [] });
     const S = { me: { id: ME, member_no: 1288, nickname: 'Sam', last_initial: 'L', utr: 5, utr_estimated: false, avatar_kind: 'letter', avatar_animal: null, avatar_color: 'paper', card_theme: 'court', created_at: new Date().toISOString(), gender: null, club_ids: [], pact_accepted_at: new Date().toISOString() },
@@ -70,10 +69,6 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     await pg.goto('https://nanbanqiu.app/'); await pg.settle(600); await login(); await toMe(); await pg.settle(300);
     if (me2) {   // ADR 0027 P2：球拍进「我的」页一行（右值 n/3），旧「我的球拍」大卡整块不再出
       T(tag('球拍行：右值 1/3（主力一把），旧球拍大卡不出'), await until(async () => await pg.evaluate(() => { const r = document.querySelector('#meBody .me2-row[data-a="me2Rk"]'); return !!r && /1\/3/.test(r.textContent) && !document.querySelector('.rk') })), await pg.evaluate(() => document.querySelector('#meBody .me2-row[data-a="me2Rk"]')?.outerHTML));
-      T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
-    if (!on) {
-      T(tag('不读 /api/me/rackets'), S.rkGets === 0, S.log);
-      T(tag('个人页没有「我的球拍」'), await pg.evaluate(() => !document.querySelector('.rk') && !!document.querySelector(typeof DEV !== 'undefined' ? '#meBody .group' : '.card')));
       T(tag('无脚本错误'), errs.length === 0, errs); await ctx.close(); continue }
 
     // —— 读入：老行（brand_id 空）回退读 brand / series 列；主力大卡 + 空槽
@@ -174,8 +169,9 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     await tap('.rk [data-a="rkSlot"][data-i="2"]'); await pg.settle(200); await tap('[data-a="rkDel"]'); await pg.settle(200);
     S.putFail = 'invalid'; await tap('[data-a="rkDelOk"]'); await pg.settle(900);
     T(tag('保存失败：发了请求、页面不变、有提示'), putN() === n2 + 1 && (await tiles()).includes('Pro Staff 98') && await pg.evaluate(() => { const t = document.querySelector('#toast'); return !!t && t.textContent.trim().length > 0 }), await tiles());
+    await until(() => pg.evaluate(() => !NBQ_BUSY.has('rackets')));   // 失败后还要重读一遍才解除忙碌；太早点第二次会被挡掉（#1280）
     S.putFail = null; await tap('[data-a="rkDelOk"]'); await until(async () => !(await tiles()).includes('Pro Staff 98'));
-    T(tag('确认删除：PUT 少一把'), lastPut().rackets.length === 2, lastPut());
+    T(tag('确认删除：PUT 少一把'), putN() === n2 + 2 && lastPut().rackets.length === 2, [putN() - n2, lastPut()]);
     T(tag('删除：清空内存 → 重读 → 还在'), await reread() === '*Speed/Head Blade/Wilson +', await tiles());
 
     // —— 其他品牌：一个输入框，发旧形状 {brand:null, series}
@@ -206,7 +202,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
     const keep = await tiles(); S.getFail = true; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
     T(tag('重读失败：保留原来的'), await tiles() === keep, await tiles());
     const n3 = putN(); await pg.evaluate(async () => { ME.rackets = undefined; await nbqRefresh() }); await pg.settle(300);
-    T(tag('从没读到：显示「断线了」，没有球拍行'), await pg.evaluate(() => !document.querySelector('.rk .rk-row') && /断线了/.test(document.querySelector('.rk-off').textContent)));
+    T(tag('从没读到：显示「加载失败」，没有球拍行'), await pg.evaluate(() => !document.querySelector('.rk .rk-row') && /球拍加载失败/.test(document.querySelector('.rk-off').textContent)));
     await pg.evaluate(() => rkAct({ dataset: { a: 'rkSlot', i: '0' } })); await pg.settle(200);
     T(tag('从没读到：点不开、不发写请求'), putN() === n3 && !(await sheetOpen()));
     S.getFail = false; await pg.evaluate(() => nbqRefresh()); await pg.settle(300);
@@ -214,7 +210,7 @@ const LIB = [mk(1, 'Head', [[1, 'Speed'], [2, 'Radical'], [3, '其他系列']]),
 
     // —— 刷新：先画快照里的（服务器慢也不闪空槽），读完以服务器为准
     await pg.settle(1200); S.slowMe = 2500; S.rk = [{ brand: 'Yonex', series: 'EZONE' }, { brand: 'Head', series: 'Speed' }, { brand: 'Dunlop', series: 'CX' }];
-    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.settle(150);
+    await pg.reload(); await pg.waitForFunction(() => typeof ME !== 'undefined' && !!ME, null, { timeout: 5000 }).catch(e => { throw new Error('登录后等 ME 就绪超时（不吞超时，R003）：' + e.message) }); await toMe(); await pg.waitForTimeout(150);   // 要看「数据还没回来」的画面：不能用 settle（会等在途请求）
     T(tag('刷新：还没读回来时先画快照里的球拍（不闪空槽）'), await tiles() === keep, await tiles());
     await until(async () => (await tiles()).includes('Dunlop'), 40);
     T(tag('刷新：读回来后换成服务器上的（换设备改过的也在），满 3 把没有空槽'), await tiles() === '*EZONE/Yonex Speed/Head CX/Dunlop', await tiles()); S.slowMe = 0;

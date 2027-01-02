@@ -2,6 +2,7 @@
 //   接口层（路径 / 校验 / 不覆盖 / 假 R2）在 tests/unit/sb_photo_put.mjs；这里在真实 PostgreSQL 上以前台身份调用。
 import fs from 'fs'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -26,7 +27,7 @@ try {
   // ---------- 规则与开关 ----------
   const rules = (await q(`select rule, grp, win::text, max_hits, per_key, code, enabled from rate_rules where grp = 'sb_photo' order by rule`)).rows;
   T('两条频率规则：每小时 30 张 / 每天 100 张，按人计，默认启用', JSON.stringify(rules.map(r => [r.rule, r.win, r.max_hits, r.code, r.per_key, r.enabled])) === JSON.stringify([['sb_photo_day', '24:00:00', 100, 'photo_daily_limit', false, true], ['sb_photo_hour', '01:00:00', 30, 'photo_hourly_limit', false, true]]), rules);
-  T('app_switches 第四行 photos_paused，默认关', (await one(`select is_on from app_switches where key = 'photos_paused'`))?.is_on === false && +(await one('select count(*) from app_switches')).count === 4);
+  T('app_switches 第四行 photos_paused，默认关', (await one(`select is_on from app_switches where key = 'photos_paused'`))?.is_on === false && +(await one(`select count(*) from app_switches where key !~ '^off_'`)).count === 4);
   T('app_switches_get 公开读含 photos_paused: false', (await one('select app_switches_get() j')).j.photos_paused === false);
 
   // ---------- 账号状态：同 nbq_sb_gate（停用 / 封禁 / 注销不能传，待核实 / 受限可以） ----------
@@ -59,9 +60,10 @@ try {
 
   // ---------- 迁移文件：可重复执行，且和 schema.sql 里的段落一致 ----------
   const mig = fs.readFileSync(path.join(DIR, 'server/migrations/20261124_sb_photo_upload.sql'), 'utf8');
+  await pool.query(`delete from app_switches where key ~ '^off_'`);   // 之后的迁移放宽了键约束并可带 off_* 行，重跑这个旧迁移前先清掉
   const cl = await pool.connect(); let again = null; try { await cl.query(mig); await cl.query(mig) } catch (e) { again = e.message } finally { cl.release() }
   T('迁移再执行两遍：没有报错', again === null, again);
-  T('再执行后规则仍是 2 条、开关仍是 4 行', +(await one(`select count(*) from rate_rules where grp = 'sb_photo'`)).count === 2 && +(await one('select count(*) from app_switches')).count === 4);
-  T('schema.sql 里含这个迁移的完整内容（db-parity 用）', fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8').includes(mig.trim()));
+  T('再执行后规则仍是 2 条、开关仍是 4 行', +(await one(`select count(*) from rate_rules where grp = 'sb_photo'`)).count === 2 && +(await one(`select count(*) from app_switches where key !~ '^off_'`)).count === 4);
+  T('schema.sql 里含这个迁移的完整内容（db-parity 用）', readSchema(DIR).includes(mig.trim()));
 } catch (e) { fail++; console.log('FAIL 未捕获的错误', e && e.stack || e) } finally { if (pool) await pool.end().catch(() => { }); c.stop && c.stop() }
 console.log(`sb_photo: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

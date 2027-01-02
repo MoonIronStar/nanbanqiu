@@ -13,18 +13,21 @@ set -u
 #   取不到改动记录就退回头提交时间（原规则，更严）；_bundle.sql 是生成文件（ADR 0011）不算。放在这里而不是新脚本：tools 脚本数有上限（ADR 0012）
 if [ "${1:-}" = --db-parity ]; then
   SHA="${2:?用法：bash tools/merge_drift.sh --db-parity <PR 提交号>}"; R=$(node "$(dirname "$0")/lib/repo.mjs"); cd "$(dirname "$0")/.."
-  T=$(git log -1 --format=%cI "$SHA" -- schema.sql server/migrations ':!server/migrations/_bundle.sql' 2>/dev/null); [ -n "$T" ] || T=$(git show -s --format=%cI "$SHA" 2>/dev/null)
+  T=$(git log -1 --format=%cI "$SHA" -- schema.sql schema.d server/migrations ':!server/migrations/_bundle.sql' 2>/dev/null); [ -n "$T" ] || T=$(git show -s --format=%cI "$SHA" 2>/dev/null)
   [ -n "$T" ] || { echo "no 取不到提交$SHA -"; exit 1; }
   # 新增的迁移在正式库执行过以后又改了内容（#1274）：版本号记过就不会再执行，db-parity 也看不出数据类改动 → changed <文件> <时间锚点>
   B=$(git merge-base origin/main "$SHA" 2>/dev/null || git merge-base main "$SHA" 2>/dev/null) || { echo "no 找不到和main的共同祖先 $T"; exit 1; }
-  if [ -n "$(git diff --name-only --diff-filter=A "$B" "$SHA" -- server/migrations ':!server/migrations/_bundle.sql')" ]; then
+  if [ -n "$(git -c core.quotepath=off diff --name-only --diff-filter=A "$B" "$SHA" -- server/migrations ':!server/migrations/_bundle.sql')" ]; then
     MR=$(gh api "repos/$R/actions/workflows/staging-migrate.yml/runs?event=workflow_dispatch&status=success&per_page=100" 2>/dev/null) || { echo "no 读不到正式库迁移运行记录 $T"; exit 1; }
     CH=$(printf '%s' "$MR" | node tools/staging_migrate_check.mjs --ran-same --base="$B" --head="$SHA") || { [ -n "$CH" ] && echo "changed $CH $T" || echo "no 正式库迁移运行记录读不懂 $T"; exit 1; }
   fi
   RUNS=$(gh api "repos/$R/actions/workflows/db-parity.yml/runs?per_page=10" 2>/dev/null) || { echo "no 读不到db-parity运行记录 $T"; exit 1; }
-  printf '%s' "$RUNS" | T="$T" node -e '
+  # 12-21（#1603）：运行名带 scoped <版本…> 的只核对了那几个迁移——要包含本 PR 新增的全部版本才算数；full / 旧运行名 = 完整比对，照旧算
+  MV=$(git -c core.quotepath=off diff --name-only --diff-filter=A "$B" "$SHA" -- server/migrations ':!server/migrations/_bundle.sql' | sed 's|.*/||; s|\.sql$||' | tr '\n' ' ')
+  printf '%s' "$RUNS" | T="$T" MV="$MV" node -e '
     const t = new Date(process.env.T).toISOString(); let j; try { j = JSON.parse(require("fs").readFileSync(0, "utf8")) } catch { console.log("no 运行记录读不懂 " + process.env.T); process.exit(1) }
-    const d = (j.workflow_runs || []).filter(r => r.created_at > t).sort((a, b) => a.created_at < b.created_at ? 1 : -1)[0];
+    const mv = process.env.MV.split(" ").filter(Boolean), okScope = r => { const m = /scoped (\S+)/.exec(r.display_title || r.name || ""); return !m || mv.every(v => m[1].split(",").includes(v)) };
+    const d = (j.workflow_runs || []).filter(r => r.created_at > t && okScope(r)).sort((a, b) => a.created_at < b.created_at ? 1 : -1)[0];
     if (d && d.status === "completed" && d.conclusion === "success") { console.log(`ok ${d.id} ${process.env.T}`); process.exit(0) }
     console.log(`no ${d ? (d.status + "/" + (d.conclusion || "-")) : "没有"} ${process.env.T}`); process.exit(1)'
   exit $?
@@ -35,7 +38,7 @@ git merge-base --is-ancestor "$MAIN" "$SHA" 2>/dev/null && { echo "main 已是�
 base=$(git merge-base "$MAIN" "$SHA" 2>/dev/null) || { echo "找不到和 main 的共同祖先"; exit 1; }
 theirs=$(git -c core.quotepath=off diff --name-only "$base" "$MAIN" | sort)
 mine=$(git -c core.quotepath=off diff --name-only "$base" "$SHA" | sort)
-HARD='^(schema\.sql|server/migrations/|tools/(gate|pr_merge|merge_drift)\.sh$|\.githooks/|\.github/(workflows|actions)/)'
+HARD='^(schema\.sql|schema\.d/|server/migrations/|tools/(gate|pr_merge|merge_drift)\.sh$|\.githooks/|\.github/(workflows|actions)/)'
 # 11-29（#522）：看板 / 部署 / 定时类工作流不决定 PR 上的测试结果，照常按重叠判断。只列放行的：新增、改名的工作流默认严格；给这里的工作流加 pull_request 触发要同时移出（单测盯着）
 RELAXABLE='^\.github/workflows/(collab-board|deploy-notify|icons-lint|metrics|proposals|smoke|staging-migrate|staging-sync)\.yml$'
 hit=$(echo "$theirs" | grep -E "$HARD" | grep -vE "$RELAXABLE" | head -3 | tr '\n' ' ')

@@ -25,13 +25,15 @@ if [ "${1:-}" = "--draft" ]; then
   t=$(gh api "repos/$NBQ/issues/$n" --jq .title 2>/dev/null) || t=""; [ -z "$t" ] && t="（gh 读不到 #$n 标题，手填）"
   fs=$(git diff --name-only origin/main...HEAD 2>/dev/null | head -n 8 | sed 's/^/  - /'); [ -z "$fs" ] && fs="  - （分支相对 origin/main 无改动，手填）"
   prs=$(gh api "repos/$NBQ/pulls?state=open" --jq '.[]|"  - #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)"' 2>/dev/null | head -n 5); [ -z "$prs" ] && prs="  - 无 / 读不到（先 bash tools/pr_state.sh <号> status 实查）"
-  echo "## 交接草稿（Issue #${n}：${t}）"
-  echo "**背景**：（一句，待填）"; echo "**范围与疑似位置**（章节名不用行号）："; echo "$fs"
-  echo "**动手前先查**：bash tools/handoff_check.sh --brief；开着的 PR："; echo "$prs"
-  echo "**验收标准**：（待填）"
-  echo "**成本**：本段会话数 （待填） / 留下的编号意见数 （待填）（#1116：周报 lessons_digest ④ 汇总，填数字）"
-  echo "**做法提醒**：$( [ -n "${3:-}" ] && bash "$0" --topic "$3" | head -n 1 || echo "bash tools/handoff_check.sh --topic <主题> 取自检卡")"
-  echo "**起手提示**：做 Issue #${n}。先读 \`gh api repos/$NBQ/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
+  {  # 12-14（#1398 ⑤）：整段过 say_evidence——PR 编号补标题和状态，提到上线 / 部署附发布标记
+    echo "## 交接草稿（Issue #${n}：${t}）"
+    echo "**背景**：（一句，待填）"; echo "**范围与疑似位置**（章节名不用行号）："; echo "$fs"
+    echo "**动手前先查**：bash tools/handoff_check.sh --brief；开着的 PR："; echo "$prs"
+    echo "**验收标准**：（待填）"
+    echo "**成本**：本段会话数 （待填） / 留下的编号意见数 （待填）（#1116：周报 lessons_digest ④ 汇总，填数字）"
+    echo "**做法提醒**：$( [ -n "${3:-}" ] && bash "$0" --topic "$3" | head -n 1 || echo "bash tools/handoff_check.sh --topic <主题> 取自检卡")"
+    echo "**起手提示**：做 Issue #${n}。先读 \`gh api repos/$NBQ/issues/$n --jq .body\`；不用读进度记录全文，不跑 handoff_check。完成标准见 Issue 验收。"
+  } | node tools/lib/say_evidence.mjs
   exit 0
 fi
 BRIEF=0; [ "${1:-}" = "--brief" ] && BRIEF=1
@@ -43,7 +45,7 @@ git fetch -q --depth=200 origin main 2>/dev/null
 node tools/lib/release_hold.mjs --line 2>/dev/null   # 发布暂停标记（ADR 0016 修订 2）：只在暂停中亮灯，其余静默
 last=$(git log -1 --format=%H origin/main -- "$F"); when=$(git log -1 --format=%cI "$last")
 # 11-12：协作者的会话常落后 main（新脚本 / 护栏没拉到）。规矩文件、脚本、钩子落后了就先拉
-bh=$(git rev-list --count HEAD..origin/main -- tools .githooks CLAUDE.md docs 2>/dev/null); [ "${bh:-0}" -gt 0 ] && echo "⚠ 本地落后 origin/main：tools/ .githooks/ CLAUDE.md docs/ 有 $bh 个新提交（新脚本、护栏、规矩你还没拿到）——先 bash tools/sync_main.sh（在 main 上用 git pull --ff-only），再开工"
+bh=$(git rev-list --count HEAD..origin/main -- tools .githooks CLAUDE.md docs 2>/dev/null); [ "${bh:-0}" -gt 0 ] && echo "⚠ 本地落后 origin/main：tools/ .githooks/ CLAUDE.md docs/ 有 $bh 个新提交（新脚本、护栏、规矩你还没拿到）——先 bash tools/sync_main.sh --always（在 main 上用 git pull --ff-only），再开工"
 if [ "$BRIEF" = 1 ]; then
   [ "$me" = "?" ] && echo "⚠ gh 读不到（没登录 / 被拦）：下面的「无」都不可信，先修好 gh 再看（不带 --brief 的全量版同样依赖 gh）"
   echo "── 没合并的 PR："; $R api "repos/$REPO/pulls?state=open" --jq '.[]|"  #\(.number)\(if .draft then " [草稿]" else "" end) \(.head.ref)：\(.title)"' 2>/dev/null | head -n 5 | grep . || echo "  无"
@@ -60,7 +62,7 @@ done | grep . || echo "  无"
   # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
   ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
   node tools/weekly_metrics.mjs --drill 2>/dev/null   # 发布工程 T2：演练超期才打一行
-  node tools/doc_budget.mjs --brief 2>/dev/null   # ADR 0020：文档超软线才打一行（没事不出声）
+  node tools/doc_budget.mjs --brief 2>/dev/null   # ADR 0020：文档超硬线才打一行（软线只进每周汇总）
   node tools/lib/owner_todo.mjs --brief 2>/dev/null || echo "── 待所有者事项：读不到（gh 未登录 / 被拦）；别从旧交接抄待办，先修好 gh"   # ADR 0019：机器核对，别抄清单
   echo "（要全貌：不带 --brief 再跑一次）"; exit 0
 fi
@@ -86,5 +88,7 @@ echo "── 文档同步体检（#397）："; drift=0
 sz=$(wc -c < "$F" | tr -d ' '); [ "$sz" -gt 15360 ] && { echo "  ⚠ $F 有 ${sz} 字节，超过 15KB 目标：把长段原文移到 docs/历史/（并在 进度记录_历史.md 索引补一行）"; drift=1; }
 for n in $($R api "repos/$REPO/issues/372" --jq .body 2>/dev/null | grep -E '^- \[ \]' | grep -oE '#[0-9]+' | sort -un | tr -d '#'); do st=$($R api "repos/$REPO/issues/$n" --jq .state 2>/dev/null); [ "$st" = "closed" ] && { echo "  ⚠ #372 里 #$n 已关闭但框没打勾"; drift=1; }; done
 if [ -f docs/决定台账.md ]; then old=$(grep -E '^\| [0-9]{2}-[0-9]{2} \|.*\| (生效|待所有者) \|$' docs/决定台账.md | wc -l | tr -d ' '); stale=$(git log -1 --format=%ct -- docs/决定台账.md 2>/dev/null); [ -n "$stale" ] && [ "$(( ($(date +%s) - stale) / 86400 ))" -gt 90 ] && { echo "  ⚠ docs/决定台账.md 已超 90 天没更新（$old 行生效 / 待所有者），复核一遍"; drift=1; }; fi
+# 12-31（逃逸缺陷「照旧决定建议删数据」）：决定被取代后，还在引用旧编号的待办 / 文档 / 注释
+ref=$(node tools/lib/decision_refs.mjs 2>/dev/null) || { echo "$ref"; drift=1; }
 [ "$drift" = 0 ] && echo "  无漂移"
 echo "（任何一节不是「无」：记录可能过时——先把这些写进进度记录，再告诉用户「记录比实际落后，以下是我根据 git / PR / CI 补上的」。）"
