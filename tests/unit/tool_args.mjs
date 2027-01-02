@@ -20,6 +20,7 @@ const CASES = {
   'land_pr.sh': { bad: [['9', '--bogus'], ['9', '10'], []], good: [] },                     // 正常路径由 unit/land_pr 守
   'collab_board.mjs': { bad: [['--check'], ['--dry', '--bogus'], ['9']], good: [[], ['--dry']] },
   'proposal_tick.mjs': { bad: [['--check'], ['--dry', '9']], good: [[], ['--dry']] },
+  'staging_sync.mjs': { bad: [['--check'], ['--dry', '--bogus'], ['9']], good: [[], ['--dry']] },
   'branch_prune.mjs': { bad: [['--apply', '--dry'], ['--apply', '--check'], ['--archive'], ['a,b']], good: [[], ['--apply', '--archive=a,b'], ['--json'], ['--summary']] },
   'action_audit.mjs': { bad: [['--seed', '--dry'], ['--check']], good: [[], ['--list']] },
   'migrate_bundle.mjs': { bad: [['--dry'], ['--fold-schema', '--dry'], ['--check']], good: [['--all']] },
@@ -32,7 +33,6 @@ const CASES = {
 };
 const EXEMPT = {
   'pr_merge.sh': '参数由 unit/gh_read_fail 逐个测（#2258）',
-  'staging_sync.mjs': '欠：红线文件，单独一个 PR 补',
   'deploy_notify.mjs': '欠：改它的提交一进 main 就自动部署正式发送程序（deploy-notify.yml 的 paths），要所有者合；--expect 闸门照旧',
   'gate.sh': '只读，认不出的写法退出 1', 'db_parity.sh': '只读查询，输出写临时目录', 'handoff_check.sh': '只读', 'precommit.sh': '由 git 钩子调用，不收参数；只读暂存区',
   'build.mjs': '只重拼生成文件', 'site.mjs': '只重拼生成文件', 'og_demo.mjs': '只出本机图片', 'geocode_venues.mjs': '只写本机产物', 'osm_tennis.mjs': '只写本机产物', 'venues_seed.mjs': '只写本机产物',
