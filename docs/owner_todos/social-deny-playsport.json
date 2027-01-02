@@ -1,0 +1,1 @@
+{"id": "social-deny-playsport", "title": "停读 playsport.com（它的条款 6.3 不许复制平台内容）：GitHub 仓库 Settings → Secrets and variables → Actions → Variables，新建 NBQ_SOCIAL_DENY_HOSTS，值 playsport.com；已有这个变量就在原值后面加「,playsport.com」。下一次抓取摘要里「禁抓站点跳过」不是 0 就是生效（它到期的那天才看得到）", "blocks": "Club Social 数据合规（方案 §12.6 第 4 条）", "who": "owner"}
