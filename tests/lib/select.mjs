@@ -59,6 +59,7 @@ export const RULES = [
   [/^server\/migrations\/20261203_admin_venue_alias\.sql$/, ['pg/admin_venues', 'pg/venue_aliases']],   // ADR 0022 第 2 步后半：后台增删别名函数
   [/^server\/social\/check\.mjs$|^server\/migrations\/20270223_club_audit\.sql$/, ['pg/club_audit', 'pg/venue_social_monitor']],   // 俱乐部 A1：每日检查与资料盘点
   [/^server\/migrations\/20270228_on_switches\.sql$/, ['pg/admin_switches', 'pg/switches', 'pg/sb_photo', 'unit/release_safety']],   // 远程开放键 on_*（ADR 0017 修订 1）
+  [/^server\/migrations\/20270304_club_profile_candidates\.sql$/, ['pg/club_profile_candidates', 'pg/venue_social', 'pg/venue_social_corrections']],   // 俱乐部坐标 / 场地数 / 座机候选（#1988）
   [/^server\/migrations\/20270227_social_website_candidates\.sql$|^server\/social\/watch\.mjs$/, ['pg/social_website_candidates', 'unit/social_watch']],   // 俱乐部官网候选（A2）
   [/^server\/migrations\/20270226_social_watch_catchup\.sql$/, ['pg/social_watch_catchup', 'pg/social_session_reads', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline']],   // 草稿缺逐场证据 → 来源次日补读
   [/^server\/migrations\/20270230_social_read_strict\.sql$/, ['pg/social_session_reads', 'pg/social_watch_catchup', 'pg/admin_social', 'pg/venue_social', 'pg/venue_social_monitor', 'pg/venue_social_pipeline', 'unit/social_watch', 'unit/social_verify']],   // 程序读到一致：标准补严
