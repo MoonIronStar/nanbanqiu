@@ -129,14 +129,16 @@ async function open(day, dpr) {
     await pg.evaluate(() => { avClose(); FAKE.state.intro = null; FAKE.state.slots = []; localStorage.removeItem('nbq_avail') }); await pg.settle(300);
 
     // —— 失望之后（F3）：满了 / 没排上 / 取消了，返回后问那一天的时段 ——
-    await pg.evaluate(() => { const f0 = aviFacts; aviFacts = n => ({ ...f0(n), hour: 12, acctAge: 1e12 }); localStorage.removeItem('nbq_avail') });   // 白天、老账号：只看这一条规则
+    await pg.evaluate(() => { const f0 = aviFacts; aviFacts = n => ({ ...f0(n), hour: 12, acctAge: 1e12 }); FAKE.state.slots = []; FAKE.state.intro = null; localStorage.removeItem('nbq_avail') }); await load();   // 白天、老账号、没亮灯：只看这一条规则
     const mg = await pg.evaluate(() => { const g = GAMES.find(x => +new Date(x.starts_at) > +NOW && x.host_id !== ME.id && avOff(avIso(new Date(x.starts_at))) >= 1 && avDayParts(avOff(avIso(new Date(x.starts_at)))).length);
       return g && { id: g.id, o: avOff(avIso(new Date(g.starts_at))), p: nbqAvailPartOf(avHour(new Date(g.starts_at))) } });
     t('有一场可以拿来测的局', !!mg, mg);
     const sheet = () => txt('#sheet.show .av-sheet[data-sheet="miss"]');
     await pg.evaluate(id => { avMeetSpot = () => 'full:' + id; avMeetTry('full:' + id) }, mg.id); await pg.settle(500);
     let ms = await sheet();
-    t('失望之后：问那一天，不再是三个预设', !!ms && /你还有哪段有空？/.test(ms) && /(这场满了|这场没排上|那场取消了)。/.test(ms) && !(await pg.$('#sheet.show .av-opt')) && !/还有一种遇见方式/.test(ms), ms);
+    const why = await pg.evaluate(id => { const g = GAMES.find(x => x.id === id); return { d: nbqAvailInvite('miss', avMissFacts(g), aviMem(), Date.now()), cov: avCovered(), take: typeof nbqPromptTake === 'function' } }, mg.id);
+    t('失望之后：问那一天，不再是三个预设', !!ms && /你还有哪段有空？/.test(ms) && /(这场满了|这场没排上|那场取消了)。/.test(ms) && !(await pg.$('#sheet.show .av-opt')) && !/还有一种遇见方式/.test(ms), { ms, why });
+    if (!ms) throw new Error('失望浮层没出来 ' + JSON.stringify(why));
     t('失望之后：列的是那一天能选的时段', await pg.evaluate(o => document.querySelectorAll('#sheet.show .av-sheet[data-sheet="miss"] .av-row').length === avDayParts(o).length, mg.o));
     t('失望之后：那场所在的一段排第一、灯微微亮一下，不替他点亮', await pg.evaluate(p => { const r = document.querySelector('#sheet.show [data-sheet="miss"] .av-row'); if (!avDayParts(AV.miss.o).includes(p)) return !document.querySelector('.av-hint');
       return !!r && r.classList.contains('av-hint') && !r.classList.contains('on') && nbqAvailUnkey(r.dataset.k).part === p && getComputedStyle(r.querySelector('.av-dot')).animationName === 'av-hint' }, mg.p));
