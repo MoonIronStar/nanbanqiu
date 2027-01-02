@@ -198,3 +198,7 @@ body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + v
 .av-merge .ring{position:absolute;left:36px;top:24px;width:48px;height:48px;border-radius:50%;border:2px solid var(--lime);opacity:0;animation:av-glow .6s .5s ease-out}
 .av-merge .shade{position:absolute;left:42px;top:78px;width:36px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--ink) 12%,transparent);filter:blur(2px);animation:av-in .3s .45s both}
 @media(prefers-reduced-motion:reduce){.av-merge *,.av-row .av-dot2{animation:none!important}.av-merge :is(.l,.r){display:none}.av-ball path{stroke-dashoffset:0}.av-row.met-gone .av-dot2{display:none}}
+/* 失望之后（F3）：那场所在的一段，灯微微亮一下（暗示「就是这一段」，不替他点亮） */
+.av-row.av-hint:not(.on) .av-dot{animation:av-hint 1.2s .5s ease-in-out both}
+@keyframes av-hint{45%{background:color-mix(in srgb,#2BA878 45%,var(--gs))}}
+@media (prefers-reduced-motion:reduce){.av-row.av-hint .av-dot{animation:none}}

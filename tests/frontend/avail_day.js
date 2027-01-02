@@ -128,6 +128,49 @@ async function open(day, dpr) {
     await pg.emulateMedia({ reducedMotion: 'no-preference' });
     await pg.evaluate(() => { avClose(); FAKE.state.intro = null; FAKE.state.slots = []; localStorage.removeItem('nbq_avail') }); await pg.settle(300);
 
+    // —— 失望之后（F3）：满了 / 没排上 / 取消了，返回后问那一天的时段 ——
+    await pg.evaluate(() => { const f0 = aviFacts; aviFacts = n => ({ ...f0(n), hour: 12, acctAge: 1e12 }); localStorage.removeItem('nbq_avail') });   // 白天、老账号：只看这一条规则
+    const mg = await pg.evaluate(() => { const g = GAMES.find(x => +new Date(x.starts_at) > +NOW && x.host_id !== ME.id && avOff(avIso(new Date(x.starts_at))) >= 1 && avDayParts(avOff(avIso(new Date(x.starts_at)))).length);
+      return g && { id: g.id, o: avOff(avIso(new Date(g.starts_at))), p: nbqAvailPartOf(avHour(new Date(g.starts_at))) } });
+    t('有一场可以拿来测的局', !!mg, mg);
+    const sheet = () => txt('#sheet.show .av-sheet[data-sheet="miss"]');
+    await pg.evaluate(id => { avMeetSpot = () => 'full:' + id; avMeetTry('full:' + id) }, mg.id); await pg.settle(500);
+    let ms = await sheet();
+    t('失望之后：问那一天，不再是三个预设', !!ms && /你还有哪段有空？/.test(ms) && /(这场满了|这场没排上|那场取消了)。/.test(ms) && !(await pg.$('#sheet.show .av-opt')) && !/还有一种遇见方式/.test(ms), ms);
+    t('失望之后：列的是那一天能选的时段', await pg.evaluate(o => document.querySelectorAll('#sheet.show .av-sheet[data-sheet="miss"] .av-row').length === avDayParts(o).length, mg.o));
+    t('失望之后：那场所在的一段排第一、灯微微亮一下，不替他点亮', await pg.evaluate(p => { const r = document.querySelector('#sheet.show [data-sheet="miss"] .av-row'); if (!avDayParts(AV.miss.o).includes(p)) return !document.querySelector('.av-hint');
+      return !!r && r.classList.contains('av-hint') && !r.classList.contains('on') && nbqAvailUnkey(r.dataset.k).part === p && getComputedStyle(r.querySelector('.av-dot')).animationName === 'av-hint' }, mg.p));
+    t('失望之后：记下出现', await pg.evaluate(() => (aviMem().at || 0) > 0));
+    for (const [st, want] of [['full', '这场满了。'], ['rejected', '这场没排上。'], ['cancelled', '那场取消了。']]) {
+      await pg.evaluate(st => { AV.miss.st = st; avRedraw() }, st); t(`失望之后：${want}`, (await sheet() || '').includes(want), await sheet()) }
+    await pg.evaluate(() => { FAKE.log.length = 0; document.querySelector('#sheet.show [data-sheet="miss"] .av-row').click() }); await pg.settle(600);
+    ms = await sheet();
+    t('点亮一格：当场存，底部换成已留和回到球局', await pg.evaluate(() => FAKE.log.length === 1 && FAKE.log[0].length === 1) && /已留 .*只有你自己看得到/.test(ms) && /回到球局/.test(ms) && !/先不用/.test(ms), ms);
+    await pg.evaluate(() => document.querySelector('#sheet.show [data-av="missDone"]').click()); await pg.settle(400);
+    t('回到球局：关掉，不记关掉', !(await sheet()) && await pg.evaluate(() => !(aviMem().closes > 0)));
+    // 那一天已经亮着：不追问
+    await pg.evaluate(() => { localStorage.removeItem('nbq_avail') }); await load();
+    await pg.evaluate(id => avMissTry(id), mg.id); await pg.settle(400);
+    t('那一天已亮着灯：不出', !(await sheet()));
+    // 没亮：出一次，「先不用」关掉后 7 天内不再出
+    await pg.evaluate(() => { FAKE.state.slots = []; localStorage.removeItem('nbq_avail') }); await load();
+    await pg.evaluate(id => avMissTry(id), mg.id); await pg.settle(400);
+    t('没亮：出', !!(await sheet()));
+    await pg.evaluate(() => document.querySelector('#sheet.show [data-av="missNo"]').click()); await pg.settle(400);
+    t('先不用：关掉、记一次关掉', !(await sheet()) && await pg.evaluate(() => aviMem().closes === 1));
+    await pg.evaluate(id => avMissTry(id), mg.id); await pg.settle(400);
+    t('刚关掉：这次不再出', !(await sheet()));
+    // × 关掉也算
+    await pg.evaluate(() => { localStorage.removeItem('nbq_avail') });
+    await pg.evaluate(id => avMissTry(id), mg.id); await pg.settle(400);
+    await pg.evaluate(() => closeSheet()); await pg.settle(400);
+    t('× / 下滑关掉：也记一次关掉', await pg.evaluate(() => aviMem().closes === 1 && !AV.miss));
+    await pg.emulateMedia({ reducedMotion: 'reduce' });
+    await pg.evaluate(() => { localStorage.removeItem('nbq_avail') }); await pg.evaluate(id => avMissTry(id), mg.id); await pg.settle(400);
+    t('减少动态效果：那盏灯不闪', await pg.evaluate(() => { const d = document.querySelector('#sheet.show .av-hint .av-dot'); return !d || getComputedStyle(d).animationName === 'none' }));
+    await pg.emulateMedia({ reducedMotion: 'no-preference' });
+    await pg.evaluate(() => { closeSheet(); FAKE.state.slots = []; localStorage.removeItem('nbq_avail') }); await pg.settle(300);
+
     // —— 当场配上：灯亮稳了再揭晓 ——
     await pg.evaluate(() => { const other = Object.keys(USERS).find(x => x !== ME.id); FAKE.state.slots = []; FAKE.match = { id: 'i-day', day: avDay(2), part: 2, starts_at: new Date(+dayAt(2, '14:00')).toISOString(), game_id: null, mine: null, area: 'Glen Iris', courts: [], other: { id: other, nickname: '阿明', utr: 5.5 } }; UI.day = 2; localStorage.removeItem('nbq_avail') });
     await load();

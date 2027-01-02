@@ -29,16 +29,30 @@ function avMeetWhy(){return nbqAvailMeet({on:true,deep:!!(UI.landing||(typeof NB
   marked:!!(AV.sel.size||avIntro()),hasGame:avHasGame(),otherPrompt:avOtherPrompt(),openSlots:Object.keys(NBQ_AVAIL_PRESETS).some(k=>avPresetKeys(k).length)})}
 function avMeetWatch(){
   if(!avShowing()&&typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge');   // 网页端弹窗关掉没有 closeSheet 那条路
-  if(!avReady()||avAsked())return;const spot=avMeetSpot();if(spot===AV.spot)return;   // 还在同一处：计时照走
+  if(!avReady()||!avMissOn()&&avAsked())return;const spot=avMeetSpot();if(spot===AV.spot)return;   // 还在同一处：计时照走
   clearTimeout(AV.timer);AV.spot=spot;if(!spot)return;
   const empty=spot.startsWith('empty:');if(empty)AV.empties.add(spot);
   AV.timer=setTimeout(()=>avMeetTry(spot),!empty?(avWebShell()?AV_WAIT.full:AV_WAIT.back):AV.empties.size>1?AV_WAIT.again:AV_WAIT.empty)}
 function avMeetTry(spot){
   AV.spot='';if(avMeetSpot()!==spot)return;
-  AV.missed=null;if(avCovered()||avMeetWhy()!=='show')return;   // 返回后只试这一次
+  AV.missed=null;if(avCovered())return;if(avMissOn()){if(spot.startsWith('full:'))avMissTry(spot.slice(5));return}   // 方向 B：手机端改问那一天的时段
+  if(avMeetWhy()!=='show')return;   // 返回后只试这一次
   if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;
   const m=avMem();m.meet=avToday();if(!avMemSave(m))return;
   avEv('avail_nudge',{act:'shown'});avMeetOpen()}
+/* 失望之后（方案「出现逻辑」§3.2，F3）：满员 / 没排上 / 被取消，返回列表后问那一天还有哪段有空，列那天的时段（那场所在的一段排第一、灯微微亮一下，不替他点亮）。
+ * 出不出只问 nbqAvailInvite('miss')（0627，和主动邀请共用一份预算）；不受 NBQ_AVAIL_INVITE_ON 管，只跟着方向 B。电脑端照旧。 */
+const avMissOn=()=>NBQ_AVAIL_DAY_ON&&!avWebShell()&&typeof nbqAvailInvite==='function';
+function avMissFacts(g){const now=Date.now(),day=avIso(new Date(g.starts_at)),o=avOff(day);
+  return{...aviFacts(now),on:avMissOn()&&avOn()&&!(AV.st&&AV.st.off),busy:avCovered(),dayLit:[...avLitSet()].some(k=>nbqAvailUnkey(k).day===day),dayOpen:o>=0&&avDayParts(o).length>0}}
+function avMissTry(id){const g=GAMES.find(x=>x.id===id);if(!g)return;const now=Date.now(),d=nbqAvailInvite('miss',avMissFacts(g),aviMem(),now);
+  if(!d.show){avEv('avail_nudge',{act:'skip',trig:'miss',why:d.reason});return}
+  if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;   // 先占位再开，中间不等
+  const day=avIso(new Date(g.starts_at));AV.miss={day,o:avOff(day),p:nbqAvailPartOf(avHour(new Date(g.starts_at))),st:stateOf(V(g)),lit:false};avOpenSheet('miss');
+  if(!document.querySelector('#sheet.show .av-sheet[data-sheet="miss"]')){AV.miss=null;if(typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge');return}   // 没画出来：不记「出现过」
+  aviNote('shown');avEv('avail_nudge',{act:'shown',trig:'miss'})}
+function avMissEnd(dismiss){const m=AV.miss;if(!m)return;AV.miss=null;if(dismiss&&!m.lit){aviNote('dismiss');avEv('avail_nudge',{act:'dismiss',trig:'miss'})}
+  if(typeof nbqPromptRelease==='function')nbqPromptRelease('avail_nudge')}
 /* ---------- 手机空日卡 ---------- */
 // lit = 本次打开已经亮过一次（之后的空日直接亮着）
 const AV_LIT={on:false,day:'',timer:0,days:new Set()};
@@ -97,7 +111,7 @@ function avPaintTop(){
 function avPaint(){
   if(!avOn())return;
   document.querySelectorAll('.av-host').forEach(e=>e.remove());
-  avPaintMe();avPaintEmpty();avPaintTop();avRing();
+  avPaintMe();avPaintEmpty();avPaintTop();avRing();if(AV.sheet==='miss'&&AV.miss)avRedraw();   // 没存上时浮层里那一行也退回、写小字
 }
 // 「我的」里的入口：不是主功能，新版列表（.me2）里排在最后一组（设置）前面；旧版列表沿用 .group
 function avPaintMe(){
@@ -147,6 +161,7 @@ const AV_ACT={
   own:()=>avPick('meet'),
   same:b=>{avNextWeek().forEach(k=>{const el=document.querySelector(`.av-sheet .av-cell[data-k="${k}"]`);if(el&&!el.classList.contains('on'))avToggle(el,true)});b.remove()},
   lamp:b=>avLamp(b),
+  missNo:()=>{avMissEnd(true);avClose()},missDone:()=>{avMissEnd(false);avClose()},
   decline:()=>avOpenSheet('decline'),noTime:()=>avAnswer('time'),noFit:()=>avAnswer('nofit'),
   resume:()=>{AV.want=new Set(AV.sel);avDaySave().then(()=>{AV.at=0;avLoad(true)})},
   close:()=>avClose(),
@@ -166,6 +181,10 @@ if(NBQ_AVAIL_ON){
   after('renderDisc',()=>{if(AV.key!==avUserKey())avLoad(true);else{avLoad();avPaint();avMeetWatch()}});
   after('renderMe',avPaintMe);after('renderLeft',avPaintMe);
   after('renderDetail',avPaintDetail);after('renderRight',avPaintDetail);
+  // 失望浮层里点亮一格：点亮本身由 avLamp 处理；这里只记「点亮过」、换底部（不整张重画：刚亮起的灯正在呼吸）
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.av-sheet[data-sheet="miss"] [data-av="lamp"]'),m=AV.miss;if(!b||!m)return;
+    if(b.classList.contains('on')&&!m.lit){m.lit=true;aviNote('lit');avEv('avail_nudge',{act:'lit',trig:'miss'})}const f=document.querySelector('.av-sheet[data-sheet="miss"] .avi-foot');if(f)f.innerHTML=avMissFoot()});
+  {const o=window.closeSheet;if(typeof o==='function')window.closeSheet=function(){if(document.querySelector('#sheet.show .av-sheet[data-sheet="miss"]'))avMissEnd(true);return o.apply(this,arguments)}}   // × / 下滑 / 点遮罩
   const picked=id=>{AV.picked=id;avMeetWatch()};after('openDetail',picked);after('select',picked);after('closeDetail',avMeetWatch);
   after('cxDraw',avPaintChat);after('cxPatch',t=>avPaintChat(t&&t.id));
   {const _t=ntfText;ntfText=function(n){if(!n||!/^avail_/.test(n.kind))return _t.apply(this,arguments);
