@@ -81,7 +81,7 @@ function nbqShotClean(doc){doc.querySelectorAll('[data-qr]').forEach(q=>{const t
   (doc.__qrWait=doc.__qrWait||[]).push(nbqSvgsToPng(doc,e=>{const av=e.closest('.pc-av');if(av&&!av.querySelector('.pc-ini')){const d=doc.createElement('div');d.className='pc-ini';d.textContent=av.getAttribute('data-ini')||'?';   // 头像画不出来：底色圆 + 首字母（和 scBlob 同口径，球员卡带 data-ini / data-bg）
       d.style.cssText=`width:100%;height:100%;border-radius:50%;background:${av.getAttribute('data-bg')||'#EFE9DA'};display:flex;align-items:center;justify-content:center;font:800 44px system-ui;color:#1D5B43`;av.appendChild(d)}}));
   return Promise.all(doc.__qrWait)}
-function nbqShot(el,scale,minWidth=0){window.SC_ERR='';if(!el||!window.html2canvas){SC_ERR='截图库没加载';return Promise.resolve(null)}
+function nbqShot(el,scale,minWidth=0){window.SC_ERR='';if(!el)return Promise.resolve(null);if(!window.html2canvas)return nbqShotLibs().then(ok=>ok?nbqShot(el,scale,minWidth):(SC_ERR='截图库没加载',null));
   const width=el.getBoundingClientRect().width||360,minScale=minWidth>0?Math.max(1,Math.ceil(minWidth/width)):1,plan=nbqShotPlan(scale);
   if(minWidth>0)plan[2][0]=Math.max(plan[2][0],minScale);
   const go=n=>{const [k,clean]=plan[n];

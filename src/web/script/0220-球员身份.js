@@ -124,7 +124,7 @@ function renderMap(all){
     if(!items.length){const nx=[1,2,3,4].map(i=>UI.mapDay+i).find(i=>i<=4&&all.some(c=>!c.past&&dOff(c.start)===UI.page+i));
       box.insertAdjacentHTML('beforeend',`<div class="mapempty">${dayName(UI.page+UI.mapDay)}附近还没有球局${nx!=null?`<br><button class="btn btn-o btn-sm" data-mapday="${nx}">看看${dayName(UI.page+nx)}</button>`:''}</div>`)}}
   if(window.L){
-    if(!MAP.lf){MAP.lf=L.map(el,{zoomControl:true}).setView([LOC.lat,LOC.lng],12);MAP.lf.zoomControl.setPosition('bottomright');
+    if(!MAP.lf){MAP.lf=L.map(nbqMapEl(el),{zoomControl:true}).setView([LOC.lat,LOC.lng],12);MAP.lf.zoomControl.setPosition('bottomright');
       (()=>{const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19,attribution:'© OpenStreetMap © CARTO'});tileRetry(tl);tl.addTo(MAP.lf)})();MAP.layer=L.layerGroup().addTo(MAP.lf)}
     MAP.layer.clearLayers();L.marker([LOC.lat,LOC.lng],{icon:L.divIcon({className:'pinwrap',html:'<div class="medot"></div>',iconSize:[0,0]}),interactive:false}).addTo(MAP.layer);
     const rc=L.circle([LOC.lat,LOC.lng],{radius:F.radius*1000,color:'#176B4D',weight:1,opacity:.4,fillOpacity:.03,dashArray:'4 4'}).addTo(MAP.layer);
@@ -137,7 +137,7 @@ function renderMap(all){
     const P=p=>({x:(p.lng-na)/(nb-na)*W,y:70+(lb-p.lat)/(lb-la)*(Hh-110)});
     let h=`<svg class="deco" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><rect width="${W}" height="${Hh}" fill="#EEF1EC"/><path d="M-20 ${Hh*.6} C ${W*.3} ${Hh*.48}, ${W*.55} ${Hh*.72}, ${W+20} ${Hh*.52}" stroke="#CFE0EE" stroke-width="18" fill="none"/><g stroke="#fff" stroke-width="8" fill="none"><path d="M0 ${Hh*.3}L${W} ${Hh*.22}"/><path d="M${W*.35} 0L${W*.42} ${Hh}"/><path d="M${W*.72} 0L${W*.68} ${Hh}"/></g></svg>`;
     const me=P(LOC);h+=`<div class="medot" style="left:${me.x}px;top:${me.y}px"></div>`;
-    Object.values(byV).forEach(l=>{const p=P(l[0].v);h+=`<div style="position:absolute;left:${p.x}px;top:${p.y}px">${pinHTML(l)}</div>`});el.innerHTML=h;
+    Object.values(byV).forEach(l=>{const p=P(l[0].v);h+=`<div style="position:absolute;left:${p.x}px;top:${p.y}px">${pinHTML(l)}</div>`});el.innerHTML=h;nbqMapLib(el,()=>renderMap(all));
   }
 }
 

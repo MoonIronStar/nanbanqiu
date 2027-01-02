@@ -115,9 +115,9 @@ const MP_REJECT={dup:'附近已经有这个点了',place:'位置不对',unplayab
 function mpFeelHTML(x,pr){const u=mpUser(pr,x.user_id),ph=(x.photos||[]).find(q=>q.t||q.b);
   return `<button class="mp-feel" data-mp="post" data-id="${esc(x.id)}"><span class="mp-fa">${typeof av==='function'?av(u,'sm'):''}</span><span class="mp-fb"><span class="mp-fn">${esc(u.name||'一位球友')} · ${mpAgo(x.publish_at)}</span>
     <span class="mp-ft">${esc(x.body)}</span><span class="mp-fm">${+x.balls?'🎾 '+(+x.balls):''}${+x.replies?' · '+(+x.replies)+' 条回复':''}</span></span>${ph?`<img class="mp-fp" src="${esc(ph.t||ph.b)}" alt="" loading="lazy">`:''}</button>`}
-// ---- 地图（Leaflet + CARTO，和发现页同一套底图）；没有 Leaflet 时只画列表 ----
-function mpMapDraw(){const el=document.getElementById('mpMap');if(!el||typeof L==='undefined')return;const ps=(MP.data&&MP.data.places)||[],at=mpAt();
-  if(!MP.lf){MP.lf=L.map(el,{zoomControl:false,attributionControl:false}).setView([CITY.lat,CITY.lng],12);
+// ---- 地图（Leaflet + CARTO，和发现页同一套底图）；Leaflet 没到时先只有列表（0455 取到再画） ----
+function mpMapDraw(){const el=document.getElementById('mpMap');if(!el)return;if(typeof L==='undefined')return nbqMapLib(el,mpMapDraw);const ps=(MP.data&&MP.data.places)||[],at=mpAt();
+  if(!MP.lf){MP.lf=L.map(nbqMapEl(el),{zoomControl:false,attributionControl:false}).setView([CITY.lat,CITY.lng],12);
     const tl=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_4wk5_1_309fd2f059d35610107a84a1',{maxZoom:19});if(typeof tileRetry==='function')tileRetry(tl);tl.addTo(MP.lf);
     // 12-23 公共球场二期：有些点的位置来自州政府 Vicmap（CC BY 4.0，要署名）；tests/unit/courts_collect.mjs 守着
     L.control.attribution({position:'bottomleft',prefix:false}).addAttribution('© OpenStreetMap © CARTO · Vicmap © State of Victoria').addTo(MP.lf);MP.grp=L.layerGroup().addTo(MP.lf);MP.fit=false}
@@ -152,7 +152,7 @@ function mpClick(e){const b=e.target.closest('[data-mp]');if(!b||!b.closest('#mp
   if(k==='open')return mpGo(+b.dataset.no);   // 卡片点一下就进详情；选中（地图跟着移）靠左右滑卡片和点图钉
   if(k==='pin')return mpSelect(+b.dataset.no,true);if(k==='post')return mpOpenPost(b.dataset.id);
   if(k==='locate')return mpLocate();if(typeof mpAct==='function')return mpAct(k,b,e)}
-function mpLocate(){if(!MP.lf||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{MP.me={lat:p.coords.latitude,lng:p.coords.longitude};MP.lf.setView([MP.me.lat,MP.me.lng],15);mpDraw()},()=>toast('没拿到你的位置'),{timeout:8000,maximumAge:6e4})}
+function mpLocate(){if(!MP.lf||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{MP.me={lat:p.coords.latitude,lng:p.coords.longitude};if(MP.lf)MP.lf.setView([MP.me.lat,MP.me.lng],15);mpDraw()},()=>toast('没拿到你的位置'),{timeout:8000,maximumAge:6e4})}
 /* 外壳调用：host 挂载点、icon 返回图标。出错不能挡首页。 */
 function mpStart(host,icon){if(!NBQ_MAP_ON)return;
   try{mpFromPath();const p=document.createElement('div');p.id='mpPage';p.className='mp-page';p.hidden=true;p.innerHTML=mpPageHTML(icon);host.appendChild(p);

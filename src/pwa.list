@@ -170,6 +170,7 @@ pwa/script/0200-点通知去哪.js
 shared/script/0440-点通知去哪.js
 pwa/script/0210-点通知去哪.js
 shared/script/0450-点通知去哪.js
+shared/script/0455-按需加载库.js
 shared/script/0460-球员身份.js
 pwa/script/0220-球员身份.js
 pwa/script/0230-球局详情.js

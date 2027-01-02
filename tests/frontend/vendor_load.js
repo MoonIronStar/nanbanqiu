@@ -18,6 +18,7 @@ const DIR = process.env.NBQ_DIR || path.join(__dirname, '..', '..');
     await pg.route(`https://${HOST}/`, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', headers: SECURITY_HEADERS, body: fs.readFileSync(path.join(DIR, f)) }));
     await pg.route('https://basemaps.cartocdn.com/**', r => r.abort()); await pg.route('https://cdnjs.cloudflare.com/**', r => r.abort());
     await pg.goto(`https://${HOST}/`); await pg.settle(800);
+    await pg.evaluate(() => Promise.all(Object.keys(NBQ_LIBS).map(nbqLib)));   // 12-28 起按需加载（0455）：首页不取，这里逐个取一遍；什么时候取、取不到怎么办见 lib_lazy
     const got = await pg.evaluate(() => ({ L: typeof L === 'object' && !!L.map, qr: typeof QRCode === 'function', h2c: typeof html2canvas === 'function',
       css: [...document.styleSheets].some(s => (s.href || '').includes('/vendor/leaflet/leaflet.css') && (() => { try { return s.cssRules.length > 50 } catch (e) { return false } })()) }));
     if (!(got.L && got.qr && got.h2c && got.css)) { console.log('FAIL 本站托管的库没有加载成功', f, got); bad++ }
