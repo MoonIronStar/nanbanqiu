@@ -22,8 +22,10 @@ async function open(on) {
     for (let i = PARTS.length - 1; i >= 0; i--) if (PARTS[i].user_id === ME.id) PARTS.splice(i, 1);
     for (let i = GAMES.length - 1; i >= 0; i--) if (GAMES[i].host_id === ME.id) GAMES.splice(i, 1);
     ME.joined_at = Date.now() - 30 * 864e5; pactGate = f => f();
-    window.HAS = [0, 1, 2, 3, 4, 5, 6];   // 哪几天有球局（只影响邀请判断用的 avDayGames）
-    api.list = () => HAS.map(o => ({ id: 'x' + o, start: dayAt(o, '21:30'), past: false }));
+    // 7 天每天都有一场（照现有的一场复制，改日子），空日的情况再单独删掉某一天的
+    const src = GAMES.find(g => api.list().some(c => c.id === g.id && !c.past));
+    window.CLONES = [0, 1, 2, 3, 4, 5, 6].filter(o => !avDayGames(o).length).map(o => ({ ...src, id: 'avi-x' + o, starts_at: new Date(+dayAt(o, '21:30')).toISOString() }));
+    GAMES.push(...CLONES); window.GAMES0 = GAMES.slice();
     NBQ_AVINV.DWELL = 1500;
   });
   const reset = async (o = {}) => {
@@ -31,7 +33,7 @@ async function open(on) {
       if (document.querySelector('#sheet.show')) closeSheet();
       localStorage.removeItem('nbq_avail'); Object.assign(AVI, { days: new Set(), dwell: {}, cur: null, curAt: 0, first: 0, last: 0, mine0: -1, open: false, lit: false, away: null });
       clearTimeout(AVI.timer); AVI_WHY = ''; NBQ_PROMPT.held = null; NBQ_PROMPT.any = false; NBQ_PROMPT_SEEN = false; NBQ_SYS_ASKED = false;
-      Object.assign(FAKE, { fail: false, peers: [], log: [] }); FAKE.state.slots = []; FAKE.state.last = []; HAS = [0, 1, 2, 3, 4, 5, 6]; AV.peers = new Set(); AV.dayErr = false;
+      Object.assign(FAKE, { fail: false, peers: [], log: [] }); FAKE.state.slots = []; FAKE.state.last = []; GAMES.length = 0; GAMES.push(...GAMES0); AV.peers = new Set(); AV.dayErr = false;
       if (UI.detail) closeDetail(); UI.day = 0; Object.assign(window, o);
     }, o);
     await pg.evaluate(async () => { AV.at = 0; await avLoad(true); await avPeersLoad(); render() }); await pg.settle(300);
@@ -51,6 +53,7 @@ async function open(on) {
     await b.close();
 
     ({ b, pg, errs, reset, browse, sheet, rec } = await open(true));
+    t('准备：7 天每天都有球局', await pg.evaluate(() => [0, 1, 2, 3, 4, 5, 6].every(o => avDayGames(o).length > 0)), await pg.evaluate(() => [0, 1, 2, 3, 4, 5, 6].map(o => avDayGames(o).length)));
     // —— 逛了一圈：看过 3 天以上、停够、停下来 → 出标准浮层 ——
     await reset(); await browse([1, 2]); await pg.waitForTimeout(2600);
     t('今天 + 切两天 = 看过 3 天：出', (await sheet()) !== null, await sheet());
@@ -91,7 +94,7 @@ async function open(on) {
       ['已经亮着灯', async () => { await pg.evaluate(async () => { FAKE.state.slots = [{ day: avDay(5), part: 3 }]; AV.at = 0; await avLoad(true) }) }],
       ['这次打开放过别的提示', async () => { await pg.evaluate(() => { NBQ_PROMPT_SEEN = true }) }],
       ['正在看详情', async () => { await pg.evaluate(() => { UI.detail = 'x' }) }],
-      ['最后停在空日（空日卡已经在）', async () => { await pg.evaluate(() => { HAS = [0, 1, 2] }) }],
+      ['最后停在空日（空日卡已经在）', async () => { await pg.evaluate(() => { for (let i = GAMES.length - 1; i >= 0; i--) if (dOff(new Date(GAMES[i].starts_at)) === 3) GAMES.splice(i, 1); render() }) }],
       ['这周只剩 2 个时段', async () => { await pg.evaluate(() => { window.__p = avDayParts; avDayParts = o => o === 6 ? [3, 4] : [] }) }],
     ]) {
       await reset(); await setup(); await browse([1, 2, 3]); await pg.waitForTimeout(2600);
