@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MODE="${1:---check}"
-[[ "$MODE" == "--check" || "$MODE" == "--apply" ]] || { echo "用法：$0 [--check|--apply]"; exit 2; }
+[[ $# -le 1 && ( "$MODE" == "--check" || "$MODE" == "--apply" ) ]] || { echo "用法：$0 [--check|--apply]"; exit 2; }
 : "${NBQ_DB_URL:?先设置环境变量 NBQ_DB_URL（数据库连接串）}"
 command -v psql >/dev/null || { echo "✗ 没有 psql（mac：brew install libpq && brew link --force libpq）"; exit 1; }
 

@@ -53,6 +53,7 @@ export function contained(tip, main = 'origin/main', cwd) {
 }
 
 function main() {
+  { const bad = process.argv.slice(2).find(a => !/^--(apply|json|summary|archive=.+)$/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只有 --apply / --archive=a,b / --json / --summary；不带就是只列清单）。没有删任何分支。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
   const A = process.argv.slice(2), has = f => A.includes(f), opt = k => (A.find(a => a.startsWith(k + '=')) || '').slice(k.length + 1);
   const R = REPO;
   process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));

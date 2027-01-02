@@ -1,0 +1,26 @@
+[
+ {"id": "ert-weekend-rubbers-2027-winter", "competition": "ert-weekend-rubbers", "name": "2027 冬季", "facts": {"starts": {"value": "2027-04-17", "ev": "p"}},
+  "evidence": {"p": {"source": "ert", "where": "Winter Team entries 和 Winter comp commences", "origin": "official", "read_by": "program", "checked_on": "2027-01-02", "checked_by": null}},
+  "windows": [{"kind": "entry", "audience": "club", "facts": {"opens": {"value": "2027-03-16", "ev": "p"}, "closes": {"value": "2027-03-25", "ev": "p"}}}] },
+ {"id": "ert-weekend-doubles-2027-winter", "competition": "ert-weekend-doubles", "name": "2027 冬季", "facts": {"starts": {"value": "2027-04-17", "ev": "p"}},
+  "evidence": {"p": {"source": "ert", "where": "Winter Team entries 和 Winter comp commences", "origin": "official", "read_by": "program", "checked_on": "2027-01-02", "checked_by": null}},
+  "windows": [{"kind": "entry", "audience": "club", "facts": {"opens": {"value": "2027-03-16", "ev": "p"}, "closes": {"value": "2027-03-25", "ev": "p"}}}] },
+ {"id": "pennant-2027", "competition": "pennant", "name": "2027", "facts": {"starts": {"value": "2027-04-17", "ev": "n"}},
+  "evidence": {"n": {"source": "ta-pennant", "where": "2027 日期表", "origin": "excerpt", "read_by": "none", "checked_on": "2027-01-02", "checked_by": null}},
+  "windows": [{"kind": "entry", "audience": "club", "note": "State、Grade 1、2", "facts": {"opens": {"value": "2027-01-20", "ev": "n"}, "closes": {"value": "2027-03-01", "ev": "n"}}}, {"kind": "entry", "audience": "club", "note": "Grade 3 及以下", "facts": {"opens": {"value": "2027-01-20", "ev": "n"}, "closes": {"value": "2027-03-10", "ev": "n"}}}] },
+ {"id": "utr-flex-singles-2027-1", "competition": "utr-flex-singles", "name": "2027 第一季", "windows": [],
+  "evidence": {"n": {"source": "utr", "where": "2027 单打一栏", "origin": "excerpt", "read_by": "none", "checked_on": "2027-01-02", "checked_by": null}},
+  "facts": {
+    "starts": {"value": "2027-01-20", "ev": "n"},
+    "ends": {"value": "2027-02-23", "ev": "n"} } },
+ {"id": "utr-flex-doubles-2027-1", "competition": "utr-flex-doubles", "name": "2027 第一季", "windows": [],
+  "evidence": {"n": {"source": "utr", "where": "2027 双打一栏", "origin": "excerpt", "read_by": "none", "checked_on": "2027-01-02", "checked_by": null}},
+  "facts": {
+    "starts": {"value": "2027-01-27", "ev": "n"},
+    "ends": {"value": "2027-04-06", "ev": "n", "issue": "标题写到 4-07，日期栏写到 4-06"} } },
+ {"id": "waverley-weekend-doubles-2027-winter", "competition": "waverley-weekend-doubles", "name": "2027 冬季", "windows": [],
+  "evidence": {"n": {"source": "waverley", "where": "日期页冬季一栏", "origin": "official", "read_by": "none", "checked_on": "2027-01-02", "checked_by": null}},
+  "facts": {
+    "starts": {"value": "2027-04-17", "ev": "n"},
+    "ends": {"value": "2027-09-04", "ev": "n"} } }
+]
