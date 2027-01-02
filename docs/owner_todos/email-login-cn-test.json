@@ -1,1 +1,1 @@
-{"id":"email-login-cn-test","title":"找一位在国内的球友，用国内网络和蜂窝数据实测：打开站点、Supabase 域名、Turnstile 脚本能否加载；QQ / 163 / 126 邮箱能否收到测试验证码（Issue #1581 P0）","blocks":"邮箱登录 P0 退出条件"}
+{"id": "email-login-cn-test", "title": "找一位在国内的球友：①用国内网络实测站点 / Supabase 域名 / Turnstile 能否加载；②用国内手机号实收一条测试验证码（AI 先在测试库开 +86 并发出），回报到达时间、发件人显示、内容；③QQ / 163 邮箱收测试邮件（备选方案用）。Issue #1581 P0", "blocks": "邮箱登录 P0 退出条件"}

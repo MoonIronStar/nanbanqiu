@@ -9,15 +9,16 @@ const c = startCluster(); let pool;
 try {
   c.createdb('nbq');
   const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
-  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270223_club_audit.sql')));
+  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270223_club_audit.sql')).concat(loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270305_club_audit_shared_geo.sql'))));
   T('迁移可重复运行', !again.length, again);
   pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
   const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
   const run = async () => (await one(`select svc_club_audit() as r`)).r;
   T('空库：0 家、没有条目', (r => r.clubs === 0 && !r.items.length && !Object.keys(r.summary).length)(await run()), await run());
 
+  let at = 0;   // 每家隔开约 900 米：同一个点的会算「待核」
   const venue = async (name, extra = {}) => {
-    const cols = { name, short_name: name, suburb: 'Kew', location: 'SRID=4326;POINT(145.03 -37.8)', ...extra };
+    const cols = { name, short_name: name, suburb: 'Kew', location: `SRID=4326;POINT(${145.03 + at++ / 100} -37.8)`, ...extra };
     const k = Object.keys(cols);
     return (await one(`insert into venues(${k.join(', ')}) values (${k.map((_, i) => `$${i + 1}`).join(', ')}) returning id`, Object.values(cols))).id;
   };
@@ -48,6 +49,15 @@ try {
   const r2 = await run(), b3 = r2.items.find(x => x.name === 'Beta TC').fields;
   T('谷歌坐标 → 有；只有订场链接也算有订场方式', b3.geo === 'ok' && b3.booking === 'ok', b3);
   T('汇总按项数「有 / 待核 / 缺」', r2.summary.geo.ok === 2 && r2.summary.address.ok === 1 && r2.summary.address.missing === 1 && r2.summary.website.missing === 1, r2.summary);
+
+  // 20270305：已核对的坐标和别家同一个点 → 待核；别家下架或相距十米以上 → 照旧
+  const geoOf = async () => (await run()).items.find(x => x.name === 'Alpha TC').fields.geo;
+  const twin = await venue('Alpha North TC', { geo_source: 'admin', status: 'active', location: 'SRID=4326;POINT(145.03 -37.8)' });
+  T('和别家同一个点 → 坐标待核', await geoOf() === 'check', await geoOf());
+  await q(`update venues set location = 'SRID=4326;POINT(145.0303 -37.8)' where id = $1`, [twin]);
+  T('相距 26 米 → 有', await geoOf() === 'ok');
+  await q(`update venues set location = 'SRID=4326;POINT(145.03 -37.8)', status = 'hidden' where id = $1`, [twin]);
+  T('同一个点但已下架 → 有', await geoOf() === 'ok');
 
   const before = (await one(`select md5(string_agg(t::text, '|' order by t::text)) h from venues t`)).h;
   await run();
