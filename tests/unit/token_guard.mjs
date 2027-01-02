@@ -9,6 +9,18 @@ T('手写 until 轮询拦', !!G.pollingBlock('until gh api repos/a/b/pulls/1 --j
 T('while sleep gh run 拦', !!G.pollingBlock('while true; do gh run list; sleep 30; done'));
 T('ci_wait.sh / pr_state.sh / pr_merge.sh 放行', !G.pollingBlock('bash tools/ci_wait.sh 314') && !G.pollingBlock('bash tools/pr_state.sh 314 status') && !G.pollingBlock('bash tools/pr_merge.sh --check 314'));
 T('普通 gh api / git 命令放行', !G.pollingBlock('gh api repos/acme/widgets/pulls/314') && !G.pollingBlock('git status && git log -3'));
+// 01-02 误拦：只是提到、或逐条处理的读循环放行；藏在 -c / $( ) / heredoc 喂 shell 里的照拦
+const PB = G.pollingBlock;
+T('heredoc 正文提到 gh pr view 放行', !PB("cat > /tmp/a.md <<'EOF'\n别用 gh pr view，也别 while true; do sleep 1; done\nEOF\ngit status"));
+T('引号里 / 注释里提到放行', !PB('grep -n "gh pr view" tools/x.mjs') && !PB("git commit -m '不再用 gh issue list'") && !PB('echo ok # gh pr view 1'));
+T('while read 逐条读取（无 sleep）放行', !PB('git branch | while read n; do gh api "repos/a/b/pulls?head=$n"; done'));
+T('while read 带 sleep 仍拦', !!PB('cat l | while read n; do gh api repos/a/b/pulls/$n; sleep 5; done'));
+T('无 sleep 的忙等仍拦', !!PB('until gh api repos/a/b/pulls/1 --jq .merged; do :; done'));
+T('bash -c / sh -lc 里照拦', !!PB('bash -c "gh pr view 1"') && !!PB("sh -lc 'while true; do sleep 9; done'"));
+T('$( ) / heredoc 喂 shell 照拦', !!PB('echo "状态 $(gh pr view 1 --json state)"') && !!PB("bash <<'EOF'\ngh pr view 1\nEOF"));
+T('do / 环境变量 / xargs 后面照拦', !!PB('for n in 1 2; do gh pr view $n; done') && !!PB('cd x && GH_PAGER= gh pr list') && !!PB('echo 1 | xargs -I {} gh pr view {}'));
+T('ghDirectNote：heredoc 里提到放行', !G.ghDirectNote('cat > n.md <<EOF\ngh run list\nEOF'));
+T('ghDirectNote：--paginate 统计读取放行，单次读仍提示', !G.ghDirectNote('gh api --paginate "repos/a/b/actions/runs?per_page=100" --jq .total_count') && !!G.ghDirectNote('gh api repos/a/b/actions/runs'));
 // 11-29：没有 --help 的脚本被传 --help = 真跑
 const NH = (c) => G.noHelpBlock(c, DIR);
 T('没有 --help 的脚本传 --help 拦（actions_usage.mjs 11-29 真跑了 5 分钟）', !!NH('node tools/lib/actions_usage.mjs --help') && !!NH('node tools/lib/actions_usage.mjs --since=2026-11-01 --help') && /head -20 tools\/lib\/actions_usage\.mjs/.test(NH('node tools/lib/actions_usage.mjs -h')));
@@ -185,7 +197,12 @@ T('settings.json 接了 UserPromptSubmit', JSON.stringify(st.hooks.UserPromptSub
   const att = k => JSON.stringify({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: 'PreToolUse', content: [`[nbq:${k}] x`] } });
   const h = G.gateHitsOf([res('nohelp'), res('prbody'), att('longturn'), att('ghdirect')].join('\n')).hits;
   T('台账数得到 nohelp / prbody / longturn / ghdirect', h.nohelp === 1 && h.prbody === 1 && h.longturn === 1 && h.ghdirect === 1, h);
-  T('回合内超长：<200K 不提示，≥200K 提示，NBQ_LONG_K=0 关', !G.longTurnNote(199000) && /开新会话/.test(G.longTurnNote(205000)) && (() => { process.env.NBQ_LONG_K = '0'; const r = G.longTurnNote(300000); delete process.env.NBQ_LONG_K; return r === null })());
+  T('回合内超长：<180K 不拦，≥180K 拦，NBQ_LONG_K=0 关', !G.longTurnNote(179000) && /开新会话/.test(G.longTurnNote(185000)) && (() => { process.env.NBQ_LONG_K = '0'; const r = G.longTurnNote(300000); delete process.env.NBQ_LONG_K; return r === null })());
+  { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-lt-')), tp = path.join(d, 't.jsonl'), old = process.env.NBQ_GUARD_DIR; process.env.NBQ_GUARD_DIR = d;
+    fs.writeFileSync(tp, JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 190000, output_tokens: 1 } } }) + '\n');
+    const go = () => G.preDecision({ tool_name: 'Bash', tool_input: { command: 'git status' }, transcript_path: tp, session_id: 'lt1', cwd: DIR }), a = go(), b = go(), f = path.join(d, 'nbq-handoff-lt1.md');
+    T('超长：首次拦并写交接草稿，再跑放行', a?.hookSpecificOutput.permissionDecision === 'deny' && /\[nbq:longturn\]/.test(a.hookSpecificOutput.permissionDecisionReason) && b === null && /分支：\S+[\s\S]*头提交：\w+[\s\S]*近 3 个提交/.test(fs.readFileSync(f, 'utf8')), [a, b]);
+    old === undefined ? delete process.env.NBQ_GUARD_DIR : process.env.NBQ_GUARD_DIR = old; }
 }
 { // ①g2 对分支手动触发整套 tests（01-01 分钟核对）：拦；main / 重拍截图 / 写了原因 / 别的工作流 / 只是提到 → 放行
   const D = 'gh api -X POST repos/a/b/actions/workflows/tests.yml/dispatches', b = c => !!G.fullTestsBlock(c);
