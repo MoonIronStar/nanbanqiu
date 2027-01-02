@@ -129,7 +129,7 @@ async function open(day, dpr) {
     await pg.evaluate(() => { avClose(); FAKE.state.intro = null; FAKE.state.slots = []; localStorage.removeItem('nbq_avail') }); await pg.settle(300);
 
     // —— 失望之后（F3）：满了 / 没排上 / 取消了，返回后问那一天的时段 ——
-    await pg.evaluate(() => { const f0 = aviFacts; aviFacts = n => ({ ...f0(n), hour: 12, acctAge: 1e12 }); FAKE.state.slots = []; FAKE.state.intro = null; localStorage.removeItem('nbq_avail') }); await load();   // 白天、老账号、没亮灯：只看这一条规则
+    await pg.evaluate(() => { const f0 = aviFacts; aviFacts = n => ({ ...f0(n), hour: 12, acctAge: 1e12, otherPrompt: false }); FAKE.state.slots = []; FAKE.state.intro = null; localStorage.removeItem('nbq_avail') }); await load();   // 白天、老账号、没亮灯：只看这一条规则
     const mg = await pg.evaluate(() => { const g = GAMES.find(x => +new Date(x.starts_at) > +NOW && x.host_id !== ME.id && avOff(avIso(new Date(x.starts_at))) >= 1 && avDayParts(avOff(avIso(new Date(x.starts_at)))).length);
       return g && { id: g.id, o: avOff(avIso(new Date(g.starts_at))), p: nbqAvailPartOf(avHour(new Date(g.starts_at))) } });
     t('有一场可以拿来测的局', !!mg, mg);
