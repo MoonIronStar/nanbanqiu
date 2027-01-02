@@ -82,9 +82,9 @@ const DOC = () => ({ v: 1,
       await pg.click('[data-cp="back"]'); await pg.settle(300); T(P + '没有上一页时返回：先到名录', await shown(pg) && /#\/compete$/.test(pg.url()), pg.url());
       await pg.keyboard.press('Escape'); await pg.settle(300); T(P + '再返回：到首页，不离开网站', !(await shown(pg)) && /nanbanqiu\.app\/#\/$/.test(pg.url()), pg.url()); await ctx.close() }
     { const { pg, ctx } = await open({ web, url: '/#/compete/nosuch', doc: { v: 1, types: [], terms: [], organisers: [], competitions: [], seasons: [] } }); await ready(pg); t = await text(pg);
-      T(P + '没这一类、数据全空：页面照样成立', /还在逐家核对/.test(t) && /非官方整理/.test(t) && !/一张图看懂|一年的节奏/.test(t), t); await ctx.close() }
+      T(P + '没这一类、数据全空：页面照样成立', /还在逐家核对/.test(t) && /墨尔本有哪些/.test(t) && /非官方整理/.test(t) && !/一张图看懂|一年的节奏/.test(t), t); await ctx.close() }
     { const { pg, ctx } = await open({ web }); await M.signIn(pg); await clean(pg); await E(pg, w => { w ? toggleUmenu() : go('me') }, web); await pg.settle(500);
       const sel = (web ? '#umenu' : '#meBody') + ' [data-cp="open"]', n = await E(pg, q => document.querySelectorAll(q).length, sel);
       if (n) await pg.click(sel); await ready(pg); T(P + '登录后「我的」里有一行（只有一行），点开就是比赛页', n === 1 && await shown(pg) && await E(pg, () => !document.querySelector('.umenu.show')), n); await ctx.close() }
   }
-  T('没有脚本错误', errs.length === 0, errs); await b.close(); console.log(`\n${pass} 通过，${fail} 失败`); process.exit(fail ? 1 : 0) })();
+  T('没有脚本错误', errs.length === 0, errs); await b.close(); console.log(`\ncompete: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0) })();

@@ -17,7 +17,7 @@ function cpLoad(force){if(!force&&CP.doc&&Date.now()-CP.at<CP_TTL)return Promise
 const cpBar=(t,share)=>`<div class="cp-bar"><button class="cp-x" data-cp="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><b>${esc(t)}</b>${share?'<button class="cp-share" data-cp="share">分享</button>':'<i></i>'}</div>`;
 function cpHTML(at){if(CP.state==='fail')return cpBar('网球比赛')+'<div class="cp-body"><div class="cp-empty"><b>没加载出来</b><span>检查一下网络再试</span><button class="cp-btn" data-cp="retry">重试</button></div></div>';
   if(CP.state!=='ok')return cpBar('网球比赛')+'<div class="cp-body" aria-busy="true"><div class="cp-skel"><i></i><i></i><i></i></div></div>';
-  const v=cpView(CP.doc,cpNow()),t=at.type&&v.types.find(x=>x.id===at.type);
+  const v=cpView(CP.doc,cpNow(),CITY.tz),t=at.type&&v.types.find(x=>x.id===at.type);
   return cpBar(t?t.name:'网球比赛',true)+`<div class="cp-body"><div class="cp-in">${t?cpTypeHTML(v,t):cpHomeHTML(v)}</div></div>`}
 function cpDraw(){const pg=document.getElementById('cpPage'),at=cpAt();if(!pg||pg.hidden||!at)return;const b=pg.querySelector('.cp-body'),y=b&&pg.dataset.at===at.type?b.scrollTop:at.type?0:CP.top;
   try{pg.innerHTML=cpHTML(at)}catch(e){console.error(e);CP.state='fail';pg.innerHTML=cpHTML(at)}
