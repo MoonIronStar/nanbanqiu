@@ -52,7 +52,7 @@ T('场次候选：原文里的联系人名字不带出来', sessionsFrom([at('So
   T('候选：同一页写着停办 → 记下原因；别的页的不算', !S[0].why && S[1].why === '停办', S);
   const C = candidates([{ club: 'C', suburb: 'Kew', found: S }]);
   T('候选：交出去的原文没有人名和号码', C.length === 2 && C[0].suburb === 'Kew' && C[0].url === 'https://c.org.au/x' && /sundays 6-8pm/i.test(C[0].quote) && !/Sam|Smith|9123/.test(JSON.stringify(C)), C); }
-const sub = (y => y.slice(y.indexOf('\n  social-candidates:'), y.indexOf('\n  social-check:')))((await import('fs')).readFileSync(path.join(DIR, '.github/workflows/metrics.yml'), 'utf8'));
+const sub = (y => y.match(/\n  social-candidates:\n[\s\S]*?(?=\n  (?:#|[\w-]+:))/)?.[0] || '')((await import('fs')).readFileSync(path.join(DIR, '.github/workflows/metrics.yml'), 'utf8'));
 T('工作流：提交候选是另一个作业，正式库要变量才跑', sub.includes('needs: social-verify') && sub.includes('--submit') && sub.includes("vars.NBQ_SOCIAL_WATCH_PROD == '1'") && !/pdftotext|issues: write/.test(sub), sub);
 
 // 周报与过关指标：连续 2 周「读到页数」波动 < 20%
