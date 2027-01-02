@@ -14,7 +14,7 @@ const cells = line => line.split('|').slice(1, -1).map(s => s.trim());
 export function parseLedger(md) {
   return String(md).split('\n').filter(l => /^\| \d{2}-\d{2} \|/.test(l)).map(l => {
     const c = cells(l), ids = [...(c[2] || '').matchAll(ID)].map(m => m[1]), status = c[c.length - 1] || '';
-    return { date: c[0], by: c[1], text: c[2] || '', not: c[3] || '', source: c[4] || '', status, ids, superseded: /取代|作废/.test(status) };
+    return { date: c[0], by: c[1], text: c[2] || '', not: c[3] || '', source: c[4] || '', status, ids, superseded: /作废|被[^；（）()]*取代/.test(status) };   // 「生效（取代旧行）」是它取代别人，不算
   });
 }
 // 已取代 / 作废的编号（同一编号后来又出现在生效行里 = 恢复，不算）

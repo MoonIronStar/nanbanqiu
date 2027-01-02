@@ -6,6 +6,7 @@
 # PGlite、pg 这两个 npm 包不在这里装：第一次跑 run_all 时自动装到 NBQ_CACHE。
 set -u
 cd "$(dirname "$0")/.."
+case "$*" in ""|--check) ;; *) echo "❌ 不认识的参数：$*（只有 --check：只检查不安装）。没有安装。"; exit 2;; esac   # 01-02，守卫 unit/tool_args
 CHECK=0; [ "${1:-}" = "--check" ] && CHECK=1
 CACHE="${NBQ_CACHE:-$HOME/.cache/nbq-tests}"
 MISS=0
