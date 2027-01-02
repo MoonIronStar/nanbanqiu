@@ -105,6 +105,13 @@ T('抓取出错时摘要仍写进运行页', !/watch\.mjs; rc=\$\?/.test(job) &&
     const co = await run(cdb, { page: async u => { const r = await mp(u); return r.html ? { ...r, html: far + r.html } : r }, wait: async () => {}, reads: true });
     const cr = cdb.sent.find(x => x[0] === 'reads')[1], f = cdb.sent.find(x => x[0] === 'report')[1].facts;
     T('页头写着停办：不算吻合，摘要点名；指纹用的事实行不变（不会触发熔断）', co.matched === 0 && cr[2].level === 'conflict' && /Closed from 20/.test(cr[2].line) && summary(co, H, false).text.includes('#9（停办；页面 `Closed from … December`）') && !f.some(x => /Closed from 20/.test(x)), [cr, f]); }
+  { // 已上线的也比对（20270302）：分开计数；对不上的带原因和批次上报，摘要点名
+    const on = (session, no, when, x = {}) => ({ session, source: 'm1', rev: 1, no, when, status: 'active', ...x });
+    const ldb = mkDb([on('s4', 11, '每周三 19:00'), on('s5', 12, '每周三 20:30'), on('s6', 13, '每周三 19:00', { fee_visitor: 99 }), on('s7', 14, '每周日 06:00')]);
+    const lo = await run(ldb, { page: mp, wait: async () => {}, reads: true, runId: '2027-01-03T00:00:00Z' }), lr = ldb.sent.find(x => x[0] === 'reads')[1], lt = summary(lo, H, false).text;
+    T('已上线比对：和草稿分开计数', lo.compared === 2 && lo.matched === 1 && lo.live.n === 4 && lo.live.matched === 1 && !lo.conflict.length, lo);
+    T('已上线比对：对不上的带原因、批次上报；吻合和没提的不带原因', lr[3].why === '时间不同' && lr[4].why === '价格不同' && !lr[2].why && !lr[5].why && lr.every(x => x.run === '2027-01-03T00:00:00Z'), lr);
+    T('已上线比对：摘要单独一行，点名对不上的', lt.includes('逐场比对：草稿 2 场，和原页吻合 1 场') && /已上线逐场比对：4 场，和原页吻合 1 场；对不上 2 场[^\n]*#12（时间不同；[^\n]*#13（价格不同；上线 会员 没写 \/ 外人 99/.test(lt), lt); }
   mdb = mkDb(); mo = await run(mdb, { page: mp, wait: async () => {}, reads: true, dry: true });
   T('试跑：比对照算，不上报', !mdb.sent.length && mo.matched === 1);
   mdb = mkDb(); await run(mdb, { page: mp, wait: async () => {} });
