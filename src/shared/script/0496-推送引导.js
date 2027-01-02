@@ -21,8 +21,12 @@ function nbqEnvDiagHTML(){if(!NBQ_ENVDIAG_ON)return'';const t=nbqEnvDiag().repla
 //   开 = 手机端 PWA 包里各通知入口（「我的」细条 / 旧版底部行、设置「提醒方式」、提醒方式浮层手机行、通知页卡片、申请后浮层）只照 0494 的表画；
 //   关 = 各入口原来的写法一字不差。测试库预览站默认开、正式站默认关（改正式站默认要所有者定）；本机 nbq_ff_nr_env=1 / 0 强制开 / 关
 const NBQ_NR_ENV_ON=nbqFF('NBQ_NR_ENV_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_nr_env');if(v==='1'||v==='0')return v==='1'}catch(_){}return NBQ_ENV==='staging'})());
+// 开关 NBQ_PUSH_HELP_ON（12-30 iPhone SE 真机：桌面 App 点「打开通知」只闪一句「可以在系统设置里打开」，设置里却没有南伴球）：
+//   开 = 桌面 App 里开不了通知时（没有推送接口 / 系统窗口没点允许）弹分步说明（0494 nbqPushHelp + openPushHelp），「我的」页细条在收不到推送的手机上改说原因；
+//   关 = 原来的一闪提示一字不差。默认开（共同所有者 MDD1102 12-31 决定，#2160 合并后）；后台 off_push_help 远程熄灭；本机 nbq_ff_push_help=1 / 0 强制开 / 关
+const NBQ_PUSH_HELP_ON=nbqFF('NBQ_PUSH_HELP_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_push_help');if(v==='1'||v==='0')return v==='1'}catch(_){}return true})());
 // 入口查表：开关关或不是手机端 → undefined（入口走原来的写法）；否则 null（不显示）或格子（0494 nbqNotifCell）
-function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return undefined;return nbqNotifCell(pushState(),entry,{oldIos:!iosPushOk(),ios26:typeof a2vIos26==='function'&&a2vIos26()})}   // ios26：iOS 26 Safari 给书签图标的引导（a2vIos26 在 pwa/0265，用到时才取）
+function nrView(entry){if(!NBQ_NR_ENV_ON||typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa')return undefined;return nbqNotifCell(pushState(),entry,{oldIos:!iosPushOk(),ios26:typeof a2vIos26==='function'&&a2vIos26(),help:NBQ_PUSH_HELP_ON})}   // ios26：iOS 26 Safari 给书签图标的引导（a2vIos26 在 pwa/0265，用到时才取）
 // 新引导（开关 NBQ_A2HS2_ON）的统一说法：按钮和标题用「放到桌面」，只有引用 iOS 菜单原文时才写「添加到主屏幕」；开关关时一个字都不变
 const a2n=(o,n)=>(typeof NBQ_A2HS2_ON!=='undefined'&&NBQ_A2HS2_ON)?n:o;
 // iOS 16.4 以下的 iPhone 收不到网页推送：新引导（开关 NBQ_A2HS2_ON）的入口不承诺「马上提醒」。版本从 UA 读，读不到按支持处理
@@ -245,7 +249,7 @@ function pnAfterLogin(){if(typeof AN_BUILD==='undefined'||AN_BUILD!=='pwa'||!ME|
   <button class="btn btn-p" data-a="enablePush">开启通知</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">以后再说</button>`)}
 if(typeof closeSheet==='function'){const _cs=closeSheet;closeSheet=function(){try{return _cs.apply(this,arguments)}finally{nbqPromptSheetGone()}}}   // 推送询问、定位询问关掉（以后再说 / 划掉 / 开完 / 点遮罩）让出协调器名额；没占着时什么也不做
 // 弹层真的收起了才让出（T6 情境片，#1535 复核建议）：走 UI.sheetBack 返回上一层、或只关了盖在上面的登录整页时，底下的询问还开着，名额不让。直接摘 show 的两处（0261 资料页、下面 authAnyway）也调这里
-function nbqPromptSheetGone(){const s=document.getElementById('sheet');if(s&&s.classList.contains('show'))return;nbqPromptRelease('push_auto');nbqPromptRelease('geo_auto')}
+function nbqPromptSheetGone(){const s=document.getElementById('sheet');if(s&&s.classList.contains('show'))return;nbqPromptRelease('push_auto');nbqPromptRelease('geo_auto');nbqPromptRelease('avail_nudge')}
 // 新风格（开关 NBQ_A2HS2_ON，脚本在 pwa/0265；调用时才读，不在加载期碰后面才定义的 const）
 function pnV2(){try{return typeof NBQ_A2HS2_ON!=='undefined'&&!!NBQ_A2HS2_ON}catch(_){return false}}
 // 锁屏通知的样子（假的一条，叠一层暗示「还有更多」）：让用户看到「开了之后手机上会出现什么」，比一段解释更有说服力

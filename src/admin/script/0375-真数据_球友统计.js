@@ -20,7 +20,7 @@ function realBuddyStatsPage(){if(BDS.rk!==S.range){BDS.rk=S.range;BDS.d=null;BDS
   const rate=s.accept_rate==null?'—':Math.round(s.accept_rate*100)+'%',med=s.median_accept_min==null?'—':(+s.median_accept_min).toLocaleString('zh-CN',{maximumFractionDigits:1})+' 分钟';
   const kp=(l,v,d)=>`<div class="kpi" style="padding:6px 0"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div>${d?`<div class="d">${esc(d)}</div>`:''}</div>`;
   return bar+`<div class="card"><div class="ch"><b>接受情况</b><small>已有结果的申请里，成了的占比</small></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${kp('接受率',rate,'成了 ÷ 已有结果；还没有结果时显示 —')}${kp('中位接受用时',med,'只算对方确认的')}</div></div>
-  <div class="card"><div class="ch"><b>申请与结果</b><small>${esc(admWindow(S.range).days)} 天</small></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${BDS_KPIS.map(([k,l,d])=>kp(l,bdsN(s[k]),d)).join('')}</div></div>
+  <div class="card"><div class="ch"><b>申请与结果</b><small>${admWindow(S.range).hours?'24 小时':esc(admWindow(S.range).days)+' 天'}</small></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${BDS_KPIS.map(([k,l,d])=>kp(l,bdsN(s[k]),d)).join('')}</div></div>
   <p class="cap">数字来自数据库的统计函数 buddy_stats；按墨尔本时间。球友功能对全体关掉时（开关页「球友」）这里仍能看历史数据。</p>`}
 if(NBQ_MODE==='real'){REAL_PAGES.buddystats=()=>realBuddyStatsPage();REAL_RESET.push(()=>Object.assign(BDS,{d:null,err:null,loading:false,gen:BDS.gen+1}));
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bds]');if(!b)return;

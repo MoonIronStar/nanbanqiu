@@ -82,6 +82,7 @@ DEV.addEventListener('click',e=>{
     case'saveClubs':(async()=>{if(NBQ_NET){if(await nbqSetClubs(CL)===null)return}else api.setClubs(CL);closeSheet();toast('已更新我的 Club');render()})();break;
     case'addClub':(async()=>{const ids=[...myClubIds(),a.dataset.v];if(ids.length>CLUB_MAX){toast('最多选 '+CLUB_MAX+' 个 Club，请先在「编辑」里去掉一个');return}if(NBQ_NET){if(await nbqSetClubs(ids)===null)return}else api.setClubs(ids);toast('已加入我的 Club');render()})();break;
     case'enablePush':enablePush();break;
+    case'pushHelp':openPushHelp('noapi');break;
     case'pushDenied':openPushDenied();break;
     case'pushRecheck':pushRecheck();break;
     case'authAnyway':authAnyway();break;
@@ -100,6 +101,7 @@ DEV.addEventListener('click',e=>{
     case'a2hsLink':copy(location.href.split('#')[0],'链接已复制，到 Safari 粘贴打开');break;
     case'logout':sbaLogout();ME=null;toast('已退出登录');render();break;
     case'create':closeDetail();openCreate(a.dataset.ngday);break;
+    case'reload':location.reload();break;   // 球局没读到时的「重试」（G1）
   }
 });
 function copy(t,m){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(m),()=>toast(m))}

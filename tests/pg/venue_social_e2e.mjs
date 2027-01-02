@@ -7,7 +7,7 @@ const K = await adminKit('venue_social_e2e'), { T, call, as, q, one, dir } = K;
 const load = f => import(pathToFileURL(path.join(dir, f)));
 let col = null;
 try {
-  const { run, beat } = await load('server/social/watch.mjs'), { createFetcher } = await load('server/social/fetch.mjs');
+  const { run, beat, changeRun } = await load('server/social/watch.mjs'), { createFetcher } = await load('server/social/fetch.mjs');
   const { handleApi } = await load('server/api/handler.mjs'), { makeDb } = await load('server/api/db.mjs');
   const URL1 = 'https://golden.example.org/social';
   let time = '6pm - 8pm', fee = '$10', phone = '', down = false;
@@ -71,6 +71,23 @@ try {
   T('俱乐部邮箱进审核队列', out.club === 1 && mail, { out, q: await queue() });
   T('通过后写进球场', (await call('POST', '/admin/api/social/review', { body: { id: mail?.id, action: 'apply' }, cookie: as.operator })).s === 200
     && (await one(`select contact_email e from venues where id = $1`, [V])).e === 'info@golden.example.org');
+
+  // 三项演练（§12.7）：停抓开关从后台拨、改页演练走到公开接口、改回去那一批整批驳回。脚本用真库的 metrics watch=social-change
+  const sw = on => call('POST', '/admin/api/switches/set', { body: { key: 'off_social_watch', on, reason: '停抓演练' }, cookie: as.owner });
+  await q(`update venue_sources set next_fetch_at = null`);
+  T('后台打开停抓：到期的也不抓', (await sw(true)).s === 200 && (await run(cl, { page: get, wait: async () => {} })).due === 0);
+  T('后台关掉停抓：照常抓', (await sw(false)).s === 200 && (await run(cl, { page: get, wait: async () => {} })).due === 1);
+  const others = (await queue()).length;
+  let d = await changeRun(K.su, { page: get, runId: 'drill-a' });
+  items = (await queue()).filter(x => x.evidence.run === 'drill-a');
+  T('改页演练：多出的一行进待审核，带批次号', !d.undo && d.out.changed.length === 1 && d.no === no && items.length === 1 && /6pm - 8pm/.test(JSON.stringify(items[0].evidence.new)), { d, items });
+  T('照着改时间后公开接口读到', (await call('POST', '/admin/api/social/date', { body: { no, date: today, change: 'moved', start: '18:30', end: '20:30' }, cookie: as.operator })).s === 200 && (await pub()).j.items[0]?.start === '18:30');
+  d = await changeRun(K.su, { page: get, runId: 'drill-b' });
+  T('再跑一次：页面改回原样，同一条提醒换成新批次', d.undo && d.out.changed.length === 1 && (await queue()).length === others + 1, d);
+  const rj = await call('POST', '/admin/api/social/reject_run', { body: { run: 'drill-b' }, cookie: as.operator });
+  T('后台整批驳回：只驳这一批，别的不动', rj.s === 200 && rj.j.rejected === 1 && (await queue()).length === others, rj);
+  await K.su.query(`update venue_sources set next_fetch_at = null`);
+  T('演练后再抓：和原来一样，没有残留', !(await watch()).changed.length);
 
   down = true; out = await watch();
   T('第一次打不开：这次运行记失败', beat(out) === 'failed', out);

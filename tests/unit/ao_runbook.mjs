@@ -67,6 +67,10 @@ if (awk) {
   T('F2 日志按库列出报告行，不混进脚本回显和摘要', JSON.stringify(got) === JSON.stringify(['测试库：🧪 演练：2026 年官方数据平移到今年日期，只写测试库', '测试库：- 比赛：新增 3（a、b、c）', '测试库：✅ 已发布看球内容 v8：自动同步', '正式库：⏭️ 跳过正式库：演练参数 NBQ_WATCH_REHEARSE 只对测试库生效，这一库不动']), got);
 }
 
+// 同一段「跑一次自动发布并读报告」在几页里重复（F2、A2）：必须一字不差，改一处就得全改
+const runBlocks = fs.readdirSync(BOOK).filter(f => f.endsWith('.md')).flatMap(f => [...rd(f).matchAll(/```bash\n([\s\S]*?)```/g)].map(m => m[1]).filter(b => b.includes('gh workflow run metrics.yml')).map(b => ({ f, b })));
+T('「跑一次自动发布」那段在各页一字不差', runBlocks.length >= 2 && runBlocks.every(x => x.b === runBlocks[0].b), runBlocks.map(x => x.f));
+
 // ---------- ② 引用的原文还在 ----------
 const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
 const corpus = [...walk(path.join(DIR, 'src')), ...walk(path.join(DIR, 'server')), ...walk(path.join(DIR, '.github/workflows')), ...fs.readdirSync(path.join(DIR, 'docs/design/ao2027')).map(f => path.join(DIR, 'docs/design/ao2027', f))]
@@ -78,6 +82,16 @@ for (const f of fs.readdirSync(BOOK).filter(x => x.endsWith('.md'))) {
   const text = rd(f).replace(/```[\s\S]*?```/g, ''), qs = [...new Set([...text.matchAll(/「([^「」]+)」/g)].map(m => m[1]))];
   const miss = qs.filter(q => !FREE.has(q) && !/[…\d]|名字|N|^[\x20-\x7e]+$/.test(q) && !corpus.includes(q));
   T(`${f}：引号里的原文在代码里都找得到（改了文案就同改手册，动态文字登记进 FREE）`, !miss.length, miss);
+}
+// 开关默认开以后，「开关关着」那一支的旧文案还留在代码里，上面那条查不出（12-28：B2 默认开后 C3 还写着「登录后可以加入」）。
+//   代码里 NBQ_X_ON?新:'旧' 且 X 默认开 → '旧' 不许出现在手册引号里
+const src = walk(path.join(DIR, 'src')).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(f, 'utf8')).join('\n');
+const onByDefault = flag => { const m = new RegExp(`const ${flag}=nbqFF\\('${flag}',(.*)`).exec(src); return !!m && (/return true\}\)\(\)\)/.test(m[1]) || /!=='0'/.test(m[1])) };
+const stale = [...src.matchAll(/(NBQ_[A-Z0-9_]+_ON)\?[^:;?]{1,120}:'([^']{2,80})'/g)].filter(m => onByDefault(m[1])).map(m => ({ flag: m[1], text: m[2] }));
+T('找得到「默认开的开关 ? 新 : 旧」写法（守卫本身没失效）', stale.some(x => x.flag === 'NBQ_AO_LOGIN_ON' && x.text === '登录后可以加入'), stale);
+for (const f of fs.readdirSync(BOOK).filter(x => x.endsWith('.md'))) {
+  const text = rd(f), hit = stale.filter(x => text.includes('「' + x.text + '」'));
+  T(`${f}：不引用默认开的开关关掉时才有的旧文案`, !hit.length, hit);
 }
 for (const q of FREE) T(`FREE 里的「${q}」手册里还在用（不用了就删掉登记）`, fs.readdirSync(BOOK).some(f => f.endsWith('.md') && rd(f).includes('「' + q + '」')), q);
 

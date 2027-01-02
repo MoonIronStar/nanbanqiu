@@ -13,14 +13,14 @@ const SP = { hard_factor: 1.15, hot: { 'H.md': 100 }, warm: { 'W.md': 1000 }, co
 const G = (sz, base, t = 0, tb = 0) => gate(SP, { 'H.md': 50, 'W.md': 500, 'C.md': 999999, ...sz }, base, t, tb);
 T('都在线内 → 无拦无警', (r => !r.block.length && !r.warn.length)(G({}, null)));
 T('冷档再大也不管', !G({ 'C.md': 10 ** 9 }, null).block.length);
-T('温档超软线没超硬线：变大 → 警告不拦', (r => !r.block.length && r.warn.length === 1)(G({ 'W.md': 1100 }, { 'W.md': 1000 })));
+T('温档超软线没超硬线：变大 → 静默（#2082，只进每周汇总）', (r => !r.block.length && !r.warn.length)(G({ 'W.md': 1100 }, { 'W.md': 1000 })));
 T('温档超软线没变大 → 静默（不再每次提交刷屏）', (r => !r.block.length && !r.warn.length)(G({ 'W.md': 1100 }, { 'W.md': 1100 })));
 T('温档超硬线(>1150)且变大 → 拦', G({ 'W.md': 1200 }, { 'W.md': 1100 }).block.length === 1);
 T('温档已超硬线但没变大(含缩小) → 不拦只警告：历史欠账不卡正常修改', (r => !r.block.length && r.warn.length === 1)(G({ 'W.md': 1200 }, { 'W.md': 1300 })));
 T('没有基线(绝对模式)：超硬线 → 拦', G({ 'W.md': 1200 }, null).block.length === 1);
 T('热档超单文件上限且变大 → 拦；没变大 → 警告', G({ 'H.md': 101 }, { 'H.md': 100 }).block.length === 1 && !G({ 'H.md': 101 }, { 'H.md': 101 }).block.length);
 T('新文件(基线没有)算变大', G({ 'W.md': 1200 }, {}).block.length === 1);
-T('M1 总量：超硬线且变大 → 拦；超软线变大 → 警告；没变大 → 静默', G({}, {}, 650, 600).block.length === 1 && G({}, {}, 550, 500).warn.length === 1 && !G({}, {}, 550, 550).warn.length);
+T('M1 总量：超硬线且变大 → 拦；超软线变大 / 没变大 → 静默', G({}, {}, 650, 600).block.length === 1 && !G({}, {}, 550, 500).warn.length && !G({}, {}, 550, 500).block.length && !G({}, {}, 550, 550).warn.length);
 T('缺文件 → missing（任何档）', gate(SP, { 'H.md': 1, 'W.md': 1 }, null, 0, 0).missing.join() === 'C.md');
 T('status：绝对状态，温档>软线、热档>上限、M1>软线都报', status(SP, { 'H.md': 101, 'W.md': 1001, 'C.md': 1 }, 501).map(x => x.f).join() === 'H.md,W.md,M1');
 T('status：全在线内 → 空（告警只在有事时才响）', status(SP, { 'H.md': 100, 'W.md': 1000, 'C.md': 1 }, 500).length === 0);

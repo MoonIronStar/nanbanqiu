@@ -62,7 +62,7 @@ done | grep . || echo "  无"
   # 发布工程 T7：#65「本周」块里固定一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」；缺了 / 还是「待定」就提示
   ro=$(printf '%s\n' "$b65" | sed -n '/^## 本周/,/^---/p' | grep -m1 '本周发布负责人' | cut -c1-120); { [ -z "$ro" ] || printf '%s' "$ro" | grep -q '待定'; } && echo "── ⚠ 本周发布负责人没定：在 #65「本周」块写一行「**本周发布负责人**：负责人 X · 值守 Y · 复核 Z」" || echo "── $ro"
   node tools/weekly_metrics.mjs --drill 2>/dev/null   # 发布工程 T2：演练超期才打一行
-  node tools/doc_budget.mjs --brief 2>/dev/null   # ADR 0020：文档超软线才打一行（没事不出声）
+  node tools/doc_budget.mjs --brief 2>/dev/null   # ADR 0020：文档超硬线才打一行（软线只进每周汇总）
   node tools/lib/owner_todo.mjs --brief 2>/dev/null || echo "── 待所有者事项：读不到（gh 未登录 / 被拦）；别从旧交接抄待办，先修好 gh"   # ADR 0019：机器核对，别抄清单
   echo "（要全貌：不带 --brief 再跑一次）"; exit 0
 fi
@@ -88,5 +88,7 @@ echo "── 文档同步体检（#397）："; drift=0
 sz=$(wc -c < "$F" | tr -d ' '); [ "$sz" -gt 15360 ] && { echo "  ⚠ $F 有 ${sz} 字节，超过 15KB 目标：把长段原文移到 docs/历史/（并在 进度记录_历史.md 索引补一行）"; drift=1; }
 for n in $($R api "repos/$REPO/issues/372" --jq .body 2>/dev/null | grep -E '^- \[ \]' | grep -oE '#[0-9]+' | sort -un | tr -d '#'); do st=$($R api "repos/$REPO/issues/$n" --jq .state 2>/dev/null); [ "$st" = "closed" ] && { echo "  ⚠ #372 里 #$n 已关闭但框没打勾"; drift=1; }; done
 if [ -f docs/决定台账.md ]; then old=$(grep -E '^\| [0-9]{2}-[0-9]{2} \|.*\| (生效|待所有者) \|$' docs/决定台账.md | wc -l | tr -d ' '); stale=$(git log -1 --format=%ct -- docs/决定台账.md 2>/dev/null); [ -n "$stale" ] && [ "$(( ($(date +%s) - stale) / 86400 ))" -gt 90 ] && { echo "  ⚠ docs/决定台账.md 已超 90 天没更新（$old 行生效 / 待所有者），复核一遍"; drift=1; }; fi
+# 12-31（逃逸缺陷「照旧决定建议删数据」）：决定被取代后，还在引用旧编号的待办 / 文档 / 注释
+ref=$(node tools/lib/decision_refs.mjs 2>/dev/null) || { echo "$ref"; drift=1; }
 [ "$drift" = 0 ] && echo "  无漂移"
 echo "（任何一节不是「无」：记录可能过时——先把这些写进进度记录，再告诉用户「记录比实际落后，以下是我根据 git / PR / CI 补上的」。）"
