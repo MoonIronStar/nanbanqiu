@@ -2,6 +2,7 @@
 //   接口层（路径 / 校验 / 不覆盖 / 假 R2）在 tests/unit/sb_photo_put.mjs；这里在真实 PostgreSQL 上以前台身份调用。
 import fs from 'fs'; import { createRequire } from 'module'; import path from 'path'; import { fileURLToPath } from 'url';
 import { startCluster, loadSchema } from './cluster.mjs';
+import { readSchema } from '../lib/schema.mjs';
 const require = createRequire(import.meta.url); const pg = require('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 400) : '')) };
@@ -63,6 +64,6 @@ try {
   const cl = await pool.connect(); let again = null; try { await cl.query(mig); await cl.query(mig) } catch (e) { again = e.message } finally { cl.release() }
   T('迁移再执行两遍：没有报错', again === null, again);
   T('再执行后规则仍是 2 条、开关仍是 4 行', +(await one(`select count(*) from rate_rules where grp = 'sb_photo'`)).count === 2 && +(await one(`select count(*) from app_switches where key !~ '^off_'`)).count === 4);
-  T('schema.sql 里含这个迁移的完整内容（db-parity 用）', fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8').includes(mig.trim()));
+  T('schema.sql 里含这个迁移的完整内容（db-parity 用）', readSchema(DIR).includes(mig.trim()));
 } catch (e) { fail++; console.log('FAIL 未捕获的错误', e && e.stack || e) } finally { if (pool) await pool.end().catch(() => { }); c.stop && c.stop() }
 console.log(`sb_photo: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

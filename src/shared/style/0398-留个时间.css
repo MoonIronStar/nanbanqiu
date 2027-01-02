@@ -1,0 +1,174 @@
+/* 「留个时间」（Issue #1676，原型 v12）。只用现有的颜色变量；开关关着时页面上没有这些类 */
+.av-host{display:block}
+.av-ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.av-go{border:0;background:none;font:600 13px/1.4 inherit;color:var(--g);white-space:nowrap;cursor:pointer;padding:6px 0;min-height:44px}
+.av-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
+/* 时间格灯：一口气 6 秒，缓缓亮起→停→更慢地暗下→静；灯体先亮，灯芯、光晕依次漫开 */
+.av-defs{position:absolute;overflow:hidden}
+.av-s-core{stop-color:#7FD3A8}.av-s-halo{stop-color:#2BA878}.av-s-edge{stop-color:color-mix(in srgb,#2BA878 60%,var(--g))}.av-s-white{stop-color:#fff}
+.av-ic :is(.av-off,.av-lamp,.av-amb,.av-near,.av-heart){stroke:none;transform-box:fill-box;transform-origin:center}
+.av-ic .av-off{fill:rgba(23,107,74,.11)}
+.av-ic .av-lamp{fill:url(#av-core);animation:av-lamp 6s cubic-bezier(.65,0,.35,1) infinite both}
+.av-ic .av-heart{fill:url(#av-warm);animation:av-heart 6s .12s cubic-bezier(.65,0,.35,1) infinite both}
+.av-ic .av-near{fill:url(#av-halo);animation:av-near 6s .22s cubic-bezier(.65,0,.35,1) infinite both}
+.av-ic .av-amb{fill:url(#av-halo);animation:av-amb 6s .4s cubic-bezier(.65,0,.35,1) infinite both}
+@keyframes av-lamp{0%,90%,100%{opacity:.16}36.7%,46.7%{opacity:1}}
+@keyframes av-heart{0%,90%,100%{opacity:0;transform:scale(.35)}36.7%,46.7%{opacity:1;transform:scale(1)}}
+@keyframes av-near{0%,90%,100%{opacity:0;transform:scale(.62)}36.7%,46.7%{opacity:.75;transform:scale(1)}}
+@keyframes av-amb{0%,90%,100%{opacity:0;transform:scale(.66)}36.7%,46.7%{opacity:.5;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.av-ic :is(.av-lamp,.av-heart,.av-near,.av-amb){animation:none}.av-ic .av-near{opacity:.5}.av-ic .av-amb{opacity:.3}}
+.av-glyph{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:color-mix(in srgb,var(--gs,#E6F2EB) 72%,#fff);overflow:hidden;color:var(--g)}
+.av-glyph .av-ic{width:30px;height:30px;overflow:visible}
+.av-megroup{margin-bottom:12px}
+.av-megroup .me2-ico .av-ic{width:21px;height:21px}
+
+/* 手机空日卡：第一步格子是暗的、不动；第二步两格亮起呼吸（减少动态效果时上面那条已让它静止） */
+.none.av-hidden,.csn-nogame.av-hidden{display:none}
+.av-empty{display:flex;flex-direction:column;align-items:center;margin-top:12px;border:1px solid var(--line);border-radius:18px;background:var(--card,#fff);padding:24px 20px 12px;text-align:center}
+.av-empty .av-glyph{width:52px;height:52px;border-radius:16px;margin-bottom:12px}
+.av-empty b{font-size:17px}
+.av-empty p{font-size:13px;line-height:1.6;color:var(--mut,#667085);margin:8px 0 18px}
+.av-empty .btn{width:auto;min-width:172px;height:44px;border-radius:999px;font-size:15px;justify-content:center}
+.av-empty .av-alt{min-width:0;height:44px;margin-top:6px;color:var(--mut,#667085)}
+.av-empty:not(.lit) .av-ic :is(.av-lamp,.av-heart,.av-near,.av-amb){animation:none;opacity:0}
+.av-empty:not(.lit) .av-ic .av-lamp{opacity:.16}
+
+/* 约上了：手机首页顶上的小卡 */
+.av-booked-top{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;border:1px solid var(--line);border-radius:18px;background:var(--card,#fff);padding:12px 16px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.av-booked-top>span:nth-child(2){flex:1;min-width:0}
+.av-booked-top b{display:block;font-size:14px}
+.av-booked-top small{display:block;font-size:12px;color:var(--mut,#667085)}
+.av-booked-top em{font-style:normal;font-size:13px;font-weight:600;color:var(--g)}
+/* 小卡只是提醒：图标静止 */
+.av-booked-top .av-ic :is(.av-lamp,.av-heart,.av-near,.av-amb){animation:none}
+.av-booked-top .av-ic :is(.av-heart,.av-near,.av-amb){opacity:0}
+.av-opt small{display:block;font-size:12px;font-weight:400;color:var(--mut,#667085)}
+
+/* 弹层里 */
+.av-grid{display:grid;grid-template-columns:40px repeat(7,minmax(0,1fr));gap:4px;margin:14px -4px 10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.av-dh{text-align:center;font-size:11px;line-height:1.35;color:var(--mut,#667085)}
+.av-dh b{display:block;font-size:14px;color:var(--ink,#1b2620)}
+.av-dh s{display:block;height:13px;font-size:9px;text-decoration:none}
+.av-th{display:flex;flex-direction:column;justify-content:center;font-size:12px;line-height:1.25;text-align:left}
+.av-th small{font-size:10px;color:var(--mut,#667085)}
+.av-cell{height:48px;border:0;border-radius:10px;background:var(--bg,#f2f4f2);padding:0;font-size:12px;line-height:1.2;color:var(--mut,#667085);text-align:center;cursor:pointer;transition:background .12s;font-family:inherit}
+.av-cell.hl{box-shadow:inset 0 0 0 1.5px var(--g)}
+.av-cell.on{background:var(--g);color:#fff;box-shadow:none}
+.av-cell.on:after{content:"✓"}
+.av-cell.off{background:none;cursor:default;opacity:.5}
+.av-cell.busy{background:var(--gs,#e6f2eb);color:var(--g);font-size:10px;cursor:default}
+.av-sheet .btn-link{height:44px;min-height:44px}
+.av-sheet{position:relative}
+.av-close{position:absolute;right:-6px;top:-10px}
+/* 全站引导的底部条（0496 pnBar）：和业务浮层分开，弹层层级盖在它上面 */
+.pnbar{position:absolute;left:12px;right:12px;bottom:calc(80px + var(--hb,0px));z-index:200;display:flex;align-items:center;gap:10px;padding:10px 8px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.pnbar>div{margin-left:6px;flex:1;min-width:0;font-size:13px;line-height:1.45}
+.pnbar b{display:block;font-size:14px}
+.pnbar .pc-go{flex:none;min-height:36px;border:0;border-radius:18px;background:var(--gs,#e6f2eb);color:var(--g);font:600 13px/1.4 inherit;padding:8px 14px;cursor:pointer}
+.pnbar-x{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut,#667085);cursor:pointer}
+body:has(#pnbar) .toast{bottom:calc(160px + var(--hb,0px))}
+/* 球局详情打开时：提示条抬到底部操作区上面，详情正文多留一条的高度，不压按钮（#1676） */
+body:has(#detail.show) .pnbar{bottom:calc(var(--dact-h,calc(80px + var(--hb,0px))) + 8px)}
+body:has(#pnbar) #detail .pscroll{padding-bottom:calc(var(--act-h,calc(134px + var(--hb,0px))) + 100px)}
+body:has(#pnbar):has(#detail.show) .toast{bottom:calc(var(--dact-h,calc(80px + var(--hb,0px))) + 90px)}
+.av-sheet .btn-p+.btn-s{margin-top:10px}
+.av-sheet .btn-p:disabled{background:var(--bg,#f2f4f2);color:var(--mut,#667085);cursor:default}
+.av-lock{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:var(--mut,#667085);text-align:center}
+.av-lock .av-ic{width:14px;height:14px}
+.av-switch{margin-bottom:8px}
+.av-err{margin-bottom:8px;font-size:12px;text-align:center;color:#a4432b}
+.av-sheet>.sh-s{margin-bottom:16px}
+.av-game{display:flex;gap:14px;align-items:center;margin:14px 0;padding:12px 16px;border:1px solid var(--line);border-radius:18px;text-align:left}
+.av-game div{flex:1;min-width:0}
+.av-game b{display:block;font-size:14px}
+.av-game span,.av-game em{font-size:12px;font-style:normal;color:var(--mut,#667085)}
+/* 揭晓到约好：浅色底、两格亮起 */
+.av-stage{text-align:center;padding-top:6px}
+.av-duo{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:104px;margin:6px auto 14px}
+.av-duo i{height:30px;border-radius:9px;background:rgba(23,107,74,.11)}
+.av-duo .me{background:var(--g)}
+.av-duo .ta{background:#2BA878}
+.av-duo.breathe :is(.me,.ta){animation:av-breathe 3.8s ease-in-out infinite}
+.av-duo.breathe .ta{animation-delay:1.9s}
+.av-duo.hit :is(.me,.ta){animation:av-hit .9s .2s both}
+@keyframes av-breathe{0%,100%{opacity:.35;transform:scale(.86)}42%{opacity:1;transform:scale(1.06)}}
+@keyframes av-hit{45%{transform:scale(1.35);filter:drop-shadow(0 0 8px #2BA878)}}
+@media(prefers-reduced-motion:reduce){.av-duo i{animation:none!important}}
+.av-face .av{width:72px;height:72px;margin:0 auto 6px}
+.av-pair{display:flex;justify-content:center;gap:8px;margin:12px 0 4px}
+.av-pair .av{width:64px;height:64px}
+.av-tags{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.av-tags span{background:var(--gs,#e6f2eb);color:var(--g);border-radius:14px;padding:4px 11px;font-size:12px;font-weight:600}
+.av-info{margin:14px 0 8px;padding:2px 14px;border:1px solid var(--line);border-radius:18px;text-align:left}
+.av-info div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;font-size:14px}
+.av-info div+div{border-top:1px solid var(--line)}
+.av-info dt{color:var(--mut,#667085)}.av-info dd{margin:0;font-weight:600;text-align:right}
+.av-steps{list-style:none;margin:10px 0 14px;padding:0;text-align:left}
+.av-steps li{position:relative;padding:0 0 10px 22px;font-size:13px;color:var(--mut,#667085)}
+.av-steps li:before{content:"";position:absolute;left:3px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--line)}
+.av-steps li.now{color:var(--ink,#1b2620);font-weight:600}
+.av-steps li.now:before{background:var(--g);outline:4px solid var(--gs,#e6f2eb)}
+.av-news b{color:var(--g)}
+/* 偶遇浮层：说明一屏、一点就存一屏 */
+.av-meet{text-align:center}
+.av-meet .av-glyph{width:52px;height:52px;border-radius:16px;margin:4px auto 12px}
+.av-meet .sh-s{margin-bottom:14px}
+.av-opt{display:block;width:100%;min-height:50px;margin-top:10px;border:1px solid var(--line);border-radius:16px;background:#fff;font:600 15px/1.4 inherit;color:inherit;cursor:pointer}
+.av-opt:disabled{opacity:.4;cursor:default}
+.av-booked{margin-top:8px}
+.av-fly{position:fixed;left:calc(50% - 22px);top:60%;z-index:200;pointer-events:none}
+.av-more{display:block;margin:0 auto}
+.av-again{display:block;margin:12px 0 0;min-height:36px;border:1px solid var(--line);border-radius:18px;padding:6px 14px;background:#fff;color:var(--g);font:600 13px/1.4 inherit;cursor:pointer;text-align:left}
+
+
+/* 方向 B「点亮这一天」（NBQ_AVAIL_DAY_ON，细节分镜 B4）：字一次到齐、之后不换，只让灯动；点亮时浅绿从灯向左铺开 */
+.av-empty.av-day{align-items:stretch;text-align:left;padding:24px 18px 10px}   /* 温柔版（所有者 01-02）：多一点留白 */
+.av-day>b{padding:0 4px}
+.av-day>p{margin:6px 4px 18px;font-size:14px;line-height:1.7}
+.av-rows{display:flex;flex-direction:column;gap:10px}
+.av-row{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;min-height:56px;padding:0 18px;border:1px solid var(--line2,#EFF1EF);border-radius:16px;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .32s,transform .12s}
+.av-row::before{content:'';position:absolute;inset:0;background:var(--gs);clip-path:circle(0 at calc(100% - 25px) 50%);transition:clip-path .42s cubic-bezier(.3,0,.2,1)}
+.av-row>*{position:relative}
+.av-row:active{transform:scale(.98)}
+.av-row b{font-size:15px;font-weight:600;transition:color .2s .1s}
+.av-row small{font-size:12px;color:var(--dim);transition:color .2s .1s}
+.av-row em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--g)}
+.av-dot{flex:none;width:14px;height:14px;border-radius:5px;background:var(--gs)}
+.av-dot::after{content:'';position:absolute;inset:0;border-radius:5px;border:2px solid #2BA878;opacity:0}
+.av-row.on{border-color:var(--gs)}
+.av-row.on::before{clip-path:circle(150% at calc(100% - 25px) 50%)}
+.av-row.on :is(b,small){color:var(--g)}
+.av-row.on .av-dot{background:#2BA878;outline:5px solid color-mix(in srgb,var(--lime) 30%,transparent)}   /* 灯亮时一圈暖光，像傍晚球场的灯 */
+/* 第一次画出：一句话和时段依次浮上来，灯随后一盏盏醒来 */
+/* 节奏（所有者 01-02「舒服的节奏」）：标题先让人看清「没有球局」，停一拍（0.5 秒），再轻轻转到邀请：一句话和时段依次浮上来，灯像走廊里的灯一盏盏亮到底 */
+.av-day.wake>p,.av-day.wake .av-row{animation:av-up .46s calc(var(--i,0)*80ms + 500ms) cubic-bezier(.2,.8,.2,1) both}
+.av-day.wake .av-row{--i:calc(var(--n) + 1)}
+.av-day.wake .av-dot{animation:av-wake .5s calc(var(--n)*100ms + 1050ms) both}
+/* 小惊喜：附近真有人也留了这一段（接口只给时段，不给人数和是谁），灯先微微亮两下，写「有人也空着」 */
+.av-row.peer:not(.on) .av-dot{background:color-mix(in srgb,#2BA878 35%,var(--gs));outline:0 solid color-mix(in srgb,#2BA878 10%,transparent)}
+.av-row.peer:not(.on) em{font-weight:500}
+.av-day.wake .av-row.peer:not(.on) .av-dot{animation:av-wake .5s calc(var(--n)*100ms + 1050ms) both,av-twinkle 1.4s 1.6s ease-in-out both,av-far 8s 3s ease-in-out infinite}
+.av-day.wake .av-row.peer:not(.on) em{animation:av-in .5s 1.7s both}
+/* 有人也空着的那一格：灯慢慢呼吸（8 秒一个来回），像那边有人在 */
+.av-row.peer:not(.on) .av-dot{animation:av-far 8s 3s ease-in-out infinite}
+@keyframes av-far{50%{outline-width:4px}}
+/* 上周也留过这一段：只是轻轻提一句，不替人做决定 */
+.av-row.prev:not(.on):not(.peer) em{color:var(--dim);font-weight:400}
+@keyframes av-twinkle{30%,70%{background:#2BA878}50%{background:color-mix(in srgb,#2BA878 35%,var(--gs))}}
+/* 点亮：灯亮起稍微过冲、一圈光散开，之后慢呼吸两个来回；写在醒来后面，刚醒来就点也有动画 */
+.av-row.lit-now .av-dot{animation:av-on .32s cubic-bezier(.3,1.6,.5,1),av-litb 6s .4s 2 ease-in-out}
+.av-row.lit-now .av-dot::after{animation:av-glow .6s ease-out}
+.av-row.lit-now em{animation:av-in .2s .2s both}
+.av-row.fail .av-dot{animation:av-flicker .5s linear}
+@keyframes av-up{from{opacity:0;transform:translateY(8px)}}
+@keyframes av-wake{from{opacity:0;transform:scale(.7)}}
+@keyframes av-on{from{transform:scale(.6)}}
+@keyframes av-glow{from{opacity:.6;transform:scale(1)}to{opacity:0;transform:scale(2.4)}}
+@keyframes av-in{from{opacity:0}}
+@keyframes av-litb{50%{outline-width:8px;outline-color:color-mix(in srgb,var(--lime) 12%,transparent)}}   /* 不能叫 av-breathe：那是揭晓 / 等回应两格的呼吸，同名会把它盖掉 */
+@keyframes av-flicker{0%,40%,80%{opacity:1}20%,60%,100%{opacity:.25}}
+.av-day .av-note,.av-day .av-err{margin:10px 4px 0;font-size:12px;color:var(--mut)}
+.av-day .av-note{animation:av-in .3s .3s both}
+.wd.av-ring i span.z{box-sizing:border-box;background:none;border:1.5px solid var(--g)}
+.wd.av-ring i span.z{animation:av-in .3s .3s both}   /* 整行铺满之后，日期下的小环才出现：先这一格、再这一周 */
+@media(prefers-reduced-motion:reduce){.av-row,.av-row::before,.av-row *,.av-row .av-dot::after,.av-day>p,.av-day .av-note{animation:none!important;transition:none!important}}

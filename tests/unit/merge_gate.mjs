@@ -1,6 +1,6 @@
 // merge-gate（tools/merge_gate.mjs，#229 第 3 项）：evaluate(facts) 与 pr_merge.sh 的各项核对逐项对应；只读，不碰网络。
 import fs from 'node:fs'; import path from 'node:path';
-import { evaluate } from '../../tools/merge_gate.mjs';
+import { evaluate, evaluateCi } from '../../tools/merge_gate.mjs';
 let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 300) : '')) };
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const SHA = 'abcdef1234567890', pm0 = fs.readFileSync(path.join(ROOT, 'tools/pr_merge.sh'), 'utf8');
@@ -32,5 +32,15 @@ T('级别判不出 → 不可合（不按自助放行）', ['', 'unknown', undef
   const run = lvl => execFileSync('bash', ['-c', `yes(){ echo "YES $*"; }; no(){ echo "NO $*"; }; node(){ printf %s "$FAKE"; }; CHG=; ME=x; R=r; N=1; SHA=abcdef1234\n${block}`], { encoding: 'utf8', env: { ...process.env, FAKE: lvl } });
   T('pr_merge.sh：只有 self 走自助合并', /^YES 自助合并/.test(run('self')), run('self'));
   T('pr_merge.sh：级别没输出 / 认不得 → 判不过', ['', 'boom', 'self\nowner'].every(l => /^NO /.test(run(l))), [run(''), run('boom')]);
+}
+// CI 版（nbq-gate，ADR 0038 阶段 1）
+{
+  const c = o => evaluateCi(base({ draft: false, title: 't', author: 'x', approvers: [], coOwners: ['MDD1102'], coOk: () => true, hold: null, mainDeployRed: false, ...o }));
+  const cf = o => c(o).items.filter(x => !x.ok).map(x => x.id).join();
+  T('CI：全部满足 → 过；不看快进 / 测试记录 / 工作区', c({ ff: 'no', ci: {}, clean: false }).pass);
+  T('CI：缺复核 / 描述 / 迁移核对 / 暂停 / 草稿 各自拦住', cf({ level: 'review' }) === 'level' && cf({ bodyOk: false }) === 'body' && cf({ dbChanged: true }) === 'db' && cf({ hold: '发布暂停中' }) === 'hold' && cf({ draft: true }) === 'draft');
+  T('CI：main 部署红 → 停线，fix(部署) 放行', cf({ mainDeployRed: true }) === 'deploy' && c({ mainDeployRed: true, title: 'fix(部署): x' }).pass);
+  T('CI 红线：所有者 / 共同所有者是作者或批准人 → 过', c({ level: 'owner', author: 'SMG562' }).pass && c({ level: 'owner', approvers: ['SMG562'] }).pass && c({ level: 'owner', author: 'MDD1102' }).pass);
+  T('CI 红线：别人、或 CODEOWNERS 行没写的共同所有者 → 拦', cf({ level: 'owner' }) === 'level' && cf({ level: 'owner', author: 'MDD1102', coOk: () => false }) === 'level' && cf({ level: 'owner', approvers: ['someone'] }) === 'level');
 }
 console.log(`merge_gate: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -16,5 +16,21 @@ T('快进合并：只算 PR 自己的改动（tools/x），不含 main 带来的
 // 普通 PR 合并：main 在前=^1，--no-ff
 sh('git checkout -qb pr2 && echo 2 >tools/z && git add . && git commit -qm pr2 && git checkout -q main && echo 3 >server/w && git add . && git commit -qm m2 && git merge -q --no-ff --no-edit pr2 && git update-ref refs/remotes/origin/main main');
 T('普通合并：仍和 ^1 比（tools/z）', changed('main') === 'tools/z', changed('main'));
+// 12-29：update-branch 的默认说明也按快进合并算；反例——分支自己改了页面源码，仍要算进来（不能放过真的缺测）
+for (const [b, f, msg] of [['pr3', 'tools/u', "Merge branch 'main' into pr3"], ['pr4', 'src/a.css', "Merge remote-tracking branch 'origin/main' into pr4"]]) {
+  sh(`git checkout -q main && git checkout -qb ${b} && mkdir -p ${path.dirname(f)} && echo 1 >${f} && git add . && git commit -qm ${b} && git checkout -q main && mkdir -p server && echo 1 >server/${b} && git add . && git commit -qm m-${b}`);
+  sh(`git checkout -q ${b} && git merge -q -m "${msg}" main && git checkout -q main && git merge -q --ff-only ${b} && git update-ref refs/remotes/origin/main main`);
+  T(`${msg}：只算分支自己的改动（${f}）`, changed('main') === f, changed('main'));
+}
+// 12-28：提交上的运行过百条（评论事件）时，「全部运行」的第一页里没有 push 那轮。假 gh：只有按工作流查才给得出结果
+fs.mkdirSync(path.join(d, 'bin'));
+fs.writeFileSync(path.join(d, 'bin/gh'), `#!/usr/bin/env bash
+case "$2" in
+  */actions/workflows/*/runs\\?*) case "$4" in *'.id // empty'*) echo 1;; *) echo "completed success";; esac;;
+  */jobs\\?*) echo 1;;
+esac
+`, { mode: 0o755 });
+const g = spawnSync('bash', [path.join(ROOT, 'tools/gate.sh'), 'HEAD'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: path.join(d, 'bin') + path.delimiter + process.env.PATH } });
+T('运行过百条时仍按工作流查到结果（三项 ✅）', g.status === 0 && (g.stdout.match(/✅/g) || []).length === 3, g.stdout);
 fs.rmSync(d, { recursive: true, force: true });
 console.log(`gate_changed_ff: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

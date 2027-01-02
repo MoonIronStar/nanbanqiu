@@ -117,6 +117,7 @@ jobs:
     outputs:
       lite: ${{ steps.s.outputs.lite }}
       posters: ${{ steps.s.outputs.posters }}
+      admin: ${{ steps.a.outputs.admin }}
     steps:
       - id: s
         env:
@@ -138,6 +139,27 @@ jobs:
           else
             echo "lite=0" >> "$GITHUB_OUTPUT"   # 查不到、有别的文件：完整测试，宁可多跑不漏测
           fi
+      # 12-31（L 档，提案 #2161）：后台小改 → 浏览器测试只跑名字含 admin 的（1 台机器）。判定脚本取 PR 目标分支（main）上的版本，PR 改不了自己的判定；
+      #   main 上还没有这个脚本 / 读不到改动 / 任一条不满足 → admin=0 照跑完整
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.s.outputs.lite != '1'
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: tools/lib/admin_lite.mjs
+          sparse-checkout-cone-mode: false
+      - id: a
+        if: steps.s.outputs.lite != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -f tools/lib/admin_lite.mjs ] && gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | {filename, status, previous_filename, patch} | tojson' > /tmp/files.ndjson 2>/dev/null; then
+            r=$(node tools/lib/admin_lite.mjs /tmp/files.ndjson --gh) || { echo "admin=0" >> "$GITHUB_OUTPUT"; r='{"ok":false,"why":"判定脚本出错"}'; }
+          else
+            echo "admin=0" >> "$GITHUB_OUTPUT"; r='{"ok":false,"why":"main 上没有判定脚本或读不到改动"}'
+          fi
+          echo "L 档判定：$r" >> "$GITHUB_STEP_SUMMARY"
 
   posters:               # 纯海报 PR：十几秒的文件核对（清单、源文件、图片对得上 + 源文件语法），免得坏清单进 main 卡住别人的 PR；不装依赖、不开浏览器
     needs: scope
@@ -196,7 +218,7 @@ jobs:
       matrix:
         # 手动重拍截图基准只能一台机器（它会提交并推回分支）；其余一律 4 份（每台 2 项并发；11-11 实测 3 份 296s，瓶颈已是总工作量/并行度）。
         # 11-28：私有仓库原先用 2 份（「每多一份多付一次装环境的钟点」），实测每份 10–12 分钟、一轮 PR 要等 8–12 分钟；装环境只要 11–16 秒（apt 缓存命中），多 2 份每轮只多约 2 分钟计费，换来等待时间约减半 → 改 4 份
-        shard: ${{ fromJSON(inputs.mode == 'visual-baseline' && '["1/1"]' || '["1/4","2/4","3/4","4/4"]') }}
+        shard: ${{ fromJSON((inputs.mode == 'visual-baseline' || needs.scope.outputs.admin == '1') && '["1/1"]' || '["1/4","2/4","3/4","4/4"]') }}   # 12-31：L 档只跑后台相关，一台够
     env:
       NBQ_CACHE: ${{ github.workspace }}/.nbq-cache
       TZ: Australia/Melbourne
@@ -263,9 +285,13 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.mode != 'visual-baseline'
         env:
           SCHEDULE: ${{ github.event.schedule }}   # 经环境变量传进脚本，不直接展开（zizmor template-injection）
+          ADMIN_LITE: ${{ github.event_name == 'pull_request' && needs.scope.outputs.admin == '1' && '1' || '0' }}
         run: |
           run_tests() {
             if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event_name }}" = "pull_request" ] || [ "$SCHEDULE" = "0 16 * * 1,2,4,5,6" ]; then   # PR 和推 main 跑同一套，复用才成立
+              if [ "$ADMIN_LITE" = 1 ]; then   # 12-31（L 档，#2161）：后台小改只跑名字含 admin 的浏览器测试；main 由每天定时测试兜底
+                node tests/run_all.mjs --quick --fast --skip=static,unit,schema,pg --grep=admin --jobs=2; return
+              fi
               node tests/run_all.mjs --quick --fast --skip=static,unit,schema,pg --shard=${{ matrix.shard }} --jobs=2   # 静态 / 单元 / 数据库由 tests-fast.yml 跑（不被取消）
             elif [ "${{ inputs.mode }}" = "quick" ]; then
               node tests/run_all.mjs --quick --fast --shard=${{ matrix.shard }} --jobs=2
@@ -310,6 +336,7 @@ jobs:
               msg = '；'.join(r.get('why', []) + r.get('fails', [])).replace('\n', ' ')[:3000]   # fails = 具体的 FAIL / 报错行（run_all 记的）
               print(f"::error title={r['id']}::{msg}")
           PY
+          node tools/lib/fail_class.mjs "$R" || true   # 12-25（复盘 §11 T7）：失败按 环境 / 偶发 / 真红 归类，写一条注解（周报汇总）
 
       - name: 上传报告
         if: always()

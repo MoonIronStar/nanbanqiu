@@ -181,11 +181,10 @@ def svg(skin='paper'):
 {sub(f'{DATE_ZH}　·　{total_games} 局在找人　·　{len(vs)} 个球场' + (f'　·　{WEATHER}' if not SNAP else ''), y=358, size=22, color=ink, op=.75, ls=2)}
 <text x="1040" y="1284" text-anchor="end" font-family="{SANS}" font-size="12" fill="{ink}" opacity=".5">底图：维州郊区边界（CC BY）· 球场位置 © OpenStreetMap contributors</text>
 <path d="M0 1306 Q 270 1292 540 1304 T 1080 1300 V{H} H0Z" fill="{S['foot']}"/>
-<text x="84" y="1368" font-family="{SANS}" font-weight="700" font-size="21" fill="{C['cream']}">几点、什么水平、球局码</text>
+<text x="84" y="1368" font-family="{SANS}" font-weight="700" font-size="21" fill="{C['cream']}">几点、什么水平</text>
 <text x="84" y="1398" font-family="{SANS}" font-size="17" fill="{C['cream']}" opacity=".6">往后翻，看时刻表 →</text>
 {wordmark(1358, '#fff')}
-<text x="996" y="1368" text-anchor="end" font-family="{SANS}" font-weight="700" font-size="21" fill="{C['lime']}">搜索「南伴球」</text>
-<text x="996" y="1398" text-anchor="end" font-family="{SANS}" font-size="17" fill="{C['cream']}" opacity=".6">nanbanqiu.app</text>
+<text x="996" y="1383" text-anchor="end" font-family="{SANS}" font-size="19" letter-spacing="4" fill="{C['cream']}" opacity=".7">墨尔本华人网球约局</text>
 {grain(S['gop'], light=S['light'])}'''
     return page(b, bg=S['bg'], size='3:4')
 

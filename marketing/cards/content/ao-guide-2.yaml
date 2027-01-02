@@ -1,0 +1,80 @@
+# 澳网现场 · 非官方手册 第二期「开放周」（12-30 小红书信息图第二期的内容，作为示例）
+# 改字只改这里，重跑：python3 marketing/cards/make.py marketing/cards/content/ao-guide-2.yaml
+series: 澳网现场 · 非官方手册
+issue: 2
+unofficial: true                 # 封面自动加「非官方」，自查会看末张有没有「以官网为准」
+checked: 2026-12-30              # 核对官网的日期：自动写进每张来源行；超 3 天自查提醒再核
+source: ausopen.com、AO 10 月新闻稿
+
+pages:
+  - type: cover
+    label: 开放周
+    lines: [澳网现场, 非官方手册]
+    place: 墨尔本公园 Melbourne Park　2027
+    big: 1.10 – 1.16
+    sub: 训练 · 资格赛 · 一分大满贯 · 开幕式
+    bottom: 第 1 期 出发前　第 3 期 正赛（1/17）
+    colors: {bg: ORANGE, fg: CREAM, ball: LIME, seam: ORANGE, sym: LIME}
+
+  - kicker: OPENING WEEK
+    title: 这一周有什么
+    blocks:
+      - rows:
+          - [1/10, 周日, 儿童网球日, Kids Tennis Day]
+          - [1/11, 周一, 开放周活动开始, Grounds open · AO Qualifying]
+          - [1/12, 周二, 资格赛, AO Qualifying]
+          - [1/13, 周三, 一分大满贯决赛, AO 1 Point Slam · Rod Laver, hi]
+          - [1/14, 周四, 资格赛, AO Qualifying]
+          - [1/15, 周五, 资格赛, AO Qualifying]
+          - [1/16, 周六, 开幕式, Opening Ceremony, hi]
+      - note: 整周：Rod Laver 有公开训练，园区每天都有活动
+    tip: 训练和资格赛场次每天更新，出发前看官网
+
+  - kicker: TICKETS
+    title: 开放周门票
+    blocks:
+      - tiles: [[成人, $10], [儿童, $5]]
+      - bullets: [外场看资格赛，近距离, 能进 Rod Laver 看公开训练, 园区活动都能逛, 一分大满贯、慈善赛要另外买票]
+      - note: 官方称这是最便宜的澳网体验
+    tip: 票价以 Ticketmaster 页面为准
+
+  - kicker: AO 1 POINT SLAM
+    title: 一分大满贯
+    blocks:
+      - big: {text: 1/13, sub: 周三 · Rod Laver 球场决赛}
+      - items:
+          - [怎么比, 职业球员对业余选手，一分定输赢]
+          - [谁会来, Alcaraz、Sinner、Gauff、Osaka（10 月官方公布）]
+          - [门票, 另外买，$59 起，Ticketmaster]
+    tip: 开放周场地票不含一分大满贯，要单独买
+
+  - kicker: OPENING CEREMONY
+    title: 开幕式
+    blocks:
+      - big: {text: '1.16', sub: 周六 · 墨尔本公园}
+      - label: 出场
+      - names: [Ash Barty, Pat Rafter, Lleyton Hewitt, Sam Stosur]
+      - label: 现场演唱
+      - names: [Delta Goodrem]
+    tip: 具体时间和要不要票，以官网为准
+
+  - kicker: AROUND THE PARK
+    title: 园区逛什么
+    blocks:
+      - numbered:
+          - [Grand Slam Oval, 球员见面、每天日夜都有演出；面积大了 45%，遮阳多了三倍]
+          - [TOPCOURT, 游戏，每天有表演]
+          - [AO Ballpark, 带孩子玩的地方]
+          - [6 号场大看台, 墨尔本公园搭过最大的临时看台，座位多了 17%]
+          - [The Highline, 高处看球，有遮阳，连着 Courtside Bar]
+    tip: 场地票就能逛园区
+
+  - kicker: FOOD
+    title: 吃什么
+    blocks:
+      - cards:
+          - [Shake Shack, 回来了，今年能堂食，要提前订座]
+          - [早餐, "Grand Slam Oval 的 D.O.C.、Garden Square 的 Hector's、YoPRO"]
+          - [外卖送到, Grand Slam Oval 的 Golden Hour Bar 能用 DoorDash 点]
+          - [自己带, 包装好的吃的、密封的非酒精饮料可以带；自己的酒、玻璃瓶不行]
+    tip: 信息以官网为准，出发前再看一眼

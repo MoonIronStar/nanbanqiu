@@ -39,7 +39,7 @@ async function build(prefix, stubs, feat) {   // main 一个提交 + feat 一个
   fs.mkdirSync(s.fake); fs.mkdirSync(s.w); await sh('git', ['init', '-q', '--bare', '--template=', '-b', 'main', path.join(s.d, 'o.git')], { env: s.env });
   fs.writeFileSync(path.join(s.fake, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
   await s.git('init', '-q', '--template=', '-b', 'main'); await s.git('remote', 'add', 'origin', path.join(s.d, 'o.git'));
-  for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs']) s.put(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  for (const f of ['tools/land_pr.sh', 'tools/merge_drift.sh', 'tools/lib/repo.mjs', 'tools/lib/gh_read.sh']) s.put(f, fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^BOT_LIVE=1\b/m, 'BOT_LIVE=0'));
   for (const [f, t] of Object.entries(stubs)) s.put(f, t);
   await s.git('add', '-A'); await s.git('commit', '-qm', 'base'); await s.git('push', '-q', 'origin', 'main');
   await s.git('checkout', '-q', '-b', 'feat'); s.put(...feat); await s.git('add', '-A'); await s.git('commit', '-qm', 'feat'); await s.git('push', '-q', 'origin', 'feat');
@@ -89,25 +89,29 @@ for (const [name, red, code] of [['CI 红', '❌ tests：completed failure', 1],
   later(() => stopped(red), r => T(`停下（${name}）→ 打印相关待办，退出码 ${code}`, r.status === code && /相关的未完成待办[\s\S]*stub-todo/.test(r.out) && /--brief --grep/.test(r.out), r));
 later(() => stopped('✅ ok'), r => T('正常合并 → 不打印待办', r.status === 0 && !/stub-todo/.test(r.out), r));
 // 12-06：草稿 PR 缺测试戳（pr_state ready 退出 5）→ 自动补跑一次；任何一步不成立都停在草稿
-async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '', listU = false } = {}) {
+async function draft({ stamped = false, testExit = 0, writes = true, on = 'feat', extra = false, readyExit = 5, ci = '', pending = 0, cloud = '', via = '', listN = 0, smokeN = 0, smoke = '', listU = false, moved = false } = {}) {
   const { d, w, log, fake, env, git, put, sha } = await copy('land_draft_', {
     'tools/pr_merge.sh': `echo "pr_merge $*" >> "$LOG"\n[ "$(grep -c -- '--check$' "$LOG")" -gt "$PENDING" ] || { echo "❌ tests：in_progress"; exit 1; }\necho "✅ ok"\n`,
     'tools/pr_say.sh': 'true\n', 'tools/ci_wait.sh': 'echo "ci_wait $*" >> "$LOG"\ncase "$*" in *--local*) git rev-parse HEAD^{tree} > .git/nbq_changed_ok;; esac\n',   // 假云端代跑：--local 绿了 = 盖上戳
     'tools/pr_state.sh': `echo "ready untested=\${NBQ_UNTESTED:-}" >> "$LOG"\n[ "$(cat .git/nbq_changed_ok 2>/dev/null)" = "$(git rev-parse HEAD^{tree})" ] || exit "$READY_EXIT"\n`,
-    'tests/run_all.mjs': `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\nif (process.argv.includes('--list') && +process.env.LISTN) console.log((process.env.LISTU ? 'unit/x\\n' : 'frontend/x\\n').repeat(process.argv.includes('--smoke') ? +process.env.SMOKEN : +process.env.LISTN).trim());\nif (process.env.WRITES) fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));\nprocess.exit(+process.env.TEXIT);\n` }, ['src/a.txt', 'a\n']);
+    'tests/run_all.mjs': `import fs from 'fs'; import { execSync } from 'child_process';\nfs.appendFileSync(process.env.LOG, 'run_all ' + process.argv.slice(2).join(' ') + '\\n');\nif (process.argv.includes('--list') && +process.env.LISTN) console.log((process.env.LISTU ? 'unit/x\\n' : 'frontend/x\\n').repeat(process.argv.includes('--smoke') ? +process.env.SMOKEN : +process.env.LISTN).trim());\nif (!process.argv.includes('--list') && (process.env.NBQ_GH_FAIL || process.env['BASH_FUNC_gh%%'])) fs.appendFileSync(process.env.LOG, 'leak\\n');\nif (process.env.WRITES) fs.writeFileSync('.git/nbq_changed_ok', execSync('git rev-parse HEAD^{tree}'));\nprocess.exit(+process.env.TEXIT);\n` }, ['src/a.txt', 'a\n']);
   delete env.NBQ_UNTESTED; delete env.NBQ_LAND_JOBS; delete env.NBQ_SMOKE; delete env.CI;
   if (listU) env.LISTU = '1'; Object.assign(env, { LISTN: String(listN), SMOKEN: String(smokeN), PENDING: String(pending), READY_EXIT: String(readyExit), TEXIT: String(testExit), WRITES: writes ? '1' : '' });
   if (smoke) env.NBQ_SMOKE = smoke; if (cloud) env.CLAUDE_CODE_REMOTE = cloud; if (via) env.NBQ_LOCAL_VIA_CI = via; if (ci) env.CI = ci;
   if (stamped) fs.writeFileSync(path.join(w, '.git/nbq_changed_ok'), await git('rev-parse', 'HEAD^{tree}'));
   if (extra) { put('src/b.txt', 'b\n'); await git('add', '-A'); await git('commit', '-qm', 'unpushed') }
   if (on !== 'feat') await git('checkout', '-q', on);
+  if (moved) { await git('checkout', '-q', 'main'); put('src/m.txt', 'm\n'); await git('add', '-A'); await git('commit', '-qm', 'main moved'); await git('push', '-q', 'origin', 'main'); await git('checkout', '-q', 'feat') }
   fs.writeFileSync(path.join(fake, 'gh'), `#!/bin/sh\ncase "$*" in *files*) echo src/a.txt;; *) echo "open false true feat ${sha}";; esac\n`, { mode: 0o755 });
   const r = await sh('bash', ['tools/land_pr.sh', '9'], { cwd: w, env });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9( --smoke)?$/mg) || []).length, smokeCloud: (calls.match(/^ci_wait --local 9 --smoke$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), out: r.stdout + r.stderr };
+  const o = { status: r.status, cloudRuns: (calls.match(/^ci_wait --local 9( --smoke)?$/mg) || []).length, smokeCloud: (calls.match(/^ci_wait --local 9 --smoke$/mg) || []).length, runs: (calls.match(/^run_all --changed=origin\/main( --jobs=\d+)?$/mg) || []).length, args: (calls.match(/^run_all (?!.*--list)(.*)$/m) || [])[1], leak: /^leak$/m.test(calls), readies: (calls.match(/^ready /mg) || []).length, untested: /untested=./.test(calls), merged: /^pr_merge 9$/m.test(calls), synced: (await git('ls-remote', 'origin', 'refs/heads/feat')).split('\t')[0] !== sha, out: r.stdout + r.stderr };
   fs.rmSync(d, { recursive: true, force: true }); return o;
 }
 later(() => draft(), r => T('缺戳 → 补跑一次、重试转 Ready、合并', r.status === 0 && r.runs === 1 && r.readies === 2 && r.merged && !r.untested, r));
+later(() => draft(), r => T('补跑的测试不继承读接口失败记录（单测假仓库会污染它 → 误报退出 7）', r.runs === 1 && !r.leak, r));
+later(() => draft({ moved: true }), r => T('缺戳且落后 main → 先合 main 推上去，再补测、合并', r.status === 0 && r.synced && r.runs === 1 && r.merged && r.out.indexOf('先合最新 main') >= 0 && r.out.indexOf('先合最新 main') < r.out.indexOf('补跑相关测试'), r));
+later(() => draft({ moved: true, stamped: true }), r => T('已有戳 → 不提前合 main', !/先合最新 main/.test(r.out) && r.runs === 0, r));
 // 12-09（#1155）：本机补测限 2 路并发（Mac 上默认 4 路超时）；CI 上不带 --jobs，行为不变
 later(() => draft(), r => T('本机（无 CI 变量）补测带 --jobs=2', r.args === '--changed=origin/main --jobs=2', r));
 later(() => draft({ ci: 'true' }), r => T('CI 上补测不带 --jobs（行为不变）', r.status === 0 && r.args === '--changed=origin/main', r));
@@ -166,7 +170,9 @@ Q.forEach((c, i) => c.check(out[i]));
 for (const p of Object.values(SEEDS)) fs.rmSync((await p).d, { recursive: true, force: true });
 fs.rmSync(bin, { recursive: true, force: true });
 { const st = src.slice(src.indexOf('if [ "$STACK" = 1 ]'), src.indexOf('echo "✅ 列车全部合并'));
-  T('12-25 列车：改迁移的 PR 整条不开，检查在任何落地之前', /server\/migrations/.test(st) && st.indexOf('server/migrations') < st.indexOf('bash tools/land_pr.sh "$n" ||'), st.slice(0, 300));
+  T('12-25 列车：迁移检查在任何落地之前', /server\/migrations/.test(st) && st.indexOf('server/migrations') < st.indexOf('bash tools/land_pr.sh "$n" ||'), st.slice(0, 300));
+  T('12-25 列车：走到第一个迁移层前停下，只合下面的（chain 换成 keep）', /mig="\$n"; break/.test(st) && /chain="\$keep"/.test(st));
+  T('12-25 列车：底层就改迁移 → 退出 1，告诉先单独落地迁移层', /\[ -n "\$mig" \] && \[ -z "\$keep" \]; then echo "❌ 底层/.test(st) && /exit 1; fi/.test(st));
   T('12-25 列车：某层没过就停（exit 1），不往上走', /bash tools\/land_pr\.sh "\$n" \|\| \{[^\n]*exit 1; \}/.test(st));
   T('12-25 列车：在 --dry 分支和真落地之前判断（列车分支在主流程之前）', src.indexOf('if [ "$STACK" = 1 ]') > 0 && src.indexOf('if [ "$STACK" = 1 ]') < src.indexOf('main() {')); }
 { // 12-25（复盘 §11.7）：选到的都不要浏览器 → 云会话也本机补跑，不去云端代跑等 20 分钟
@@ -187,4 +193,20 @@ fs.rmSync(bin, { recursive: true, force: true });
   T('12-25 复核前置：用 pr_say 去重留言，失败不挡落地', /pr_say\.sh "\$N" 请复核/.test(re) && /\|\| true\n\}/.test(re));
   T('12-25 复核前置：在转 Ready / 补跑测试之前调用', src.indexOf('\nreview_early') > 0 && src.indexOf('\nreview_early') < src.indexOf('bash tools/pr_state.sh "$N" ready; rc=$?'));
   T('12-25 复核前置：留言里不出现带真提交号的「独立复核：通过」（免得被当成复核结论）', !/独立复核：通过 \$\{SHA/.test(re)); }
+{ // 12-25：列车在第一个迁移层前停——用假 gh 真跑一遍（链 1→2→3，#2 改迁移 → 只合 #1，提示单独落地 #2、再从 #3 接着走）
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land_train_')), b2 = path.join(d, 'bin'); fs.mkdirSync(b2);
+  fs.writeFileSync(path.join(b2, 'gh'), `#!/bin/sh
+case "$*" in
+  *"pulls?state=open"*"&page=1") echo '[{"number":1,"head":{"ref":"a"},"base":{"ref":"main"}},{"number":2,"head":{"ref":"b"},"base":{"ref":"a"}},{"number":3,"head":{"ref":"c"},"base":{"ref":"b"}}]';;
+  *"pulls?state=open"*) echo '[]';;
+  *pulls/2/files*) echo 'server/migrations/20270101_x.sql';;
+  *pulls/*/files*) echo 'src/a.js';;
+  *) echo "closed true false some-branch abc1234";;
+esac
+`, { mode: 0o755 });
+  const r = await sh('bash', [SH, '1', '--stack', '--dry'], { env: { ...process.env, PATH: b2 + ':' + process.env.PATH, NBQ_REPO: 'o/r' } });
+  T('12-25 列车真跑：#2 改迁移 → 只走 #1，提示单独 land_pr 2、再从 3 接着 --stack', r.status === 0 && /#2 改了库结构/.test(r.stdout) && /只合它下面的 #1 /.test(r.stdout) && /land_pr\.sh 3 --stack/.test(r.stdout), r.stdout + r.stderr);
+  fs.writeFileSync(path.join(b2, 'gh'), fs.readFileSync(path.join(b2, 'gh'), 'utf8').replace('*pulls/2/files*', '*pulls/1/files*'), { mode: 0o755 });
+  const r2 = await sh('bash', [SH, '1', '--stack', '--dry'], { env: { ...process.env, PATH: b2 + ':' + process.env.PATH, NBQ_REPO: 'o/r' } });
+  T('12-25 列车真跑：底层 #1 就改迁移 → 退出 1，提示先单独落地 #1、再从 #2 接着走', r2.status === 1 && /底层 #1 改了库结构/.test(r2.stdout) && /land_pr\.sh 2 --stack/.test(r2.stdout), r2.stdout + r2.stderr); }
 console.log(`\nland_pr: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

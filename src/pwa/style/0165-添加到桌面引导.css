@@ -134,3 +134,8 @@
 .gd-path span{background:var(--bg);color:var(--ink);border-radius:12px;padding:0 12px;font-size:14.5px;font-weight:600;line-height:30px}
 .gd-path i{font-style:normal;color:var(--dim);font-size:15px}
 .gd-t2{display:block;margin-top:10px;font-size:16px;font-weight:600;line-height:1.4}
+/* 开不了通知的说明（openPushHelp，开关 NBQ_PUSH_HELP_ON）：路径用几个胶囊，代替一段文字 */
+.a2v[data-pushhelp]{padding-bottom:22px}
+.ph-path{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:16px 0 0}
+.ph-path b{padding:7px 13px;border-radius:999px;background:var(--bg);font-size:15px;font-weight:600;color:var(--ink)}
+.ph-path i{font-style:normal;color:var(--ink2);opacity:.6}

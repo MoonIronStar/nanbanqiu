@@ -47,6 +47,9 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const P = { id: 'm1', user_id: 'u2', body: '一起进场', session_key: '2027-01-18:d', replies_open: true, mine: false, meet: { at: '10:45', place: '东门', capacity: 4, members: 1, cancelled: false, closed: false, joined: false, removed: false, people: [{ id: 'u2', is_host: true }] } };
     await p.route('**/api/watch/posts/m1', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ post: P, replies: [], profiles: { u2: { id: 'u2', nickname: 'Mia', avatar_kind: 'letter', avatar_color: 'paper' } } }) }));
     await p.evaluate(() => { location.hash = '#/ao/t/m1' }); await p.settle(600);
+    await p.evaluate(() => { navigator.clipboard.writeText = async s => { window.__copied = s } });
+    await p.click('#aoView [data-ao="minvite"]'); await p.settle(200);
+    T(f + ' 约看详情顶栏「邀朋友」：复制 /a/<码> 链接（E5，分享预览带这个约看自己的标题）', /^https:\/\/nanbanqiu\.app\/a\/m1\?s=copy/.test(await p.evaluate(() => window.__copied)) && /链接已复制/.test(await p.innerText('#toast')), await p.evaluate(() => window.__copied));
     await p.click('#aoView [data-ao="join"]'); await p.settle(400);
     T(f + ' 打招呼弹层：默认第一句，可换快捷语', (await p.inputValue('#aoHello')) === '大家好，第一次现场看');
     T(f + ' 打招呼弹层有安全提示', /不要私下转账买票/.test(await p.innerText('.ao-ps')));
@@ -58,6 +61,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     s = await p.evaluate(() => window.__sent[window.__sent.length - 1]);
     let v = await p.innerText('#aoView');
     T(f + ' 加入带招呼；进搭子组页、写第几位、有空位', s[0] === '/api/watch/posts/m1/join' && s[1].hello === '我会准时到' && /搭子组/.test(v) && /你是第 2 位/.test(v) && /空位/.test(v) && /18 日 10:45/.test(v) && /不要私下转账买票/.test(v), v);
+    T(f + ' 搭子组页还有空位：顶栏有「邀朋友」', await p.isVisible('#aoView [data-ao="minvite"]'));
     await p.click('#aoView [data-ao="ginfo"]'); await p.settle(400);
     T(f + ' 成员看详情：能退出、不能取消', /退出搭子组/.test(await p.innerText('.ao-ps')) && !/取消约看|移出/.test(await p.innerText('.ao-ps')));
     await p.click('[data-aoj="x"]'); await p.settle(500);
@@ -70,6 +74,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     await p.click('[data-aoj="cancel"]'); await p.settle(600);
     s = await p.evaluate(() => window.__sent[window.__sent.length - 1]);
     T(f + ' 发起人取消：先确认再发', s[0] === '/api/watch/posts/m1/cancel' && (await p.evaluate(() => window.__sent.length)) === n + 1 && /这个约看取消了/.test(await p.innerText('#aoView')), s);
+    T(f + ' 约看取消了：不再放「邀朋友」', !(await p.$('#aoView [data-ao="minvite"]')));
     await p.evaluate(() => { const real = aoRead; aoRead = async (path, q) => q && q.mine ? { ok: true, data: { posts: [{ id: 'm1', user_id: 'u2', body: '一起进场', meet: { at: '10:45', place: '东门', joined: true, members: 2, people: [], last: { body: '我在路上', sender: 'u2' } } }], profiles: {} } } : real(path, q); location.hash = '#/ao'; });
     await p.settle(500); await p.evaluate(() => aoMyLoad()); await p.settle(300);
     T(f + ' 首页有「我的搭子组」，带最新一句，排在球员前', /我在路上/.test(await p.innerText('#aoMy')) && await p.evaluate(() => document.getElementById('aoMy').nextElementSibling.id === 'aoPlayers'));
@@ -80,6 +85,11 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     T(f + ' 组页读到消息（转义）', /我穿绿色 <b>/.test(await p.innerText('#aoChat')));
     await p.fill('#aoChatIn', '马上到'); await p.press('#aoChatIn', 'Enter'); await p.settle(300);
     T(f + ' 发送失败：提示、字留着', (await p.inputValue('#aoChatIn')) === '马上到' && (await p.evaluate(() => window.__sent.at(-1)[0])) === '/api/threads/t1/messages');
+    // 输入法回车（ADR 0037、方案 §2.2，iOS Safari 顺序）→ 不发送（12-27：迁 nbqComposer 前这条红）
+    { const cdp = await p.context().newCDPSession(p); await p.fill('#aoChatIn', ''); await p.focus('#aoChatIn'); const n0 = await p.evaluate(() => window.__sent.length);
+      await p.press('#aoChatIn', 'End'); await cdp.send('Input.imeSetComposition', { text: 'ma', selectionStart: 2, selectionEnd: 2 }); await cdp.send('Input.insertText', { text: '马上到' }); await p.keyboard.press('Enter'); await p.settle(300);
+      T(f + ' 组聊天：确认拼音的回车不发送（Safari 顺序）', (await p.evaluate(() => window.__sent.length)) === n0 && (await p.inputValue('#aoChatIn')) === '马上到');
+      await p.waitForTimeout(450) }
     await p.evaluate(() => { window.__res = { ok: true, data: { id: 2 } }; window.__msgs.push({ id: 2, sender_id: 'u1', body: '马上到' }) });
     await p.press('#aoChatIn', 'Enter'); await p.settle(400);
     T(f + ' 发成功：清空、读出新消息、标已读', (await p.inputValue('#aoChatIn')) === '' && /马上到/.test(await p.innerText('#aoChat')) && (await p.evaluate(() => window.__sent.some(x => x[0] === '/api/threads/t1/read'))));
@@ -99,7 +109,7 @@ const DOC = { event: { id: 'ao27', start: '2027-01-11', mainStart: '2027-01-17',
     const polls = await p.evaluate(() => { window.__polls.forEach(x => x()); return window.__polls.length }); await p.settle(300);
     T(f + ' 轮询读到新消息并滚到最新', polls === 1 && /轮询来的/.test(await chat()) && await bottom(), polls);
     await p.evaluate(() => { window.__sent = []; const real = aoApi; aoApi = (m, path, b) => m === 'POST' && /messages$/.test(path) ? new Promise(r => { window.__sent.push([path, b]); window.__done = r }) : real(m, path, b) });
-    await p.fill('#aoChatIn', '只发一次'); await p.press('#aoChatIn', 'Enter'); await p.press('#aoChatIn', 'Enter'); await p.click('#aoView [data-ao-chat] button'); await p.settle(200);
+    await p.fill('#aoChatIn', '只发一次'); await p.press('#aoChatIn', 'Enter'); await p.press('#aoChatIn', 'Enter'); await p.click('#aoView [data-ao-chat] button', { force: true }); await p.settle(200);   // 12-27 起发送中按钮禁用（nbqComposer），force = 照样戳一下
     T(f + ' 发送中连按只发一次', (await p.evaluate(() => window.__sent.length)) === 1);
     await p.evaluate(() => window.__done({ ok: true, data: { id: 91 } })); await p.settle(300);
     await p.fill('#aoChatIn', '旧账号没发完的字');

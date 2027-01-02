@@ -18,11 +18,13 @@
   "optimistic"
  ],
  "max": {
-  "writes": 31,
-  "direct": 32,
+  "writes": 34,
+  "direct": 34,
   "texts": 10
  },
  "writes": [
+  {"file": "src/shared/script/0495-接口调用.js", "ctx": "}))};let fail=null; const d=await nbqWrite(", "name": "nbqCreateBatch", "key": "'create'", "verb": "发布中…", "mode": "pending", "silent": false, "why": "多选日期整批发布，和单场发局同一个忙键与胶囊；失败另提示是哪一天", "wave": "done"},
+  {"file": "src/shared/script/0641-没打成_我没去.js", "ctx": ",kind){ if(nbqOn()){const d=await nbqWrite(", "name": "coSave", "key": "'co'+gid", "verb": null, "mode": "pending", "silent": true, "why": "确认弹层里点一次即写，成败都有回执或提示；开关后功能，本轮不接状态胶囊", "wave": "never"},
   {
    "file": "src/shared/script/0495-接口调用.js",
    "ctx": "per'}; const nbqPatchMe=(key,body)=>nbqWrite(",
@@ -80,7 +82,18 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "qSay('leave')); const nbqCancel=id=>nbqWrite(",
+   "ctx": "leave')); const nbqRemove=(id,uid)=>nbqWrite(",
+   "name": "nbqRemove",
+   "key": "'rm'+id+uid",
+   "verb": "发送中…",
+   "mode": "pending",
+   "silent": false,
+   "why": "房主移出球友（确认后要等服务器）",
+   "wave": "done"
+  },
+  {
+   "file": "src/shared/script/0495-接口调用.js",
+   "ctx": "qSay('apply')); const nbqCancel=id=>nbqWrite(",
    "name": "nbqCancel",
    "key": "'cancel'+id",
    "verb": "取消中…",
@@ -105,11 +118,11 @@
    "ctx": "st nbqDecline=(id,uid,reason,note)=>nbqWrite(",
    "name": "nbqDecline",
    "key": "'dec'+id+uid",
-   "verb": "处理中…",
+   "verb": "发送中…",
    "mode": "pending",
    "silent": false,
-   "why": "房主婉拒",
-   "wave": "N2c"
+   "why": "房主婉拒：浮「发送中…」，婉拒弹层（0330）成功才关（12-24 用户真机：点了约 1 秒没反应、没有状态）",
+   "wave": "done"
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
@@ -234,7 +247,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "howAppeal(gid,reason){const d=await nbqWrite(",
+   "ctx": "peal(gid,reason,note){const d=await nbqWrite(",
    "name": "nsa",
    "key": "'nsa'+gid",
    "verb": "发送中…",
@@ -245,7 +258,7 @@
   },
   {
    "file": "src/shared/script/0495-接口调用.js",
-   "ctx": "ion nbqPrefSet(uid,v){const d=await nbqWrite(",
+   "ctx": "nbqPrefSet(uid,v,opt){const d=await nbqWrite(",
    "name": "pref",
    "key": "'pref'+uid",
    "verb": "设置中…",
@@ -366,6 +379,8 @@
   }
  ],
  "direct": [
+    {"file": "src/shared/script/0651-球局单_发起.js", "ctx": "penCreate();return} const r=await NBQ_NET.post(", "kind": "own-state", "why": "只为拿清单链接再开分享面板，不改任何页面数据，不需要整页重读"},
+    {"file": "src/shared/script/0634-社交夜_纠错.js", "ctx": "st k=NBQ_IDEM.key(key,body);r=await NBQ_NET.post(", "kind": "own-state", "why": "Club Social 纠错表单：按错误码在表单里写明原因、内容保留（nbqWrite 只会弹通用提示）；进行中用公共胶囊 nbqPend"},
   {
    "file": "src/shared/script/0507-手帐_起步.js",
    "ctx": "(async()=>{let r=null;try{r=await NBQ_NET.post(",
