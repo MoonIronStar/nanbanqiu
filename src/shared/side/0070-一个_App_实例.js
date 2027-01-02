@@ -164,7 +164,7 @@ function App(el,init){
   const drawSheet=()=>{const x=find(S.open);if(!x)return;const a=ago(x.t),ps=x.pics||[];
     $('.sheet').innerHTML=`<div class="grab"></div><button class="bkh" data-gohome>场边</button>
       <div class="sh-top">${av(U(x),34)}<div class="who">${unb(U(x)).replace('class="un"','')}<small>${x.w?(x.area?`<span class="pl ar">${esc(x.w)} 附近</span>`:`<span class="pl" data-court="${esc(x.w)}">${esc(x.w)}</span>`)+'<i>·</i>':''}<span>${a}</span></small></div><span class="sp"></span>${x.mine&&x.pic?`<button class="ib2" data-share title="分享图片">${ic('share')}</button>`:''}<button class="ib2" data-menu>${ic('dots')}</button><button class="ib2 shx" data-shut>${ic('x')}</button></div>
-      <div class="sh-sc">${ps.length?`<div class="hero${isPt(ps[0])?' pt':''}"><div class="hs">${ps.map((p,i)=>`<div class="hp" data-pic="${x.id}" data-pi="${i}">${PIC(p,'hero',x.tone)}</div>`).join('')}</div>${ps.length>1?`<div class="hd2">${ps.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</div>`:''}</div>`:''}
+      <div class="sh-sc">${ps.length?`<div class="hero${isPt(ps[0])?' pt':''}${sbBox(ps[0],sbRatio(ps[0]))}"${sbRatio(ps[0])?` style="aspect-ratio:${sbRatio(ps[0])}"`:''}><div class="hs">${ps.map((p,i)=>`<div class="hp${sbFit(p,ps[0])}" data-pic="${x.id}" data-pi="${i}">${PIC(p,'hero',x.tone)}</div>`).join('')}</div>${ps.length>1?`<div class="hd2">${ps.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</div>`:''}</div>`:''}
         <div class="sh-t${[...x.x].length>80?' lg':''}">${esc(x.x)}</div>${x.topic?`<div class="floorbar"><button class="fb1" data-topic="${x.topic}"><b>#${esc(S.T[x.topic].t)}</b><span>No.${x.floor}</span>${ic('chev','')}</button>${x.real?'':`<button class="fb2" data-jie="${x.topic}">${ic('cam')}我也发一张</button>`}</div>`:''}
         
         <div class="life">${x.mine&&!x.real?`<div class="seen">${ic('eye')}<b data-views>0</b> 人看过<span>仅你可见</span></div>`:'<span></span>'}${ballBtn(x,true)}</div>
@@ -768,7 +768,7 @@ function App(el,init){
   const entK=()=>+window.NBQ_SB_K||S.k||1;
   const entDrain=()=>{const k=entK(),n=performance.now();for(const p of ENT.pics){if(p.shown)continue;if(!p.done&&!p.skip)break;p.shown=1;const t=p.skip?n:Math.max(ENT.t0+p.at*k,ENT.last+260*k,n);ENT.last=t;p.i.style.transitionDelay=(t-n)+'ms';p.i.classList.add('ld')}};
   const entEnd=()=>{clearTimeout(ENT.tm);ENT.pics.forEach(p=>{p.skip=1});entDrain();ENT.pics=[];ENT.els.forEach(e=>{e.classList.remove('pre','ent-go','lit');e.style.removeProperty('--d')});ENT.els=[];if(ENT.run)ENT.run.done=1};
-  el.addEventListener('load',e=>{const i=e.target;if(!(i&&i.tagName==='IMG'&&i.classList.contains('mi')))return;sbRevSeen(i.getAttribute('src'));const p=ENT.pics.find(q=>q.i===i);if(p){p.done=1;entDrain()}else i.classList.add('ld')},true);
+  el.addEventListener('load',e=>{const i=e.target;if(!(i&&i.tagName==='IMG'&&i.classList.contains('mi')))return;sbRevSeen(i.getAttribute('src'));sbFix(i);const p=ENT.pics.find(q=>q.i===i);if(p){p.done=1;entDrain()}else i.classList.add('ld')},true);
   const entRun=(its,fresh,off)=>{const k=entK(),ds=sbEnterPlan(its.length,fresh),pics=its.map(e=>e.querySelector('img.mi:not(.ld)')),rv=sbRevealPlan(ds,pics.map(Boolean));
     el.style.setProperty('--k',k);ENT.pics=[];if(!off)ENT.t0=performance.now();
     its.forEach((e,i)=>{e.classList.add('pre');e.style.setProperty('--d',(ds[i]-off)+'ms');if(pics[i])ENT.pics.push({i:pics[i],at:rv[i]})});
