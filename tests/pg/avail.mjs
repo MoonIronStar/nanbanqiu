@@ -43,7 +43,9 @@ try {
   const V1 = (await q(`insert into venues(name, short_name, suburb, location) values ('Near Courts','Near','Glen Iris', st_makepoint(145.05,-37.86)::geography) returning id`))[0].id;
   await q(`insert into venues(name, short_name, suburb, location) values ('Next Courts','Next','Camberwell', st_makepoint(145.07,-37.84)::geography), ('Far Courts','Far','Werribee', st_makepoint(144.66,-37.90)::geography)`);
   const day = async i => (await q(`select (city_today('melb') + $1::int)::text d`, [i]))[0].d;
-  const d1 = await day(1), d2 = await day(2), d3 = await day(3), d4 = await day(4), d5 = await day(5), past = await day(-1);
+  // 当地 22 点后「醒来」算到次日 8 点，次日 9 点的时段来不及回应、按规则不配：未来几天整体顺延一天，几点跑结果都一样（01-02 main 23 点变红）
+  const nightShift = (await q(`select (extract(hour from now() at time zone city_tz('melb')) >= 22)::int n`))[0].n;
+  const d1 = await day(1 + nightShift), d2 = await day(2 + nightShift), d3 = await day(3 + nightShift), d4 = await day(4 + nightShift), d5 = await day(5 + nightShift), past = await day(-1);
   const near = { lat: -37.86, lng: 145.05 }, far = { lat: -33.87, lng: 151.21 };
   const S = (d, p) => ({ day: d, part: p });
   const set = (k, slots, loc = near) => call('PUT', '/api/avail', tk[k], { city: 'melb', slots, ...loc });
