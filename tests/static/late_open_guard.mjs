@@ -11,6 +11,8 @@ const OPEN = /^(open[A-Z]\w*|nbqOpen\w*|nbqLinkOpen|go|nrOpen|ntfOpen|cxDraw|sel
 const UIKEY = /^(tab|detail|sel|selVenue|landing)$/;
 // 键 = 源文件#顶层函数→打开的东西（顶层函数没名字记 anon）
 const EXEMPT = {
+  'shared/script/0651-球局单_发起.js#ngPublishDays→go': '点「发布 N 场球局」后到「我的球局」看结果',
+  'shared/script/0651-球局单_发起.js#ngPublishDays→UI.tab': '同上（网页端）',
   'pwa/script/0263-添加到桌面_入口接线.js#a2pRecheck→openSheet': '点开「设置」后重读；只在设置面板还开着时原地重画',
   'pwa/script/0270-事件.js#anon→openApplied': '点「发送申请」后的结果页',
   'web/script/0270-事件.js#anon→openApplied': '点「发送申请」后的结果页',

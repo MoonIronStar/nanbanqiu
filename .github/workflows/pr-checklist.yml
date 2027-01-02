@@ -71,6 +71,7 @@ jobs:
           sparse-checkout: |
             tools/pr_body_check.mjs
             tools/lib/repo.mjs
+            tools/lib/admin_lite.mjs
           sparse-checkout-cone-mode: false
       - name: 核对 PR 描述
         env: { GH_TOKEN: '${{ github.token }}' }

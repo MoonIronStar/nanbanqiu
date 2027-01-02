@@ -1,8 +1,8 @@
 /* ===== 问清再去（docs/design/ClubSocial_收尾方案.md §4）：只知道「公开资料提到过 social」的俱乐部。
  * 每行只有 [俱乐部名, 区, 俱乐部自己的官网或官方页, 纬度, 经度]——没有时间、价格、能不能参加（没核实的一个字都不写）。
- * 开关 NBQ_SOCIAL_ASK_ON：预览站开、正式站关；本机 nbq_ff_social_ask=1 开。跟着 NBQ_SOCIAL_ON 和服务器 off_social 一起熄灭；后台 off_social_ask 单独熄灭。
+ * 开关 NBQ_SOCIAL_ASK_ON：所有者定不展示（#2094），预览站和正式站都关，名单只当内部核实清单；本机 nbq_ff_social_ask=1 开。跟着 NBQ_SOCIAL_ON 和服务器 off_social 一起熄灭；后台 off_social_ask 单独熄灭。
  * 俱乐部要求撤下：删那一行走 PR。 */
-const NBQ_SOCIAL_ASK_ON=nbqFF('NBQ_SOCIAL_ASK_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_social_ask');if(v==='1'||v==='0')return v==='1'}catch(_){}return typeof NBQ_ENV!=='undefined'&&NBQ_ENV==='staging'})());
+const NBQ_SOCIAL_ASK_ON=nbqFF('NBQ_SOCIAL_ASK_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_social_ask');if(v==='1'||v==='0')return v==='1'}catch(_){}return false})());
 const SN_ASK_CLUBS=[
 ["Albert Park Tennis and Hockey Centre","Albert Park","https://www.albertparktennis.com.au/tennis/social-tennis",-37.856,144.9752],
 ["Altona Tennis Club","Altona","https://play.tennis.com.au/AltonaTennisClub",-37.8634,144.8327],

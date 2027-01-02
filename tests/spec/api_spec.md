@@ -18,7 +18,7 @@
 ### 0.2 写操作的三条规矩
 1. **带当前状态条件**：改申请 / 邀约 / 球局时，数据库函数里一律 `where status = <调用时看到的状态>`。影响 0 行 = 别人刚改过，返回 409 `state_changed`，前台重新读取后提示。
 2. **同时操作**：数据库已保证不超员、不死锁（schema ⑧）。收到 40P01（死锁）/ 40001（序列化冲突）时整笔重试一次，仍失败返回 503 `busy_retry`。
-3. **重复提交**（#276）：发起球局、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）、地图标新点（`POST /api/map/:layer`）、地图写感受（`POST /api/map/place/:no/feel`）、球场 social 补充 / 纠错（`POST /api/venues/suggest`）这 10 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
+3. **重复提交**（#276）：发起球局（含批量 `POST /api/games/batch`）、发消息、场边发帖、场边回复、手帐写一条（`POST /api/growth`）、手帐写体会（`POST /api/growth/insight`）、看球发帖（`POST /api/watch/posts`）、地图标新点（`POST /api/map/:layer`）、地图写感受（`POST /api/map/place/:no/feel`）、球场 social 补充 / 纠错（`POST /api/venues/suggest`）这 11 个会新插一行的接口认 `Idempotency-Key` 请求头（16–64 位字母、数字、`_`、`-`；前台每次点击生成一个，同一次点击的重发沿用）：同一个人同一个 key 24 小时内再来，返回第一次的结果、不再做一遍；同一个 key 用到别的接口 → 409 `idempotency_key_reused`；不带 key 照旧。其余写接口靠唯一约束或状态条件挡住重复（申请 → `already_applied`、约人 → `invite_pending`、举报 → `report_duplicate`，盘点见 #63），不认这个头。
 
 ### 0.3 前置拦截（多数写接口都先过这三关，顺序固定）
 1. 登录：未登录 → 401 `login_required`
@@ -34,7 +34,7 @@
 |---|---|---|
 | 获取验证码 | 同一号码 60 秒 1 次、每天 5 次；同一 IP 每小时 10 次 | otp_too_fast / otp_daily_limit / rate_limited |
 | 输入验证码 | 连错 5 次锁 30 分钟（输对后清零） | otp_locked |
-| 发起球局 | 每天 5 个（墨尔本自然日，0 点清零）；进行中（未开打、未取消）最多 5 个 | game_daily_limit / game_open_limit |
+| 发起球局 | 每天 10 个（墨尔本自然日，0 点清零）；进行中（未开打、未取消）最多 10 个 | game_daily_limit / game_open_limit |
 | 申请 + 直接加入（合计） | 每小时 10 次、每天 30 次；同一局每天 3 次 | apply_hourly_limit / apply_daily_limit / apply_same_limit |
 | 发消息 | 每分钟 10 条 | message_too_fast |
 | 新账号私信 | 注册 7 天内，每天最多主动和 3 位没一起打过球的人开始聊天（对方先发的不算） | dm_new_limit |
@@ -172,6 +172,9 @@
 | time_out_of_range | 422 | 只能约接下来 7 天、6:00–21:30 | 数据库 |
 | recap_closed | 409 | 这局已经过了可以填写的时间 | 数据库 |
 | noshow_window_closed | 409 | 结束 48 小时后不能再反馈 | 数据库 |
+| removed_from_game | 409 | 发起人已把你移出这一场，不能再加入 | 数据库 gp_guard |
+| name_taken | 409 | 这个名字有人用了，换一个 | 数据库 api_name_join（同一场里和在场的人重名） |
+| filled_below_names | 409 | 有人写名字加入了，已有人数不能比他们少 | 数据库 games_capacity_guard |
 | not_in_game | 403 | 已不在这局 | 数据库 |
 | report_duplicate | 409 | 你已经举报过，我们正在处理 | 数据库 reports_one_open |
 | idempotency_key_reused | 409 | 这次操作已经提交过了，刷新看看 | 数据库 idem_begin（同一个 Idempotency-Key 用在了别的接口上；#276） |
@@ -182,8 +185,8 @@
 | gender_m2f_used | 409 | 已经改过一次，不能再改为女生 | 数据库 users_gender_guard |
 | restore_expired | 410 | 这个账号已注销超过 30 天，可以用手机号重新注册 | 后端 |
 | rate_limited | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate（验证码同一 IP） |
-| game_daily_limit | 429 | 今日发布球局已达 5 个上限 | 数据库 nbq_rate |
-| game_open_limit | 409 | 进行中的球局已达 5 个上限 | 数据库 |
+| game_daily_limit | 429 | 今日发布球局已达 10 个上限 | 数据库 nbq_rate |
+| game_open_limit | 409 | 进行中的球局已达 10 个上限 | 数据库 |
 | apply_hourly_limit | 429 | 操作太频繁，请稍后再试 | 数据库 nbq_rate |
 | watch_off | 403 | 看球页暂时关闭了 | 数据库 watch_gate（开关 off_ao；发帖回复另认 off_ao_social） |
 | watch_bad_key | 422 | 这个球员、场次或投票找不到，刷新看看 | 数据库（不在最新已发布配置里；detail = player / session / poll） |
@@ -257,7 +260,7 @@
 
 ### POST /api/me/restore · `api_account_restore()`
 - 检查：status = deleted 且 status_since 在 30 天内，否则 410 `restore_expired`
-- 写入：status → active；user_status_log；之前退出的球局不恢复
+- 写入：status → 注销前的状态（正常 → active；暂停没到期 → 接着原来的到期时间，已到期 → active；待核实 / 受限 / 封禁照旧）；user_status_log；之前退出的球局不恢复
 - 事件：account_restore（前端）· account_status_change（服务端）
 
 ### DELETE /api/me · `api_account_delete()`
@@ -275,6 +278,12 @@
 
 ### GET /api/me · 新增只读返回字段 `installed`（11-15，`api_me_installed()`，只加不改，ADR 0013）
 - `installed: boolean`：这个人有没有从主屏幕图标打开过（服务器记的 `sessions.standalone`）。前台读到 true 就永久记「已添加到桌面」；旧前台忽略。
+
+### GET /api/me · 新增只读返回字段 `played` / `hosted` / `kudos`（游戏化 P0a，只加不改，ADR 0013）
+- 全部历史（不受「我的球局」60 天限制），和球友卡片（`player_cards`）同一口径；前台缺这些字段时按本机数据算。
+
+### GET /api/me · 新增只读返回字段 `stats`，`level` 改为库里现算（游戏化 P0b，`api_my_stats()`，迁移 20270122；只加不改）
+`stats` = 场次 / 组局 / 早晚场 / 场地 / 球场 / 固定搭子 / 连续周 / 好评人数 / 爽约 / `level`(1–5)；读的同时写 `users.level`、`user_level_log`。库没跑迁移时不返回。
 
 ### PATCH /api/me · 直接 update users（行级权限只允许改资料类的列）
 - 可改：nickname（1–20 字）、last_initial、avatar_kind / avatar_animal / avatar_color / seal_roll、card_theme、wechat_id、main_club_id、invite_from（all / played / none）、email、email_prefs、analytics_opt_out
@@ -296,6 +305,12 @@
 ### POST /api/me/pact · `api_pact_accept()`
 - 写入：pact_accepted_at = now()，pact_version = 1
 - 事件：pact_accept（前端）
+
+### GET /api/me/moments · POST /api/me/moments/seen `{ids[] ≤ 100}`（游戏化 P1b，`api_my_moments()` / `api_moments_seen(p_ids)`，迁移 20270123）
+打开时现扫，返回未看的全部 + 看过的最近 200 条；库没跑迁移时返回空。
+
+### GET /api/me/kindness · `api_my_kindness()`（游戏化 P2，迁移 20270124）
+「收下的好意」：`{people, kinds:[{k,n}]}`，只有人数和印象名，不含任何人；次日 9 点口径、屏蔽不计。
 
 ### GET /api/me/badges · POST /api/me/badges `{codes[] ≤ 20}` · POST /api/me/badges/seen `{code}`
 - 读：`{badges:[{code, earned_at, seen_at}]}`，只有自己的（RLS）
@@ -360,7 +375,7 @@
 
 ### POST /api/games · `api_game_create(…)`
 - 请求：venue_id 或 venue_name（私人）、starts_at、duration_min（60 / 90 / 120）、game_type、utr_min ≤ utr_max、filled（双打 0–2）、tags（match / relax 二选一，newbie，women）、join_mode、note ≤ 60、repeat_weekly
-- 检查：前置三关（action = create）→ 开打时间在今天起 7 天、6:00–21:30、半点粒度，否则 422 `time_out_of_range` / `time_past` → women 标签只有女生能加 → join_mode = instant 只在开打前 2 小时内 → 进行中的球局已有 5 个 409 `game_open_limit` → 每天 3 个 429 `game_daily_limit`
+- 检查：前置三关（action = create）→ 开打时间在今天起 7 天、6:00–21:30、半点粒度，否则 422 `time_out_of_range` / `time_past` → women 标签只有女生能加 → join_mode = instant 只在开打前 2 小时内 → 进行中的球局已有 10 个 409 `game_open_limit` → 每天 10 个 429 `game_daily_limit`
 - 写入：games；发起人那一行由触发器补；repeat_weekly → game_series
 - 通知：多遇到 TA 的人 follow_game（每人每周最多 1 次、水平相差 0.5 以内、可见、未屏蔽）
 - 事件：game_create_submit（前端）· follow_notify（服务端）
@@ -372,6 +387,9 @@
 - 写入：games；game_changes（is_major = 改时间 / 改球场）；改时间后已加入的人 change_ack = pending（可以不算临时退出地退出）
 - 通知：已加入的人 changed
 - 事件：game_edit（前端）
+
+### POST /api/games/batch `{games: [发局参数 × 1–7]}` · 逐场 `api_game_create`
+- 本周球局单（#2125 ③）多选日期。同一事务：任一场不合格整批不发，`detail = n<第几场，从 0 起>`（429 的 `detail` 仍是秒数）。支持 `Idempotency-Key`。返回 `{games:[{id, share_code}]}`。
 
 ### POST /api/games/:id/postpone · `api_game_postpone()`
 - 顺延 1 小时，只能一次（409 `postpone_once`），顺延后结束不晚于 23:00（422 `postpone_too_late`）；同上检查；写 postponed_at / original_start；通知 postponed；开打前 30 分钟提醒按新时间再算
@@ -423,6 +441,18 @@
 - 写入：status = rejected、decline_reason、decline_note
 - 通知：申请人 rejected（文案写明时间和球场，不说理由以外的话）
 - 事件：host_decide {decision: decline, reason}（前端）
+
+### POST /api/games/:id/players/:uid/remove · `api_game_remove(game_id, user_id)`
+- 谁：发起人，否则 403 `not_host`
+- 检查：只能移出已加入的球友（否则 409 `state_changed`）；已取消 → 409 `game_closed`；开打满 30 分钟 → 409 `game_started`
+- 写入：status = left、left_at、removed_at、change_ack = out（不算临时退出）
+- 通知：对方 removed；开打前 1 小时以上、非私人局 → reopen（同退出）
+- 之后对这一场的加入 / 申请 → 409 `removed_from_game`（数据库 gp_guard）
+
+### 本周球局单（#2125，迁移 20270221_host_board，`pg/board`）
+- `POST /api/me/board` · `api_board_mine()` → `{code}`：自己的清单码（12 位小写字母数字，一人一张，没有就生成）
+- `GET /api/board?code=[&j=球局码.球员编号]`（可匿名）→ `{host, own, joiner, games:[球局卡片 + players:[昵称], direct]}`。只列发起人今天起 7 天（墨尔本日期）里没开打、已开放 / 已满的公开球局；匿名不列女生局；`direct = false` = 看的人这里按「需要确认」走；`j` 对得上（此人确在那一场）才回 `joiner`。码格式不对 400 `bad_code`；不存在 / 停用 / 发起人注销封禁 / `off_board` → 404
+- `POST /api/board/:code/join {game_id}` · `api_board_join(code, game_id)` → `{status:'approved'}`：和 `api_join` 同一套检查，唯一区别是不要求发起人开「不用我确认」；场次不属于这张清单 → 404；水平不在区间 409 `level_mismatch`（前台转申请）
 
 ### DELETE /api/games/:id/requests/me · `api_leave(game_id)`
 - 撤回申请（pending → withdrawn）或退出（approved → left），都写 left_at；发起人 → 409 `host_cannot_leave`
@@ -509,6 +539,12 @@
 - 14 天内一起打过、每场每人一次 → 写 impressions（印象记为「友善」）；一键「都点个赞」= 不传 user_id，对同局每人各一次
 - 事件：impression_give（前端）
 
+### POST /api/games/:id/optout `{kind}` · DELETE（撤销）· `api_game_optout(game_id, kind)` / `api_game_optout_undo(game_id)`
+开打后到结束 48 小时内。`rain` 我这场没打成；`me` 我没去（按临时退出记）；`off` 发起人说全场没打成（同局收到 `game_cancelled` 通知）。读回在 `GET /api/me/after` 的 `optouts`。
+
+### DELETE /api/games/:id/optout · `api_game_optout_undo(game_id)`
+撤销上面那一次；全场的撤销只有发起人能做。
+
 ### POST /api/games/:id/noshow `{target_id}` · DELETE（撤回）· `api_noshow_report(game_id, target_id)` / `api_noshow_undo(…)`
 - 谁：同局已加入的人；结束后 48 小时内，否则 409 `noshow_window_closed`
 - 写入：noshow_reports；达到确认条件（发起人反馈 / 两人局另一位 / ≥2 人）→ 被反馈人收到 noshow 通知（不显示是谁）
@@ -574,7 +610,7 @@
 - **实现（第 5 轮，10-30 起）**：body `{v:2, events:[{ev, at, uid, anon, sid, device, build, env, os, city, scr, props}]}`，一批最多 100 条、整体不超过 96KB。没登录也能调（sendBeacon 带不了请求头）；带了有效令牌，且事件自称的 `uid` = 令牌对应的人，才记 `user_id`，其余按匿名；令牌坏了也记（匿名）。只收字典里 `source=client` 且 active 的事件名，字段不合格的整条丢弃，不返回错误细节。同时维护 `sessions`（首次建、之后累加 events_n / last_event_at；session_start 的落地页 / 来源参数补进去）；收到本人的 `login_success` 才写 `identity_links`。关了「使用数据」的人服务端直接不记。**还没做**：按 IP 限流（放 Workers 入口）。
 - **自动化流量不入库**（11-27，只加不改）：Pages / Workers 入口设 `dropAutomation`，`POST /api/events` 的 User-Agent 命中无头浏览器 / 爬虫（`server/api/bot_ua.mjs`：Headless、Playwright、Puppeteer、Selenium、Lighthouse、Googlebot 等 `*bot`、crawl、spider）时直接返回 200 `{ok:true, n:0}`，不写 events / sessions。真人 UA（含微信内置浏览器）、空 UA 照常入库；本机测试服务器不设该开关，浏览器测试里的埋点不受影响。测试 `unit/events_ua_filter`。
 - **推送公钥** `GET /api/push/key` → `{key}`（环境变量 VAPID_PUBLIC，Pages / Workers 都要设；没配 404 `push_unavailable`，前台安静跳过）。
-- **运行时开关（#49）** `GET /api/switches`（不需要登录、不缓存）→ `{switches:{register_paused, maintenance, sms_paused, photos_paused}}`，默认全 false。`register_paused` 开 → 新号码 `POST /api/me/register` 返回 403 `register_paused`（已有资料的重复提交照旧）；`maintenance` 开 → 除 `/api/switches`、`/api/version`、`/api/client-errors` 外所有 `/api/*` 返回 503 `maintenance`（带 Retry-After）；后台接口不受影响（要靠它关）；`sms_paused` 只存状态，短信由前台直连 Supabase 发，由前台读到后不发。**远程关前台功能（ADR 0017）**：另有 `off_<功能名>`（`^off_[a-z0-9_]{1,40}$`），后台 set 时不存在则新建；`GET /api/switches` 只返回已开（true）的 `off_*`，前台求值 = 本地值 AND 未被远程关。后台：`GET /admin/api/switches`、`POST /admin/api/switches/set {key, on, reason}`，权限 `switch.set`（仅 owner，必须填理由，留痕 target = 开关名）。
+- **运行时开关（#49）** `GET /api/switches`（不需要登录、不缓存）→ `{switches:{register_paused, maintenance, sms_paused, photos_paused}}`，默认全 false。`register_paused` 开 → 新号码 `POST /api/me/register` 返回 403 `register_paused`（已有资料的重复提交照旧）；`maintenance` 开 → 除 `/api/switches`、`/api/version`、`/api/client-errors` 外所有 `/api/*` 返回 503 `maintenance`（带 Retry-After）；后台接口不受影响（要靠它关）；`sms_paused` 只存状态，短信由前台直连 Supabase 发，由前台读到后不发。**远程关前台功能（ADR 0017）**：另有 `off_<功能名>`（`^off_[a-z0-9_]{1,40}$`），后台 set 时不存在则新建；`GET /api/switches` 只返回已开（true）的 `off_*`，前台求值 = 本地值 AND 未被远程关。**远程开放（ADR 0017 修订 1，迁移 20270228）**：另有 `on_<功能名>`，同样只返回已开的；后台 set 只放行登记名单（`release_contract.json` 的 `remote_on`，现在只有 `on_social`），其余 `on_*` 返回 422；`off_*` 永远压过 `on_*`；服务器接口不看 `on_*`。库读不到时返回 `{switches:{}}`（连固定四项都没有），调用方要当「没读到」处理。后台：`GET /admin/api/switches`、`POST /admin/api/switches/set {key, on, reason}`，权限 `switch.set`（仅 owner，必须填理由，留痕 target = 开关名）。
 - **发送程序版本** `GET /api/version`（不需要登录）→ `{sender:{version, at, heartbeat_age_s}}`：`version` = 部署时写进 Worker 的代码指纹（`node tools/worker_version.mjs`），Worker 每分钟写进心跳表 `ops_heartbeats`（名字 `sender@<指纹>`）；`heartbeat_age_s` = 距上次发送心跳的秒数。和仓库指纹对得上 = 线上是最新代码。
 - **健康检查可选参数** `GET /api/health?db=1&sender=1`（#50，只加不改）：`sender=1` 时读发送心跳，超过 300 秒或从没写过 → 503 `why: sender_stale`，返回里带 `sender.heartbeat_age_s`；不带 = 旧行为。供外部探测（UptimeRobot）发现「站点 200 但发送程序停了」。
 
@@ -764,6 +800,7 @@
   - 网球 `sb_ball` → 作者。第一下新建一条（会推）；作者还没看（read_at 为空）时，后面的网球并进这一条：`sb_count` = 上一条网球提醒看过之后点的人数，`actor_id` = 最近点的人，不再推；看过之后再有新网球 → 新的一条。取消网球跟着重算，0 人就把没看的那条拿掉。自己点自己的不提醒。
   - 回复 `sb_reply` → 作者；回复某人 `sb_reply_to` → 被回复的人（回复的是作者时只给作者一条）。自己回自己的不提醒。同一条发布 10 分钟内的并进同一条（`sb_count` = 不同的人数，`sb_reply_id` = 最近一条），不再推；超过 10 分钟新的一条。
   - 通知带 `sb_post_id`（发布真删时一起删）、`sb_reply_id`、`sb_count`；前台按 id 打开那条发布。
+  - 俱乐部活动更正被采纳 `social_fixed` → 提交人（迁移 20270216）：带 `social_no`（活动编号），前台点开去那一场；off_social / off_social_thanks 熄灭时不发。
 - 发送（§12，server/notify）：不紧急（夜里顺延到 8 点）；不发邮件；推送前 `sb_notif_stale(id)` 判过时（发布 / 回复被删或被后台隐藏 → `none / stale:removed`），屏蔽了也不推。
 - 文字：网球「Leo 给你点了赞」/「Nia 和另外 2 人给你点了赞」，正文引用发布前 24 字（只有照片时「你的照片」）；回复「Leo 回复了你」/「Mia 等 2 人回复了你」，正文是回复内容（前 40 字）。
 
@@ -877,14 +914,15 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `GET /api/social/:no`（没登录也能看）→ `api_social_get`；草稿 / 已结束 / 不存在 404。
 - `GET /api/venues/:id/social`（没登录也能看）→ `api_venue_social`；球场不存在 404。
 - `POST /api/venues/suggest {venue_id, target?, op?, session_no?, changes?, evidence?}`（登录 · 幂等，`Idempotency-Key`）→ `{id, status:'pending'}`；别的字段不传给数据库。
-- 后台（权限 `venue.review`，待审核页「俱乐部活动信息待审核」）：`GET /admin/api/social/queue?status=&venue=&limit=1–200` → `{items}`（`admin_social_queue`）；`POST /admin/api/social/review {id, action: apply|reject|duplicate|revert, reason?, force?, changes?, verified?}` → `admin_social_review` 的结果；版本冲突 409 `venue_stale`（页面确认后带 `force` 再提交）。导入的球场档案可在页面上「这一页导入的全部通过」（逐条调同一接口）。
+- 后台（权限 `venue.review`，待审核页「俱乐部活动信息待审核」）：`GET /admin/api/social/queue?status=&venue=&limit=1–200` → `{items}`（`admin_social_queue`；先列球友 / 机器 / 后台的，再列批量导入的，各按提交先后，迁移 `20270219_social_queue_order`）；`POST /admin/api/social/review {id, action: apply|reject|duplicate|revert, reason?, force?, changes?, verified?}` → `admin_social_review` 的结果；版本冲突 409 `venue_stale`（页面确认后带 `force` 再提交）。导入的球场档案可在页面上「这一页导入的全部通过」（逐条调同一接口）。
 - `POST /admin/api/social/reject_run {run}` → `{rejected}`（`admin_social_reject_run`，权限 `venue.review`，迁移 `20270192_venue_social_stop`）：把某次抓取运行（待审提醒的 `evidence.run`）的待审机器提醒整批驳回；`run` 格式不对 422。开关 `off_social_watch` 打开时抓取排期为空（停抓，不影响前台接口）。
 - `GET /admin/api/social/health` 另带 `channels {auto, club, manual, none, none_nos}`（`admin_social_channels`，迁移 `20270193_venue_social_channels`）：上线场次各靠什么保鲜。有未结束活动的球场，改官网 / social 页会自动登记为来源。
 - 俱乐部资料建议（迁移 `20270194_venue_social_club`）：抓取作业把俱乐部官网上的座机、公共邮箱（职务地址）、社交链接交给 `svc_social_club_report`，和库里不同才进待审队列；开关 `off_social_club` 停。没有单独的心跳（和场次抓取是同一次运行）。
 - `GET /admin/api/social/health` 另带 `info_due {total, items[{venue_id, name, fields[{grp, value, checked_at}]}]}`；`POST /admin/api/social/info_check {venue_id, grp: website|phone|email|social}` 记今天核对过（迁移 `20270195_venue_social_info_due`，权限 `venue.review`；超过 180 天再列）。
-- 后台「俱乐部活动待核对」：`GET /admin/api/social/sessions?status=draft|active|paused|seasonal_off|ended&limit=1–200` → `{total, items}`（`admin_social_sessions`，带球场、时间规则、来源、把握、备注；权限 `venue.review`）；`POST /admin/api/social/verify {no, status, next?: YYYY-MM-DD, rev?, force?}` → `{no, status, rev}`（带 `rev` 且和库里不一样 → 409 `venue_stale`，页面确认后带 `force`，#1621）（`admin_social_verify`）：上线要知道怎么参加、有写了开始时间的规则、有能回头查的来源（俱乐部 / 市政自己的网页，或电话 / 邮件 / 实地；第三方汇总站和总会首页不算），否则 422 `invalid`（迁移 `20270171_venue_social_gate`）；`POST /admin/api/social/source {no, kind, url?}` → `admin_social_source` 补来源；`geo_source=suburb_centroid` 的球场对外不给坐标和距离；下次核对默认 90 天后。
+- 后台「俱乐部活动待核对」：`GET /admin/api/social/sessions?status=draft|active|paused|seasonal_off|ended&limit=1–200` → `{total, items}`（`admin_social_sessions`，带球场、时间规则、来源、把握、备注；权限 `venue.review`）；`POST /admin/api/social/verify {no, status, next?: YYYY-MM-DD, rev?, force?, seen?, read?}` → `{no, status, rev}`（带 `rev` 且和库里不一样 → 409 `venue_stale`，页面确认后带 `force`，#1621）（`admin_social_verify`）：上线要知道怎么参加、有写了开始时间的规则、有能回头查的来源（俱乐部 / 市政自己的网页，或电话 / 邮件 / 实地；第三方汇总站和总会首页不算），否则 422 `invalid`（迁移 `20270171_venue_social_gate`）；Tennis Australia / ClubSpark 网址默认也拦，只有带 `seen: true`（核对人声明打开过原页，后台弹确认框）才放行并记操作记录 `social_seen_source`（迁移 `20270217_social_source_no_ta`）；`read: true` = 程序读过原页（记 `social_read_source`，不算人工核对，迁移 `20270218_social_program_read`）；`POST /admin/api/social/source {no, kind, url?}` → `admin_social_source` 补来源；`geo_source=suburb_centroid` 的球场对外不给坐标和距离；下次核对默认 90 天后。
 - 保鲜与维护（迁移 `20270151_venue_social_pipeline`，ADR 0036）：`GET /admin/api/social/sessions?status=due` 列 14 天内该复核的；`POST /admin/api/social/date {no, date, change: cancel|moved|extra|remove, start?, end?, note?}` → `admin_social_date`（今天起 180 天内）；`POST /admin/api/social/venue {venue_id, changes}` → `admin_social_venue_set`（走审核队列、可撤回）；`GET /admin/api/social/health` → `admin_social_health` 质量指标（`20270181` 起另带 `verified_45d`、`fixes{total,applied,rejected,median_hours}`）。公开列表超过 120 天没核对的活动不列；`/api/social/:no` 仍能打开。`POST /admin/api/social/session {no, rev, changes, verified?}` → `admin_social_session_set`（迁移 `20270190`）：直接改场次（草稿和上线；不含来源、状态），记成后台来源的修改当场通过、可撤回；版本对不上 409 `venue_stale`。
 - 发布闸门（迁移 `20270171_venue_social_gate`）：上线要有可回查的官方来源和开始时间（`invalid` `source` / `start`）；不给下次核对日时按编号错开在 75–105 天。`POST /admin/api/social/source {no, kind, url?}` 补来源。
+- 程序读到一致（迁移 `20270225_social_session_reads`）：`GET /admin/api/social/read_matches` → `[{no, rev, title, venue, when, url, line, read_at}]`（`admin_social_read_matches`：14 天内程序按当前规则（迁移 `20270230_social_read_strict`）读原页、星期和开始时间吻合，且没写停办 / 仅限会员、结束时间和价格没有不同、读后没改过的草稿）；`POST /admin/api/social/verify_batch {nos: [1–100 个编号]}` → `{applied, skipped}`（`admin_social_verify_batch`：逐条再核证据，过了才按「程序读过原页」上线，闸门 / 版本不过的跳过）。权限 `venue.review`；参数不对 422。
 - 读（没登录也能看）：`api_social_list({city?, date?, days? 1–14, lat?, lng?, km? 1–60, all?, access?, audience?})` → `{city, from, days, items:[{no, title, kind, access, visitors, audience, fee_*, fresh, date, start, end, change, venue, km}]}`：只列上线的活动，默认只列外人能去的（`visitors` = yes / trial），按日期、开始时间、距离排；三个读接口里的 `venue` = `{id, name, short_name, suburb, lat, lng, surfaces, courts, lights}`（后三项迁移 `20270141_venue_social_brief_court`；`courts` 没填 = null，`lights:false` = 不知道，不等于没灯）；`api_social_get(no)` → `{session, venue_social}`（上线 / 暂停 / 季节停的能打开，草稿和已结束 = 404）；`api_venue_social(venue_id)` → 球场档案 + 对外的活动。
 - 写（登录）：`api_venue_suggest({venue_id, target: venue|session, op, session_no?, changes?, evidence?})` → `{id, status:'pending'}`：一律进 `venue_suggestions` 待审核。注册不到 24 小时 403 `venue_new_account`；字段不在名单 / 类型不对 / 网址不是 https / 手机号 → 422 `invalid`；文字带链接 422 `message_link`。限频：每天 5 条、同一球场或活动 30 天 3 条（`venue_suggest_limit`），报「信息不对 / 不办了」每天 10 次（`venue_flag_limit`）。
 - 后台（权限 `venue.review`）：`admin_social_queue(status, venue?, limit)`、`admin_social_venue(venue_id)`（只读管理员也能看）；`admin_social_review(id, apply|reject|duplicate|revert, {changes?, force?, reason?, verified?})`（迁移 `20270161_venue_social_corrections`：flag 带 changes 通过即写入、可撤回；verified = 记今天核对、90 天后再看；备注上限 300 字，含手机号 / 邮箱 422 `invalid` detail `note_contact`；依据类型多 `club_confirmed`）：提交时的版本和现在不一样 409 `venue_stale`（detail = 现在的版本，确认后带 `force`）；`admin_social_verify(no, status, next?)`：上线必须知道怎么参加、有时间规则；五参 `admin_social_verify(no, status, next, rev, force)`（迁移 20270182，旧三参下一版删）：版本不对 409 `venue_stale`，其余同三参。
@@ -947,5 +985,6 @@ iPhone 的 Safari 和桌面图标不共用存储。登录后的页面要一个�
 - `POST /api/avail/peers {city, lat?, lng?}`（登录）· `api_avail_peers` → `{peers:[{day,part}]}`：水平、距离过关的人也想打的时段；不给人数和是谁。位置不落库，查询时粗到一位小数（约 10 公里）；每小时 240 次（429 `rate_limited`）。
 - `PUT /api/avail {city, slots:[{day, part}] ≤ 35, lat?, lng?}`（登录）· `api_avail_set` → `{matched: 0|1}`：整组替换接下来 7 天，随即撮合。非空保存要先同意球友约定（428 `pact_required`）；`off_avail` → 非空保存 403 `avail_off`（清空仍放行）；每小时 60 次（429 `rate_limited`）。
 - `PUT /api/avail/notify {on}`（登录）· `api_avail_notify` → `{notify}`：「有合适的，提醒我」开关，关掉后撮合仍记录、不发推送；默认开。
+- `PUT /api/avail/women {on}`（登录）· `api_avail_women` → `{women_only}`：「只和女生匹配」个人开关，默认关；只有已确认的女生能开（否则 403 forbidden）。`GET /api/avail` 另带 `women_only`、`women_can`、`need_place`（没位置也没常去场地，配不了）。
 - `POST /api/avail/intros/:id {answer: yes|no|withdraw}`（登录）· `api_avail_answer` → `{game_id|null}` 或 `{gone:true}`。两人都 `yes` 才建私人单打局；别人的引荐 404。
 

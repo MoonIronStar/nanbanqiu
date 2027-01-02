@@ -1,0 +1,55 @@
+// 海报图库（ADR 0040）：去重、挑图规则、登记信息、搜索、不动原文件。只用 python3 标准库，临时目录里跑。
+import { spawnSync } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import zlib from 'zlib'; import { fileURLToPath } from 'url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), LIBPY = path.join(ROOT, 'marketing', 'library', 'library.py');
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (!ok && x !== undefined ? ' ' + String(x).slice(0, 300) : '')) };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nbq-poster-')), src = path.join(tmp, 'nbq-a'), lib = path.join(tmp, 'lib');
+const png = (rel, w, h, mark = 0) => {
+  const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), n = Buffer.alloc(4), c = Buffer.alloc(4); n.writeUInt32BE(d.length); c.writeUInt32BE(zlib.crc32(b)); return Buffer.concat([n, b, c]) };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8;
+  const raw = Buffer.alloc((w + 1) * h); raw[1] = mark;
+  const f = path.join(src, rel); fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+};
+png('网球墙/成图.png', 800, 1000, 1); png('网球墙/成图-看.png', 700, 900, 2); png('副本/成图.png', 800, 1000, 1);
+png('tests/截图.png', 800, 1000, 3); png('横图.png', 1400, 800, 4); png('小图.png', 300, 400, 5); png('docs/x/原型.png', 800, 1000, 6);
+png('marketing/img/07-demo.png', 360, 450, 7);
+fs.writeFileSync(path.join(src, 'marketing', 'posters.json'), JSON.stringify([{ id: 7, slug: 'demo', title: '示例', lines: ['球场见'], style: [], tone: '深色' }]));
+fs.renameSync(path.join(src, 'marketing/img/07-demo.png'), path.join(src, 'marketing/img/07-demo.webp'));
+const run = (...a) => spawnSync('python3', [LIBPY, ...a], { encoding: 'utf8', env: { ...process.env, NBQ_POSTER_ROOTS: src, NBQ_POSTER_LIB: lib } });
+const first = run('scan'), items = () => JSON.parse(fs.readFileSync(path.join(lib, '目录.json'), 'utf8'));
+T('扫描成功', first.status === 0, first.stderr);
+T('同内容只收一份，素材 / 横图 / 小图 / 预览图不收，登记过的小图照收', items().map(i => i.name).sort().join() === '07-demo,成图', items().map(i => i.name));
+T('复制进库且原文件还在', items().every(i => fs.existsSync(path.join(lib, i.file))) && fs.existsSync(path.join(src, '副本/成图.png')));
+T('页面里带上数据', fs.readFileSync(path.join(lib, '图库.html'), 'utf8').includes('球场见'));
+T('按图上的字找到', /07-demo/.test(run('find', '球场见').stdout));
+T('多个词都要包含', /共 1 张/.test(run('find', '网球墙 成图').stdout) && /共 0 张/.test(run('find', '网球墙', '示例').stdout));
+T('再扫不重复', /本次新增 0/.test(run('scan').stdout) && items().length === 2);
+// 二期：会话钩子只补扫当前目录（须在「文稿」下），新图记会话号和同目录脚本，不改旧条目，10 分钟内不重扫
+const docs = path.join(tmp, 'Documents'), work = path.join(docs, 'w');
+fs.mkdirSync(work, { recursive: true }); png('新.png', 800, 1000, 8); fs.renameSync(path.join(src, '新.png'), path.join(work, '新.png')); fs.writeFileSync(path.join(work, '出图.py'), '');
+const hook = () => spawnSync('python3', [LIBPY, 'hook'], { encoding: 'utf8', input: JSON.stringify({ session_id: 'abcdef123456', cwd: work }), env: { ...process.env, HOME: tmp, NBQ_POSTER_LIB: lib } });
+const got = () => items().find(i => i.name === '新');
+fs.writeFileSync(path.join(lib, '.full'), '');
+T('钩子立即返回', hook().status === 0);
+for (let i = 0; i < 100 && !got(); i++) await new Promise(r => setTimeout(r, 100));
+T('钩子后台入库，记下会话号和脚本', got()?.note === '会话 abcdef12 同目录脚本 出图.py' && items().length === 3, got()?.note);
+png('新二.png', 800, 1000, 9); fs.renameSync(path.join(src, '新二.png'), path.join(work, '新二.png')); hook(); await new Promise(r => setTimeout(r, 1500));
+T('10 分钟内不重扫', items().length === 3);
+fs.utimesSync(path.join(lib, '.full'), 0, 0); hook();
+for (let i = 0; i < 100 && fs.statSync(path.join(lib, '.full')).mtimeMs < 1000; i++) await new Promise(r => setTimeout(r, 100));
+T('超过一天没全量扫就补一次全量', fs.statSync(path.join(lib, '.full')).mtimeMs > 1000);
+const miss = spawnSync('python3', [LIBPY, 'scan', path.join(tmp, '没有')], { encoding: 'utf8', env: { ...process.env, NBQ_POSTER_LIB: lib } });
+T('读不到的目录会说出来', miss.stderr.includes('读不到'), miss.stderr);
+// 三期：版本折叠、状态标记
+png('marketing/hires/07-demo_720x900.png', 720, 900, 10); run('scan');
+T('编号海报的高清原图并进同一组', new Set(items().filter(i => /07-demo/.test(i.name)).map(i => i.fam)).size === 1 && /07-demo_720x900/.test(run('find', '球场见').stdout), run('find', '球场见').stdout);
+png('系列/v1/主图.png', 800, 1000, 11); png('系列/v2/主图_1600x2000.png', 1600, 2000, 12); run('scan');
+const vers = a => (run('find', '主图', ...a).stdout.match(/共 (\d+) 张/) || [])[1];
+T('各版只列最新一张，--all 看全部', vers([]) === '1' && /主图_1600x2000/.test(run('find', '主图').stdout) && vers(['--all']) === '2', run('find', '主图').stdout);
+const v1 = items().find(i => i.name === '主图').id;
+T('标定稿后旧版也列出', run('mark', v1, '定稿').status === 0 && vers([]) === '2');
+run('scan'); T('重扫不丢标记', items().find(i => i.id === v1).status === '定稿');
+T('停用的不再列出', run('mark', v1, '停用').status === 0 && vers([]) === '1' && vers(['--all']) === '2');
+T('认不准不标', run('mark', '图', '定稿').status !== 0);
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`poster_library: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

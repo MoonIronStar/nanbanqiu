@@ -212,9 +212,16 @@ function openA2HS(gate){a2hsPut('nbq_a2hs_at',String(Date.now()));if(typeof hoGu
   else main=`<div class="a2steps">${a2hsSteps(k)}</div>`;
   openSheet(head+top+main+`<p class="a2foot">${k==='android'?'添加后从桌面图标打开，再按提示允许通知':(typeof HO_READY!=='undefined'&&HO_READY?'添加后从桌面图标打开，会自动登录，再允许通知即可（需要 iOS 16.4 或更新）':'添加后从桌面图标打开，登录一次、允许通知，之后都不用再登录（需要 iOS 16.4 或更新）')}</p><button class="btn btn-s" data-a="a2hsDone" style="margin-top:6px">我已添加</button><div style="height:8px"></div><button class="btn btn-s" data-a="close">稍后</button>`)}
 function enablePush(){if(ENV==='wechat'){closeSheet();openWxGuide();return}if(ENV==='safari'){openA2HS();return}
-  const done=()=>{if(NBQ_NET){const ok='Notification'in window&&Notification.permission==='granted';closeSheet();if(ok)nbqPushSub().then(r=>{toast(r?'通知已开启':typeof pnV2==='function'&&pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()});else{toast('没有开启通知，可以在系统设置里打开');render()}return}PUSH.enabled=true;closeSheet();toast('通知已开启');render()};
+  if(NBQ_NET&&NBQ_PUSH_HELP_ON&&pushState()==='unsupported'){openPushHelp('noapi');return}   // 没有推送接口：系统窗口弹不出来，设置里也不会有南伴球 → 直接说原因和怎么办（0496）
+  const done=()=>{if(NBQ_NET){const ok='Notification'in window&&Notification.permission==='granted';closeSheet();if(ok)nbqPushSub().then(r=>{toast(r?'通知已开启':typeof pnV2==='function'&&pnV2()?pnWhyText(NBQ_PUSH_WHY):'已允许通知，但推送没开成功（'+NBQ_PUSH_WHY+'）');render()});
+    else if(NBQ_PUSH_HELP_ON){render();if(pushState()==='denied')openPushDenied();else openPushHelp('asked')}   // 点了「不允许」→ 设置里已列出南伴球，给分步；没选 → 再试一次
+    else{toast('没有开启通知，可以在系统设置里打开');render()}return}PUSH.enabled=true;closeSheet();toast('通知已开启');render()};
   if('Notification'in window&&Notification.permission!=='denied'){try{Notification.requestPermission().then(done,done)}catch(e){done()}}else done()}
 
+// 开不了通知的说明弹层（开关 NBQ_PUSH_HELP_ON，只在手机端：网页端不推送）：和「放到桌面」同一套版式（a2v）：图标、一句标题、一行小字、路径胶囊，一个主按钮
+function openPushHelp(why){const h=nbqPushHelp(why,navigator.userAgent||'');
+  nbqLayer.open(`<div class="a2v" data-pushhelp="${h.k}"><img class="a2v-ic sm" src="/icons/icon-180.png" alt=""><h2 class="a2v-t sm">${h.t}</h2>${h.s?`<p class="a2v-s">${h.s}</p>`:''}${h.path.length?`<p class="ph-path">${h.path.map(t=>`<b>${t}</b>`).join('<i>›</i>')}</p>`:''}</div>
+  <button class="btn btn-p" data-a="${h.b[1]}">${h.b[0]}</button>${h.later?'<button class="a2v-l" data-a="close">以后再说</button>':''}`)}
 /* 发起球局 */
 let NG={type:'singles',dur:90};
 function openCreate(day){if(!ME){openAuth(()=>openCreate(day),'登录后即可发起球局');return}ngInit(day);drawCreate()}

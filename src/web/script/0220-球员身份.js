@@ -158,7 +158,7 @@ function mineSampleHTML(){
 function renderMine(){
   let h=`<div class="ctool"><div><h1>我的球局</h1><div class="sub"></div></div></div>`;
   if(!ME){$('#colC').innerHTML=authView({wait:h+sbaWaitHTML(),out:()=>h+`<div class="pv">${mineSampleHTML()}<div class="pv-cta"><div class="pv-card"><span class="pv-ic"><svg width="30" height="30"><use href="#i-cal"/></svg></span><b>登录后查看你的球局</b><button class="btn btn-p" data-a="login">登录 / 注册</button></div></div></div>`});return}
-  const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);
+  const all=api.mine(),up=all.filter(c=>!c.past&&c.status!=='cancelled').sort((a,b)=>a.start-b.start),past=all.filter(c=>c.past||c.status==='cancelled').sort((a,b)=>b.start-a.start);h+=bhEntry();
   const thisMonth=past.filter(c=>cwOf(c.start).getMonth()===cwOf(NOW).getMonth()&&cwOf(c.start).getFullYear()===cwOf(NOW).getFullYear()).length;
   h+=`<div class="tstat"><span><b>${up.length}</b>即将开始</span><span><b>${past.length}</b>已结束</span><span><b>${thisMonth}</b>本月</span></div>`;
   h+=ivqHTML();
@@ -218,7 +218,7 @@ function settingsHTML(){return `<div class="m-b${me2On()?' me2-set':''}"><h3 cla
     <button class="set" data-a="nrSet"><span class="ico" style="background:#E5484D"><svg><use href="#i-bell"/></svg></span><span class="v">提醒方式<small>${nrDev(ME).mobile.push?'手机推送已开启':PUSH.enabled?'浏览器通知已开启':'未开启推送'}</small></span></button>
     <button class="set" data-em="settings"><span class="ico" style="background:#3B82F6"><svg><use href="#i-mail"/></svg></span><span class="v">邮件提醒<small>${ME.email?esc(ME.email):'默认不发'}</small></span></button>
     <button class="set" data-sx="gender"><span class="ico" style="background:#C2476B"><svg><use href="#i-user"/></svg></span><span class="v">性别<small>${ME.gender==='f'?'女生':ME.gender==='m'?'男生':'未填写'}</small></span></button>
-    ${invSetHTML('set')}<button class="set" data-a="blocklist"><span class="ico" style="background:#667085"><svg><use href="#i-ban"/></svg></span><span class="v">屏蔽名单<small>${ME.blocked.size?ME.blocked.size+' 人':'暂无'}</small></span></button>${anPrivHTML('set')}${pvExportHTML('set')}
+    ${invSetHTML('set')}${pv2SetEntry('set')}<button class="set" data-a="blocklist"><span class="ico" style="background:#667085"><svg><use href="#i-ban"/></svg></span><span class="v">${pv2Word('屏蔽名单','不再碰面的人')}<small>${ME.blocked.size?ME.blocked.size+' 人':'暂无'}</small></span></button>${anPrivHTML('set')}${pvExportHTML('set')}
     <button class="set" data-a="safety"><span class="ico" style="background:var(--g)"><svg><use href="#i-shield"/></svg></span><span class="v">安全须知</span></button>
     <button class="set" data-a="logout"><span class="ico" style="background:#98A2B3"><svg><use href="#i-out"/></svg></span><span class="v">退出登录</span></button></div>${me2On()?acctDelLink():''}</div>`}
 function openSettings(){if(!ME){openAuth(openSettings,'登录后才能打开设置');return}openModal(settingsHTML(),'sm')}

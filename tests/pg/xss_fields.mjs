@@ -65,6 +65,10 @@ try {
   const reply = (await one(`insert into sb_replies(post_id, user_id, body) values ($1, $2, 'XM回复') returning id`, [post, P3])).id;
   await admin.query(`insert into notifications(user_id, kind, actor_id, sb_post_id, sb_reply_id) values ($1, 'sb_reply', $2, $3, $4)`, [H, P3, post, reply]);
 
+  // 看球（澳网梳理 E4）：关注球员有比赛的通知，ao_players 里的球员名是运营在赛程里写的文字
+  const wpn = (await one(`insert into notifications(user_id, kind) values ($1, 'watch_player') returning id`, [H])).id;
+  await admin.query(`insert into watch_player_notice(user_id, event_id, player_key, day, notif_id, player_name, session_key) values ($1, 'ao27', 'zqw', '2027-01-20', $2, 'XM球员', '2027-01-20:d')`, [H, wpn]);
+
   // ---- 逐个调，收字段 ----
   const no = (await one('select member_no from users where id = $1', [P3])).member_no, tok = await token(AH), seen = new Map();
   for (const [route, urls] of Object.entries(COVERED)) {

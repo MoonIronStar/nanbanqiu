@@ -51,7 +51,7 @@ fi
 
 # 2b. 核心文档体量预算（ADR 0020：分档，只拦「比 origin/main 变大」且越线；超线搬不删：--spill-plan）
 if echo "$staged" | grep -qE '\.md$|tests/spec/doc_budget\.json'; then
-  node tools/doc_budget.mjs | grep -E '^(❌|⚠|doc_budget)' ; node tools/doc_budget.mjs >/dev/null || { echo "提交前检查：文档超预算（见上）"; fail=1; }
+  node tools/doc_budget.mjs | grep -E '^(❌|⚠|doc_budget:.*nbq:block)' ; node tools/doc_budget.mjs >/dev/null || { echo "提交前检查：文档超预算（见上）"; fail=1; }
 fi
 
 # 3. 进度记录保持精简（约 15KB；超过 20KB 提醒，不拦）

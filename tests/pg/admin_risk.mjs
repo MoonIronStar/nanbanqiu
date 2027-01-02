@@ -30,7 +30,7 @@ try {
     { r = await h(b); T('处理参数不合法 → 422 ' + JSON.stringify(b).slice(0, 60), r.s === 422, r) }
 
   r = await call('GET', '/admin/api/rules', { cookie: as.operator });
-  T('规则：风险规则和频率规则都有', r.s === 200 && r.j.risk.some(x => x.code === 'no_show' && x.weight === 25) && r.j.rate.some(x => x.rule === 'game_day' && x.max_hits === 5 && x.win_s === 86400), r.j);
+  T('规则：风险规则和频率规则都有', r.s === 200 && r.j.risk.some(x => x.code === 'no_show' && x.weight === 25) && r.j.rate.some(x => x.rule === 'game_day' && x.max_hits === 10 && x.win_s === 86400), r.j);
   const set = (body, ck = as.owner) => call('POST', '/admin/api/rules/set', { body, cookie: ck });
   r = await set({ kind: 'risk', rule: 'no_show', patch: { weight: 30 }, reason: '上线首月调权重' }, as.operator); T('运营改规则 → 403', r.s === 403, r);
   r = await set({ kind: 'risk', rule: 'no_show', patch: { weight: 30 }, reason: '' }); T('owner 不填理由 → 422', r.s === 422 && r.j.error === 'admin_reason_required', r);

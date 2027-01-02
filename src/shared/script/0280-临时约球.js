@@ -75,7 +75,7 @@ function ugOpenJoin(id){const c=api.get(id),h=c.host;
 function ugJoined(id){const c=api.get(id),nav=venMapURL(c.v,'dir');
   UF_OPEN(`<div class="uf center ugj"><div class="bigic" style="background:var(--gs);color:var(--g)"><svg><use href="#i-check"/></svg></div><div class="uf-h">你已加入</div>
     <p class="uf-s">${relDay(c.start)} ${hm(c.start)} · ${esc(c.v.short)} · ${esc(c.host.name.split(' ')[0])} 会收到通知</p>
-    <div class="ugb"><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener">导航到球场</a><button class="btn btn-s" data-ug="done">好的</button></div></div>`)}
+    <div class="ugb"><a class="btn btn-p" href="${nav}" target="_blank" rel="noopener">导航到球场</a>${typeof bdTellHTML==='function'?bdTellHTML(id):''}<button class="btn btn-s" data-ug="done">好的</button></div></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ug]');if(!b)return;e.stopPropagation();const k=b.dataset.ug,id=b.dataset.g;
   if(k==='done'){UF_CLOSE();UF_RENDER();return}
   if(k==='join'){if(!ME)return;ugExpire();const c=api.get(id);
@@ -96,7 +96,7 @@ const _ugPass=passHTML0;passHTML0=function(c){let h=_ugPass(c);const p=c.mineP;i
 function ugDecorate(){document.querySelectorAll('[data-a="apply"]:not([data-ugd])').forEach(b=>{b.dataset.ugd='1';
   let id=b.dataset.g||(typeof UI!=='undefined'&&(UI.detail||UI.sel));if(!id&&typeof UI!=='undefined'&&UI.landing&&api.byCode){const x=api.byCode(UI.landing);id=x&&x.id}
   const g=id&&GAMES.find(x=>x.id===id);if(!g)return;const c=V(g);if(!ugInstant(c))return;
-  if(!ME||ugFits(c,ME)){b.textContent='直接加入';return}
+  if(!ME||ugFits(c,ME)){b.textContent=typeof nbqBoardOf==='function'&&nbqBoardOf(c.id)?'加入':'直接加入';return}
   if(!ugLvFit(c,ME)){let cap=b.nextElementSibling&&b.nextElementSibling.classList.contains('cap')?b.nextElementSibling:null;if(!cap){cap=document.createElement('div');cap.className='cap';b.after(cap)}cap.textContent=`你的水平不在 ${lvl(c)} 内，需要 ${c.host.name.split(' ')[0]} 确认`}})}
 new MutationObserver(()=>ugDecorate()).observe(document.documentElement,{childList:true,subtree:true});
 

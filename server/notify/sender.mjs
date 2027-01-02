@@ -30,7 +30,7 @@ async function loadCtx(db, n) {
     ctx.blocked = (await db.query(`select is_blocked($1,$2) b`, [n.user_id, n.actor_id])).rows[0].b;
   }
   if (n.game_id) {
-    ctx.game = (await db.query(`select g.id, g.status::text, g.starts_at, g.capacity, g.filled, case when g.note = '场地两人商量着定' then '场地待定' else v.short_name end venue, ct.tz,
+    ctx.game = (await db.query(`select g.id, g.status::text, to_jsonb(g)->>'called_off_at' called_off_at, g.starts_at, g.capacity, g.filled, case when g.note = '场地两人商量着定' then '场地待定' else v.short_name end venue, ct.tz,
         (select count(*)::int from game_participants p where p.game_id=g.id and p.status='approved') ap from games g left join venues v on v.id=g.venue_id left join cities ct on ct.key=g.city where g.id=$1`, [n.game_id])).rows[0];
     if (ctx.game) {
       ctx.spotsLeft = ctx.game.capacity - ctx.game.ap - ctx.game.filled;
@@ -43,7 +43,9 @@ async function loadCtx(db, n) {
   if (ctx.chat?.kind === 'watch') ctx.chat.left = !(await db.query(`select 1 from watch_post w join watch_member m on m.post_id=w.post_id where w.thread_id=$1 and m.user_id=$2 and m.left_at is null`, [n.thread_id, n.user_id])).rows.length;
   if (n.kind === 'watch_join') ctx.joinerLeft = !(await db.query(`select 1 from watch_member where post_id=$1 and user_id=$2 and left_at is null`, [n.sb_post_id, n.actor_id])).rows.length;
   if (n.kind === 'avail_intro' || n.kind === 'avail_hit') { const a = (await db.query(`select nbq_avail_notif($1, $2) as r`, [n.user_id, n.actor_id])).rows[0].r;   // 留个时间（#1676）：引荐还在不在、是哪个时间
-    ctx.avail = { muted: !!a.muted, stale: a.stale, utr: a.utr ?? null, when: a.day ? availWhen(a.day, a.part) : null } }
+    ctx.avail = { muted: !!a.muted, stale: a.stale, utr: a.utr ?? null, when: a.day ? availWhen(a.day, a.part) : null };
+    if (n.kind === 'avail_hit' && n.game_id) ctx.avail.barred = !(await db.query(`select nbq_avail_hit_ok($1, $2) as r`, [n.user_id, n.game_id])).rows[0].r }   // 排队期间举报 / 少遇到 / 账号受限：不推
+  if (n.kind === 'watch_player') ctx.wp = (await db.query(`select watch_player_notif($1) r`, [n.id])).rows[0]?.r || null;   // 看球（E4）：推送前再查哪几位还算数
   if (n.invite_id) ctx.invite = (await db.query(`select status::text, expires_at from invites where id=$1`, [n.invite_id])).rows[0];
   if (n.sb_post_id && !MAP_KINDS.has(n.kind)) ctx.sb = (await db.query(`select p.body post_body, p.photo_count photos, r.body reply_body, sb_notif_stale($1) stale
       from sb_posts p left join sb_replies r on r.id=$3 where p.id=$2`, [n.id, n.sb_post_id, n.sb_reply_id])).rows[0] || { stale: 'removed' };   // 场边（第七批 S2b+）
@@ -74,6 +76,13 @@ async function queueEmail(db, n, ctx, plan, now) {
     [n.user_id, ctx.user.email, plan.kind, n.game_id, plan.mergeKey, [n.id], emailSubject(plan.kind, [n], ctx), ts(plan.sendAfter)]);
 }
 
+// 看球（澳网梳理 E4）：关注的球员今天 / 明天有官方比赛 → 写通知（前一晚 19:00 到期）。可重复跑，同一人同一球员同一天只写一次
+export async function aoPlayerNotify(pool, { now = Date.now(), event = 'ao27' } = {}) {
+  const db = await pool.connect();
+  try { await db.query('begin'); await db.query('set local role nbq_service'); const n = (await db.query(`select job_watch_player_notify($1, $2::timestamptz) n`, [event, ts(now)])).rows[0].n; await db.query('commit'); return n }
+  catch (e) { await db.query('rollback').catch(() => { }); throw e } finally { db.release() }
+}
+
 // 处理到期的通知
 export async function dispatch(pool, { push, now = Date.now(), limit = 200, version = null, maxAgeMs, proactiveCap = 0 } = {}) {   // maxAgeMs：只给测试用（模拟时钟和数据库真时钟对不上时放开「过久不补推」）
   const db = await pool.connect(); const stats = { delivered: 0, deferred: 0, stale: 0, merged: 0, emailQueued: 0, errors: 0, retried: 0 };
@@ -85,7 +94,7 @@ export async function dispatch(pool, { push, now = Date.now(), limit = 200, vers
     // 一条一条处理，各自包在保存点里：某一条出错（数据异常之类）只跳过它自己——记 none / error、算处理完——
     //   不让它把整批回滚：整批回滚的话，排在前面已经推出去的下一分钟会重推，排在后面的永远发不出去（11-13）。连接本身坏了时回滚保存点会再抛，整批下一轮重来
     const handle = async n => {
-      const ctx = await loadCtx(db, n); ctx.maxAgeMs = maxAgeMs;
+      const ctx = await loadCtx(db, n); ctx.maxAgeMs = maxAgeMs; ctx.aoNow = now;   // aoNow：看球提醒写「今天 / 明天」按发送这一刻
       // ⑤ 夜间顺延
       if (priority(n, ctx.game, now) > 0) {
         const q = quietUntil(now, ctx.quiet);
