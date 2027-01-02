@@ -247,6 +247,7 @@ shared/script/0623-留个时间_规则.js
 shared/script/0624-留个时间_数据.js
 shared/script/0625-留个时间_页面.js
 shared/script/0626-留个时间_接线.js
+shared/script/0627-留个时间_邀请规则.js
 shared/script/0646-打完编排.js
 pwa/script/0622-地图_外壳.js
 shared/script/0630-社交夜_规则.js
