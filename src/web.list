@@ -91,6 +91,7 @@ web/style/0381-看球_外壳.css
 shared/style/0390-地图.css
 shared/style/0392-时刻.css
 shared/style/0398-留个时间.css
+shared/style/0399-留个时间_邀请.css
 web/style/0391-地图_外壳.css
 shared/style/0392-社交夜.css
 web/style/0393-社交夜_外壳.css
@@ -250,6 +251,7 @@ shared/script/0624-留个时间_数据.js
 shared/script/0625-留个时间_页面.js
 shared/script/0626-留个时间_接线.js
 shared/script/0627-留个时间_邀请规则.js
+shared/script/0628-留个时间_邀请接线.js
 shared/script/0646-打完编排.js
 web/script/0622-地图_外壳.js
 shared/script/0630-社交夜_规则.js

@@ -89,4 +89,14 @@ r = cli('--x', ''); T('CLI 未知参数 → 退出码 2', r.status === 2, r);
   const c = spawnSync(process.execPath, [LIB, '--chain', '1'], { input: JSON.stringify(prs.slice(0, 2)) + '\n' + JSON.stringify(prs.slice(2)), encoding: 'utf8' });
   T('CLI --chain：多页输入（每页一行），输出空格分隔', c.status === 0 && c.stdout.trim() === '1 2 3 4', c);
 }
+// 3. #65 本周块草稿
+{ const { weekDraft = () => '' } = M, is = (number, title, o = {}) => ({ number, title, state: 'open', labels: [], ...o }), wk = { labels: [{ name: '本周' }] };
+  const out = weekDraft([is(9, '甲 | 乙', { ...wk, assignees: [{ login: 'a' }], body: '背景\n验收：真机通过' }), is(2, '丙', wk), is(3, '丁', wk), is(4, '戊', wk), is(5, 'PR', { ...wk, pull_request: {} }), is(65, '总览', wk), is(7, '里程碑项', { milestone: { number: 1, title: '一期上线' } })], NOW);
+  T('草稿：标题带墨尔本日期起，weekLine 不报过期', /^## 本周（12-12 起）/.test(out) && weekLine(out, NOW) === '', out);
+  T('草稿：表里 ≤3 件、多出的点名；PR 和 #65 不进', (out.match(/^\| (?!事项).*#\d+ \|$/gm) || []).length === 3 && /上限 3）.*#9/.test(out) && !/#5 |#65 \|/.test(out), out);
+  const one = weekDraft([is(9, '甲 | 乙', { ...wk, assignees: [{ login: 'a' }], body: '验收：真机通过' }), is(7, '里程碑项', { milestone: { number: 1, title: '一期上线' } })], NOW);
+  T('草稿：负责人、完成标准取到；竖线转全角；里程碑只列候选', /\| 甲 ｜ 乙 \| a \| 真机通过 \| #9 \|/.test(one) && /- #7 里程碑项（一期上线）/.test(one), one);
+  const cli = spawnSync('node', [LIB, '--weekdraft'], { input: [is(2, '丙', wk), is(3, '丁', wk)].map(x => JSON.stringify(x)).join('\n'), encoding: 'utf8', env: { ...process.env, NBQ_NOW: new Date(NOW).toISOString() } });
+  T('草稿：命令行吃 --paginate --jq \'.[]\' 的逐行 JSON', /#2 \|\n.*#3 \|/.test(cli.stdout), cli.stdout);
+  T('草稿：读不到 → 空串', weekDraft({ message: 'x' }, NOW) === ''); }
 console.log(`\nwip_stale: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
