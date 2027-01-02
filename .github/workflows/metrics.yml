@@ -405,6 +405,23 @@ jobs:
           [ -n "$NBQ_DB_URL" ] || { echo "::error::设了 NBQ_SOCIAL_WATCH_PROD 但没有 NBQ_SOCIAL_DB_URL_PROD"; exit 1; }
           set -o pipefail; node server/social/discover.mjs --submit | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # 定时的独立来源比对 / 来源深读 / 候选上报没跑成 → 开 Issue（同一周不重复）。以前只在 Actions 页变红，没人会去看；手动跑的人就在看，不开
+  social-verify-alert:
+    needs: [social-verify, social-candidates]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    permissions: { issues: write }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env: { GH_TOKEN: '${{ github.token }}', VERIFY: '${{ needs.social-verify.result }}', CANDIDATES: '${{ needs.social-candidates.result }}' }
+    steps:
+      - name: 开 Issue
+        run: |
+          t="Club Social 来源深读没跑成 $(TZ=Australia/Melbourne date +%G-W%V)"
+          n=$(gh api -X GET search/issues -f q="repo:$GITHUB_REPOSITORY is:issue in:title \"$t\"" --jq .total_count)
+          [ "$n" = 0 ] || { echo "本周已开过（关掉的也算，不重开）"; exit 0; }
+          body="- 比对 / 深读：$VERIFY"$'\n'"- 候选进待审核：$CANDIDATES"$'\n\n'"不影响已上线的场次；新场次这周不会自动进待审核。先看运行日志，修好后手动跑 metrics → watch 选 social-verify。"$'\n\n运行：'"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"$'\n\n@SMG562'
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" -f 'labels[]=owner-attention' >/dev/null || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$t" -f body="$body" >/dev/null
+
   # Club Social 每日检查（server/social/check.mjs）：数据不变量 + 抓取心跳 + 公开接口探测（库里今天该有、接口读不到就报），和抓取作业分开；正式库同样要设了 NBQ_SOCIAL_WATCH_PROD=1 才查
   social-check:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 13 * * *') || (github.event_name == 'workflow_dispatch' && inputs.watch == 'social-check')) }}
