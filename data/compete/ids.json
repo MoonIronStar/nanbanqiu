@@ -1,0 +1,8 @@
+{
+ "sources": ["ert", "bayside", "mutc", "west-brunswick", "tennis-world", "flexi", "waverley", "ta-pennant", "ta-tournaments", "ta-play", "utr", "trols", "trybooking", "seniors-vic", "scala", "rallyhub"],
+ "types": ["flex", "matchnight", "tournament", "clubcomp", "association", "pennant"],
+ "organisers": ["utr-melbourne", "flexi", "scala", "tennis-world", "tennis-australia", "tennis-victoria", "seniors-vic", "mutc", "box-hill", "ert", "waverley", "bayside", "bdnta", "nentg", "ldnta", "metro-masters", "wsntg"],
+ "competitions": ["utr-flex-singles", "utr-flex-doubles", "flexi-leagues", "scala-leagues", "tw-match-play", "tw-round-robin", "ta-open-series", "seniors-vic", "mutc-social-comp", "box-hill-fast4", "ert-weekend-rubbers", "ert-weekend-doubles", "waverley-weekend-doubles", "waverley-weekend-sd", "waverley-night-doubles", "waverley-night-triples", "bayside-weekend", "bdnta-nights", "nentg-nights", "ldnta-nights", "metro-masters", "wsntg-nights", "pennant"],
+ "seasons": ["ert-weekend-rubbers-2027-winter", "ert-weekend-doubles-2027-winter", "pennant-2027", "utr-flex-singles-2027-1", "utr-flex-doubles-2027-1", "waverley-weekend-doubles-2027-winter"],
+ "terms": ["association", "grade", "rubber", "ladder", "convenor", "emergency", "washout", "forfeit", "open", "sd", "match-tiebreak", "fast4", "trols", "eoi", "utr", "cpp", "club-member"]
+}

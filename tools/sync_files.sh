@@ -6,6 +6,8 @@
 set -e
 # .github 不同步：受保护目录写不进电脑（11-04 起自动排除，清单可以直接贴给 device_commit_files）
 # CLAUDE.md 也不同步（11-11）：电脑文件夹里那份只放指路桩。会话会把它和仓库里的 CLAUDE.md 都当指令读，两份并存 = 每轮多读一份且版本不一致（电脑上曾是 10.6KB 的旧版）
+# 01-02：参数认不出就退出 2，绝不当默认动作往下走（同 pr_merge.sh 误合 #2231；守卫 unit/tool_args）
+case "${1:-}" in --branch=?*) ;; *) [ $# -le 1 ] && [ "${1#-}" = "${1:-}" ] || { echo "❌ 不认识的参数：$*（只有一个起点提交，或 --branch=<分支> <文件…>）。没有复制。"; exit 2; };; esac
 cd "$(dirname "$0")/.."
 REF="${1:-HEAD~1}"; OUT=/mnt/user-data/outputs/sync; DEV="/Users/hanliu/Documents/南伴球"
 mkdir -p "$OUT"

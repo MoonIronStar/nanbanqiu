@@ -1,0 +1,20 @@
+[
+ {"id": "utr-melbourne", "name": "UTR Sports Melbourne", "zh": "UTR 墨尔本", "kind": "commercial", "area": "all", "link": "https://app.utrsports.net/club/634371" },
+ {"id": "flexi", "name": "Flexi Tennis Leagues", "zh": "", "kind": "commercial", "area": "all", "link": "https://flexitennisleagues.com.au/" },
+ {"id": "scala", "name": "Scala Sports", "zh": "", "kind": "commercial", "area": "all", "link": "https://www.scalasports.com/leagues/melbourne" },
+ {"id": "tennis-world", "name": "Tennis World", "zh": "", "kind": "commercial", "area": "inner",
+  "link": "https://www.tennisworld.net.au/locations/melbourne/programs/social-leagues/adult-match-play/" },
+ {"id": "tennis-australia", "name": "Tennis Australia", "zh": "网球澳洲", "kind": "state", "area": "all", "link": "https://tournaments.tennis.com.au/" },
+ {"id": "tennis-victoria", "name": "Tennis Victoria", "zh": "维州网球", "kind": "state", "area": "all", "link": "https://www.tennis.com.au/vic/leagues/pennant" },
+ {"id": "seniors-vic", "name": "Tennis Seniors Victoria", "zh": "维州 30 岁以上", "kind": "state", "area": "all", "link": "https://www.tennisseniorsvic.org.au/membership" },
+ {"id": "mutc", "name": "Melbourne University Tennis Club", "zh": "墨尔本大学网球俱乐部", "kind": "club", "area": "inner", "link": "https://www.mutc.com.au/competitions/social-comp" },
+ {"id": "box-hill", "name": "Box Hill Tennis Club", "zh": "", "kind": "club", "area": "east", "link": "https://play.tennis.com.au/boxhilltennisclub/Competition" },
+ {"id": "ert", "name": "Eastern Region Tennis", "zh": "东区", "kind": "association", "area": "east", "link": "https://ertinc.au/" },
+ {"id": "waverley", "name": "Waverley & District Tennis Association", "zh": "东南", "kind": "association", "area": "southeast", "link": "https://www.waverleytennis.asn.au/weekend-senior.html" },
+ {"id": "bayside", "name": "Bayside Regional Tennis Association", "zh": "湾区", "kind": "association", "area": "bayside", "link": "https://www.baysidetennis.asn.au/seniors/" },
+ {"id": "bdnta", "name": "Blackburn & District Night Tennis", "zh": "东区夜场", "kind": "association", "area": "east", "link": "https://www.trols.org.au/bdnta/" },
+ {"id": "nentg", "name": "North Eastern Night Tennis Group", "zh": "东北夜场", "kind": "association", "area": "northeast", "link": "https://www.trols.org.au/nentg/" },
+ {"id": "ldnta", "name": "Lilydale & District Night Tennis", "zh": "外东夜场", "kind": "association", "area": "outereast", "link": "https://www.trols.org.au/ldnta/" },
+ {"id": "metro-masters", "name": "Metro Masters", "zh": "周中 50 岁以上", "kind": "association", "area": "all", "link": "https://www.trols.org.au/metro/" },
+ {"id": "wsntg", "name": "Western Suburbs Night Tennis Group", "zh": "西区夜场", "kind": "association", "area": "west", "link": "https://play.tennis.com.au/westernsuburbsnighttennisgroup" }
+]

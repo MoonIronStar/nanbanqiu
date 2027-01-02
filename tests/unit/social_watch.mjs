@@ -166,7 +166,7 @@ T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolv
 // 用环境级 Secret 的作业必须声明环境，读不到连接串要失败
 const jobs = yml.split(/\n(?=  [\w-]+:\n)/).filter(j => j.includes('secrets.NBQ_DB_URL_STAGING'));
 T('来源检查每天跑（周日和其余六天两条 cron 都触发它），别的作业不被新 cron 带起', yml.includes("cron: '23 21 * * 1-6'") && job.includes("schedule == '23 21 * * 1-6'") && yml.includes("schedule != '23 21 * * 1-6'"));
-T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 3 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
+T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 4 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
 
 // 熔断与每日检查
 const many = n => Array.from({ length: 10 }, (_, i) => ({ id: 'm' + i, url: `https://a.example.org/s${i}`, venue: 'M' + i, hash: i < n ? 'f'.repeat(64) : factsHash(facts(HTML)) }));
@@ -208,5 +208,15 @@ T('俱乐部自己的页面照常提', own.length === 2 && own[0].phone === '(03
 const { drillRun } = await mod('watch.mjs');
 const dr = await drillRun({ page: async () => ({ status: 'gone' }), wait: async () => {} });
 T('告警演练：4 个假来源都没读到 → 按失败退出，网址是 .invalid', dr.due === 4 && dr.failed.length === 4 && broken(dr), dr);
+
+// 写库的某一步整个失败 = 这次运行失败（以前只在「没抓到」里列一行，作业照样显示成功）
+{ const CLUB = '<p>Social tennis Monday 7pm</p><a href="mailto:info@club.org.au">mail</a>', two = ['a', 'b'].map(x => ({ id: x, url: `https://${x}.example.org/s`, kind: 'club_site', venue: x.toUpperCase(), hash: null }));
+  const go = (bad, opt = {}) => run({ query: async (sql, p) => { if (bad(sql, p)) throw new Error('permission denied'); return { rows: [{ r: sql.includes('watch_due') ? two : sql.includes('session_times') ? [] : sql.includes('candidates') ? 0 : { changed: false, proposed: 1 } }] } } },
+    { page: async () => ({ status: 'ok', html: CLUB }), wait: async () => {}, club: true, reads: true, web: true, ...opt });
+  let x = await go(() => false); T('三步都写进去：运行成功', !x.steps?.length && !broken(x) && beat(x) === 'ok' && !summary(x, H, false).text.includes('没写进库'), x);
+  for (const [fn, name] of [['session_times', '逐场比对'], ['website_candidates', '官网建议'], ['club_report', '俱乐部资料上报']]) {
+    x = await go(s => s.includes(fn)); T(`${name}整步失败：运行算失败、心跳不算、摘要点名`, x.steps?.join() === name && broken(x) && beat(x) === 'failed' && summary(x, H, false).text.includes(`没写进库：${name}`), x) }
+  x = await go((s, p) => s.includes('club_report') && p[0].includes('"id":"a"')); T('只有一家资料上报出错：照常算成功', x.failed.length === 1 && !x.steps?.length && !broken(x), x);
+  x = await go(s => s.includes('club_report') || s.includes('candidates'), { dry: true }); T('试跑不写库，不受影响', !broken(x), x); }
 
 console.log(`social_watch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

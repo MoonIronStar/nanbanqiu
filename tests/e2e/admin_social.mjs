@@ -126,6 +126,13 @@ try {
   await q(`insert into venue_suggestions(venue_id, payload, origin, target, target_id, op, changes, evidence) values ($1, '{"v":2}', 'machine', 'venue', $1, 'flag', '{}', '{"url":"https://a.example.org","note":"页面有变化：周五 7pm"}')`, [V]);
   await reload(p); await goPage(p, 'review');
   T('机器提醒在待审核里，标「页面有变化」并带读到的字', await until(async () => /页面有变化[\s\S]*周五 7pm/.test(await txt(p, '#page'))));
+  // 深读到的新场次（20270303）：标「新活动」，不露来源编号；已上线和原页对不上的（20270302）说得出是哪一种
+  await q(`insert into venue_suggestions(venue_id, payload, origin, target, op, changes, evidence) values ($1, '{"v":2}', 'machine', 'session', 'create', '{"title":{"old":null,"new":"Social Tennis Wed 06:10"},"source_id":{"old":null,"new":"0a0a0a0a-0000-4000-8000-000000000000"},"times":{"old":null,"new":[{"repeat":"weekly","dow":[3],"start":"06:10"}]}}', '{"url":"https://a.example.org/new","key":"3 06:10","note":"俱乐部页面上有、库里没有"}')`, [V]);
+  await q(`insert into venue_suggestions(venue_id, payload, origin, target, target_id, op, changes, evidence) select venue_id, '{"v":2}', 'machine', 'session', id, 'flag', '{}', '{"read":"conflict","url":"https://a.example.org","note":"和原页对不上（停办）"}' from venue_sessions where venue_id = $1 limit 1`, [V]);
+  await p.click('[data-scr="reload"]');
+  T('深读到的新场次：标「新活动（通过后是草稿）」，时间给人看，不露来源编号', await until(async () => (x => x.includes('新活动（通过后是草稿）') && x.includes('每周三 06:10') && !x.includes('0a0a0a0a'))(await txt(p, '#page'))));
+  T('已上线和原页对不上：单独的说法，不混成「页面有变化」', await until(async () => /已上线，和原页对不上[\s\S]*和原页对不上（停办）/.test(await txt(p, '#page'))));
+  await q(`delete from venue_suggestions where evidence->>'key' = '3 06:10' or evidence ? 'read'`); await p.click('[data-scr="reload"]');
   // 审核球友提交：改一改再通过、停这一次
   const U = await user('阿甲'), sid = (await one(`select id from venue_sessions where no=$1`, [S.no])).id;
   const sugg = (op, changes, ev, ago) => one(`insert into venue_suggestions(venue_id, user_id, payload, origin, target, target_id, op, changes, evidence, base_rev, created_at)

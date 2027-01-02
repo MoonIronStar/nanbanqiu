@@ -1,0 +1,54 @@
+// 深读到、库里没有的场次进后台待审核（迁移 20270303，#1988）：人通过也只是草稿；同一场不重复提；驳回过不再提
+import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module';
+import { startCluster, loadSchema } from './cluster.mjs';
+const require = createRequire(import.meta.url); const pg = require('pg');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = process.env.NBQ_DIR || path.join(HERE, '..', '..');
+const { submit } = await import(path.join(DIR, 'server/social/discover.mjs'));
+let pass = 0, fail = 0; const T = (n, ok, x) => { ok ? pass++ : fail++; if (!ok) console.log('FAIL ' + n + (x !== undefined ? ' ' + JSON.stringify(x).slice(0, 700) : '')) };
+const c = startCluster(); let pool;
+try {
+  c.createdb('nbq');
+  const errs = loadSchema(c, 'nbq', path.join(DIR, 'schema.sql')); T('schema 执行无错误', !errs.length, errs.slice(0, 3));
+  const again = [1, 2].flatMap(() => loadSchema(c, 'nbq', path.join(DIR, 'server/migrations/20270303_social_discover_candidates.sql')));
+  T('迁移可重复运行', !again.length, again);
+  pool = new pg.Pool({ host: c.host, port: c.port, user: 'postgres', database: 'nbq', max: 4 });
+  const q = (s, p) => pool.query(s, p), one = async (s, p) => (await q(s, p)).rows[0];
+  const as = (role, adm) => async (sql, params) => { const cl = await pool.connect();
+    try { await cl.query('begin'); await cl.query(`set local role ${role}`); if (adm) await cl.query(`select set_config('nbq.admin', $1, true)`, [adm]);
+      const r = await cl.query(sql, params); await cl.query('commit'); return { ok: true, r: r.rows[0] && Object.values(r.rows[0])[0], rows: r.rows } }
+    catch (e) { await cl.query('rollback').catch(() => {}); return { ok: false, err: e.message } } finally { cl.release() } };
+  const OP = (await one(`insert into admin_users(email, name, role, password_hash, totp_secret) values ('op@x','运营','operator','x','x') returning id`)).id, op = as('nbq_admin', OP), svc = as('nbq_service');
+  const venue = async (name, suburb = 'Kew', status = 'active', short = name) => (await one(`insert into venues(name, short_name, suburb, location, surfaces, status, city) values ($1, $4, $2, 'SRID=4326;POINT(145.03 -37.8)', '{hard}', $3, 'melb') returning id`, [name, suburb, status, short])).id;
+  const A = await venue('Kew TC'), B = await venue('Twin TC'), B2 = await venue('Twin TC', 'Kew', 'active', 'Twin 2');
+  const it = (o = {}) => ({ club: 'Kew TC', suburb: 'Kew', day: 3, start: '19:00', end: '21:00', url: 'https://kewtc.org.au/social', quote: 'social tennis wednesday 7pm - 9pm $10', ...o });
+  const send = (items, run = '2027-01-03T21:30:00Z') => svc(`select svc_social_discover_candidates($1::jsonb) as r`, [JSON.stringify({ items, run })]);
+  const sug = async (v = A) => (await q(`select * from venue_suggestions where venue_id = $1 order by created_at`, [v])).rows;
+  const r1 = await send([it(), it({ day: 9 }), it({ start: '7pm' }), it({ club: 'No Such TC' }), it({ url: 'https://melbourneplaygrounds.com.au/x' }), it({ club: 'Twin TC' })]);
+  T('认得出球场、星期和时间合法、来源是官方网址的才提；同名同区两家认不准也不提', r1.ok && r1.r.proposed === 1 && r1.r.bad === 5 && !(await sug(B)).length && !(await sug(B2)).length, r1);
+  const g = (await sug())[0];
+  T('待审一条：机器提的新增活动，带来源网址、页面短行、批次', g.origin === 'machine' && g.op === 'create' && g.target === 'session' && g.status === 'pending' && g.evidence.url === 'https://kewtc.org.au/social' && g.evidence.note.includes('wednesday 7pm') && g.evidence.run === '2027-01-03T21:30:00Z', g);
+  T('没审核之前：一场活动都没有', (await one(`select count(*)::int n from venue_sessions`)).n === 0);
+  T('再跑一次不重复提；换了结束时间也算同一场', (await send([it(), it({ end: '22:00' })])).r.known === 2 && (await sug()).length === 1);
+  const queue = (await op(`select admin_social_queue() as r`)).r;
+  T('后台队列看得到', queue.length === 1 && queue[0].op === 'create' && queue[0].session === null, queue);
+  const ap = await op(`select admin_social_review($1, 'apply', '{}') as r`, [g.id]), s = await one(`select s.*, x.url from venue_sessions s join venue_sources x on x.id = s.source_id`);
+  T('通过后只是草稿：没核对日，参加方式未知，挂着来源', ap.ok && s.status === 'draft' && !s.verified_at && s.access === 'unknown' && s.visitors === 'unknown' && s.url === 'https://kewtc.org.au/social', [ap, s]);
+  T('通过后的草稿不能直接上线（参加方式未知）', !(await op(`select admin_social_verify($1, 'active') as r`, [s.no])).ok);
+  T('抓取作业接着会比对它', (await svc(`select svc_social_session_times($1::uuid[]) as r`, [[s.source_id]])).r[0]?.when === '每周三 19:00–21:00');
+  await q(`update venue_sessions set status = 'ended'`); await q(`delete from venue_suggestions`);
+  T('库里已有同一星期同一时间的（结束了的也算）→ 不提', (await send([it()])).r.known === 1);
+  await q(`update venue_sessions set status = 'draft'`);
+  T('同一天有别的场次：照提，备注点名', (await send([it({ start: '10:00', end: null, why: '停办' })])).r.proposed === 1 && (n => n.includes(`#${s.no}（每周三 19:00–21:00）`) && n.includes('停办'))((await sug())[0].evidence.note), await sug());
+  T('没写结束时间 → 时间规则里就没有', !('end' in (await sug())[0].changes.times.new[0]));
+  await op(`select admin_social_review($1, 'reject', '{"reason":"wrong"}') as r`, [(await sug())[0].id]);
+  T('驳回过 → 不再提', (await send([it({ start: '10:00' })])).r.known === 1);
+  const cl = { query: async (sql, p) => { const r = await svc(sql, p); if (!r.ok) throw new Error(r.err); return { rows: r.rows } } };
+  const sb = await submit(cl, [it({ day: 5 })], 'r1'); T('提交脚本走同一个函数', sb.proposed === 1 && (await sug()).some(x => x.evidence.run === 'r1'), sb);
+  T('整批驳回管得到', (await op(`select admin_social_reject_run('r1') as r`)).r.rejected === 1);
+  await q(`insert into app_switches(key, is_on) values ('off_social_watch', true) on conflict (key) do update set is_on = true`);
+  T('停抓开关开着 → 不提', (await send([it({ day: 6 })])).r.off === true);
+  T('参数不对 → 报错', !(await svc(`select svc_social_discover_candidates('[]') as r`)).ok && !(await send([], 'bad run!')).ok && !(await send(Array(201).fill(it()))).ok);
+  const priv = async role => (await one(`select has_function_privilege($1, 'svc_social_discover_candidates(jsonb)', 'execute') x`, [role])).x;
+  T('权限：只给服务 / 采集角色', await priv('nbq_service') && await priv('nbq_collector') && !(await priv('nbq_admin')) && !(await priv('nbq_user')) && !(await priv('anon')));
+} catch (e) { fail++; console.log('FAIL 异常 ' + (e.stack || e.message)) } finally { await pool?.end(); c.stop() }
+console.log(`social_discover_candidates: ${pass} 通过, ${fail} 失败`); process.exit(fail ? 1 : 0);

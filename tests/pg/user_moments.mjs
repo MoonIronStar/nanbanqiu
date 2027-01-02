@@ -10,7 +10,8 @@ try {
     for (const u of others) await q(`insert into game_participants(game_id, user_id, status, approved_at, created_at) values ($1,$2,'approved', now() - make_interval(secs => $3 * 86400.0), now())`, [g, u, daysAgo + 1]); return g };
   const asUser = async (uid, sql, args) => { const c = await K.su.connect(); try { await c.query('begin'); await c.query('set local role nbq_user'); await c.query(`select set_config('nbq.uid',$1,true)`, [uid]); const r = await c.query(sql, args); await c.query('commit'); return r.rows } catch (e) { await c.query('rollback'); return { error: e.message } } finally { c.release() } };
   const moments = async u => (await asUser(u, 'select api_my_moments() as v'))[0].v;
-  const unseen = m => m.filter(x => !x.seen_at).map(x => x.kind + (x.key ? ':' + x.key : '')).sort().join();
+  // 彩蛋（元旦 / 澳网）看球局落在哪天，这里的球局按「几天前」造，跑测试的日期会让它多出来：统一不算
+  const unseen = m => m.filter(x => !x.seen_at && x.kind !== 'surprise').map(x => x.kind + (x.key ? ':' + x.key : '')).sort().join();
   const pal = await user('搭子');
 
   // ---- 老球友：第一次扫 = 历史全部静默 + 一张「一路走来」 ----
