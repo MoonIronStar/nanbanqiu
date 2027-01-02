@@ -1,4 +1,4 @@
-// 场次来源发现与深读（docs/design/ClubSocial_数据自动化方案.md §6）：第 1 期：只读网页出报告，不连库、不写任何数据。
+// 场次来源发现与深读（docs/design/ClubSocial_数据自动化方案.md §6）：读网页出报告，这一步不连库；候选由单独的作业 --submit 放进后台待审核（20270303），人通过也只是草稿。
 // 比 verify.mjs 多做：读 sitemap 和两层子页面、读 PDF（要本机有 pdftotext）、结束时间也核对、来源先验身份。
 // 同样守 robots 和禁抓名单；搜索结果只能当线索，事实只认本脚本从原页读到的字。
 // 每周跑一次（metrics.yml social-verify 作业），报告贴到 #1988。
@@ -7,9 +7,9 @@
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { facts, notices, textLines } from './extract.mjs';
+import { facts, notices, publicLine, textLines } from './extract.mjs';
 import { createFetcher } from './fetch.mjs';
-import { compare, draftOf, lineDays, lineStarts, usable } from './verify.mjs';
+import { compare, draftOf, lineDays, lineStarts, lineTimes, usable } from './verify.mjs';
 import { PLATFORM } from './watch.mjs';
 import { parseCsv } from '../seed/social_seed.mjs';
 
@@ -113,9 +113,13 @@ export function sessionsFrom(lines) {
     if (!/social/i.test(`${l} ${new URL(url).pathname}`) || NOT_SOCIAL.test(l) || DATED.test(l) || MONTHLY.test(l)) continue;
     const days = [...lineDays(l)], starts = [...lineStarts(l)];
     if (!days.length || days.length > 2 || starts.length !== 1) continue;
-    for (const d of days) { const k = `${d} ${starts[0]}`; const c = got.get(k) || got.set(k, { day: d, start: starts[0], quote: l.replace(/\bcontact\b.*$/i, 'contact …'), urls: new Set() }).get(k); c.urls.add(url) }
+    const end = lineTimes(l)[0].end;
+    for (const d of days) { const k = `${d} ${starts[0]}`; const c = got.get(k) || got.set(k, { day: d, start: starts[0], ends: new Set(), quote: l.replace(/\bcontact\b.*$/i, 'contact …'), urls: new Set() }).get(k); c.urls.add(url); if (end) c.ends.add(end) }
   }
-  return [...got.values()].map(c => ({ ...c, urls: [...c.urls] }));
+  // 结束时间几处写得不一样就留空；why = 同一页上和这一场矛盾的话（停办等，compare 的口径）
+  return [...got.values()].map(({ ends, ...c }) => { const end = ends.size === 1 ? [...ends][0] : null;
+    const why = compare(`每周${'一二三四五六日'[c.day - 1]} ${c.start}`, [...new Set(lines.filter(x => c.urls.has(x.url)).map(x => x.l))]).why;
+    return { ...c, urls: [...c.urls], ...(end ? { end } : {}), ...(why ? { why } : {}) } });
 }
 
 export async function run({ clubs, sessions, known, page, wait, log = () => {}, parallel = 6 }) {
@@ -127,7 +131,7 @@ export async function run({ clubs, sessions, known, page, wait, log = () => {}, 
     const starts = [...new Set([...known.filter(k => k.club === name).map(k => k.url), c.官网, c.social页].filter(u => u && own(u)))];
     const lines = []; let pages = 0, pdfs = 0; const status = [];
     for (const u of starts) { const g = await crawl(u, { page, wait }); lines.push(...g.lines); pages += g.pages; pdfs += g.pdfs; status.push(g.status) }
-    out.push({ club: name, starts, status, pages, pdfs, facts: lines.length, rows: judge(list, lines), found: sessionsFrom(lines) });
+    out.push({ club: name, suburb: c.区 || list[0]?.区 || known.find(k => k.club === name)?.suburb || '', starts, status, pages, pdfs, facts: lines.length, rows: judge(list, lines), found: sessionsFrom(lines) });
     log(`${name}：起点 ${starts.length}，页 ${pages}，pdf ${pdfs}，事实行 ${lines.length}`);
   }
   const todo = [...by];
@@ -141,6 +145,10 @@ export function summary(out) {
     pdfs: out.reduce((a, c) => a + c.pdfs, 0), found: out.reduce((a, c) => a + c.found.length, 0), foundClubs: out.filter(c => c.found.length).length,
     newClubs: out.filter(c => c.found.length && !c.rows.length).length, sessions: rows.length, match: n('match'), differs: n('differs'), day: n('day'), none: n('none'), unread: n('unread') };
 }
+
+// 候选 → 提交给待审队列的样子。原文只带 publicLine 过滤后的短行：它要经过公开的运行日志，后台对着网址看原页
+export const candidates = out => out.flatMap(c => c.found.map(f => ({ club: c.club, suburb: c.suburb, day: f.day, start: f.start, end: f.end || null, url: f.urls[0], quote: publicLine(f.quote), ...(f.why ? { why: f.why } : {}) })));
+export const submit = async (db, items, run) => (await db.query('select svc_social_discover_candidates($1::jsonb) as r', [JSON.stringify({ items: items.slice(0, 200), run })])).rows[0].r;
 
 // 过关指标（方案 §6 第 1 期）：连续 2 周「读到页数」波动 < 20%。每份报告末尾带一行标记，下一次读回来比
 export const MAX_SWING = 0.2, NEED_WEEKS = 2;
@@ -169,7 +177,17 @@ export function report(out, date, t) {
     marker(date, s.pages)].join('\n');
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[2] === '--submit' && process.argv[1] === fileURLToPath(import.meta.url)) {
+  // 单独一个作业跑（social-candidates）：读外部网页、解析 PDF 的那个作业拿不到连接串
+  const { default: pg } = await import('pg'), db = new pg.Client({ connectionString: process.env.NBQ_DB_URL }), items = JSON.parse(process.env.NBQ_SOCIAL_CANDIDATES || '[]');
+  let text = '## Club Social 场次候选进待审核\n';
+  try {
+    await db.connect();
+    if ((await db.query("select to_regprocedure('svc_social_discover_candidates(jsonb)') is null as x")).rows[0].x) text += '- 这个库还没执行迁移 20270303，跳过';
+    else { const r = await submit(db, items, new Date().toISOString().slice(0, 19) + 'Z'); text += r.off ? '- ⏸ 开关 off_social_watch 开着，没提' : `- 候选 ${items.length} 场：新进待审 ${r.proposed}、库里已有或提过 ${r.known}、认不出球场或来源不收 ${r.bad}（通过后也只是草稿）` }
+  } catch (e) { text += `- ❌ 出错：${e.message}`; process.exitCode = 1 } finally { await db.end().catch(() => {}) }
+  console.log(text);
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const read = f => parseCsv(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
   const known = JSON.parse(fs.readFileSync(new URL('./independent.json', import.meta.url), 'utf8'));
   const out = await run({ clubs: read('../seed/social/俱乐部总表.csv'), sessions: read('../../docs/design/ClubSocial_核对清单.csv'), known,
@@ -177,6 +195,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     wait: () => new Promise(r => setTimeout(r, 1500)), log: console.error });
   const json = process.argv.find(a => a.startsWith('--json='))?.slice(7);
   if (json) fs.writeFileSync(json, JSON.stringify(out, null, 1));
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `candidates=${JSON.stringify(candidates(out))}\n`);
   const date = new Date().toISOString().slice(0, 10), h = process.env.NBQ_SOCIAL_HISTORY, s = summary(out);
   const text = report(out, date, trend(h && fs.existsSync(h) ? history(fs.readFileSync(h, 'utf8')) : [], date, s.pages));
   console.log(text);

@@ -168,7 +168,7 @@ T('robots 超时 = 不抓页面', (await createFetcher({ fetchImpl: slow, resolv
 // 用环境级 Secret 的作业必须声明环境，读不到连接串要失败
 const jobs = yml.split(/\n(?=  [\w-]+:\n)/).filter(j => j.includes('secrets.NBQ_DB_URL_STAGING'));
 T('来源检查每天跑（周日和其余六天两条 cron 都触发它），别的作业不被新 cron 带起', yml.includes("cron: '23 21 * * 1-6'") && job.includes("schedule == '23 21 * * 1-6'") && yml.includes("schedule != '23 21 * * 1-6'"));
-T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 3 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
+T('用测试库连接串的作业都声明 environment: staging，缺连接串就失败', jobs.length === 4 && jobs.every(j => /\n    environment: staging/.test(j) && /::error::读不到 NBQ_DB_URL_STAGING[^\n]*exit 1/.test(j)), jobs.map(j => j.split(':')[0]));
 
 // 熔断与每日检查
 const many = n => Array.from({ length: 10 }, (_, i) => ({ id: 'm' + i, url: `https://a.example.org/s${i}`, venue: 'M' + i, hash: i < n ? 'f'.repeat(64) : factsHash(facts(HTML)) }));
