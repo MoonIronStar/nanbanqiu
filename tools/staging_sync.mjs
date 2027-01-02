@@ -28,6 +28,7 @@ export const pagesDeploymentFailure = checks => {
 };
 
 async function main() {
+  { const bad = process.argv.slice(2).find(a => !/^--dry$/.test(a)); if (bad !== undefined) { console.error(`❌ 不认识的参数：${bad}（只有 --dry：只说明会做什么）。没有动 staging。`); process.exit(2) } }   // 01-02：认不出就停，不当默认动作往下走；守卫 unit/tool_args
   const dry = process.argv.includes('--dry'), R = REPO;
   const gh = (...a) => execFileSync('gh', ['api', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const checksFor = sha => JSON.parse(gh(`repos/${R}/commits/${sha}/check-runs?per_page=100`)).check_runs || [];
