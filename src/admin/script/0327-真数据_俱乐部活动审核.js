@@ -7,7 +7,7 @@
  * ===================================================================== */
 const SCR={items:null,err:null,loading:false,loadedAt:0,busy:new Set(),bulk:false,edit:null,draft:null};
 const SCR_REASON=[['wrong','信息不对'],['unclear','说不清、核对不了'],['spam','广告 / 乱填'],['other','其他']];
-const SCR_FIELD={website_url:'官网',platform:'平台',platform_slug:'平台代号',social_url:'social 页',contact_email:'邮箱',contact_phone:'电话',contact_form_url:'联系表单',
+const SCR_FIELD={website_url:'官网',platform:'平台',platform_slug:'平台代号',social_url:'social 页',contact_email:'邮箱',contact_phone:'电话',contact_form_url:'联系表单',courts:'场地数',geo:'坐标',
   parking_note:'停车',transport_note:'交通',social_state:'social 结论',social_checked_at:'核对日',title:'名称',title_zh:'中文名',kind:'类型',access:'怎么参加',visitors:'外人能不能去',
   audience:'对象',level_band:'水平',utr_min:'UTR 下限',utr_max:'UTR 上限',level_text:'水平说明',format:'打法',fee_member:'会员费',fee_visitor:'非会员费',fee_note:'费用说明',
   first_free:'第一次免费',trial_note:'试打说明',includes:'含',bring:'自带',how_to_join:'怎么报名',join_url:'报名链接',organizer_name:'主办',organizer_url:'主办网址',times:'时间'};
@@ -22,6 +22,7 @@ function scrVal(k,v){if(v===null||v===undefined||v==='')return '<small style="co
   if(k==='access')return esc(SCR_ACCESS[v]||v);
   if(k==='visitors')return esc(SCR_VIS[v]||v);
   if(k==='social_state')return esc(SCR_STATE[v]||v);
+  if(k==='geo'){const la=+v.lat,ln=+v.lng;return `<a href="https://www.openstreetmap.org/?mlat=${la}&mlon=${ln}#map=18/${la}/${ln}" target="_blank" rel="noopener noreferrer">${la}, ${ln}</a>${v.source==='suburb_centroid'?'（区中心估值）':''}`}
   if(typeof v==='string'&&/^https:\/\//.test(v))return `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`;
   return esc(typeof v==='object'?JSON.stringify(v):String(v))}
 async function scrLoad(){if(SCR.loading)return;SCR.loading=true;const r=await admApi('GET','/social/queue?status=pending&limit=50');SCR.loading=false;SCR.loadedAt=Date.now();
