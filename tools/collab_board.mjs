@@ -130,7 +130,12 @@ export function ownerActPost(p, c, comments, now) {
 }
 export const idleText = (p, c, now) => `<!-- nbq-idle:${isoWeek(now)} -->\n@${p.author} 这个 PR 已 ${c.idle} 天没动（${c.reason}）。默认方案：本周内推进；不做了就转草稿并在这里留一句结论，或关闭。`;
 export const already = (comments, key) => comments.some(c => c.body.includes(`<!-- ${key} -->`));
-export const labelsFor = (current, ball) => [...current.filter(l => !Object.values(BALL).includes(l)), BALL[ball]];
+// 01-02（#2207）：只加新球标签、去掉旧球标签，绝不整组覆盖（PUT）——读标签到写回隔了十几秒，覆盖会冲掉这期间别人贴的「自动合并」，或把人摘掉的贴回来
+export function setBall(url, current, ball, call) {
+  const want = BALL[ball], old = current.filter(l => l !== want && Object.values(BALL).includes(l));
+  if (!current.includes(want)) call('-X', 'POST', url, '-f', `labels[]=${want}`);
+  for (const l of old) { try { call('-X', 'DELETE', `${url}/${encodeURIComponent(l)}`) } catch (e) { if (!/HTTP 404/.test(String(e.stderr || e.message))) throw e } }   // 404 = 已经不在了
+}
 export const ownerKey = rows => rows.filter(r => r.c.ball === 'owner').map(r => r.p.number).sort((a, b) => a - b).join(',');
 
 const GUIDE = `**怎么用**：每个 PR 的「球」由机器从 CI、冲突、复核留言、红线级别自动推出；球换手时机器人会在 PR 上 @ 对应的人并给出下一步命令，所以**不用另外汇报进度**。
@@ -231,8 +236,7 @@ async function main() {
   const rows = await gather(R, now);
   const board = render(rows, now); console.log(board);
   for (const { p, c } of rows) {
-    const want = labelsFor(p.labels, c.ball);
-    if (want.slice().sort().join() !== p.labels.slice().sort().join()) { console.log(`[标签 #${p.number}] ${BALL[c.ball]}`); if (!dry) for (const b of Object.keys(BALL)) { try { gh('-X', 'POST', `repos/${R}/labels`, '-f', `name=${BALL[b]}`, '-f', `color=${COLOR[b]}`) } catch { } } if (!dry) gh('-X', 'PUT', `repos/${R}/issues/${p.number}/labels`, ...want.flatMap(l => ['-f', `labels[]=${l}`])) }
+    if (!p.labels.includes(BALL[c.ball]) || p.labels.some(l => l !== BALL[c.ball] && Object.values(BALL).includes(l))) { console.log(`[标签 #${p.number}] ${BALL[c.ball]}`); if (!dry) for (const b of Object.keys(BALL)) { try { gh('-X', 'POST', `repos/${R}/labels`, '-f', `name=${BALL[b]}`, '-f', `color=${COLOR[b]}`) } catch { } } if (!dry) setBall(`repos/${R}/issues/${p.number}/labels`, p.labels, c.ball, gh) }
     // 状态抖动告警（只查最近 1 小时动过的 PR，省 API）：同一次抖动只提醒一次（按最后一次改状态的时间去重）
     if (now - Date.parse(p.updated) < 36e5) {
       const tl = list(`repos/${R}/issues/${p.number}/timeline?per_page=100`).map(e => ({ event: e.event, actor: e.actor?.login || '', at: e.created_at })), f = flapOf(tl, now);

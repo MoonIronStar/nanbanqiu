@@ -44,7 +44,10 @@ try {
   T('交机器人：不跑 pr_merge.sh、不说「将合并」', !/pr_merge/.test(r.log) && !/将合并/.test(r.out), r);
   r = land({ DR: 'true' }); T('草稿 → 先转 Ready 再交', r.st === 0 && /pr_state 9 ready[\s\S]*LABEL/.test(r.log), r);
   r = land({ LABELS: '自动合并\n' }); T('已有标签 → 不重贴，照样回帖', r.st === 0 && !/^LABEL/m.test(r.log) && /^say/m.test(r.log), r);
-  r = land({ EVENTS: 'labeled\nunlabeled\n' }); T('标签被摘过（暂缓）→ 不贴回、不叫醒，退出 2', r.st === 2 && /暂缓/.test(r.out) && !/^(LABEL|DISPATCH)/m.test(r.log), r);
+  r = land({ EVENTS: 'labeled me\nunlabeled me\n' }); T('标签被摘过（暂缓）→ 不贴回、不叫醒，退出 2', r.st === 2 && /暂缓/.test(r.out) && !/^(LABEL|DISPATCH)/m.test(r.log), r);
+  r = land({ EVENTS: 'labeled me\nunlabeled github-actions[bot]\n' }); T('标签是看板机器人冲掉的（不是人摘）→ 贴回、照样交出去（#2207）', r.st === 0 && /^LABEL .*自动合并/m.test(r.log) && /^DISPATCH/m.test(r.log), r);
+  r = land({ EVENTS: 'labeled me\nunlabeled github-actions[bot]\nlabeled me\nunlabeled other\n' }); T('机器人摘过、后来人又摘 → 仍是暂缓', r.st === 2 && /暂缓/.test(r.out) && /other/.test(r.out) && !/^(LABEL|DISPATCH)/m.test(r.log), r);
+  r = land({ EVENTS: 'labeled me\nunlabeled \n' }); T('看不出谁摘的 → 按人摘的算，暂缓', r.st === 2 && !/^LABEL/m.test(r.log), r);
   r = land({ AUTHOR: 'other', DR: 'true' }); T('别人开的 PR → 什么都不动', r.st === 2 && r.log === '' && /other/.test(r.out), r);
   r = land({}, ['9'], 'main'); T('不在 PR 分支上 → 什么都不动', r.st === 2 && r.log === '', r);
   r = land({}, ['9', '--stack']); T('叠层链：机器人不按层序合，不开列车', r.st === 2 && r.log === '' && /最底层/.test(r.out), r);
