@@ -21,6 +21,8 @@ try {
     let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, `server/migrations/${f}.sql`), 'utf8')) } catch (e) { ok = e.message }
     T(`迁移 ${f} 再跑一遍不报错`, ok === true, ok);
   }
+  // 统计按入口分行（I5）单独一行跑，排在上面那串之后（上面重跑 20270213 会把 avail_stats 换回旧的）
+  { let ok = true; try { await admin.query(fs.readFileSync(path.join(DIR, 'server/migrations/20270302_avail_stats_trig.sql'), 'utf8')) } catch (e) { ok = e.message } T('迁移 20270302_avail_stats_trig 再跑一遍不报错', ok === true, ok) }
 
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), alg: 'ES256', kid: 'k1' }, U = 'https://t.supabase.co', ISS = U + '/auth/v1';
