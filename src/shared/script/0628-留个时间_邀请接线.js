@@ -32,7 +32,7 @@ function aviPoke(){if(!AVI.first||AVI.open)return;AVI.last=Date.now();clearTimeo
   AVI.timer=setTimeout(aviTry,Math.max(NBQ_AVINV.IDLE,NBQ_AVINV.DWELL-(Date.now()-AVI.first)))}
 let AVI_WHY='';   // 这次打开只记一次落选原因
 function aviTry(){if(AVI.open)return;const now=Date.now(),d=nbqAvailInvite('browse',aviFacts(now),aviMem(),now);
-  if(false&&!d.show){if(d.reason!==AVI_WHY&&!['not_yet','busy'].includes(d.reason)){AVI_WHY=d.reason;avEv('avail_nudge',{act:'skip',trig:'browse',why:d.reason})}return}   // 不重排：下次他动手时再看
+  if(!d.show){if(d.reason!==AVI_WHY&&!['not_yet','busy'].includes(d.reason)){AVI_WHY=d.reason;avEv('avail_nudge',{act:'skip',trig:'browse',why:d.reason})}return}   // 不重排：下次他动手时再看
   if(typeof nbqPromptTake==='function'&&!nbqPromptTake({id:'avail_nudge',level:3}).ok)return;   // 先占位再开，中间不等
   aviOpen(now)}
 /* 浮层：标准样式。有人也留了某一段（真数据）就先说这件事；没有就默认停得最久的那天 */
