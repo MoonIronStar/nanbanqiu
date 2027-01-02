@@ -1,6 +1,7 @@
 /* ===== 问清再去（docs/design/ClubSocial_收尾方案.md §4）：只知道「公开资料提到过 social」的俱乐部。
  * 每行只有 [俱乐部名, 区, 俱乐部自己的官网或官方页, 纬度, 经度]——没有时间、价格、能不能参加（没核实的一个字都不写）。
  * 开关 NBQ_SOCIAL_ASK_ON：所有者定不展示（#2094），预览站和正式站都关，名单只当内部核实清单；本机 nbq_ff_social_ask=1 开。跟着 NBQ_SOCIAL_ON 和服务器 off_social 一起熄灭；后台 off_social_ask 单独熄灭。
+ * 不做代写、复制询问文案这类功能（D:no-letter-writing）。
  * 俱乐部要求撤下：删那一行走 PR。 */
 const NBQ_SOCIAL_ASK_ON=nbqFF('NBQ_SOCIAL_ASK_ON',(()=>{try{const v=localStorage.getItem('nbq_ff_social_ask');if(v==='1'||v==='0')return v==='1'}catch(_){}return false})());
 const SN_ASK_CLUBS=[
@@ -64,7 +65,6 @@ const SN_ASK_CLUBS=[
 ["Wonga Park Tennis Club","Wonga Park","https://play.tennis.com.au/wongaparktennisclub",-37.7396,145.2693],
 ["Yarra Glen Tennis Club","Yarra Glen","https://play.tennis.com.au/yarraglentennisclub",-37.6483,145.3693],
 ["Yarraville Tennis Club","Yarraville","https://www.tennis.com.au/yarravilletc",-37.811,144.8991]];
-const snAskMsg=name=>`Hi ${name}, I'm interested in your social tennis. Could you tell me the day and time, the cost for visitors, and how to join? Thank you.`;
 // 已经有上线场次的俱乐部不再列；有定位时按距离排、只留当前距离圈内的
 function snAskList(){const has=new Set(snItems().map(x=>x.venue&&x.venue.name)),here=typeof LOC!=='undefined'&&LOC&&isFinite(LOC.lat);
   return SN_ASK_CLUBS.map(([name,suburb,url,lat,lng])=>({name,suburb,url,d:here&&lat!=null?km({lat,lng},LOC):null}))
@@ -72,6 +72,4 @@ function snAskList(){const has=new Set(snItems().map(x=>x.venue&&x.venue.name)),
 // 只挂在今天下面。服务器说 social 关了（SN.state 不是 ok）就不画
 function snAskTier(off){if(!NBQ_SOCIAL_ASK_ON||off!==0||SN.state!=='ok')return'';const list=snAskList();if(!list.length)return'';const open=SN.fold.get('ask')===true,rest=list.length>7&&SN.fold.get('askall')!==true;
   return `<div class="csn-tier"><button class="morebtn csn-more" data-csn-fold="ask" aria-expanded="${open}">问清再去 · ${list.length} 家俱乐部<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>${open?`<p>公开资料提到过 social，时间和费用我们没核实，先问俱乐部再去。</p><ul>${(rest?list.slice(0,6):list).map(c=>
-    `<li><span><b>${esc(c.name)}</b><small>${esc(c.suburb)}</small></span><a class="csn-btn" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">官方页面</a><button class="csn-btn" data-csn-enq="${esc(c.name)}">复制英文询问</button></li>`).join('')}</ul>${rest?`<button class="morebtn csn-more" data-csn-fold="askall" aria-expanded="false">看全部 ${list.length} 家</button>`:''}`:''}</div>`}
-if(NBQ_SOCIAL_ON&&NBQ_SOCIAL_ASK_ON)addEventListener('click',e=>{const b=e.target.closest('[data-csn-enq]');if(!b)return;const t=snAskMsg(b.dataset.csnEnq);
-  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('已复制，贴给俱乐部就行'),()=>toast('没复制成，请长按选中：'+t,{ms:8000}))});
+    `<li><span><b>${esc(c.name)}</b><small>${esc(c.suburb)}</small></span><a class="csn-btn" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">官方页面</a></li>`).join('')}</ul>${rest?`<button class="morebtn csn-more" data-csn-fold="askall" aria-expanded="false">看全部 ${list.length} 家</button>`:''}`:''}</div>`}
