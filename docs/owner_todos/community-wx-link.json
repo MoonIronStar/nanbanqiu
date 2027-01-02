@@ -1,0 +1,6 @@
+{
+ "id": "community-wx-link",
+ "title": "社群入口（NBQ_COMMUNITY_ON，现在默认关）要一个真的微信群或小助手链接：后台「城市」→ 墨尔本 →「当地社群链接」填 https:// 开头的地址；手机打开 nanbanqiu.app/melbourne/community，确认跳到真的群 / 小助手页面，再用微信扫一次页面上的二维码。没有长期有效的链接就先不开",
+ "blocks": "打开 NBQ_COMMUNITY_ON（#1421）",
+ "who": "owner"
+}
